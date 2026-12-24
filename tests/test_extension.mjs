@@ -94,7 +94,8 @@ try {
   const swSid = await attachWorker(send, extId, page);
   await send('Page.enable', {}, page);
   await sleep(2000);
-  const store = () => evalIn(swSid, 'chrome.storage.local.get(null)');
+  // Records belong to a person in a workspace; the checks below are all about the one signed in here
+  const store = async () => Object.fromEntries(Object.entries(await evalIn(swSid, 'chrome.storage.local.get(null)')).map(([k, v]) => [k.replace('kv:o:T0MOCK/U01SELF:', 'kv:'), v]));
   // The toolbar button's own call (a headless browser has no toolbar to click)
   const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
     return self.openPanel(t.id); }).then(() => 'ok')`);
@@ -133,7 +134,7 @@ try {
     const marks = await evalIn(both, 'Object.keys(document.documentElement.dataset).length');
     check('16. another copy loaded beside this one stores nothing from this panel', (mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE') && marks >= 4 && !theirs.length, theirs.length ? 'it stored: ' + theirs.join(', ') : `${marks} page marks, both present`);
     await send('Extensions.uninstall', { id: otherId });
-    await evalIn(swSid, `chrome.storage.local.remove(['kv:watch']).then(() => true)`);
+    await evalIn(swSid, `chrome.storage.local.remove(['kv:o:T0MOCK/U01SELF:watch']).then(() => true)`);
     if (process.env.OTHER_EXT) throw new Error('stop');
   }
 
@@ -289,7 +290,7 @@ try {
         // 20 days ago, so its message is older than 14 days today but was recent when it was last saved.
         const late = async (c, before = '') => (await fetch(`${ORIGIN}/mock/late?channel=${c}&before=${before}`, { method: 'POST' })).json();
         const back = (Date.now() / 1000 - 20 * 86400).toFixed(6);
-        await evalIn(swSid, `chrome.storage.local.get('kv:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:conv:C0MOCK2': { ...r['kv:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
+        await evalIn(swSid, `chrome.storage.local.get('kv:o:T0MOCK/U01SELF:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:conv:C0MOCK2': { ...r['kv:o:T0MOCK/U01SELF:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
         const l1 = await late('C0MOCK1'); const l2 = await late('C0MOCK2', back);
         await updateAll();
         const batch15 = inDir().filter((f) => /^chatexport-batch_/.test(f));
@@ -359,7 +360,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
   if (PART === 'panel') {
     setup = false;
-    await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
+    await evalIn(swSid, `chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
     await evalIn(old, 'delete window.__CHATEXPORT_TEST__; true');

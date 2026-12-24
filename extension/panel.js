@@ -133,6 +133,7 @@
     return {
       get: (k) => run('readonly', (s) => s.get(k)),
       set: (k, v) => run('readwrite', (s) => { s.put(v, k); return null; }),
+      setMany: (items) => run('readwrite', (s) => { for (const [k, v] of items) s.put(v, k); return null; }),
       del: (k) => run('readwrite', (s) => { s.delete(k); return null; }),
       keys: () => run('readonly', (s) => s.getAllKeys()),
       wipe: async () => {
@@ -142,19 +143,40 @@
     };
   })();
 
-  const DB = BRIDGE ? {
+  // Everything stored, whoever it belongs to. Only the upgrade, the full export and import, and Forget all
+  // local data use this directly.
+  const RAW = BRIDGE ? {
     get: (k) => BRIDGE.call('get', { key: k }),
     set: (k, v) => BRIDGE.call('set', { key: k, value: v }),
+    setMany: (items) => BRIDGE.call('setMany', { items }),
     del: (k) => BRIDGE.call('del', { key: k }),
     keys: () => BRIDGE.call('keys'),
     wipe: () => BRIDGE.call('wipe'),
   } : PAGE_DB;
 
+  // Stored data belongs to one person in one workspace. Conversation IDs do not say which: a channel two
+  // companies share has the same ID in both. The owner is part of every key, added here and nowhere else.
+  // `sure` is true once Slack itself has said who is signed in (auth.test). Until then the panel shows the
+  // last person known for this workspace, and stores nothing.
+  const SHARED = /^(settings|exports|owners|assigned|calls:.*)$/;
+  const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
+  const Owner = { id: null, sure: false };
+  const DB = {
+    get: async (k) => (SHARED.test(k) ? RAW.get(k) : Owner.id ? RAW.get(`o:${Owner.id}:${k}`) : undefined),
+    set: async (k, v) => RAW.set(DB.key(k), v),
+    del: async (k) => RAW.del(DB.key(k)),
+    key: (k) => {
+      if (SHARED.test(k)) return k;
+      if (!Owner.sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Connect and try again.');
+      return `o:${Owner.id}:${k}`;
+    },
+  };
+
   // First run inside the extension: move anything the page store still holds (watch list, history,
   // since-last-save points) into the extension's storage. The page copy is left as it was.
   const moveIntoExtension = async () => {
     if (!BRIDGE) return 0;
-    if ((await DB.keys()).length) return 0;
+    if ((await RAW.keys()).length) return 0;
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
@@ -229,6 +251,11 @@
       if (!cfg || !cfg.teams) throw new Error('No Slack session found on this page. Open Slack at app.slack.com and sign in first.');
       const p = parseClientPath();
       let teamId = p && cfg.teams[p.teamOrEnt] ? p.teamOrEnt : null;
+      // The address names a workspace this browser is not signed in to: using another one would read and record a
+      // shared channel as the wrong person. An organisation (Enterprise Grid) lists its workspaces in its own way.
+      const grid = Object.entries(cfg.teams).some(([id, x]) => id[0] === 'E' || (x && x.enterprise_id));
+      if (!teamId && p && p.teamOrEnt[0] === 'T' && !grid) throw new Error('This browser is not signed in to the workspace in the address. Sign in to it in Slack, then press Connect.');
+      if (!teamId && s && cfg.teams[s.teamId]) teamId = s.teamId; // the address does not say: stay with the one in use
       if (!teamId && cfg.lastActiveTeamId && cfg.teams[cfg.lastActiveTeamId]) teamId = cfg.lastActiveTeamId;
       if (!teamId) { const ids = Object.keys(cfg.teams); if (ids.length === 1) teamId = ids[0]; }
       if (!teamId) throw new Error('Could not tell which Slack workspace this tab is for. Open a conversation in the workspace first.');
@@ -259,6 +286,10 @@
     };
     return {
       get: () => s,
+      // The workspace this tab is for, read from the page without asking Slack, or null
+      here: () => { try { return read().teamId; } catch (e) { return null; } },
+      // True when the tab has moved to another workspace, or someone else signed in, since the panel connected
+      changed: () => { try { const r = read(); return !s || r.teamId !== s.teamId || r.token !== s.token; } catch (e) { return true; } },
       info: () => s && { teamId: s.teamId, name: s.team.name || '', url: s.team.url || '', enterpriseId: s.team.enterprise_id || null, apiBase: s.apiBase },
       // Try each API base with auth.test until one answers ok.
       connect: async () => {
@@ -271,7 +302,14 @@
             const res = await fetch(...tokenCall(apiBase, 'auth.test', fd));
             await Budget.add(1);
             const j = await res.json();
-            if (j.ok) { s = { ...base, apiBase }; return j; }
+            if (j.ok) {
+              const owner = `${j.team_id}/${j.user_id}`;
+              // What is running, or collected and not saved yet, still has to be recorded as the first person's
+              if (Owner.sure && owner !== Owner.id && (isBusy() || (batch && batch.held.length))) throw new Error('this tab is signed in to another workspace or account now, and a capture or update from the first one is not finished. Save or discard it first');
+              s = { ...base, apiBase };
+              Owner.id = owner; Owner.sure = true;
+              return j;
+            }
             tried.push(`${apiBase}: ${j.error}`);
           } catch (e) { tried.push(`${apiBase}: ${scrub(e.message)}`); }
         }
@@ -503,11 +541,21 @@
   const sinceTs = (st) => (st.range.mode === 'since_last' ? tsNum(st.range.since || st.range.oldest) : 0);
   const isReread = (st, m) => tsNum(m.ts) < sinceTs(st);
 
+  // Whose save this is, fixed when it starts, so that nothing that happens in the tab later can change it
+  const whoNow = () => {
+    const sess = Session.info() || {};
+    return {
+      workspace: { team_id: (me && me.team_id) || sess.teamId || null, enterprise_id: sess.enterpriseId || null, name: sess.name || '', url: sess.url || '' },
+      captured_by: me ? { user_id: me.user_id, name: me.user } : null,
+    };
+  };
+
   const newState = (job, range) => ({
     captureId: uuid(),
     job,
     range,
     startedAt: nowIso(),
+    who: whoNow(),
     sourceUrl: location.origin + location.pathname,
     phase: 'lookup',
     cursor: null,
@@ -818,8 +866,8 @@
   };
 
   // Build the capture file from state
-  const buildCapture = async (st, ctx, status, reason, me) => {
-    const sess = Session.info() || {};
+  const buildCapture = async (st, ctx, status, reason) => {
+    const who = st.who || whoNow(); // an unfinished save from before v1.5.4 does not say
     const finished = new Date();
     const msgs = st.messages.slice().sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
     const threads = {};
@@ -862,8 +910,8 @@
         finished_at: finished.toISOString(),
         duration_ms: finished.getTime() - new Date(st.startedAt).getTime(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        workspace: { team_id: sess.teamId || null, enterprise_id: sess.enterpriseId || null, name: sess.name || '', url: sess.url || '' },
-        captured_by: me ? { user_id: me.user_id, name: me.user } : null,
+        workspace: who.workspace,
+        captured_by: who.captured_by,
         source_url: st.sourceUrl,
         target: { kind: st.job.kind, channel: st.job.channel, thread_ts: st.job.threadTs || null },
         range: { mode: st.range.mode, oldest: st.range.oldest, ...(st.range.since ? { since: st.range.since } : {}), latest: st.range.latest },
@@ -1374,6 +1422,7 @@
   })();
 
   let me = null; // auth.test result (no token)
+  let legacy = null; // data from before v1.5.4 that nobody has claimed yet: { channels: [{ channel, label }], rest }
   let running = null; // { st, ctx }
   let currentTab = 'save';
 
@@ -1411,8 +1460,10 @@
     who.textContent = 'Connecting...';
     try {
       const j = await Session.connect();
-      me = { user_id: j.user_id, user: j.user, team: j.team, url: j.url };
+      const moved = !me || me.user_id !== j.user_id || me.team_id !== j.team_id;
+      me = { user_id: j.user_id, user: j.user, team: j.team, team_id: j.team_id, url: j.url };
       who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`;
+      if (moved) await ownerChanged();
       await refreshBudget();
       return true;
     } catch (e) {
@@ -1420,6 +1471,84 @@
       flash(scrub(e.message), 'err');
       return false;
     }
+  };
+
+  // Show this person's own data, and nothing left on screen from someone else's
+  const ownerChanged = async () => {
+    const owners = (await DB.get('owners')) || {};
+    const here = Session.info().teamId;
+    if (owners[here] !== Owner.id) await DB.set('owners', { ...owners, [here]: Owner.id });
+    finder.list = null; finder.q = ''; finder.error = ''; lookedUp.clear();
+    saveForm.pick = null; saveForm.range = null; saveForm.link = '';
+    openCards.clear();
+    restoreOffer.value = null; restoreOffer.at = 0;
+    if (!isBusy()) { afterCancel = null; if (!(batch && batch.held.length)) batch = null; }
+    legacy = await findLegacy();
+    resumeOffer = (await DB.get('checkpoint')) || null;
+  };
+
+  // ---------------- Data from before v1.5.4 ----------------
+  // It does not say whose it is, so the person does. It is copied, never changed or removed: going back to an
+  // older version finds it as it was. `assigned` remembers which conversations were claimed, and by whom.
+  const LEFT = 'not mine:';
+  const findLegacy = async () => {
+    const keys = (await RAW.keys()).filter((k) => OWNED.test(k));
+    if (!keys.length) return null;
+    const assigned = (await DB.get('assigned')) || {};
+    const watch = (await RAW.get('watch')) || [];
+    const hist = (await RAW.get('history')) || [];
+    const found = new Map();
+    const add = (channel, label) => { if (channel && !found.has(channel)) found.set(channel, label || channel); };
+    watch.forEach((w) => add(w.channel, w.label));
+    hist.forEach((h) => add(h.channel, h.label));
+    for (const k of keys) if (/^(conv|threads):/.test(k)) add(k.slice(k.indexOf(':') + 1), '');
+    // An unfinished save says which workspace it was made in, so it is offered only there
+    const cp = keys.includes('checkpoint') && !assigned.checkpoint && !(await DB.get('checkpoint')) ? await RAW.get('checkpoint') : null;
+    const team = cp && (parseClientPath((cp.sourceUrl || '').replace(/^[a-z]+:\/\/[^/]+/, '')) || {}).teamOrEnt;
+    if (cp && (team === Session.info().teamId || team === me.team_id)) {
+      await RAW.setMany([[DB.key('checkpoint'), cp], ['assigned', { ...assigned, checkpoint: Owner.id }]]);
+      assigned.checkpoint = Owner.id;
+    }
+    const open = [...found].filter(([c]) => !assigned[c] || (String(assigned[c]).startsWith(LEFT) && !assigned[c].split(' ').includes(Owner.id)));
+    return open.length ? { channels: open.map(([channel, label]) => ({ channel, label })) } : null;
+  };
+
+  // mine: the conversation IDs the person says belong here. The others are offered again to the next person.
+  const claimLegacy = async (mine) => {
+    const assigned = (await DB.get('assigned')) || {};
+    const wanted = new Set(mine), items = [];
+    const watch = (await DB.get('watch')) || [];
+    for (const w of (await RAW.get('watch')) || []) if (wanted.has(w.channel) && !watch.some((x) => x.channel === w.channel)) watch.push(w);
+    const hist = (await DB.get('history')) || [];
+    const ids = new Set(hist.map((h) => h.id));
+    for (const h of (await RAW.get('history')) || []) if (wanted.has(h.channel) && !ids.has(h.id)) hist.push(h);
+    hist.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    for (const k of (await RAW.keys()).filter((x) => OWNED.test(x))) {
+      const kind = k.slice(0, k.indexOf(':')), id = k.slice(k.indexOf(':') + 1);
+      if ((kind === 'user' || wanted.has(id)) && /^(conv|threads|user|conv-name)$/.test(kind) && (await DB.get(k)) === undefined) items.push([DB.key(k), await RAW.get(k)]);
+    }
+    for (const c of legacy ? legacy.channels : []) assigned[c.channel] = wanted.has(c.channel) ? Owner.id : `${String(assigned[c.channel] || LEFT)} ${Owner.id}`;
+    items.push([DB.key('watch'), watch], [DB.key('history'), hist.slice(0, 500)], ['assigned', assigned]);
+    await RAW.setMany(items); // all of it, or nothing
+    legacy = null;
+  };
+
+  const legacyHtml = () => {
+    if (!legacy) return '';
+    const n = legacy.channels.length;
+    return `<div class="card" data-legacy><h4>Whose are these?</h4>
+      <div>This browser holds a watch list, history and starting points from an earlier version, for ${n} conversation${n === 1 ? '' : 's'}. They do not say which workspace or person they belong to. From now on each has its own.</div>
+      <div class="muted">Tick the ones from <b>${esc(me.team || me.team_id)}</b>, saved as <b>${esc(me.user)}</b>:</div>
+      <div class="finder">${legacy.channels.map((c) => `<label><input type="checkbox" data-legacy-pick="${esc(c.channel)}" checked> ${esc(c.label)}${c.label === c.channel ? '' : ` <span class="muted">${esc(c.channel)}</span>`}</label>`).join('')}</div>
+      <div class="row"><button class="btn primary" data-act="legacy-mine">The ticked ones are mine here</button><button class="btn" data-act="legacy-none">None of them</button></div>
+      <div class="muted">The rest are offered again when you open the panel in another workspace. Nothing is deleted.</div></div>`;
+  };
+  const bindLegacy = (pane) => {
+    const done = async (mine) => {
+      try { await claimLegacy(mine); flash(mine.length ? `Took over ${mine.length} conversation${mine.length === 1 ? '' : 's'} from the earlier version.` : 'Left as they are.', 'ok'); } catch (e) { flash(scrub(e.message), 'err'); }
+    };
+    const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done($$('[data-legacy-pick]', pane).filter((x) => x.checked).map((x) => x.dataset.legacyPick)));
+    const no = $('[data-act=legacy-none]', pane); if (no) no.addEventListener('click', () => done([]));
   };
 
   const refreshBudget = async () => {
@@ -1546,6 +1675,7 @@
 
     let html = '';
     html += bannersHtml();
+    html += legacyHtml();
     html += batchHtml();
     if (lastEstimate && estimateResolver) html += estimateHtml(lastEstimate);
     if (busy || progress.phase) html += progressHtml();
@@ -1596,6 +1726,7 @@
       ${busy ? '<button class="btn danger" data-act="cancel">Cancel</button>' : ''}</div>`;
     pane.innerHTML = html;
     bindTips(pane);
+    bindLegacy(pane);
 
     $$('input[name=scope]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.scope = r.value; render(true); }));
     $$('input[name=range]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.range = r.value; }));
@@ -1780,7 +1911,7 @@
   const startJob = async (job, opts = {}) => {
     if (running) return false;
     if (batch && batch.live && opts.batch !== batch) { flash('A watch-list update is running. Wait for it to finish first.', 'info'); return false; }
-    if (!Session.get() && !(await connect())) return false;
+    if (Session.changed() && !(await connect())) return false;
     if (Lock.other() && !opts.lockOk) {
       if (!confirm('A capture seems to be running in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
     }
@@ -1796,6 +1927,10 @@
   };
 
   const execute = async (st, opts = {}) => {
+    if (Session.changed()) { // resuming after the tab moved on: the unfinished save is this person's, so stay with them or stop
+      const was = Owner.id;
+      if (!(await connect()) || Owner.id !== was) { flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err'); return false; }
+    }
     const ctx = makeCtx();
     if (opts.resumed) {
       st.counts.api_calls_base = st.counts.api_calls || 0;
@@ -1850,7 +1985,7 @@
       await runCapture(st, ctx, hooks);
       const status = st.partialReason ? 'partial' : 'complete';
       outcome = status;
-      const built = await buildCapture(st, ctx, status, st.partialReason || null, me);
+      const built = await buildCapture(st, ctx, status, st.partialReason || null);
       await keep(built, status, st.partialReason || null);
       await DB.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
@@ -1867,7 +2002,7 @@
         outcome = 'partial';
         log(`Stopped: ${e.reason}`);
         progress.phase = 'Stopped at a limit';
-        const built = await buildCapture(st, ctx, 'partial', e.reason, me);
+        const built = await buildCapture(st, ctx, 'partial', e.reason);
         await keep(built, 'partial', e.reason);
         // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
         const cp = await DB.get('checkpoint');
@@ -1921,7 +2056,7 @@
   const saveCollected = async (st, status, reason) => {
     if (!st) return;
     const ctx = makeCtx();
-    const built = await buildCapture(st, ctx, status, reason, me);
+    const built = await buildCapture(st, ctx, status, reason);
     await saveCaptureDownloads(st, built);
     await recordSaved(st, built, status, reason);
     await DB.del('checkpoint');
@@ -2190,11 +2325,18 @@
   // ---------------- Watch list tab ----------------
   // Adds watch-list items (from Import JSON or the restore file merge.py writes) and, where an item
   // says where its conversation left off, uses that only where this browser knows less.
+  // An item can say whose it is ("<workspace>/<person>"). One that belongs only to others is left out.
+  const isMine = (it) => {
+    const all = Array.isArray(it.accounts) ? it.accounts : [];
+    const info = Session.info();
+    return !all.length || all.includes(Owner.id) || (!!info && !!me && all.includes(`${info.teamId}/${me.user_id}`));
+  };
   const importWatchItems = async (items) => {
     const list = (await DB.get('watch')) || [];
-    let added = 0, restored = 0;
+    let added = 0, restored = 0, others = 0;
     for (const it of items || []) {
       if (!it || !it.channel) continue;
+      if (!isMine(it)) { others++; continue; }
       if (!list.some((x) => x.channel === it.channel)) { list.push({ channel: it.channel, label: it.label || it.channel, attachments: it.attachments || 'none', addedAt: nowIso(), lastSavedAt: it.lastSavedAt || null, runs: 0 }); added++; }
       if (it.lastLatestTs) {
         const cs = (await DB.get(`conv:${it.channel}`)) || {};
@@ -2210,9 +2352,9 @@
       }
     }
     await DB.set('watch', list);
-    return { added, restored };
+    return { added, restored, others };
   };
-  const importedText = ({ added, restored }) => `${added} conversation${added === 1 ? '' : 's'}${restored ? `; since last save restored for ${restored}` : ''}`;
+  const importedText = ({ added, restored, others }) => `${added} conversation${added === 1 ? '' : 's'}${restored ? `; since last save restored for ${restored}` : ''}${others ? `. Left out ${others} from another workspace or account` : ''}`;
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
   const checkRestore = () => {
@@ -2292,7 +2434,7 @@
     // folder. Asked in the background (never holds up drawing the list); the tab redraws when it answers.
     if (!n) checkRestore();
     const restore = !n ? restoreOffer.value : null;
-    const rn = restore ? restore.items.filter((it) => it && it.channel).length : 0;
+    const rn = restore ? restore.items.filter((it) => it && it.channel && isMine(it)).length : 0;
     const restoreCard = rn ? `<div class="card"><h4>Restore from your last merge</h4>
       <div class="muted">Your last merge${restore.exported_at ? ` (${esc(fmtDateTime(new Date(restore.exported_at)))})` : ''} lists ${rn} conversation${rn === 1 ? '' : 's'} and where each one left off. Restoring adds them to this list, so <b>Update all since last save</b> carries on from there instead of saving whole histories again.</div>
       <div class="row"><button class="btn primary" data-act="w-restore">Restore ${rn} conversation${rn === 1 ? '' : 's'}</button></div></div>` : '';
@@ -2307,7 +2449,7 @@
         <li><b>Afterwards:</b> ${settings.batchZip !== false ? 'leave the zip as it is; merge.py opens it. If automatic merging watches the folder it lands in, there is nothing to do.' : 'move the new files next to the earlier ones (never replace or rename earlier files), then run merge.py.'}</li>
         <li><b>This browser only:</b> the starting points are kept in this browser profile. In another browser or on another computer, the first update saves everything from the start.</li>
       </ul></details>` : '';
-    pane.innerHTML = `${bannersHtml()}${batchHtml()}${restoreCard}<div class="card">
+    pane.innerHTML = `${bannersHtml()}${legacyHtml()}${batchHtml()}${restoreCard}<div class="card">
       <div class="listbar"><h4>Watch list (${n})</h4><span class="sp"></span>${n ? '<button class="linkbtn" data-act="w-expand">Expand all</button><span class="muted">&middot;</span><button class="linkbtn" data-act="w-collapse">Collapse all</button>' : ''}</div>
       ${n ? `<div class="wlist">${cards}</div>` : '<div class="muted">Empty. Open a conversation and use "Add to watch list" on the Save tab, or add saved ones from the Conversations tab.</div>'}
       <div class="row"><button class="btn primary" data-act="update-all" ${!n || isBusy() || (batch && batch.held.length) ? 'disabled' : ''}>Update all since last save</button></div>
@@ -2317,6 +2459,7 @@
       <label class="btn">Import JSON<input type="file" accept="application/json" data-act="w-import" style="display:none"></label></div>
       ${!n && BRIDGE && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
     bindBanners(pane);
+    bindLegacy(pane);
     bindBatch(pane);
     bindOpen(pane);
     $$('[data-wtoggle]', pane).forEach((b) => b.addEventListener('click', () => {
@@ -2351,7 +2494,7 @@
       const list = (await DB.get('watch')) || [];
       const wname = `chatexport-watchlist_${stamp()}.json`;
       await recordExport('Watch list', wname);
-      await saveDownload(wname, new Blob([JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: nowIso(), items: list }, null, 1)], { type: 'application/json' }));
+      await saveDownload(wname, new Blob([JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: nowIso(), items: list.map((w) => ({ ...w, accounts: [Owner.id] })) }, null, 1)], { type: 'application/json' }));
     });
     const rb = $('[data-act=w-restore]', pane);
     if (rb) rb.addEventListener('click', async () => {
@@ -2626,7 +2769,9 @@
         <label><input type="checkbox" data-set-check="zipAttachments" ${settings.zipAttachments !== false ? 'checked' : ''}> Save downloaded attachments as one zip per capture (off: one download per file)</label>
         <label><input type="checkbox" data-set-check="batchZip" ${settings.batchZip !== false ? 'checked' : ''}> Save watch-list updates as one zip for all conversations (off: separate files for each)</label>
         <div class="muted">The session token stays in this page's memory. It is never saved.</div></div>
-      <div class="card"><h4>Local data</h4><div class="muted">Settings, history, watch list, names cache and any unfinished capture are kept in this browser for app.slack.com.</div>
+      <div class="card"><h4>Local data</h4><div class="muted">Settings, history, watch list, names cache and any unfinished capture are kept in this browser, apart for each workspace and account.</div>
+        <div class="row"><button class="btn" data-act="s-backup">Export everything</button><label class="btn">Import everything<input type="file" accept="application/json" data-act="s-restore" style="display:none"></label></div>
+        <div class="muted">For moving to another browser, or before trying something. The file covers every workspace. It is not encrypted, and holds message text if a capture is unfinished.</div>
         <div class="row"><button class="btn danger" data-act="s-wipe">Forget all local data</button></div></div>
       <div class="card"><h4>Panel</h4>
         <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Position</span>
@@ -2668,8 +2813,32 @@
       await setPanelMode(v === 'float' ? 'float' : 'dock');
     });
     $('[data-act=s-wipe]', pane).addEventListener('click', async () => {
-      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser? Saved files are not touched.')) return;
-      await DB.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
+      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser, for every workspace and account? Saved files are not touched.')) return;
+      await RAW.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; legacy = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
+    });
+    $('[data-act=s-backup]', pane).addEventListener('click', async () => {
+      try {
+        const items = [];
+        for (const k of await RAW.keys()) items.push([k, await RAW.get(k)]);
+        const name = `chatexport-everything_${stamp()}.json`;
+        await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
+        await recordExport('Everything', name);
+        flash(`Saved ${items.length} records to ${name}.`, 'ok');
+      } catch (e) { flash(scrub(e.message), 'err'); }
+    });
+    $('[data-act=s-restore]', pane).addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        if (isBusy()) throw new Error('A capture is running. Wait for it to finish');
+        const j = JSON.parse(await f.text());
+        const items = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
+        if (!items || !items.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
+        if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
+        await RAW.setMany(items);
+        await loadSettings(); applyLayout(); await refreshBudget();
+        if (Owner.sure) await ownerChanged();
+        flash(`Put back ${items.length} records.`, 'ok');
+      } catch (err) { flash(`Could not import that file: ${scrub(err.message)}.`, 'err'); }
     });
   };
 
@@ -2708,7 +2877,8 @@
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
       saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
-      if (!running && currentTab === 'save') { saveForm.range = null; render(); }
+      if (!isBusy() && Session.get() && Session.changed()) connect().then(() => render()); // another workspace in the same tab
+      else if (!running && currentTab === 'save') { saveForm.range = null; render(); }
     }
   }, 1000);
 
@@ -2737,7 +2907,7 @@
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();
     applyLayout();
-    resumeOffer = (await DB.get('checkpoint')) || null;
+    Owner.id = ((await DB.get('owners')) || {})[Session.here()] || null; // who it was last time, to show their list until Slack answers
     await refreshBudget();
     await render();
     await connect();
