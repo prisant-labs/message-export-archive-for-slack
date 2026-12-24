@@ -11,7 +11,6 @@
  * (a normal browser download). merge.py turns the downloads into an archive.
  *
  * Spec: docs/SPEC.md   How to use: docs/USAGE.md
- * Copyright (c) 2026 prisant-labs. License: not chosen yet (see LICENSE).
  *
  * Safety:
  * - The Slack session token is read from the page and kept in memory only.

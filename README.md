@@ -116,7 +116,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 ## Roadmap
 
-[BACKLOG.md](BACKLOG.md) is the prioritized list: what has to happen before a public release (clearing the name, license, repository, CI), what makes it trustworthy on more workspaces, and bigger ideas such as saving straight into a folder you pick and other chat apps.
+[BACKLOG.md](BACKLOG.md) is the prioritized list: what has to happen before a public release (such as clearing the name, and a consent screen), what makes it trustworthy on more workspaces, and bigger ideas such as saving straight into a folder you pick and other chat apps.
 
 ## Contributing
 

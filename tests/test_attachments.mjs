@@ -13,15 +13,14 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PYTHON, attachWorker, closeBrowser, startBrowser } from './browser_tools.mjs';
 
 const HOST_ID = 'chat-export-host', PANEL = '__chatExport', HOOK = '__CHATEXPORT_TEST__', FOLDER = 'chat-export', PREFIX = 'chatexport';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8775';
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-if (!existsSync(CHROME)) { console.error('Google Chrome not found; set CHROME to its path.'); process.exit(1); }
 
 const hits = [];
 const other = http.createServer((q, r) => { hits.push(q.url); r.writeHead(200, { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Credentials': 'true' }); r.end('other'); });
@@ -37,30 +36,15 @@ cpSync(process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), EXT, { recu
 rmSync(path.join(EXT, 'restore-watchlist.json'), { force: true });
 for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(EXT, f), readFileSync(path.join(EXT, f), 'utf8').replaceAll(':8765', `:${PORT}`));
 writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
-const mock = spawn('python3', [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
-  '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
+const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging'], (msg, reply) => {
+  if (msg.method !== 'Fetch.requestPaused') return; // the two file addresses the mock does not have
+  const { requestId, request } = msg.params;
+  const moved = request.url.includes('/t-moved');
+  reply('Fetch.fulfillRequest', { requestId, responseCode: moved ? 302 : 200, body: moved ? '' : Buffer.from('picture').toString('base64'),
+    responseHeaders: [moved ? { name: 'Location', value: `${OTHER}/redirected` } : { name: 'Content-Type', value: 'image/png' }] }, msg.sessionId).catch(() => {});
+});
 
-let id = 0, buf = '';
-const waiting = new Map();
-const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
-  const n = ++id; waiting.set(n, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result)));
-  chrome.stdio[3].write(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
-});
-chrome.stdio[4].on('data', (d) => {
-  buf += d.toString();
-  let i;
-  while ((i = buf.indexOf('\0')) >= 0) {
-    const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-    if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
-    if (msg.method === 'Fetch.requestPaused') { // the two file addresses the mock does not have
-      const { requestId, request } = msg.params;
-      const moved = request.url.includes('/t-moved');
-      send('Fetch.fulfillRequest', { requestId, responseCode: moved ? 302 : 200, body: moved ? '' : Buffer.from('picture').toString('base64'),
-        responseHeaders: [moved ? { name: 'Location', value: `${OTHER}/redirected` } : { name: 'Content-Type', value: 'image/png' }] }, msg.sessionId).catch(() => {});
-    }
-  }
-});
 const evalIn = async (sid, expression) => {
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
@@ -79,11 +63,9 @@ try {
   const { id: extId } = await send('Extensions.loadUnpacked', { path: EXT });
   const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
   const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const swSid = await attachWorker(send, extId, page);
   await sleep(1500);
   await send('Fetch.enable', { patterns: [{ urlPattern: `${ORIGIN}/files/t-*` }] }, page);
-  let sw;
-  for (let k = 0; k < 40 && !sw; k++) { sw = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.includes(extId)); if (!sw) await sleep(250); }
-  const swSid = (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
 
   const file = (fid, url, extra = {}) => ({ id: fid, name: `${fid}.png`, mimetype: 'image/png', mode: 'hosted', is_external: false, size: 10, user: 'U01SELF', url_private: url, ...extra });
   const files = [
@@ -125,9 +107,8 @@ try {
 } catch (e) {
   console.log('FAILED:', e.message); results.push(false);
 } finally {
-  chrome.kill(); mock.kill(); other.close(); other.closeAllConnections();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  mock.kill(); other.close(); other.closeAllConnections();
+  await closeBrowser(chrome, profile);
 }
 const failed = results.filter((r) => !r).length;
 console.log(failed ? `${failed} check(s) failed` : `All ${results.length} checks passed`);

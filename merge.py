@@ -43,6 +43,7 @@ SUPPORTED_VERSIONS = {1}
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "viewer-template.html"
 PLACEHOLDER = "/*__CHAT_EXPORT_DATA__*/null"
+ZONE = None  # the time zone transcripts use; None means this computer's own. The tests set UTC
 
 
 # ---------------------------------------------------------------- helpers
@@ -68,6 +69,10 @@ def ts_float(ts):
         return float(ts)
     except (TypeError, ValueError):
         return 0.0
+
+
+def local_time(ts):
+    return datetime.fromtimestamp(ts_float(ts), timezone.utc).astimezone(ZONE)
 
 
 def iso_to_ts(iso):
@@ -550,7 +555,7 @@ def write_markdown(archive, directory, existing_only=False):
 
         def fmt(rec, indent):
             m = rec["msg"]
-            t = datetime.fromtimestamp(ts_float(m["ts"]))
+            t = local_time(m["ts"])
             # a reply sits under its message's day; one posted on another day says which
             other_day = indent and t.date() != day
             flags = []
@@ -571,7 +576,7 @@ def write_markdown(archive, directory, existing_only=False):
             return "\n".join(prefix + ln for ln in text.split("\n"))
 
         for rec in tops:
-            t = datetime.fromtimestamp(ts_float(rec["msg"]["ts"]))
+            t = local_time(rec["msg"]["ts"])
             if t.date() != day:
                 day = t.date()
                 lines += [f"## {day:%A %d %B %Y}", ""]
@@ -591,7 +596,7 @@ LINE_CHARS = 1500  # some tools cut off longer lines when they read a file
 def message_lines(rec, conv, folder, directory, parent=None, context=False):
     """One message as lines that each make sense alone: date, conversation, author, text."""
     m = rec["msg"]
-    when = lambda ts: datetime.fromtimestamp(ts_float(ts)).strftime("%Y-%m-%d %H:%M")
+    when = lambda ts: local_time(ts).strftime("%Y-%m-%d %H:%M")
     notes = []
     if parent:
         notes.append(f"reply to {author_of(parent['msg'], directory)}, {when(parent['msg']['ts'])}" + (", also posted to the conversation" if rec["kind"] != "reply" else ""))
@@ -675,11 +680,11 @@ def write_llm_files(archive, directory, history):
             order = sorted(keep, key=ts_float)
             sections.append({"label": conv.get("label") or conv.get("id"), "id": conv.get("id"), "lines": lines, "n": len(keep),
                              "from": order[0], "to": order[-1], "people": sorted(people, key=lambda p: (-people[p], p.lower()))})
-        day = lambda ts: datetime.fromtimestamp(ts_float(ts)).strftime("%Y-%m-%d")
-        zone = datetime.fromtimestamp(saved).astimezone().tzname()
+        day = lambda ts: local_time(ts).strftime("%Y-%m-%d")
+        zone = local_time(saved).tzname()
         total = sum(s["n"] for s in sections)
         head = [f"# Slack conversations: {'everything saved' if since is None else f'the {RECENT_DAYS} days before the last save'}", "",
-                f"{total} messages from {len(sections)} conversations, saved from Slack up to {datetime.fromtimestamp(saved):%Y-%m-%d %H:%M} ({zone}). Written by merge.py {TOOL_VERSION}; made again at every merge, so do not edit it.", "",
+                f"{total} messages from {len(sections)} conversations, saved from Slack up to {local_time(saved):%Y-%m-%d %H:%M} ({zone}). Written by merge.py {TOOL_VERSION}; made again at every merge, so do not edit it.", "",
                 "How to read this file:", "",
                 "- Every line is one message: `[date time] conversation | author (notes): text`. A long message continues on lines marked (continued).",
                 "- Replies come straight after the message they answer, and name its author and date. Their own dates can be days later.",

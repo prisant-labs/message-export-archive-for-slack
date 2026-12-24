@@ -17,39 +17,21 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } f
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 8767;
 const ORIGIN = `http://localhost:${PORT}`;
 const FIXTURES = path.join(HERE, 'fixtures', 'captures');
-const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
-  .find((p) => existsSync(p));
 const ROUND1 = ['C0GENERAL', 'C0MOCK1', 'C0MOCK2', 'C0ENGBE', 'C0INCSYNC', 'C0DEPLOYS', 'C0RANDOM', 'D0MOCKIM', 'D0FORMER', 'G0MOCKMP',
   'C0SUPPORT', 'C0EXTMAPS', 'C0REVIEWS', 'C0OLD1X', 'D0SELFDM', 'D0SLACKBOT', 'G0MPCOPY'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-if (!CHROME) { console.error('Google Chrome not found; set CHROME to its path.'); process.exit(1); }
 const out = mkdtempSync(path.join(tmpdir(), 'sb-captures-'));
-const mock = spawn('python3', [path.join(HERE, 'mock_slack_server.py'), String(PORT), '--out', out], { stdio: 'inherit' });
+const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(PORT), '--out', out], { stdio: 'inherit' });
 const profile = mkdtempSync(path.join(tmpdir(), 'sb-chrome-'));
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`, '--no-first-run',
-  '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const { chrome, send } = await startBrowser(profile);
 
-// DevTools protocol over the pipe
-let id = 0, buf = '';
-const waiting = new Map();
-chrome.stdio[4].on('data', (d) => {
-  buf += d.toString();
-  let i;
-  while ((i = buf.indexOf('\0')) >= 0) {
-    const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-    if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
-  }
-});
-const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
-  const n = ++id; waiting.set(n, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result)));
-  chrome.stdio[3].write(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
-});
 const evalIn = async (sid, expression) => {
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
@@ -116,7 +98,7 @@ try {
   console.error('FAILED:', e.message);
   process.exitCode = 1;
 } finally {
-  chrome.kill();
+  await closeBrowser(chrome, profile);
   mock.kill();
   await sleep(500);
   rmSync(profile, { recursive: true, force: true });

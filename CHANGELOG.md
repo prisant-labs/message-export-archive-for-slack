@@ -2,6 +2,14 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
+## Unreleased
+
+- The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
+- The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes, with the same 38 checks.
+- The merge test is set up to run on every push, on Windows, macOS and Linux.
+- The ignore rules cover the file names used before v1.5.0, and exported watch lists and histories.
+- Docs: the license and the number of checks now agree everywhere.
+
 ## v1.5.2 - attachments come from Slack only
 
 - **Fix: saving attachments never sends a request to another site.** A file Slack only links to, such as a Google Drive document, was requested from the site that holds it. The Slack token was not sent. Such files are now listed as `linked_only`, with the link kept in the message.
@@ -124,7 +132,7 @@ Also in this version (test workspace and fixes):
 
 ## v1.0.0
 
-First public release.
+First complete version. It was not published.
 
 - Capture panel for app.slack.com, run as a DevTools Snippet or a bookmark: save a conversation (channel, DM, group DM) or one thread, by date range, since the last save or everything; estimate first; pacing with random variation, Slack's slow-down signals honoured; per-run and per-day limits shared across tabs; cancel and resume with checkpoints.
 - **Find a conversation** over the conversations you are in, for group DMs and DMs whose address has no ID; paste a message or thread link.

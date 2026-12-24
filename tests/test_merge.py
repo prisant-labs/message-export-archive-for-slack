@@ -25,15 +25,14 @@ import tempfile
 import time
 import unittest
 import zipfile
+from datetime import timezone
 from pathlib import Path
-
-os.environ["TZ"] = "UTC"
-if hasattr(time, "tzset"):
-    time.tzset()
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import merge  # noqa: E402
+
+merge.ZONE = timezone.utc  # the expected transcripts are in UTC
 
 CAPTURES = HERE / "fixtures" / "captures"
 EXPECTED = HERE / "expected"
@@ -49,8 +48,9 @@ def run_merge(inbox, archive):
 
 
 def stable_output(text, tmp):
-    """The merge output without folder names."""
-    return "\n".join(ln.replace(str(tmp), "<tmp>") for ln in text.splitlines() if ln.startswith(("  ", "Inbox", "Archive")))
+    """The merge output without folder names, and with the same slashes on every system."""
+    plain = lambda ln: ln.replace(str(Path(tmp).resolve()), "<tmp>").replace(str(tmp), "<tmp>").replace("\\", "/")
+    return "\n".join(plain(ln) for ln in text.splitlines() if ln.startswith(("  ", "Inbox", "Archive")))
 
 
 class MergeFernwood(unittest.TestCase):
@@ -189,7 +189,7 @@ class MergeFernwood(unittest.TestCase):
         path = EXPECTED / rel
         if UPDATE:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(actual, encoding="utf-8")
+            path.write_bytes(actual.encode("utf-8"))
             return
         self.assertTrue(path.exists(), f"{rel} is missing; run with --update")
         expected = path.read_text(encoding="utf-8")
@@ -203,13 +203,11 @@ class MergeFernwood(unittest.TestCase):
         for cid, conv in self.convs.items():
             self.compare(f"{cid}/messages.json", json.dumps(conv, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
 
-    @unittest.skipUnless(hasattr(time, "tzset"), "transcript times need TZ support (not on Windows)")
     def test_matches_expected_transcripts(self):
         for cid in self.convs:
             md = (merge.conv_folder(self.archive, cid) / "conversation.md").read_text(encoding="utf-8")
             self.compare(f"{cid}/conversation.md", re.sub(r"merge\.py \S+\.", "merge.py VERSION.", md))
 
-    @unittest.skipUnless(hasattr(time, "tzset"), "transcript times need TZ support (not on Windows)")
     def test_matches_expected_llm_files(self):
         for name in (merge.ALL_FILE, merge.RECENT_FILE):
             text = (self.archive / name).read_text(encoding="utf-8")
@@ -242,7 +240,7 @@ class MergeFernwood(unittest.TestCase):
     def test_recent_file_is_the_last_days_and_keeps_thread_context(self):
         lines = [ln for ln in self.llm(merge.RECENT_FILE) if ln.startswith("[")]
         saved = max(merge.iso_to_ts(h["finished_at"]) for h in merge.load_json(self.archive / "history.json", {})["runs"])
-        edge = time.strftime("%Y-%m-%d %H:%M", time.localtime(saved - merge.RECENT_DAYS * 86400))
+        edge = time.strftime("%Y-%m-%d %H:%M", time.gmtime(saved - merge.RECENT_DAYS * 86400))
         self.assertTrue(lines and all(ln[1:17] >= edge for ln in lines))
         self.assertLess(len(lines), len([ln for ln in self.llm(merge.ALL_FILE) if ln.startswith("[")]))
         # a recent reply to an older message brings that message along; other older messages stay out
@@ -277,7 +275,7 @@ class MergeFernwood(unittest.TestCase):
                 parent = conv["messages"].get(r.get("thread_ts"))
                 if r["kind"] != "reply" or not parent:
                     continue
-                t, p = time.localtime(float(ts)), time.localtime(float(r["thread_ts"]))
+                t, p = time.gmtime(float(ts)), time.gmtime(float(r["thread_ts"]))
                 if t[:3] != p[:3]:
                     n += 1
                     self.assertIn(time.strftime("** %d %B %Y %H:%M", t), md)

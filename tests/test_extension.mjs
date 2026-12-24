@@ -30,20 +30,23 @@
 //  16. another copy of the tool under other names, loaded beside this one, never answers this panel or
 //      stores its data (OTHER_EXT=<folder> runs only this check, against the extension in that folder)
 //  17. the session token is sent to Slack addresses only, whatever the override setting or the page's own calls say
+// The checks run in four parts side by side, each with its own browser and mock, on PORT and the next three
+// ports. PART=save, update, reread or panel runs one part.
 // The extension is loaded from a temporary copy, so the test never touches a real restore file.
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PYTHON, attachWorker, closeBrowser, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const PROMPT = process.env.PROMPT === '1';
+const PART = process.env.OTHER_EXT ? 'save' : process.env.PART;
+if (!PART) process.exit(await runParts(fileURLToPath(import.meta.url), PROMPT ? ['save', 'update', 'panel'] : ['save', 'update', 'reread', 'panel'], Number(PORT)));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-if (!existsSync(CHROME)) { console.error('Google Chrome not found; set CHROME to its path.'); process.exit(1); }
 
 const profile = mkdtempSync(path.join(tmpdir(), 'sb-ext-'));
 const downloads = path.join(profile, 'Downloads');
@@ -55,24 +58,9 @@ rmSync(path.join(EXT, 'restore-watchlist.json'), { force: true });
 for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(EXT, f), readFileSync(path.join(EXT, f), 'utf8').replaceAll(':8765', `:${PORT}`));
 writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: PROMPT, directory_upgrade: true } }));
 
-const mock = spawn('python3', [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
-  '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
+const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging']);
 
-let id = 0, buf = '';
-const waiting = new Map();
-chrome.stdio[4].on('data', (d) => {
-  buf += d.toString();
-  let i;
-  while ((i = buf.indexOf('\0')) >= 0) {
-    const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-    if (msg.id && waiting.has(msg.id)) { waiting.get(msg.id)(msg); waiting.delete(msg.id); }
-  }
-});
-const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
-  const n = ++id; waiting.set(n, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result)));
-  chrome.stdio[3].write(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
-});
 const evalIn = async (sid, expression) => {
   const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
   if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
@@ -89,7 +77,8 @@ const until = async (sid, expression, what, ms = 120000) => {
 };
 
 const results = [];
-const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
+let setup = PART !== 'save'; // steps another part checks: say nothing unless they fail
+const check = (name, ok, detail = '') => { if (setup && ok) return; results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
 const ROOT = `const root = () => document.getElementById('chat-export-host').shadowRoot;`;
 const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')) return false;
   const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`;
@@ -102,11 +91,9 @@ try {
   const { id: extId } = await send('Extensions.loadUnpacked', { path: EXT });
   const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
   const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const swSid = await attachWorker(send, extId, page);
   await send('Page.enable', {}, page);
   await sleep(2000);
-  let sw;
-  for (let k = 0; k < 20 && !sw; k++) { sw = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.includes(extId)); if (!sw) await sleep(250); }
-  const swSid = (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
   const store = () => evalIn(swSid, 'chrome.storage.local.get(null)');
   // The toolbar button's own call (a headless browser has no toolbar to click)
   const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
@@ -121,360 +108,374 @@ try {
   let s = await store();
   check('2. page settings moved into extension storage', !!(s['kv:settings'] && s['kv:settings'].delayMs === 200));
 
-  // 16. A second copy of the tool, loaded beside this one for this check only
-  const OTHER = path.join(profile, 'other-extension');
-  cpSync(process.env.OTHER_EXT || EXT, OTHER, { recursive: true });
-  rmSync(path.join(OTHER, 'restore-watchlist.json'), { force: true });
-  for (const f of readdirSync(OTHER)) {
-    let t = readFileSync(path.join(OTHER, f), 'utf8').replaceAll(':8765', `:${PORT}`);
-    if (!process.env.OTHER_EXT) t = t.replaceAll('chatExport', 'otherTool').replaceAll('chat-export', 'other-tool').replaceAll('chatexport', 'othertool');
-    writeFileSync(path.join(OTHER, f), t);
-  }
-  const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
-  const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
-  let otherSw;
-  for (let k = 0; k < 40 && !otherSw; k++) { otherSw = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.includes(otherId)); if (!otherSw) await sleep(250); }
-  const otherSid = (await send('Target.attachToTarget', { targetId: otherSw.targetId, flatten: true })).sessionId;
-  await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
-  await evalIn(both, 'delete window.__CHATEXPORT_TEST__; true');
-  await click('C0ENGBE');
-  await until(both, ready, 'the panel to connect beside another copy');
-  await evalIn(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
-  let mine = {};
-  for (let k = 0; k < 20 && !(mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE'); k++) { await sleep(250); mine = await store(); }
-  await sleep(500);
-  const theirs = Object.keys(await evalIn(otherSid, 'chrome.storage.local.get(null)')).filter((k) => k.startsWith('kv:'));
-  const marks = await evalIn(both, 'Object.keys(document.documentElement.dataset).length');
-  check('16. another copy loaded beside this one stores nothing from this panel', (mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE') && marks >= 4 && !theirs.length, theirs.length ? 'it stored: ' + theirs.join(', ') : `${marks} page marks, both present`);
-  await send('Extensions.uninstall', { id: otherId });
-  await evalIn(swSid, `chrome.storage.local.remove(['kv:watch']).then(() => true)`);
-  if (process.env.OTHER_EXT) throw new Error('stop');
-
-  await evalIn(page, `(() => { ${ROOT}
-    const r = root().querySelector('input[name=range][value=all]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
-    const at = root().querySelector('[data-in=attachments]'); at.value = 'all'; at.dispatchEvent(new Event('change', { bubbles: true }));
-    root().querySelector('[data-act=start]').click(); return true; })()`);
-  await until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) { c.click(); return null; }
-    return !window.__chatExport.isRunning() && /Saved \\d+ messages|was not saved/.test(root().textContent) ? true : null; })()`, 'the capture to finish');
-  const said = await evalIn(page, `(() => { ${ROOT} return (root().textContent.match(/[^.]*(Saved \\d+ messages|was not saved)[^.]*\\./) || [''])[0].trim(); })()`);
-  let files = [];
-  for (let k = 0; k < (PROMPT ? 8 : 40); k++) { files = existsSync(path.join(downloads, 'chat-export')) ? readdirSync(path.join(downloads, 'chat-export')) : []; if (files.some((f) => /^chatexport_.*\.json$/.test(f))) break; await sleep(250); }
-  const stray = readdirSync(downloads).filter((f) => f !== 'chat-export');
-  if (!files.length) console.log('      downloads seen by the browser:', JSON.stringify(await evalIn(swSid, 'chrome.downloads.search({}).then((l) => l.map((d) => ({ f: d.filename, s: d.state, e: d.error, u: d.url.slice(0, 40) })))')));
-  s = await store();
-  if (!PROMPT) {
-    check('3. capture saved into downloads/chat-export with no Save dialog', files.some((f) => /^chatexport_.*C0MOCK2.*\.json$/.test(f)) && !stray.length,
-      `${files.length} file(s): ${files.join(', ')}${stray.length ? '; also loose: ' + stray.join(', ') : ''}`);
-    check('4. since-last-save point kept in extension storage', !!(s['kv:conv:C0MOCK2'] && s['kv:conv:C0MOCK2'].lastLatestTs), JSON.stringify(s['kv:conv:C0MOCK2'] || null));
-  } else {
-    check('3. cancelled Save dialog: panel says the file was not saved', /was not saved/.test(said) && !files.length, said);
-    check('4. cancelled Save dialog: no since-last-save point recorded', !s['kv:conv:C0MOCK2']);
-  }
-
-  const restore = { format: 'chat-export-watchlist', format_version: 1, items: [
-    { channel: 'C0MOCK1', label: '#product-launch', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
-    { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none', lastLatestTs: '1000000000.000100' }] };
-  const msg = await evalIn(page, `(async () => { ${ROOT}
-    root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 600));
-    const inp = root().querySelector('[data-act=w-import]'); const dt = new DataTransfer();
-    dt.items.add(new File([${JSON.stringify(JSON.stringify(restore))}], 'restore-watchlist.json', { type: 'application/json' }));
-    inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
-    await new Promise((r) => setTimeout(r, 1200)); return (root().textContent.match(/Imported[^.]*\\./) || [''])[0]; })()`);
-  s = await store();
-  const watch = (s['kv:watch'] || []).map((w) => w.channel).sort().join(',');
-  check('5a. Import brings back the watch list', watch === 'C0MOCK1,C0MOCK2', `${watch}; "${msg}"`);
-  check('5b. Import restores where a conversation left off', s['kv:conv:C0MOCK1'] && s['kv:conv:C0MOCK1'].lastLatestTs === '1700000000.000100'
-    && s['kv:threads:C0MOCK1'] && s['kv:threads:C0MOCK1']['1699990000.000100'] === '1700000000.000200');
-  if (!PROMPT) check('5c. Import keeps a newer local point', s['kv:conv:C0MOCK2'].lastLatestTs !== '1000000000.000100');
-
-  await send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'all' }, page);
-  await send('Page.reload', {}, page);
-  await sleep(2500);
-  await open();
-  s = await store();
-  const watched = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
-    return /WATCH LIST \\(2\\)|Watch list \\(2\\)/i.test(root().textContent); })()`);
-  check('6. after the site data is cleared, the watch list is still there', (s['kv:watch'] || []).length === 2 && watched);
-
-  // 17. The session token goes to Slack only. A stored override and an address the page has already called both
-  // point somewhere else; fetch is wrapped to note every address that would be sent the token, and to stop those calls.
-  const goodSettings = (await store())['kv:settings'];
-  const setSettings = (v) => evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(v)} }).then(() => true)`);
-  await setSettings({ ...goodSettings, apiBase: 'https://override.example.test/api/' });
-  await send('Page.reload', {}, page);
-  await sleep(2000);
-  await evalIn(page, `(() => {
-    const entries = performance.getEntriesByType.bind(performance);
-    performance.getEntriesByType = (t) => (t === 'resource' ? [{ name: 'https://tracker.example.test/api/event.send' }, ...entries(t)] : entries(t));
-    window.__sentTo = []; window.__follows = 0;
-    const real = window.fetch;
-    window.fetch = (u, o) => {
-      const url = new URL(u, location.href);
-      if (o && o.body instanceof FormData && o.body.has('token')) { window.__sentTo.push(url.origin); if (o.redirect !== 'error') window.__follows++; }
-      return url.origin === location.origin ? real(u, o) : Promise.reject(new TypeError('Failed to fetch'));
-    };
-    return true; })()`);
-  await open();
-  const sentTo = await evalIn(page, '[...new Set(window.__sentTo)]');
-  check('17a. a stored override that is not Slack never gets the token', !sentTo.includes('https://override.example.test'), sentTo.join(', '));
-  check('17b. nor does an address the page has already called', !sentTo.includes('https://tracker.example.test'));
-  check('17c. the panel still connects, through the workspace address', sentTo.includes(ORIGIN));
-  check('17f. calls with the token never follow a redirect', (await evalIn(page, 'window.__follows')) === 0);
-  const tryOverride = (v) => evalIn(page, `(async () => { ${ROOT}
-    const wait = async (f) => { for (let i = 0; i < 300; i++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 100)); } throw new Error('timed out in Settings'); };
-    const field = () => root().querySelector('.body:not(.hidden) [data-set-text=apiBase]');
-    const banner = () => root().querySelector('.body:not(.hidden) .banner');
-    if (!field()) root().querySelector('[data-tab=settings]').click();
-    (await wait(field)).value = ${JSON.stringify(v)};
-    if (banner()) banner().textContent = '';
-    root().querySelector('[data-act=s-save]').click();
-    return (await wait(() => banner() && /Settings saved/.test(banner().textContent) && banner().textContent)).includes('not a Slack address'); })()`);
-  const wrong = [];
-  for (const v of ['https://slack.com.example.test/api/', 'https://notslack.com/api/', 'https://slack.com@example.test/api/', 'http://acme.slack.com/api/', 'example.test', 'javascript:alert(1)']) {
-    if (!(await tryOverride(v)) || (await store())['kv:settings'].apiBase === v) wrong.push(v);
-  }
-  check('17d. Settings refuses addresses that only look like Slack, and does not store them', !wrong.length, wrong.join(', '));
-  const taken = [];
-  for (const v of ['https://acme.slack.com/api/', 'https://acme.enterprise.slack.com/api/', 'https://slack.com/api/', '']) {
-    if ((await tryOverride(v)) || (await store())['kv:settings'].apiBase !== v) taken.push(v || '(blank)');
-  }
-  check('17e. Settings takes real Slack addresses, and blank', !taken.length, taken.join(', '));
-  await setSettings(goodSettings);
-  await send('Page.reload', {}, page);
-  await sleep(2000);
-  await open();
-
-  // 12 and 13. A watch-list update: one row per conversation, one file, nothing recorded until it is saved.
-  const saveDir = path.join(downloads, 'chat-export');
-  const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
-  const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
-  const updateAll = () => evalIn(page, `(async () => { ${ROOT} window.confirm = () => true;
-    root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
-    root().querySelector('[data-act=update-all]').click();
-    const seen = []; const end = Date.now() + 110000;
-    while (Date.now() < end) {
-      await new Promise((r) => setTimeout(r, 60));
-      const rows = [...root().querySelectorAll('[data-bitem]')].map((n) => n.dataset.bitem + ':' + n.dataset.state).join(' ');
-      if (rows && seen[seen.length - 1] !== rows) seen.push(rows);
-      if (rows && !root().querySelector('[data-act=b-stop]') && !/(running|waiting)/.test(rows)) break;
+  if (PART === 'save') {
+    // 16. A second copy of the tool, loaded beside this one for this check only
+    const OTHER = path.join(profile, 'other-extension');
+    cpSync(process.env.OTHER_EXT || EXT, OTHER, { recursive: true });
+    rmSync(path.join(OTHER, 'restore-watchlist.json'), { force: true });
+    for (const f of readdirSync(OTHER)) {
+      let t = readFileSync(path.join(OTHER, f), 'utf8').replaceAll(':8765', `:${PORT}`);
+      if (!process.env.OTHER_EXT) t = t.replaceAll('chatExport', 'otherTool').replaceAll('chat-export', 'other-tool').replaceAll('chatexport', 'othertool');
+      writeFileSync(path.join(OTHER, f), t);
     }
-    const body = root().querySelector('[data-batch-body]');
-    return { seen, text: body.textContent.replace(/\\s+/g, ' '), error: !!body.querySelector('[data-batch-error]'), again: !!root().querySelector('[data-act=b-again]'),
-      live: window.__chatExport.isRunning() }; })()`);
-  const preDir = inDir(); const preStore = await store();
-  if (!PROMPT) {
-    // The first try fails as a disk error would; the second goes through.
-    await evalIn(swSid, `(() => { const real = chrome.downloads.download.bind(chrome.downloads);
-      chrome.downloads.download = () => { chrome.downloads.download = real; return Promise.reject(new Error('download interrupted: FILE_NO_SPACE')); }; return true; })()`);
+    const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
+    const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
+    const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
+    await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
+    await evalIn(both, 'delete window.__CHATEXPORT_TEST__; true');
+    await click('C0ENGBE');
+    await until(both, ready, 'the panel to connect beside another copy');
+    await evalIn(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
+    let mine = {};
+    for (let k = 0; k < 20 && !(mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE'); k++) { await sleep(250); mine = await store(); }
+    await sleep(500);
+    const theirs = Object.keys(await evalIn(otherSid, 'chrome.storage.local.get(null)')).filter((k) => k.startsWith('kv:'));
+    const marks = await evalIn(both, 'Object.keys(document.documentElement.dataset).length');
+    check('16. another copy loaded beside this one stores nothing from this panel', (mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE') && marks >= 4 && !theirs.length, theirs.length ? 'it stored: ' + theirs.join(', ') : `${marks} page marks, both present`);
+    await send('Extensions.uninstall', { id: otherId });
+    await evalIn(swSid, `chrome.storage.local.remove(['kv:watch']).then(() => true)`);
+    if (process.env.OTHER_EXT) throw new Error('stop');
   }
-  const u = await updateAll();
-  s = await store();
-  const order = (a) => u.seen.some((x) => x === a);
-  check('12a. Update all shows each conversation waiting, running and collected', order('C0MOCK1:running C0MOCK2:waiting') && order('C0MOCK1:held C0MOCK2:running'), u.seen.join(' | '));
-  check('13a. the batch file was not saved: nothing recorded, nothing written, and it can be saved again', u.error && u.again && u.live && inDir().join() === preDir.join()
-    && point(s, 'C0MOCK1') === point(preStore, 'C0MOCK1') && (s['kv:history'] || []).length === (preStore['kv:history'] || []).length, u.text.slice(0, 60));
-  if (PROMPT) {
-    const gone = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-act=b-discard]').click(); await new Promise((r) => setTimeout(r, 800));
-      return !root().querySelector('[data-batch]') && !window.__chatExport.isRunning(); })()`);
-    check('13b. Discard clears it', gone);
-  } else {
-    await evalIn(page, `(() => { ${ROOT} root().querySelector('[data-act=b-again]').click(); return true; })()`);
-    await until(page, `(() => { ${ROOT} return !!root().querySelector('[data-act=b-close]') && !window.__chatExport.isRunning(); })()`, 'the second try to save', 20000);
-    const fin = await evalIn(page, `(() => { ${ROOT} return [...root().querySelectorAll('[data-bitem]')].map((n) => ({ s: n.dataset.state, t: n.textContent.replace(/\\s+/g, ' ') })); })()`);
+
+  if (PART !== 'panel') { // 3 to 5: a save and an import, which the update parts start from
+    await evalIn(page, `(() => { ${ROOT}
+      const r = root().querySelector('input[name=range][value=all]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+      const at = root().querySelector('[data-in=attachments]'); at.value = 'all'; at.dispatchEvent(new Event('change', { bubbles: true }));
+      root().querySelector('[data-act=start]').click(); return true; })()`);
+    await until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) { c.click(); return null; }
+      return !window.__chatExport.isRunning() && /Saved \\d+ messages|was not saved/.test(root().textContent) ? true : null; })()`, 'the capture to finish');
+    const said = await evalIn(page, `(() => { ${ROOT} return (root().textContent.match(/[^.]*(Saved \\d+ messages|was not saved)[^.]*\\./) || [''])[0].trim(); })()`);
+    let files = [];
+    for (let k = 0; k < (PROMPT ? 8 : 40); k++) { files = existsSync(path.join(downloads, 'chat-export')) ? readdirSync(path.join(downloads, 'chat-export')) : []; if (files.some((f) => /^chatexport_.*\.json$/.test(f))) break; await sleep(250); }
+    const stray = readdirSync(downloads).filter((f) => f !== 'chat-export');
+    if (!files.length) console.log('      downloads seen by the browser:', JSON.stringify(await evalIn(swSid, 'chrome.downloads.search({}).then((l) => l.map((d) => ({ f: d.filename, s: d.state, e: d.error, u: d.url.slice(0, 40) })))')));
     s = await store();
-    const added = inDir().filter((f) => !preDir.includes(f));
-    const hist = (s['kv:history'] || []).slice(0, 2);
-    check('13b. Save the file again writes one file and only then moves both starting points', added.length === 1 && /^chatexport-batch_.*\.zip$/.test(added[0]) && fin.every((x) => x.s === 'saved')
-      && point(s, 'C0MOCK1') !== point(preStore, 'C0MOCK1') && hist.length === 2 && hist.every((h) => h.batch === added[0]), added.join(', '));
-    const out = execFileSync('python3', [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
-    const merged = (c) => Number((out.split('\n').filter((l) => l.startsWith('  + ') && l.includes(`_${c}_`)).pop() || '').match(/new (\d+)/)?.[1] ?? -1);
-    const told = (i) => Number((fin[i].t.match(/([\d,]+) new message/) || [0, '0'])[1].replace(/,/g, ''));
-    check('12b. merge.py opens the batch file and finds the new messages the panel reported', merged('C0MOCK1') === told(0) && merged('C0MOCK2') === told(1) && told(0) > 0 && !inDir().length,
-      `panel ${told(0)} and ${told(1)}, merge ${merged('C0MOCK1')} and ${merged('C0MOCK2')}, left in the folder: ${inDir().length}`);
-    // 15. Activity on messages already saved. C0MOCK1 was just saved. C0MOCK2's last save is put back to
-    // 20 days ago, so its message is older than 14 days today but was recent when it was last saved.
-    const late = async (c, before = '') => (await fetch(`${ORIGIN}/mock/late?channel=${c}&before=${before}`, { method: 'POST' })).json();
-    const back = (Date.now() / 1000 - 20 * 86400).toFixed(6);
-    await evalIn(swSid, `chrome.storage.local.get('kv:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:conv:C0MOCK2': { ...r['kv:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
-    const l1 = await late('C0MOCK1'); const l2 = await late('C0MOCK2', back);
-    await updateAll();
-    const batch15 = inDir().filter((f) => /^chatexport-batch_/.test(f));
-    const inside = JSON.parse(execFileSync('python3', ['-c', `import json,sys,zipfile
+    if (!PROMPT) {
+      check('3. capture saved into downloads/chat-export with no Save dialog', files.some((f) => /^chatexport_.*C0MOCK2.*\.json$/.test(f)) && !stray.length,
+        `${files.length} file(s): ${files.join(', ')}${stray.length ? '; also loose: ' + stray.join(', ') : ''}`);
+      check('4. since-last-save point kept in extension storage', !!(s['kv:conv:C0MOCK2'] && s['kv:conv:C0MOCK2'].lastLatestTs), JSON.stringify(s['kv:conv:C0MOCK2'] || null));
+    } else {
+      check('3. cancelled Save dialog: panel says the file was not saved', /was not saved/.test(said) && !files.length, said);
+      check('4. cancelled Save dialog: no since-last-save point recorded', !s['kv:conv:C0MOCK2']);
+    }
+
+    const restore = { format: 'chat-export-watchlist', format_version: 1, items: [
+      { channel: 'C0MOCK1', label: '#product-launch', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
+      { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none', lastLatestTs: '1000000000.000100' }] };
+    const msg = await evalIn(page, `(async () => { ${ROOT}
+      root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 600));
+      const inp = root().querySelector('[data-act=w-import]'); const dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(JSON.stringify(restore))}], 'restore-watchlist.json', { type: 'application/json' }));
+      inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 1200)); return (root().textContent.match(/Imported[^.]*\\./) || [''])[0]; })()`);
+    s = await store();
+    const watch = (s['kv:watch'] || []).map((w) => w.channel).sort().join(',');
+    check('5a. Import brings back the watch list', watch === 'C0MOCK1,C0MOCK2', `${watch}; "${msg}"`);
+    check('5b. Import restores where a conversation left off', s['kv:conv:C0MOCK1'] && s['kv:conv:C0MOCK1'].lastLatestTs === '1700000000.000100'
+      && s['kv:threads:C0MOCK1'] && s['kv:threads:C0MOCK1']['1699990000.000100'] === '1700000000.000200');
+    if (!PROMPT) check('5c. Import keeps a newer local point', s['kv:conv:C0MOCK2'].lastLatestTs !== '1000000000.000100');
+  }
+
+  if (PART === 'save') {
+    await send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'all' }, page);
+    await send('Page.reload', {}, page);
+    await sleep(2500);
+    await open();
+    s = await store();
+    const watched = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
+      return /WATCH LIST \\(2\\)|Watch list \\(2\\)/i.test(root().textContent); })()`);
+    check('6. after the site data is cleared, the watch list is still there', (s['kv:watch'] || []).length === 2 && watched);
+
+    // 17. The session token goes to Slack only. A stored override and an address the page has already called both
+    // point somewhere else; fetch is wrapped to note every address that would be sent the token, and to stop those calls.
+    const goodSettings = (await store())['kv:settings'];
+    const setSettings = (v) => evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(v)} }).then(() => true)`);
+    await setSettings({ ...goodSettings, apiBase: 'https://override.example.test/api/' });
+    await send('Page.reload', {}, page);
+    await sleep(2000);
+    await evalIn(page, `(() => {
+      const entries = performance.getEntriesByType.bind(performance);
+      performance.getEntriesByType = (t) => (t === 'resource' ? [{ name: 'https://tracker.example.test/api/event.send' }, ...entries(t)] : entries(t));
+      window.__sentTo = []; window.__follows = 0;
+      const real = window.fetch;
+      window.fetch = (u, o) => {
+        const url = new URL(u, location.href);
+        if (o && o.body instanceof FormData && o.body.has('token')) { window.__sentTo.push(url.origin); if (o.redirect !== 'error') window.__follows++; }
+        return url.origin === location.origin ? real(u, o) : Promise.reject(new TypeError('Failed to fetch'));
+      };
+      return true; })()`);
+    await open();
+    const sentTo = await evalIn(page, '[...new Set(window.__sentTo)]');
+    check('17a. a stored override that is not Slack never gets the token', !sentTo.includes('https://override.example.test'), sentTo.join(', '));
+    check('17b. nor does an address the page has already called', !sentTo.includes('https://tracker.example.test'));
+    check('17c. the panel still connects, through the workspace address', sentTo.includes(ORIGIN));
+    check('17f. calls with the token never follow a redirect', (await evalIn(page, 'window.__follows')) === 0);
+    const tryOverride = (v) => evalIn(page, `(async () => { ${ROOT}
+      const wait = async (f) => { for (let i = 0; i < 300; i++) { const x = f(); if (x) return x; await new Promise((r) => setTimeout(r, 100)); } throw new Error('timed out in Settings'); };
+      const field = () => root().querySelector('.body:not(.hidden) [data-set-text=apiBase]');
+      const banner = () => root().querySelector('.body:not(.hidden) .banner');
+      if (!field()) root().querySelector('[data-tab=settings]').click();
+      (await wait(field)).value = ${JSON.stringify(v)};
+      if (banner()) banner().textContent = '';
+      root().querySelector('[data-act=s-save]').click();
+      return (await wait(() => banner() && /Settings saved/.test(banner().textContent) && banner().textContent)).includes('not a Slack address'); })()`);
+    const wrong = [];
+    for (const v of ['https://slack.com.example.test/api/', 'https://notslack.com/api/', 'https://slack.com@example.test/api/', 'http://acme.slack.com/api/', 'example.test', 'javascript:alert(1)']) {
+      if (!(await tryOverride(v)) || (await store())['kv:settings'].apiBase === v) wrong.push(v);
+    }
+    check('17d. Settings refuses addresses that only look like Slack, and does not store them', !wrong.length, wrong.join(', '));
+    const taken = [];
+    for (const v of ['https://acme.slack.com/api/', 'https://acme.enterprise.slack.com/api/', 'https://slack.com/api/', '']) {
+      if ((await tryOverride(v)) || (await store())['kv:settings'].apiBase !== v) taken.push(v || '(blank)');
+    }
+    check('17e. Settings takes real Slack addresses, and blank', !taken.length, taken.join(', '));
+    await setSettings(goodSettings);
+    await send('Page.reload', {}, page);
+    await sleep(2000);
+    await open();
+  }
+
+  if (PART === 'update' || PART === 'reread') {
+    // 12 and 13. A watch-list update: one row per conversation, one file, nothing recorded until it is saved.
+    const saveDir = path.join(downloads, 'chat-export');
+    const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
+    const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
+    const updateAll = () => evalIn(page, `(async () => { ${ROOT} window.confirm = () => true;
+      root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
+      root().querySelector('[data-act=update-all]').click();
+      const seen = []; const end = Date.now() + 110000;
+      while (Date.now() < end) {
+        await new Promise((r) => setTimeout(r, 60));
+        const rows = [...root().querySelectorAll('[data-bitem]')].map((n) => n.dataset.bitem + ':' + n.dataset.state).join(' ');
+        if (rows && seen[seen.length - 1] !== rows) seen.push(rows);
+        if (rows && !root().querySelector('[data-act=b-stop]') && !/(running|waiting)/.test(rows)) break;
+      }
+      const body = root().querySelector('[data-batch-body]');
+      return { seen, text: body.textContent.replace(/\\s+/g, ' '), error: !!body.querySelector('[data-batch-error]'), again: !!root().querySelector('[data-act=b-again]'),
+        live: window.__chatExport.isRunning() }; })()`);
+    if (PART === 'update') {
+      setup = false;
+      const preDir = inDir(); const preStore = await store();
+      if (!PROMPT) {
+        // The first try fails as a disk error would; the second goes through.
+        await evalIn(swSid, `(() => { const real = chrome.downloads.download.bind(chrome.downloads);
+          chrome.downloads.download = () => { chrome.downloads.download = real; return Promise.reject(new Error('download interrupted: FILE_NO_SPACE')); }; return true; })()`);
+      }
+      const u = await updateAll();
+      s = await store();
+      const order = (a) => u.seen.some((x) => x === a);
+      check('12a. Update all shows each conversation waiting, running and collected', order('C0MOCK1:running C0MOCK2:waiting') && order('C0MOCK1:held C0MOCK2:running'), u.seen.join(' | '));
+      check('13a. the batch file was not saved: nothing recorded, nothing written, and it can be saved again', u.error && u.again && u.live && inDir().join() === preDir.join()
+        && point(s, 'C0MOCK1') === point(preStore, 'C0MOCK1') && (s['kv:history'] || []).length === (preStore['kv:history'] || []).length, u.text.slice(0, 60));
+      if (PROMPT) {
+        const gone = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-act=b-discard]').click(); await new Promise((r) => setTimeout(r, 800));
+          return !root().querySelector('[data-batch]') && !window.__chatExport.isRunning(); })()`);
+        check('13b. Discard clears it', gone);
+      } else {
+        await evalIn(page, `(() => { ${ROOT} root().querySelector('[data-act=b-again]').click(); return true; })()`);
+        await until(page, `(() => { ${ROOT} return !!root().querySelector('[data-act=b-close]') && !window.__chatExport.isRunning(); })()`, 'the second try to save', 20000);
+        const fin = await evalIn(page, `(() => { ${ROOT} return [...root().querySelectorAll('[data-bitem]')].map((n) => ({ s: n.dataset.state, t: n.textContent.replace(/\\s+/g, ' ') })); })()`);
+        s = await store();
+        const added = inDir().filter((f) => !preDir.includes(f));
+        const hist = (s['kv:history'] || []).slice(0, 2);
+        check('13b. Save the file again writes one file and only then moves both starting points', added.length === 1 && /^chatexport-batch_.*\.zip$/.test(added[0]) && fin.every((x) => x.s === 'saved')
+          && point(s, 'C0MOCK1') !== point(preStore, 'C0MOCK1') && hist.length === 2 && hist.every((h) => h.batch === added[0]), added.join(', '));
+        const out = execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
+        const merged = (c) => Number((out.split('\n').filter((l) => l.startsWith('  + ') && l.includes(`_${c}_`)).pop() || '').match(/new (\d+)/)?.[1] ?? -1);
+        const told = (i) => Number((fin[i].t.match(/([\d,]+) new message/) || [0, '0'])[1].replace(/,/g, ''));
+        check('12b. merge.py opens the batch file and finds the new messages the panel reported', merged('C0MOCK1') === told(0) && merged('C0MOCK2') === told(1) && told(0) > 0 && !inDir().length,
+          `panel ${told(0)} and ${told(1)}, merge ${merged('C0MOCK1')} and ${merged('C0MOCK2')}, left in the folder: ${inDir().length}`);
+        // 15. Activity on messages already saved. C0MOCK1 was just saved. C0MOCK2's last save is put back to
+        // 20 days ago, so its message is older than 14 days today but was recent when it was last saved.
+        const late = async (c, before = '') => (await fetch(`${ORIGIN}/mock/late?channel=${c}&before=${before}`, { method: 'POST' })).json();
+        const back = (Date.now() / 1000 - 20 * 86400).toFixed(6);
+        await evalIn(swSid, `chrome.storage.local.get('kv:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:conv:C0MOCK2': { ...r['kv:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
+        const l1 = await late('C0MOCK1'); const l2 = await late('C0MOCK2', back);
+        await updateAll();
+        const batch15 = inDir().filter((f) => /^chatexport-batch_/.test(f));
+        const inside = JSON.parse(execFileSync(PYTHON, ['-c', `import json,sys,zipfile
 z = zipfile.ZipFile(sys.argv[1])
 print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.read(n)) for n in z.namelist() if n.startswith('chatexport_'))}))`, path.join(saveDir, batch15[0])], { encoding: 'utf8', maxBuffer: 1e8 }));
-    const has = (c, l) => (inside[c].threads[l.parent] || []).some((r) => r.ts === l.reply);
-    check('15a. a first reply on a message already saved is collected', has('C0MOCK1', l1));
-    check('15b. the same when the last save was weeks ago', has('C0MOCK2', l2));
-    const out15 = execFileSync('python3', [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
-    const line15 = out15.split('\n').find((l) => l.startsWith('  + ') && l.includes('_C0MOCK1_')) || '';
-    const row15 = await evalIn(page, `(() => { ${ROOT} return root().querySelector('[data-bitem="C0MOCK1"]').textContent.replace(/\\s+/g, ' '); })()`);
-    const said15 = Number((row15.match(/([\d,]+) new message/) || [0, '0'])[1]);
-    check('15c. merging adds the reply, keeps the edit and flags the deletion; the panel counts only the reply', /new 1, edited 1,/.test(line15) && /flagged not seen 1\b/.test(line15) && said15 === 1,
-      `panel ${said15};${line15.replace(/.*\]/, '')}`);
-    const c1 = inside.C0MOCK1; const since = Number(c1.capture.range.since);
-    const old = new Set(c1.messages.filter((m) => Number(m.ts) < since).map((m) => m.ts));
-    check('15d. files on messages read again are not downloaded again', old.size > 5 && c1.capture.counts.reread_messages === old.size && !c1.files.some((f) => old.has(f.message_ts)), `${old.size} read again`);
-    // A conversation first saved from a date: the update reads back to that date, not past it.
-    await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/D0MOCKIM?noload=1` }, page); await sleep(1500);
-    await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
-    const day = new Date(Date.now() - 8 * 86400000); const fromDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    const saveDm = async (range) => {
-      const had = inDir();
-      await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 500));
-        const r = root().querySelector('input[name=range][value=${range}]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
-        const f = root().querySelector('[data-in=from]'); if ('${range}' === 'dates' && f) { f.value = '${fromDay}'; f.dispatchEvent(new Event('change', { bubbles: true })); }
-        root().querySelector('[data-act=start]').click(); return true; })()`);
-      let name;
-      for (let k = 0; k < 120 && !name; k++) { await evalIn(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) c.click(); return true; })()`); await sleep(250); name = inDir().find((f) => !had.includes(f) && /^chatexport_.*D0MOCKIM.*\.json$/.test(f)); }
-      await until(page, '!window.__chatExport.isRunning()', 'the DM save to finish'); await sleep(500);
-      return JSON.parse(readFileSync(path.join(saveDir, name), 'utf8'));
-    };
-    const d1 = await saveDm('dates'); const d2 = await saveDm('since_last');
-    const start = Number(d1.capture.range.oldest); const back14 = Number(d2.capture.range.since) - 14 * 86400;
-    check('15g. an update does not reach back past the date a conversation was first saved from', d1.messages.length > 0 && back14 < start && Number(d2.capture.range.oldest) === start
-      && d2.messages.every((m) => Number(m.ts) >= start), `${d1.messages.length} saved, ${d2.messages.length} read by the update`);
-    execFileSync('python3', [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer']);
-    await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500);
-    // Two edges, one update each: re-checks turned off, and the message limit reached while reading again.
-    const withSettings = async (over) => {
-      await evalIn(swSid, `chrome.storage.local.get('kv:settings').then((r) => chrome.storage.local.set({ 'kv:settings': { ...r['kv:settings'], ...${JSON.stringify(over)} } })).then(() => true)`);
-      await send('Page.reload', {}, page); await sleep(1500); await open(); await updateAll();
-      const file = inDir().find((f) => /^chatexport-batch_/.test(f));
-      const cap = JSON.parse(execFileSync('python3', ['-c', `import json,sys,zipfile
+        const has = (c, l) => (inside[c].threads[l.parent] || []).some((r) => r.ts === l.reply);
+        check('15a. a first reply on a message already saved is collected', has('C0MOCK1', l1));
+        check('15b. the same when the last save was weeks ago', has('C0MOCK2', l2));
+        const out15 = execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
+        const line15 = out15.split('\n').find((l) => l.startsWith('  + ') && l.includes('_C0MOCK1_')) || '';
+        const row15 = await evalIn(page, `(() => { ${ROOT} return root().querySelector('[data-bitem="C0MOCK1"]').textContent.replace(/\\s+/g, ' '); })()`);
+        const said15 = Number((row15.match(/([\d,]+) new message/) || [0, '0'])[1]);
+        check('15c. merging adds the reply, keeps the edit and flags the deletion; the panel counts only the reply', /new 1, edited 1,/.test(line15) && /flagged not seen 1\b/.test(line15) && said15 === 1,
+          `panel ${said15};${line15.replace(/.*\]/, '')}`);
+        const c1 = inside.C0MOCK1; const since = Number(c1.capture.range.since);
+        const old = new Set(c1.messages.filter((m) => Number(m.ts) < since).map((m) => m.ts));
+        check('15d. files on messages read again are not downloaded again', old.size > 5 && c1.capture.counts.reread_messages === old.size && !c1.files.some((f) => old.has(f.message_ts)), `${old.size} read again`);
+        }
+    } else {
+      // Start from an update that is saved and merged, which the update part checks.
+      await updateAll();
+      execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer']);
+      setup = false;
+      // A conversation first saved from a date: the update reads back to that date, not past it.
+      await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/D0MOCKIM?noload=1` }, page); await sleep(1500);
+      await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
+      const day = new Date(Date.now() - 8 * 86400000); const fromDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+      const saveDm = async (range) => {
+        const had = inDir();
+        await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 500));
+          const r = root().querySelector('input[name=range][value=${range}]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+          const f = root().querySelector('[data-in=from]'); if ('${range}' === 'dates' && f) { f.value = '${fromDay}'; f.dispatchEvent(new Event('change', { bubbles: true })); }
+          root().querySelector('[data-act=start]').click(); return true; })()`);
+        let name;
+        for (let k = 0; k < 120 && !name; k++) { await evalIn(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) c.click(); return true; })()`); await sleep(250); name = inDir().find((f) => !had.includes(f) && /^chatexport_.*D0MOCKIM.*\.json$/.test(f)); }
+        await until(page, '!window.__chatExport.isRunning()', 'the DM save to finish'); await sleep(500);
+        return JSON.parse(readFileSync(path.join(saveDir, name), 'utf8'));
+      };
+      const d1 = await saveDm('dates'); const d2 = await saveDm('since_last');
+      const start = Number(d1.capture.range.oldest); const back14 = Number(d2.capture.range.since) - 14 * 86400;
+      check('15g. an update does not reach back past the date a conversation was first saved from', d1.messages.length > 0 && back14 < start && Number(d2.capture.range.oldest) === start
+        && d2.messages.every((m) => Number(m.ts) >= start), `${d1.messages.length} saved, ${d2.messages.length} read by the update`);
+      execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer']);
+      await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500);
+      // Two edges, one update each: re-checks turned off, and the message limit reached while reading again.
+      const withSettings = async (over) => {
+        await evalIn(swSid, `chrome.storage.local.get('kv:settings').then((r) => chrome.storage.local.set({ 'kv:settings': { ...r['kv:settings'], ...${JSON.stringify(over)} } })).then(() => true)`);
+        await send('Page.reload', {}, page); await sleep(1500); await open(); await updateAll();
+        const file = inDir().find((f) => /^chatexport-batch_/.test(f));
+        const cap = JSON.parse(execFileSync(PYTHON, ['-c', `import json,sys,zipfile
 z = zipfile.ZipFile(sys.argv[1])
 print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if n.startswith('chatexport_')) if d['capture']['target']['channel'] == 'C0MOCK1')))`, path.join(saveDir, file)], { encoding: 'utf8', maxBuffer: 1e8 }));
-      const said = execFileSync('python3', [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
-      return { cap, line: said.split('\n').find((l) => l.startsWith('  + ') && l.includes('_C0MOCK1_')) || '' };
-    };
-    const off = await withSettings({ recheckDays: 0 });
-    check('15e. 0 days turns the reading again off', off.cap.capture.range.oldest === off.cap.capture.range.since && off.cap.capture.counts.reread_messages === 0 && off.cap.messages.length === 1);
-    const atStart = point(await store(), 'C0MOCK1');
-    const lim = await withSettings({ recheckDays: 14, pageSize: 5, maxMessages: 5 });
-    check('15f. the message limit reached while reading again: still complete, nothing flagged as deleted that was not read, the starting point stays',
-      lim.cap.capture.status === 'complete' && lim.cap.messages.length === 5 && lim.cap.capture.range.oldest === lim.cap.messages[0].ts
-        && !/flagged not seen [1-9]/.test(lim.line) && point(await store(), 'C0MOCK1') === atStart, `${lim.cap.capture.status}, ${lim.cap.messages.length} messages;${lim.line.replace(/.*\]/, '')}`);
-    if (process.env.SHOT) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, page); writeFileSync(process.env.SHOT, Buffer.from(data, 'base64')); }
+        const said = execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
+        return { cap, line: said.split('\n').find((l) => l.startsWith('  + ') && l.includes('_C0MOCK1_')) || '' };
+      };
+      const off = await withSettings({ recheckDays: 0 });
+      check('15e. 0 days turns the reading again off', off.cap.capture.range.oldest === off.cap.capture.range.since && off.cap.capture.counts.reread_messages === 0 && off.cap.messages.length === 1);
+      const atStart = point(await store(), 'C0MOCK1');
+      const lim = await withSettings({ recheckDays: 14, pageSize: 5, maxMessages: 5 });
+      check('15f. the message limit reached while reading again: still complete, nothing flagged as deleted that was not read, the starting point stays',
+        lim.cap.capture.status === 'complete' && lim.cap.messages.length === 5 && lim.cap.capture.range.oldest === lim.cap.messages[0].ts
+          && !/flagged not seen [1-9]/.test(lim.line) && point(await store(), 'C0MOCK1') === atStart, `${lim.cap.capture.status}, ${lim.cap.messages.length} messages;${lim.line.replace(/.*\]/, '')}`);
+      if (process.env.SHOT) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, page); writeFileSync(process.env.SHOT, Buffer.from(data, 'base64')); }
+    }
   }
 
-  // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
-  const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
-  await evalIn(old, 'delete window.__CHATEXPORT_TEST__; true');
-  await click('C0MOCK1');
-  await until(old, ready, 'the panel in the earlier tab to connect');
-  const oldWatch = await evalIn(old, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
-    return document.documentElement.dataset.chatExportBridge === '2' && /Watch list \\(2\\)/i.test(root().textContent); })()`);
-  check('7. a Slack tab opened before the extension still gets extension storage', !!oldWatch);
+  if (PART === 'panel') {
+    setup = false;
+    await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
+    // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
+    const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
+    await evalIn(old, 'delete window.__CHATEXPORT_TEST__; true');
+    await click('C0MOCK1');
+    await until(old, ready, 'the panel in the earlier tab to connect');
+    const oldWatch = await evalIn(old, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
+      return document.documentElement.dataset.chatExportBridge === '2' && /Watch list \\(2\\)/i.test(root().textContent); })()`);
+    check('7. a Slack tab opened before the extension still gets extension storage', !!oldWatch);
 
-  // 8. Empty watch list: no restore offer without the file; with it, one click brings the list back.
-  await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
-  const watchText = () => evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 300));
-    root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 1200)); return root().textContent; })()`);
-  const before = await watchText();
-  writeFileSync(path.join(EXT, 'restore-watchlist.json'), JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: '2026-12-09T20:57:26+00:00', items: [
-    { channel: 'C0MOCK1', label: '#first', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
-    { channel: 'C0MOCK2', label: '#second', attachments: 'none', lastLatestTs: '1700000500.000100' }] }));
-  const offered = await watchText();
-  const restoredMsg = await evalIn(page, `(async () => { ${ROOT} const b = root().querySelector('[data-act=w-restore]'); if (!b) return '';
-    b.click(); await new Promise((r) => setTimeout(r, 1500)); return (root().textContent.match(/Restored[^.]*\./) || [''])[0]; })()`);
-  s = await store();
-  const listed = /Watch list \(2\)/i.test(await watchText());
-  check('8a. no restore offer while extension/ has no restore file, and the panel says why', /Watch list \(0\)/i.test(before) && !/Restore \d+ conversation/.test(before)
-    && /not offered, no restore file in the extension folder yet/.test(before), (before.match(/Restore from your last merge:[^.]*\./) || [''])[0]);
-  check('8b. restore offer appears once merge.py has written the file', /Restore 2 conversations/.test(offered));
-  check('8c. one click restores the list and where each left off', listed && (s['kv:watch'] || []).length === 2
-    && s['kv:conv:C0MOCK1'] && s['kv:conv:C0MOCK1'].lastLatestTs === '1700000000.000100'
-    && s['kv:threads:C0MOCK1'] && s['kv:threads:C0MOCK1']['1699990000.000100'] === '1700000000.000200', restoredMsg);
+    // 8. Empty watch list: no restore offer without the file; with it, one click brings the list back.
+    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    const watchText = () => evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 300));
+      root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 1200)); return root().textContent; })()`);
+    const before = await watchText();
+    writeFileSync(path.join(EXT, 'restore-watchlist.json'), JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: '2026-12-09T20:57:26+00:00', items: [
+      { channel: 'C0MOCK1', label: '#first', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
+      { channel: 'C0MOCK2', label: '#second', attachments: 'none', lastLatestTs: '1700000500.000100' }] }));
+    const offered = await watchText();
+    const restoredMsg = await evalIn(page, `(async () => { ${ROOT} const b = root().querySelector('[data-act=w-restore]'); if (!b) return '';
+      b.click(); await new Promise((r) => setTimeout(r, 1500)); return (root().textContent.match(/Restored[^.]*\./) || [''])[0]; })()`);
+    s = await store();
+    const listed = /Watch list \(2\)/i.test(await watchText());
+    check('8a. no restore offer while extension/ has no restore file, and the panel says why', /Watch list \(0\)/i.test(before) && !/Restore \d+ conversation/.test(before)
+      && /not offered, no restore file in the extension folder yet/.test(before), (before.match(/Restore from your last merge:[^.]*\./) || [''])[0]);
+    check('8b. restore offer appears once merge.py has written the file', /Restore 2 conversations/.test(offered));
+    check('8c. one click restores the list and where each left off', listed && (s['kv:watch'] || []).length === 2
+      && s['kv:conv:C0MOCK1'] && s['kv:conv:C0MOCK1'].lastLatestTs === '1700000000.000100'
+      && s['kv:threads:C0MOCK1'] && s['kv:threads:C0MOCK1']['1699990000.000100'] === '1700000000.000200', restoredMsg);
 
-  // 14. Open viewer. The file above has no viewer address, as after a merge with an older merge.py.
-  const tabs = async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page');
-  const pressViewer = (sid = page) => evalIn(sid, `(async () => { ${ROOT} root().querySelector('[data-act=viewer]').click(); await new Promise((r) => setTimeout(r, 1500));
-    const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; })()`);
-  const noViewer = await pressViewer();
-  check('14a. no viewer yet: the panel says it appears after the next merge', /no viewer to open yet/.test(noViewer) && !(await tabs()).some((t) => t.url.startsWith('file:')), noViewer.slice(0, 80));
-  const viewerDir = path.join(profile, 'my archive'); // a space, as folders often have
-  mkdirSync(viewerDir);
-  writeFileSync(path.join(viewerDir, 'viewer.html'), '<!DOCTYPE html><title>The viewer</title>');
-  const viewerUrl = pathToFileURL(path.join(viewerDir, 'viewer.html')).href;
-  const setViewer = (url) => { const f = path.join(EXT, 'restore-watchlist.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), viewer: url })); };
-  setViewer('https://example.com/viewer.html');
-  await pressViewer();
-  const refused = !(await tabs()).some((t) => t.url.includes('example.com'));
-  setViewer(viewerUrl);
-  // Listen in on everything the extension tells the page.
-  await evalIn(page, `(() => { window.__heard = ''; window.addEventListener('message', (e) => { window.__heard += JSON.stringify(e.data); }); return true; })()`);
-  const opened = await pressViewer();
-  const tab = (await tabs()).find((t) => t.url.startsWith('file:'));
-  check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused, tab ? tab.url.split('/').slice(-2).join('/') : 'no tab');
-  const ask = `new Promise((r) => { window.postMessage({ chatExportBridge: 'req2', id: 'test', op: 'restore' }, location.origin); setTimeout(r, 1500, true); })`;
-  await evalIn(page, ask); // the one answer read from the same file
-  const heard = await evalIn(page, 'window.__heard');
-  check('14c. the page is never told where the viewer is', /chat-export-watchlist/.test(heard) && !/file:|viewer\.html/.test(heard));
+    // 14. Open viewer. The file above has no viewer address, as after a merge with an older merge.py.
+    const tabs = async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page');
+    const pressViewer = (sid = page) => evalIn(sid, `(async () => { ${ROOT} root().querySelector('[data-act=viewer]').click(); await new Promise((r) => setTimeout(r, 1500));
+      const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; })()`);
+    const noViewer = await pressViewer();
+    check('14a. no viewer yet: the panel says it appears after the next merge', /no viewer to open yet/.test(noViewer) && !(await tabs()).some((t) => t.url.startsWith('file:')), noViewer.slice(0, 80));
+    const viewerDir = path.join(profile, 'my archive'); // a space, as folders often have
+    mkdirSync(viewerDir);
+    writeFileSync(path.join(viewerDir, 'viewer.html'), '<!DOCTYPE html><title>The viewer</title>');
+    const viewerUrl = pathToFileURL(path.join(viewerDir, 'viewer.html')).href;
+    const setViewer = (url) => { const f = path.join(EXT, 'restore-watchlist.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), viewer: url })); };
+    setViewer('https://example.com/viewer.html');
+    await pressViewer();
+    const refused = !(await tabs()).some((t) => t.url.includes('example.com'));
+    setViewer(viewerUrl);
+    // Listen in on everything the extension tells the page.
+    await evalIn(page, `(() => { window.__heard = ''; window.addEventListener('message', (e) => { window.__heard += JSON.stringify(e.data); }); return true; })()`);
+    const opened = await pressViewer();
+    const tab = (await tabs()).find((t) => t.url.startsWith('file:'));
+    check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused, tab ? tab.url.split('/').slice(-2).join('/') : 'no tab');
+    const ask = `new Promise((r) => { window.postMessage({ chatExportBridge: 'req2', id: 'test', op: 'restore' }, location.origin); setTimeout(r, 1500, true); })`;
+    await evalIn(page, ask); // the one answer read from the same file
+    const heard = await evalIn(page, 'window.__heard');
+    check('14c. the page is never told where the viewer is', /chat-export-watchlist/.test(heard) && !/file:|viewer\.html/.test(heard));
 
-  // 10. Docked with Slack made narrower: nothing of the page reaches under the panel, even parts sized
-  // to the window (width:100vw), which narrowing the page body alone does not fit.
-  const dock = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-act=dock]').click(); await new Promise((r) => setTimeout(r, 2500));
-    const panelLeft = root().querySelector('.panel').getBoundingClientRect().left;
-    const right = (id) => Math.round(document.getElementById(id).getBoundingClientRect().right);
-    const out = { panelLeft: Math.round(panelLeft), vwroot: right('vwroot'), vwright: right('vwright'), fixedright: right('fixedright') };
-    root().querySelector('[data-act=dock]').click(); await new Promise((r) => setTimeout(r, 800));
-    out.afterFloat = right('vwroot'); out.full = innerWidth; return out; })()`);
-  check('10. docked beside the page: nothing reaches under the panel, and floating puts it back', dock.vwroot <= dock.panelLeft + 1 && dock.vwright <= dock.panelLeft + 1
-    && dock.fixedright <= dock.panelLeft + 1 && dock.afterFloat === dock.full, JSON.stringify(dock));
+    // 10. Docked with Slack made narrower: nothing of the page reaches under the panel, even parts sized
+    // to the window (width:100vw), which narrowing the page body alone does not fit.
+    const dock = await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-act=dock]').click(); await new Promise((r) => setTimeout(r, 2500));
+      const panelLeft = root().querySelector('.panel').getBoundingClientRect().left;
+      const right = (id) => Math.round(document.getElementById(id).getBoundingClientRect().right);
+      const out = { panelLeft: Math.round(panelLeft), vwroot: right('vwroot'), vwright: right('vwright'), fixedright: right('fixedright') };
+      root().querySelector('[data-act=dock]').click(); await new Promise((r) => setTimeout(r, 800));
+      out.afterFloat = right('vwroot'); out.full = innerWidth; return out; })()`);
+    check('10. docked beside the page: nothing reaches under the panel, and floating puts it back', dock.vwroot <= dock.panelLeft + 1 && dock.vwright <= dock.panelLeft + 1
+      && dock.fixedright <= dock.panelLeft + 1 && dock.afterFloat === dock.full, JSON.stringify(dock));
 
-  // 9. The list draws at once even if the extension never answers about a restore file.
-  await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
-  await evalIn(page, `(() => { const post = window.postMessage.bind(window);
-    window.postMessage = (m, o) => (m && m.op === 'restore' ? undefined : post(m, o)); return true; })()`);
-  const hung = await watchText();
-  check('9. the watch list draws at once when the restore check never answers', /Watch list \(0\)/i.test(hung), hung.slice(0, 80));
+    // 9. The list draws at once even if the extension never answers about a restore file.
+    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    await evalIn(page, `(() => { const post = window.postMessage.bind(window);
+      window.postMessage = (m, o) => (m && m.op === 'restore' ? undefined : post(m, o)); return true; })()`);
+    const hung = await watchText();
+    check('9. the watch list draws at once when the restore check never answers', /Watch list \(0\)/i.test(hung), hung.slice(0, 80));
 
-  // 11. Files updated on disk but the extension not reloaded: the browser runs the new panel with the
-  // old background. The panel must say so. (The panel's title shows the new version either way.)
-  const stale = () => evalIn(page, `(() => { ${ROOT} const n = root().querySelector('[data-id=stale]'); return n ? n.textContent : ''; })()`);
-  const noNote = await stale();
-  const loaded = JSON.parse(readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
-  const snip = path.join(EXT, 'panel.js');
-  writeFileSync(snip, readFileSync(snip, 'utf8').replace(`const TOOL_VERSION = '${loaded}';`, "const TOOL_VERSION = '9.9.9';"));
-  await send('Page.reload', {}, page);
-  await sleep(2500);
-  await open();
-  const note = await stale();
-  check('11. updated files without reloading the extension: the panel says which version is still running', !noNote && note.includes(`still running version ${loaded}`) && note.includes('9.9.9'), note.slice(0, 120));
-  const staleViewer = await pressViewer();
-  check('14d. Open viewer with an extension that needs reloading says to reload it', /Reload the extension first/.test(staleViewer), staleViewer.slice(0, 60));
+    // 11. Files updated on disk but the extension not reloaded: the browser runs the new panel with the
+    // old background. The panel must say so. (The panel's title shows the new version either way.)
+    const stale = () => evalIn(page, `(() => { ${ROOT} const n = root().querySelector('[data-id=stale]'); return n ? n.textContent : ''; })()`);
+    const noNote = await stale();
+    const loaded = JSON.parse(readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version;
+    const snip = path.join(EXT, 'panel.js');
+    writeFileSync(snip, readFileSync(snip, 'utf8').replace(`const TOOL_VERSION = '${loaded}';`, "const TOOL_VERSION = '9.9.9';"));
+    await send('Page.reload', {}, page);
+    await sleep(2500);
+    await open();
+    const note = await stale();
+    check('11. updated files without reloading the extension: the panel says which version is still running', !noNote && note.includes(`still running version ${loaded}`) && note.includes('9.9.9'), note.slice(0, 120));
+    const staleViewer = await pressViewer();
+    check('14d. Open viewer with an extension that needs reloading says to reload it', /Reload the extension first/.test(staleViewer), staleViewer.slice(0, 60));
 
-  // 14e. "Allow access to file URLs" off (some browsers start that way). Switching it reloads the extension.
-  writeFileSync(snip, readFileSync(snip, 'utf8').replace("const TOOL_VERSION = '9.9.9';", `const TOOL_VERSION = '${loaded}';`));
-  const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
-  const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
-  await sleep(1500);
-  // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
-  await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
-  await evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: false }).then(() => true)`);
-  await sleep(1500);
-  await send('Target.closeTarget', { targetId: ep });
-  await send('Page.reload', {}, page);
-  await sleep(2000);
-  await evalIn(page, ask); // wakes the extension's background worker
-  let sw2;
-  for (let k = 0; k < 40 && !sw2; k++) { await sleep(250); sw2 = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.includes(extId)); }
-  const sw2Sid = (await send('Target.attachToTarget', { targetId: sw2.targetId, flatten: true })).sessionId;
-  await sleep(1500);
-  await evalIn(sw2Sid, `chrome.tabs.query({}).then((ts) => self.openPanel(ts.find((x) => (x.url || '').includes('C0MOCK2')).id)).then(() => true)`);
-  await until(page, ready, 'the panel to connect again');
-  const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
-  const denied = await pressViewer();
-  const files2 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
-  await evalIn(page, `(async () => { ${ROOT} root().querySelector('.body:not(.hidden) [data-act=flash-act]').click(); await new Promise((r) => setTimeout(r, 2000)); return true; })()`);
-  check('14e. file access off: the panel says what to turn on, and its button opens that page', /Allow access to file URLs/.test(denied) && files1 === files2
-    && (await tabs()).some((t) => t.url.startsWith(`chrome://extensions/?id=${extId}`)), denied.slice(0, 80));
+    // 14e. "Allow access to file URLs" off (some browsers start that way). Switching it reloads the extension.
+    writeFileSync(snip, readFileSync(snip, 'utf8').replace("const TOOL_VERSION = '9.9.9';", `const TOOL_VERSION = '${loaded}';`));
+    const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
+    const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
+    await sleep(1500);
+    // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
+    await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
+    await evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: false }).then(() => true)`);
+    await sleep(1500);
+    await send('Target.closeTarget', { targetId: ep });
+    await send('Page.reload', {}, page);
+    await sleep(2000);
+    await evalIn(page, ask); // wakes the extension's background worker
+    const sw2Sid = await attachWorker(send, extId, page);
+    await sleep(1500);
+    await evalIn(sw2Sid, `chrome.tabs.query({}).then((ts) => self.openPanel(ts.find((x) => (x.url || '').includes('C0MOCK2')).id)).then(() => true)`);
+    await until(page, ready, 'the panel to connect again');
+    const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
+    const denied = await pressViewer();
+    const files2 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
+    await evalIn(page, `(async () => { ${ROOT} root().querySelector('.body:not(.hidden) [data-act=flash-act]').click(); await new Promise((r) => setTimeout(r, 2000)); return true; })()`);
+    check('14e. file access off: the panel says what to turn on, and its button opens that page', /Allow access to file URLs/.test(denied) && files1 === files2
+      && (await tabs()).some((t) => t.url.startsWith(`chrome://extensions/?id=${extId}`)), denied.slice(0, 80));
+  }
 } catch (e) {
   if (e.message !== 'stop') { console.log('FAILED:', e.message); results.push(false); }
 } finally {
-  chrome.kill();
   mock.kill();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  await closeBrowser(chrome, profile);
 }
 const failed = results.filter((r) => !r).length;
 console.log(failed ? `${failed} check(s) failed` : `All ${results.length} checks passed`);
