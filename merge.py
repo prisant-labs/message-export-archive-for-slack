@@ -331,7 +331,7 @@ def capture_problem(data):
     if not dicts(data.get("messages")) or not dicts(data.get("files")) or not all(isinstance(r, list) and dicts(r) for r in (data.get("threads") or {}).values()):
         return "its messages are not in the expected form"
     for msg in [*(data.get("messages") or []), *(r for rs in (data.get("threads") or {}).values() for r in rs)]:
-        if not text(TS, msg.get("ts")) or not all(maybe(str, msg.get(k)) for k in ("text", "user", "username", "bot_id", "subtype", "thread_ts")) \
+        if not text(TS, msg.get("ts")) or not (msg.get("thread_ts") in (None, "") or text(TS, msg["thread_ts"])) or not all(maybe(str, msg.get(k)) for k in ("text", "user", "username", "bot_id", "subtype")) \
                 or not all(dicts(msg.get(k)) for k in ("files", "reactions", "attachments", "blocks")) or not maybe(dict, msg.get("bot_profile")) \
                 or not words(msg.get("bot_profile") or {}, "name") \
                 or not all(words(f, "id", "name", "title", "mimetype", "permalink") for f in msg.get("files") or []) \
@@ -519,8 +519,13 @@ def upsert(conv, msg, kind, cap):
             "versions": [], "not_seen_in": [], "local_files": {},
         }
         return "new"
-    if (rec.get("last_seen_at") or "") > at:
-        return "older"  # an older capture imported late; keep the newer copy
+    if (rec.get("last_seen_at") or "") > at:  # an older capture imported late: keep the newer copy, and this one as an earlier version
+        if at < (rec.get("first_seen_at") or at):
+            rec["first_seen"], rec["first_seen_at"] = cid, at
+        if changed(rec["msg"], msg) and not any(not changed(v["msg"], msg) for v in rec["versions"]):
+            rec["versions"].append({"captured_at": at, "capture": cid, "msg": msg})
+            rec["versions"].sort(key=lambda v: v.get("captured_at") or "")
+        return "older"
     result = "same"
     if changed(rec["msg"], msg):
         rec["versions"].append({"captured_at": rec["last_seen_at"], "capture": rec["last_seen"], "msg": rec["msg"]})
@@ -565,7 +570,8 @@ def mark_not_seen(conv, data):
 
 
 def merge_names(entry, current, at):
-    entry["current"] = dict(current, as_of=at)
+    if at >= ((entry.get("current") or {}).get("as_of") or ""):  # an older capture imported late does not bring an old name back
+        entry["current"] = dict(current, as_of=at)
     key = {k: current.get(k) for k in ("name", "real_name", "display_name", "label")}
     for n in entry.setdefault("names_seen", []):
         if all(n.get(k) == v for k, v in key.items()):
@@ -651,7 +657,7 @@ def missing_threads(conv, runs, periods):
             if m:
                 failed[m.group(1)] = m.group(2)
     return {ts: f"failed: {failed[ts]}" if ts in failed else "left out" for ts, r in conv.get("messages", {}).items()
-            if (r["msg"].get("reply_count") or 0) > 0 and ts not in have and r["msg"].get("subtype") != "thread_broadcast"
+            if isinstance(r["msg"].get("reply_count"), int) and r["msg"]["reply_count"] > 0 and ts not in have and r["msg"].get("subtype") != "thread_broadcast"
             and any(ts_float(lo) <= ts_float(ts) <= ts_float(hi) for lo, hi in periods)}
 
 
@@ -923,13 +929,17 @@ def write_markdown(archive, directory, existing_only=False):
             prefix = "> " if indent else ""
             return "\n".join(prefix + ln for ln in text.split("\n"))
 
-        for rec in tops:
-            t = local_time(rec["msg"]["ts"])
+        # a thread whose first message is not in the archive still shows its replies, where that message would be
+        starts = [(rec["msg"]["ts"], rec) for rec in tops]
+        known = {ts for ts, _ in starts}
+        starts += [(parent, None) for parent in replies if parent and parent not in known]
+        for ts, rec in sorted(starts, key=lambda s: ts_float(s[0])):
+            t = local_time(ts)
             if t.date() != day:
                 day = t.date()
                 lines += [f"## {day:%A %d %B %Y}", ""]
-            lines += [fmt(rec, False), ""]
-            for rep in sorted(replies.get(rec["msg"]["ts"], []), key=lambda r: ts_float(r["msg"]["ts"])):
+            lines += [fmt(rec, False) if rec else f"**{t:%H:%M}** _(the message that started this thread is not in the archive)_", ""]
+            for rep in sorted(replies.get(ts, []), key=lambda r: ts_float(r["msg"]["ts"])):
                 lines += [fmt(rep, True), ""]
         write_text(conv_path.parent / "conversation.md", "\n".join(lines))
 

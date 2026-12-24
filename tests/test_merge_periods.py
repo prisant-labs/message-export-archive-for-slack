@@ -150,6 +150,36 @@ class Periods(unittest.TestCase):
         self.save([4], "since_last", oldest=at(4), since=at(4), threads={at(2): reply(2)})
         self.assertEqual(self.item()["missing_threads"], {at(3): "left out"})
 
+    # ------------------------------------------------------------ older captures merged late, and missing first messages
+    def conversation(self):
+        return merge.load_json(next(self.archive.rglob("messages.json")), {})["messages"]
+
+    def test_an_older_capture_merged_late(self):
+        def one(run, text, name):
+            self.save([1], run=run)
+            p = max(self.inbox.iterdir())
+            d = json.loads(p.read_text(encoding="utf-8"))
+            d["messages"][0]["text"] = text
+            d["directory"]["users"] = {"U1": {"name": name}}
+            p.write_text(json.dumps(d), encoding="utf-8")
+            self.item()
+        for run, text, name in ((20, "second", "new name"), (30, "third", "new name"), (10, "first", "old name"), (5, "first", "old name")):
+            one(run, text, name)
+        rec = self.conversation()[at(1)]
+        self.assertEqual((rec["msg"]["text"], [v["msg"]["text"] for v in rec["versions"]]), ("third", ["first", "second"]))
+        self.assertEqual(rec["first_seen_at"][:10], iso(5)[:10])
+        self.assertEqual(rec["last_seen_at"][:10], iso(30)[:10])
+        self.assertEqual(merge.load_json(self.archive / "directory.json", {})["users"]["U1"]["current"]["name"], "new name")
+
+    def test_replies_without_their_first_message_are_in_the_transcript(self):
+        reply = {"type": "message", "ts": at(3), "thread_ts": at(2), "user": "U1", "text": "an answer to something missing"}
+        self.save([1, 5], threads={at(2): [reply]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", "--markdown"])
+        text = next(self.archive.rglob("conversation.md")).read_text(encoding="utf-8")
+        order = [text.index(x) for x in ("day 1", "is not in the archive", "an answer to something missing", "day 5")]
+        self.assertEqual(order, sorted(order))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
