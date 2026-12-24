@@ -566,6 +566,11 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await cancelAt(4); await refuse('chatexport_'); await press('save-collected'); await ended('Cancelled.'); await refuse('');
       await press('resume'); r = await ended('was not saved'); c = claims(had);
       check('20f. resuming after half of a save adds the rest in a second zip', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].zips.length === 2 && c[0].status === 'complete', tell(c, r));
+      const own = path.join(profile, 'half'), arch = path.join(profile, 'half archive');
+      mkdirSync(own); for (const f of inDir()) if (!had.includes(f)) cpSync(path.join(saveDir, f), path.join(own, f));
+      execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', own, '--archive', arch, '--move', '--no-viewer']);
+      const arrived = readdirSync(arch, { recursive: true }).filter((f) => /attachments[\\/]./.test(f)).length;
+      check('20k. merging it puts the attachments of both zips in the archive', arrived === 15 && !readdirSync(own).length, `${arrived} of 15; left in the folder: ${readdirSync(own).join(', ')}`);
 
       // The tab is reloaded while what was collected is being saved. The files may be there, so the run goes on under a new ID.
       await openOn('D0FORMER'); had = inDir();

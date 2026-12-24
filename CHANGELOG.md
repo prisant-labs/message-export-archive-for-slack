@@ -26,7 +26,7 @@ This version is about never losing a file and never claiming one that is not the
 - **Fix: a file in a zip can no longer replace a different, smaller file already in the archive.** Both are kept, and the merge says so.
 - **Fix: one bad file no longer stops the others.** A capture is checked before anything is written. One that is damaged, or that names a place outside the archive, is skipped and named with the reason. So is a zip that cannot be opened. An emoji that Slack cut in half no longer stops the merge.
 - **Fix: two different captures with the same ID are both merged.** Before, the second was filed away without its messages.
-- **Fix: only files a capture saved itself are read, moved or deleted.** A capture that named another file in the save folder could have had that file taken into the archive and deleted.
+- **Fix: only this tool's attachment files for the same conversation are read, moved or deleted.** A capture that named another file in the save folder could have had that file taken into the archive and deleted.
 - **Fix: automatic merging stops when its settings cannot be read or are incomplete,** and says so. Before, it fell back to all of Downloads. The merge page shows the same problem and turns deleting off until you tick it.
 - **Fix: the merge page merges with the folders and ticks on the screen,** not the ones saved earlier.
 - **Fix: an old temporary download no longer blocks automatic merging.** One that has not changed for 10 minutes is ignored.
@@ -41,9 +41,9 @@ This version is about never losing a file and never claiming one that is not the
 
 **Tests**
 
-- New: extension checks 18 to 20, for the test function, saves that are not confirmed, and lost attachments (57; 32 with `PROMPT=1`).
+- New: extension checks 18 to 20, for the test function, saves that are not confirmed, and lost attachments (58; 32 with `PROMPT=1`).
 - New: the viewer has a test in a real browser (102 checks). It puts hostile values into one field at a time.
-- New: a merge safety test (26 tests). It stops and kills a merge at many points, and damages captures one value at a time.
+- New: a merge safety test (27 tests). It stops and kills a merge at many points, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
 - The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.

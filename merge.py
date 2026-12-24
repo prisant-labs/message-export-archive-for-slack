@@ -354,9 +354,10 @@ def readable_version(data):
 
 
 def own_file(name, cap, f):
-    """True when `name` is one the panel gives this capture's own attachments. A capture can name any file
-    in the save folder, so only these are ever read, moved or deleted."""
-    mine = f"_{re.escape(cap['target']['channel'])}_{re.escape(cap['id'][:8])}\\.zip" if f.get("zip_entry") else f"{re.escape(cap['id'][:8])}_{re.escape(f['file_id'])}_"
+    """True when `name` is one the panel gives attachments of this conversation. A capture can name any file in the
+    save folder, so only these are ever read, moved or deleted. The ID in the name can be an earlier one: a run that
+    is resumed gets a new ID, and what it had saved before keeps its name."""
+    mine = f"_{re.escape(cap['target']['channel'])}_[A-Za-z0-9-]{{1,8}}\\.zip" if f.get("zip_entry") else f"[A-Za-z0-9-]{{1,8}}_{re.escape(f['file_id'])}_"
     kind = f"-files_[^/\\\\:]*{mine}" if f.get("zip_entry") else f"-file_{mine}[^/\\\\:]+"
     return re.fullmatch(f"(?:{'|'.join(PREFIXES)}){kind}", name) is not None
 

@@ -84,7 +84,7 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 - **Cancel** stops after the current call. The panel then offers: save what was collected, keep it to resume later, or discard.
 - A **checkpoint** is written to browser storage after every history page and every thread. If the tab reloads or the run stops, the panel shows the unfinished run on next start with Resume, Save collected, Discard. This includes a run that had got as far as saving.
 - **An attachment counts as downloaded only if it is there:** the tab still holds it, or its zip or file finished saving. One that was lost, for example when the tab reloaded, is downloaded again by Resume. In any other save it is listed as `failed: <reason>`, as is one whose turn had not come, and the panel says how many. A resumed capture can name more than one zip.
-- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap.
+- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap. Attachments saved before keep the old ID in their file name, so `merge.py` goes by the conversation in that name, not by the ID.
 
 ### Multiple tabs
 

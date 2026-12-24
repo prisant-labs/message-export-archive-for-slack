@@ -369,7 +369,7 @@ class Safety(unittest.TestCase):
 
     # ------------------------------------------------------------ files that are not the tool's
     def test_other_files_in_the_save_folder_are_left_alone(self):
-        for i, name in enumerate(("tax-return.pdf", "chatexport-file_99999999_F1_doc.txt", "chatexport_other.json", "../outside.txt", "sub/inside.txt", "..\\outside.txt")):
+        for i, name in enumerate(("tax-return.pdf", "chatexport-file_99999999_F2_doc.txt", "chatexport_other.json", "../outside.txt", "sub/inside.txt", "..\\outside.txt")):
             for how in ("loose", "zip"):
                 with self.subTest(name=name, how=how):
                     victim = self.inbox / name
@@ -500,6 +500,22 @@ class Safety(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         self.assertEqual(sorted(r["moved"]), sorted(["chatexport_a_aaaaaaaa.json", loose()["downloaded_as"]]))
         self.assertTrue((sub / "notes.txt").exists() and (self.tmp / "secret.txt").exists())
+
+    def test_a_resumed_run_keeps_the_attachments_of_its_first_zip(self):
+        """A run that is resumed gets a new ID. What it had saved before stays in a zip, or a file, named after the old one."""
+        zipped, loose = "chatexport-files_general_C0AAAAA_0123abcd.zip", "chatexport-file_0123abcd_F0LOOSE_b.txt"
+        with zipfile.ZipFile(self.inbox / zipped, "w") as z:
+            z.writestr("F0ZIPPED_a.txt", "from the zip")
+        (self.inbox / loose).write_text("on its own", encoding="utf-8")
+        data = capture()
+        data["files"] = [{"file_id": "F0ZIPPED", "name": "a.txt", "status": "downloaded", "downloaded_as": zipped, "zip_entry": "F0ZIPPED_a.txt"},
+                         {"file_id": "F0LOOSE", "name": "b.txt", "status": "downloaded", "downloaded_as": loose}]
+        self.assertNotIn("0123abcd", data["capture"]["id"])
+        self.put(data, "chatexport_general_C0AAAAA_20261201-000000_aaaaaaaa.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", "--move"])
+        self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.archive.rglob("attachments/*")), ["from the zip", "on its own"])
+        self.assertEqual(list(self.inbox.iterdir()), [])
 
     def test_a_name_with_a_space_is_reported(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
