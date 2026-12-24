@@ -1,5 +1,5 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.5.2)
+ * Message Export & Archive for Slack - capture panel (v1.5.3)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
@@ -21,7 +21,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.5.2';
+  const TOOL_VERSION = '1.5.3';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the

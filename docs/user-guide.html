@@ -504,6 +504,7 @@ aside.ok{background:var(--ok-soft)}
       <tr><td><b>Load unpacked</b> missing or greyed out</td><td>Developer mode is off, or a policy blocks unpacked extensions (<code>chrome://policy</code>); the tool cannot be loaded here.</td></tr>
       <tr><td>The toolbar button does nothing on a Slack tab</td><td>Reload the extension in <code>chrome://extensions</code>, then reload the Slack tab. (A Slack tab opened before the extension was loaded is fine.)</td></tr>
       <tr><td><b>... was not saved</b> after a capture</td><td>A Save dialog was cancelled or the disk refused the file. Nothing was recorded; save again. To stop the dialogs, turn off <b>Ask where to save each file</b> in the browser's download settings.</td></tr>
+      <tr><td><b>The extension did not confirm that ... was saved</b></td><td>The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then <b>Resume</b> or <b>Save what was collected</b>.</td></tr>
       <tr><td>The panel never appears, or appears unstyled</td><td>Slack's page security rules may be blocking it. Check the DevTools Console for a <b>TrustedHTML</b> or <b>Content Security Policy</b> message and include it in an issue (template below).</td></tr>
     </tbody>
   </table>
@@ -523,7 +524,7 @@ aside.ok{background:var(--ok-soft)}
   <ol start="3"><li>Merge the mock captures into a test archive and open its viewer:</li></ol>
   <div class="code" data-cmd="mockMerge" data-label="Run from the tool folder"></div>
   <p>To try the extension by hand, open <code>http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1</code> (the only mock address the extension is allowed on) and click the toolbar button; captures then go to <code>chat-export</code> in your downloads folder, like real ones. Try the extension on the mock in a separate browser profile: the mock shares the extension's storage with your real data, so mock conversations would join your real watch list, and <b>Forget all local data</b> there would clear it.</p>
-  <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 38 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 23 checks:</p>
+  <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 47 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 32 checks:</p>
   <div class="code" data-cmd="extTest" data-lang="bash" data-label="Run from the tool folder"></div>
   <div class="code" data-cmd="extTestPrompt" data-lang="bash" data-label="Run from the tool folder: browser that asks where to save"></div>
   <p><a href="../CONTRIBUTING.md">CONTRIBUTING.md</a> lists the mock's options for testing specific behaviour.</p>

@@ -1,6 +1,6 @@
 # Message Archive - spec
 
-What the tool does (v1.5.2), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
+What the tool does (v1.5.3), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
 
 ## Goal
 
@@ -29,7 +29,7 @@ Keep personal, local records of chosen Slack conversations (channels, DMs, group
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock | Terminal, Node 18+ and Chrome |
 | `tests/test_extension.mjs` | Loads the extension into a throwaway headless Chrome against the mock and checks storage, saving, restore and early tabs | Terminal, Node 18+ and Chrome |
 
-Captures leave the browser only as normal downloads, through `chrome.downloads` into `chat-export/` under the browser's downloads folder (`saveAs: false`; a browser set to ask where to save each file still asks). A download that does not complete (a cancelled Save dialog, a disk error) stops the save and records nothing, so the since-last-save point never moves past messages that were not saved. `merge.py` picks them up from there. Run without the extension (the mock test page, or a DevTools Snippet during development), the panel falls back to an `<a download>` link (held for an hour so a slow Save dialog still completes) and page storage.
+Captures leave the browser only as normal downloads, through `chrome.downloads` into `chat-export/` under the browser's downloads folder (`saveAs: false`; a browser set to ask where to save each file still asks). A save counts only once the extension confirms that its file is complete. When a download does not finish (a cancelled Save dialog, a disk error), or the extension answers with an error or not at all, the save stops and records nothing, so the since-last-save point never moves past messages that were not saved. No other kind of download is started in its place. What was collected is kept, to resume or save again. If the browser stops the extension's background worker during a download, the panel asks again how it ended. A file that was not confirmed may exist all the same, so what is saved later gets a new capture ID when it can hold more, because the merge reads each ID once. `merge.py` picks them up from there. Run without the extension (the mock test page, or a DevTools Snippet during development), the panel falls back to an `<a download>` link (held for an hour so a slow Save dialog still completes) and page storage.
 
 ## Capture tool (extension)
 
@@ -145,7 +145,7 @@ File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json
     "id": "uuid",
     "resumed_from": "capture id this run resumed after a partial save, or null",
     "tool": "panel.js",
-    "tool_version": "1.5.2",
+    "tool_version": "1.5.3",
     "status": "complete | partial | cancelled",
     "partial_reason": null,
     "started_at": "ISO-8601", "finished_at": "ISO-8601", "duration_ms": 0,

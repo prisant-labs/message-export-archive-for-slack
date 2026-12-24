@@ -1,6 +1,6 @@
 # How it reads Slack, and the risks
 
-Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.5.2 and is not legal advice.
+Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.5.3 and is not legal advice.
 
 ## The short version
 
@@ -53,7 +53,7 @@ What remains:
 
 - **A bad copy or a bad update.** Install only from a source you trust. A store installs updates by itself, so if the publisher's account were taken over, a harmful version could reach everyone.
 - **Other code in the Slack tab.** Slack's own code, and any other extension you allow on Slack, runs in the same page and can already reach the session.
-- **Don't use versions before 1.5.2.** Before 1.5.1 nothing limited where the token could go, though no leak has been seen. Before 1.5.2 saving attachments could send a request, without the token, to another site a file was linked from.
+- **Don't use versions before 1.5.3.** Before 1.5.3 the panel could record a save whose file was never written, a merge stopped at the wrong moment could lose a file, and a made-up capture file could run code in the viewer. All three were found by testing. Before 1.5.1 nothing limited where the token could go, though no leak has been seen. Before 1.5.2 saving attachments could send a request, without the token, to another site a file was linked from.
 
 ### What leaves your computer
 
