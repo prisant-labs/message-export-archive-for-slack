@@ -75,6 +75,19 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
+// How a download the bridge asked for ended, for when the browser stopped this worker before it could answer.
+// The address is the bridge's own and is used once, so it names one download.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (!msg || msg.op !== 'downloaded' || !sender.tab || !SLACK.test(sender.tab.url || '')) return false;
+  chrome.downloads.search({}).then((all) => {
+    const d = all.find((x) => x.url === msg.url);
+    if (!d) reply({ error: 'the browser has no record of this download' });
+    else if (d.state === 'interrupted') reply({ error: `download interrupted${d.error ? ': ' + d.error : ''}` });
+    else reply({ id: d.id, state: d.state });
+  }).catch((e) => reply({ error: e.message }));
+  return true;
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'download' || !sender.tab || !SLACK.test(sender.tab.url || '')) return false;
   const name = String(msg.name || 'chat-export-file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
