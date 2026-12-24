@@ -580,6 +580,80 @@ def raw_file(archive, cap, name):
     return archive / "raw" / cap["finished_at"][:7] / name
 
 
+# ---------------------------------------------------------------- which periods were saved
+# A period is [from, to], two Slack timestamps as text, in which every top-level message was saved. "0" is the
+# start of the conversation. The panel writes the period each capture proves into the capture; for captures
+# from before v1.5.4 it is worked out here. When in doubt there is none, so that nothing counts as saved
+# that might not be.
+def saved_period(data):
+    """The period one capture proves was saved in full, or None."""
+    cap = data["capture"]
+    if cap["target"].get("kind", "conversation") != "conversation":
+        return None
+    if "saved" in cap:
+        s = cap["saved"]
+        good = isinstance(s, dict) and all(isinstance(s.get(k), str) and TS.fullmatch(s[k]) for k in ("from", "to")) and ts_float(s["from"]) <= ts_float(s["to"])
+        return [s["from"], s["to"]] if good else None
+    stopped = str(cap.get("partial_reason") or "").startswith("Messages per run limit")
+    if cap.get("status") != "complete" and not (cap.get("status") == "partial" and stopped):
+        return None
+    tops = sorted((m["ts"] for m in data.get("messages") or []), key=ts_float)
+    rng = cap.get("range") or {}
+    # an update reads the days before its starting point again, but skips the files there: it proves only what is newer
+    lo = "0" if rng.get("mode") == "all" else str((rng.get("since") if rng.get("mode") == "since_last" else None) or rng.get("oldest") or "0")
+    if stopped and tops:
+        lo = max(lo, tops[0], key=ts_float)
+    hi = str(rng["latest"]) if rng.get("latest") else None
+    if hi is None or ts_float(hi) > iso_to_ts(cap.get("started_at") or cap["finished_at"]) - 3600:
+        hi = tops[-1] if tops else None  # it ran up to the present: only the newest message shows how far
+    return [lo, hi] if hi and TS.fullmatch(lo) and TS.fullmatch(hi) and ts_float(lo) <= ts_float(hi) else None
+
+
+def join_periods(periods):
+    """The same periods in order, with the ones that touch or overlap made into one."""
+    out = []
+    for lo, hi in sorted(periods, key=lambda p: (ts_float(p[0]), ts_float(p[1]))):
+        if out and ts_float(lo) <= ts_float(out[-1][1]) + 0.0000015:  # Slack counts in millionths of a second
+            out[-1][1] = max(out[-1][1], hi, key=ts_float)
+        else:
+            out.append([lo, hi])
+    return out
+
+
+def fill_in_periods(archive, history):
+    """Captures merged before v1.5.4 have no period in the history yet: read it from the untouched copies."""
+    for h in history:
+        if "saved" not in h or h["saved"] is not None and not isinstance(h["saved"], list):
+            h["saved"] = None
+            try:
+                data = load_json(archive / h["raw_path"], None)
+                if isinstance(data, dict) and not capture_problem(data):
+                    h["saved"] = saved_period(data)
+            except (KeyError, TypeError, ValueError, RecursionError, OSError):
+                pass  # no copy to read: it proves nothing
+
+
+def coverage(runs):
+    """What the captures of one conversation prove together: (its periods, the earliest moment asked for)."""
+    whole = [r for r in runs if r.get("saved")]
+    asked = [r["saved"][0] if (r.get("range") or {}).get("mode") == "since_last" else str((r.get("range") or {}).get("oldest") or "0") for r in whole]
+    return join_periods(r["saved"] for r in whole), min(asked, key=ts_float) if asked else None
+
+
+def missing_threads(conv, runs, periods):
+    """{parent ts: why} for threads whose replies are not in the archive, within the periods that were saved."""
+    have = {r.get("thread_ts") for ts, r in conv.get("messages", {}).items() if r.get("thread_ts") != ts}
+    failed = {}
+    for r in sorted(runs, key=lambda r: r.get("finished_at") or ""):
+        for e in r["errors"] if isinstance(r.get("errors"), list) else ():
+            m = re.match(r"replies (\d+\.\d+): (\S+)", str(e))
+            if m:
+                failed[m.group(1)] = m.group(2)
+    return {ts: f"failed: {failed[ts]}" if ts in failed else "left out" for ts, r in conv.get("messages", {}).items()
+            if (r["msg"].get("reply_count") or 0) > 0 and ts not in have and r["msg"].get("subtype") != "thread_broadcast"
+            and any(ts_float(lo) <= ts_float(ts) <= ts_float(hi) for lo, hi in periods)}
+
+
 def import_capture(path, data, archive, state, directory, history):
     cap = data["capture"]
     cid = cap["id"]
@@ -628,6 +702,7 @@ def import_capture(path, data, archive, state, directory, history):
     all_ts = [ts_float(m["ts"]) for m in data.get("messages") or []] + [ts_float(r["ts"]) for rs in (data.get("threads") or {}).values() for r in rs]
     entry = dict(cap)
     entry.update({
+        "saved": saved_period(data),
         "file": path.name,
         "raw_path": raw_path.relative_to(archive).as_posix(),
         "label": dconv.get("label") or channel,
@@ -978,36 +1053,42 @@ def write_llm_files(archive, directory, history):
 
 # ---------------------------------------------------------------- restore file
 def write_restore(archive, history):
-    """archive/restore-watchlist.json: every archived conversation, with where it left off (newest
-    top-level message, newest reply per thread). The panel's Import JSON reads it, so a browser that
+    """archive/restore-watchlist.json: every archived conversation, with where it left off (the periods
+    saved in full, the newest reply per thread, and the threads that are missing). The panel's Import JSON reads it, so a browser that
     lost its watch list carries on from the archive instead of saving whole histories again."""
-    latest_run = {}
+    runs = {}
     for r in (history.get("runs", []) if isinstance(history, dict) else history):
         ch = (r.get("target") or {}).get("channel")
-        if ch and (ch not in latest_run or (r.get("finished_at") or "") > (latest_run[ch].get("finished_at") or "")):
-            latest_run[ch] = r
+        if ch:
+            runs.setdefault(ch, []).append(r)
     items = []
     for mp in conv_files(archive):
         conv = load_json(mp, None)
         if not conv:
             continue
         ch = conv.get("id") or folder_id(mp.parent)
-        newest, threads = None, {}
+        threads = {}
         for ts, rec in (conv.get("messages") or {}).items():
             parent = rec.get("thread_ts")
             if rec.get("kind") == "reply" or (parent and parent != ts):
                 if parent and ts_float(ts) > ts_float(threads.get(parent)):
                     threads[parent] = ts
-            elif newest is None or ts_float(ts) > ts_float(newest):
-                newest = ts
-        run = latest_run.get(ch) or {}
+        mine = runs.get(ch) or []
+        run = max(mine, key=lambda r: r.get("finished_at") or "", default={})
+        periods, asked = coverage(mine)
+        # where the unbroken part ends. A panel from before v1.5.4 reads only this, so it must never lie past a gap
+        unbroken = periods[0][1] if periods and ts_float(periods[0][0]) <= ts_float(asked) else None
         items.append({
             "channel": ch,
             "label": conv.get("label") or ch,
             "attachments": (run.get("options") or {}).get("attachments", "none"),
-            "lastLatestTs": newest,
+            "lastLatestTs": unbroken,
             "lastSavedAt": run.get("finished_at"),
+            "saved": periods,
+            "from": asked,
+            "accounts": sorted({f"{(r.get('workspace') or {}).get('team_id')}/{(r.get('captured_by') or {}).get('user_id')}" for r in mine if r.get("workspace") and r.get("captured_by")}),
             "threads": threads,
+            "missing_threads": missing_threads(conv, mine, periods),
         })
     out = archive / "restore-watchlist.json"
     data = {"format": "chat-export-watchlist", "format_version": 1, "exported_at": now_iso(),
@@ -1201,6 +1282,8 @@ def run_in(args, archive, inbox, tmp):
             if args.open:
                 webbrowser.open(out.as_uri())
     if (archive / "conversations").exists():
+        fill_in_periods(archive, history)
+        write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
         write_restore(archive, history)  # after the viewer, whose address it carries
         print("  restore file written (restore-watchlist.json)")
     if args.move:
