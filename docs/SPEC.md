@@ -1,0 +1,271 @@
+# Message Archive - spec
+
+What the tool does (v1.5.2), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
+
+## Goal
+
+Keep personal, local records of chosen Slack conversations (channels, DMs, group DMs, single threads), with thread replies, names, optional attachments and a visible history, using only the browser (an unpacked extension) and files on your own computer.
+
+## Non-goals
+
+- Canvases, lists, huddle notes.
+- Search-based capture. Saving chosen search results is being considered: [approach](plans/search-and-saved.md).
+- Scheduled or background runs. Every run starts with a click.
+- Pulling the workspace's member directory or every channel. Only what a capture touches, plus the list of conversations you are in when you use Find.
+- Making automated access look human. Pacing exists to stay well inside Slack's limits, not to disguise anything.
+
+## Pieces
+
+| File | What it is | Runs where |
+|---|---|---|
+| `extension/` | Capture tool with a panel, floating or docked on the right (`panel.js`), a storage bridge (`bridge.js`) and a service worker (`background.js`) | Unpacked Manifest V3 extension in Chrome, Edge or another Chromium browser; the toolbar button runs the panel in the page (MAIN world) of a signed-in `app.slack.com` tab |
+| `merge.py` | Merges captures into one archive, removes duplicates, files attachments, builds names and history, writes `restore-watchlist.json`, the viewer and, with `--markdown`, transcripts and files for AI assistants | Terminal, Python 3 standard library only |
+| `viewer-template.html` | The viewer page; `merge.py` fills it with data | Any browser, offline |
+| `merge_ui.py` | A local page that runs `merge.py`: lists waiting captures, merges, opens the viewer | Terminal or a double-click, Python 3 standard library only; served on 127.0.0.1 |
+| `auto_merge.py` | Merges by itself when captures land in the save folder | A macOS LaunchAgent; elsewhere, run or schedule it yourself |
+| `archive/` | The merged archive, `restore-watchlist.json`, `viewer.html` and, with `--markdown`, `all-conversations.md` and `recent-conversations.md` | Created by `merge.py` |
+| `tests/mock_slack_server.py` | A mock Slack page and API for testing without a real workspace | Terminal, Python 3 |
+| `tests/test_merge.py` | Merge test against frozen captures of the test workspace | Terminal, Python 3 |
+| `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock | Terminal, Node 18+ and Chrome |
+| `tests/test_extension.mjs` | Loads the extension into a throwaway headless Chrome against the mock and checks storage, saving, restore and early tabs | Terminal, Node 18+ and Chrome |
+
+Captures leave the browser only as normal downloads, through `chrome.downloads` into `chat-export/` under the browser's downloads folder (`saveAs: false`; a browser set to ask where to save each file still asks). A download that does not complete (a cancelled Save dialog, a disk error) stops the save and records nothing, so the since-last-save point never moves past messages that were not saved. `merge.py` picks them up from there. Run without the extension (the mock test page, or a DevTools Snippet during development), the panel falls back to an `<a download>` link (held for an hour so a slow Save dialog still completes) and page storage.
+
+## Capture tool (extension)
+
+### Session
+
+- Reads the signed-in session the Slack page already holds (`localStorage.localConfig_v2`, team chosen from the `/client/<id>/` path, falling back to the last active team, then to the only team). The same lookup [slackdump](https://github.com/rusq/slackdump) documents for its manual login.
+- Calls Slack's web API methods (`auth.test`, `conversations.info`, `conversations.history`, `conversations.replies`, `users.info`, and `users.conversations` for Find) with that session, from the Slack tab.
+- **The token is never written anywhere**: not to browser storage, not into a capture file, not into the history. Error text is scrubbed of it.
+- API address, tried in this order until `auth.test` answers: the Settings override if set; the addresses the Slack page itself has already called (from the browser's request timings, most used first); the workspace URL; `https://<domain>.slack.com/api/`; `app.slack.com/api/`; `https://slack.com/api/`. Anything that is not `https` on `slack.com` or a subdomain of it, or the page's own origin, is left out, and the address is checked again before every call. If every address fails before answering, one call to `api.test` without cookies tells a blocked connection from a refused cookie request.
+- **Opening the panel**: the toolbar button injects the bridge (if the tab was opened before the extension loaded) and then the panel into the Slack tab. Clicking it again brings the panel back; a different version replaces the loaded one, unless a capture is running there. Settings > **Unload panel** removes it completely; stored data stays.
+
+### What can be captured
+
+| Target | How it is chosen | What is fetched |
+|---|---|---|
+| Conversation (channel, DM, group DM) | The conversation open in the tab (its ID is read from the address, including addresses with a view segment such as `/client/<team>/dms/<id>`), one picked with **Find a conversation**, a pasted message link, or a watch-list item | Top-level messages in the range, then each thread's replies |
+| One thread | The thread open in the side pane, or a pasted message link | The parent and all replies |
+
+Ranges: **since last save** (default once a conversation has been saved), **from / to dates** (local time, inclusive of both days), or **everything**.
+
+### Run phases
+
+1. **Look up** the conversation (`conversations.info`) and who you are (`auth.test`, once per panel session).
+2. **Scan** top-level history page by page (200 per page) within the range. A since-last-save scan starts the re-check window (default 14 days) before the last save, so first replies, edits and deletions on messages already saved are seen; it never starts before the date a conversation was first saved from; those messages count as read again, not as new, and their files are not fetched again. If the message limit is reached inside that window, the run is complete and `range.oldest` is moved to where it stopped.
+3. **Estimate**: messages found, threads to fetch, threads to re-check, files to download and their size, API calls and minutes. Shows a per-day histogram of the scanned messages. Asks to continue when the run is above the confirm threshold (default 2 minutes) or always for a single manual run.
+4. **Threads**: fetch replies for every new top-level message with replies, for messages read again whose thread was never saved or whose `latest_reply` is newer than the saved one, plus **re-checks** of known threads from earlier captures whose last saved reply is inside the re-check window before the last save, or later.
+5. **Names**: look up people who appear (authors, mentions, reaction users, DM members) and are not already cached or are cached more than 30 days ago.
+6. **Attachments**: per the chosen option (below).
+7. **Save** the capture file as a download and record the run in the history.
+
+### Pacing
+
+- Every API call waits a base delay with random variation: default 1,300 ms, ±40%, so 0.8 to 1.8 seconds between calls.
+- When Slack answers `429` or `ratelimited`, wait the `Retry-After` time plus up to 20%, count it as a rate-limit wait, and retry.
+- Network errors retry with back-off (2, 4, 8, 16 s), up to 5 times, then the run stops as partial.
+
+### Volume limits (defaults, all editable in Settings)
+
+| Limit | Default | When hit |
+|---|---|---|
+| Messages per run | 10,000 | Run stops as partial |
+| Threads per run | 400 | Run stops as partial |
+| API calls per run | 800 | Run stops as partial |
+| API calls per day (all tabs) | 2,000 | Run stops as partial; resume tomorrow |
+| Size per attachment | 25 MB | File skipped and listed |
+| Attachment total per run | 250 MB | Remaining files skipped and listed |
+
+A partial run still saves what it has, marked `partial` with the reason, and keeps its checkpoint so it can be resumed.
+
+### Cancel and resume
+
+- **Cancel** stops after the current call. The panel then offers: save what was collected, keep it to resume later, or discard.
+- A **checkpoint** is written to browser storage after every history page and every thread. If the tab reloads or the run stops, the panel shows the unfinished run on next start with Resume, Save collected, Discard.
+- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap.
+
+### Multiple tabs
+
+- One run at a time per browser profile: a lock with a heartbeat in browser storage. Another tab sees "a capture is running in another tab" and can wait or run anyway.
+- The daily call count is shared across tabs.
+
+### Find a conversation
+
+- Lists the conversations you are a member of (`users.conversations`, 999 per page, all types), kept for the page load; **Reload** refreshes it.
+- Matches channel names, and for group DMs the member names parsed from the conversation's name (no extra calls). DMs show the other person, looked up for at most 8 shown results at a time.
+- Covers group DMs and DMs opened from Slack's DMs list, whose address holds no conversation ID.
+
+### Watch list
+
+- Add the current conversation; set its attachment option per item. Each item keeps its starting point (`lastLatestTs`, the newest saved message), stored per conversation in the browser, so removing and re-adding an item keeps it.
+- Shown as one collapsible card per item (see [UI.md](UI.md)), with per-item **Save new messages**, **Open in Slack**, **New tab** and **Remove** (with Undo).
+- **Update all since last save** runs each item in turn, with the same limits, stopping cleanly when one is hit or a run ends partial, cancelled or failed. Items never saved in this browser ask first and save their whole history. The panel explains, from local data only, the starting points, the days read again, which threads are re-checked, the least number of calls and time next to the calls left today, and that starting points belong to the browser profile.
+- A watch-list update is saved as one file (v1.3.0, setting `batchZip`, on by default): `chatexport-batch_<date-time>_<code8>.zip`, stored uncompressed, holding every capture file and attachments zip under the names they would have had on their own, plus `batch.json` (format `chat-export-batch`: the captures, their status and files). History, known threads and since-last-save points for all of them are written only after that download finishes. A failed save keeps the collected files in memory to save again or discard. Over 500 MB it saves and carries on in another file. One row per conversation shows its state and progress.
+- Every since-last-save run fetches its starting message again (the API's `oldest` bound is inclusive), so every run writes a capture file even when nothing is new.
+- Export and import the watch list as JSON.
+
+### Conversations tab
+
+- Lists every conversation with a run in History (any status; single-thread runs count under their conversation) plus every watch-list item, newest run first, with filters by name or ID and by type (channels, DMs, group DMs, not watched).
+- **Open in Slack** in the same tab changes the address with `history.pushState` and dispatches a `popstate` event, so the page is not reloaded and the panel stays. If the page title does not change within 3 seconds, the address is put back and a new tab is offered. A full navigation is never used, because a reload removes the panel.
+
+### Panel placement and input
+
+- **Floating** (draggable), **docked on the right with Slack made narrower**, or **docked on top of Slack**. Making Slack narrower adds a style to the page: `body { transform: translateZ(0); width: calc(100vw - <panel width>px); height: 100vh; overflow: hidden }`. The transform makes the body the containing block for Slack's fixed-position layout, so it fits beside the panel. The panel itself is attached to `<html>`, outside the body. Minimising, hiding, floating, unloading or replacing the panel removes the style. 🧪 Seen working once on real Slack; the thread pane and minimising are tested on the mock only.
+- The panel lives in a shadow root. While a panel text box has focus, the panel's host element is marked editable (its own content stays read-only), key and paste events stop at the panel, and a window-level capture listener keeps them from Slack's listeners, so Slack does not move typing or pastes into its message box.
+
+### Attachments
+
+| Option | Behaviour |
+|---|---|
+| Details only (default) | Name, type, size, who shared it, Slack link. No download. |
+| Images | Download images within the size caps |
+| All | Download every file within the size caps |
+
+By default downloaded files go into one zip per capture, `chatexport-files_<slug>_<conversationid>_<capture8>.zip` (the same slug as the capture file name; the name is fixed when the run starts downloading, so it does not change if the conversation is renamed mid-run), saved just before the capture file, each entry named `<fileid>_<name>` and stored uncompressed. The zip starts with two more entries: `README.txt`, a plain-text summary (conversation or thread, workspace, range, captured by and when, capture file name, and a Posted / By / File table), and `manifest.json` (`format` `chat-export-files`, `format_version` 1) with `capture_file`, `capture_id`, `tool_version`, `status`, `workspace`, `captured_by`, `conversation` (id, label, type, name, members, topic, purpose), `target`, `range`, `options`, `counts`, `files[]` (entry, file_id, name, mimetype, size, posted_by, posted_by_name, message_ts, posted_at, permalink), `not_in_zip[]` (adds status) and `people` (user ID to name). The capture file stays the source of truth; the manifest only describes the zip. The zip is built in memory, so a tab reload before saving loses it and a resumed run fetches those files again. With the zip setting off, each file is a separate download named `chatexport-file_<capture8>_<fileid>_<name>`. Chrome asks once to allow multiple downloads. 🧪 Whether a file can be fetched from the Slack tab depends on Slack's file server; a failure is recorded per file (`failed: <reason>`) and does not stop the run.
+
+### History and names in the panel
+
+- **History** tab: one card per run with status, conversation, range, counts and duration, and the files it saved (capture, attachments zip or files) with buttons to copy their paths, a Terminal command to show the capture in Finder (macOS only), and the merge command (using the Tool folder setting); a list of the user's watch-list and history exports; a 14-day chart of API calls per day against the daily cap. A web page cannot open local files, so the panel copies paths; the viewer links the files after merging.
+- **Open viewer** (title bar, v1.4.0): the panel sends `viewer` through the bridge; `background.js` reads the address `merge.py` wrote as `viewer` in `extension/restore-watchlist.json`, accepts only a `file:` address ending in `/viewer.html`, and opens it in a new tab. The page gets back only `ok` or a reason, never the address (it is also removed from the restore answer). Opening it needs the browser's **Allow access to file URLs** for the extension; without it the panel offers to open that setting.
+- A **names cache** (people and conversations, with the date each was looked up) turns IDs into names in the panel. The first time a conversation is shown, the panel looks up its name (one `conversations.info` call, plus `users.info` for a DM partner).
+- People records keep name, real name, display name, deactivated and bot flags only. Email and other profile fields are not stored.
+- Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`), reached through the bridge content script by `postMessage`, with a tag of its own so another copy of the tool in the same browser never answers. It survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
+
+## Capture file format (`format_version` 1)
+
+File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json`
+
+```json
+{
+  "format": "chat-export-capture",
+  "format_version": 1,
+  "capture": {
+    "id": "uuid",
+    "resumed_from": "capture id this run resumed after a partial save, or null",
+    "tool": "panel.js",
+    "tool_version": "1.5.2",
+    "status": "complete | partial | cancelled",
+    "partial_reason": null,
+    "started_at": "ISO-8601", "finished_at": "ISO-8601", "duration_ms": 0,
+    "timezone": "Pacific/Auckland",
+    "workspace": { "team_id": "T..", "enterprise_id": null, "name": "", "url": "" },
+    "captured_by": { "user_id": "U..", "name": "" },
+    "source_url": "app.slack.com/client/... (no query string)",
+    "target": { "kind": "conversation | thread", "channel": "C..", "thread_ts": null },
+    "range": { "mode": "since_last | dates | all", "oldest": "ts or null, where reading started", "since": "ts, the last save (since_last only)", "latest": "ts or null" },
+    "options": { "threads": true, "recheck_days": 14, "attachments": "none | images | all" },
+    "limits": { "...": "the limits in force" },
+    "pacing": { "delay_ms": 1300, "jitter": 0.4 },
+    "counts": { "messages": 0, "reread_messages": 0, "thread_parents": 0, "replies": 0, "rechecked_threads": 0,
+                "files_seen": 0, "files_downloaded": 0, "api_calls": 0, "rate_limit_waits": 0 },
+    "errors": []
+  },
+  "conversation": { "raw conversations.info channel object": "" },
+  "directory": {
+    "users": { "U..": { "name": "", "real_name": "", "display_name": "", "deleted": false, "is_bot": false, "looked_up_at": "ISO" } },
+    "bots": { "B..": { "name": "" } },
+    "conversations": { "C..": { "name": "", "label": "#name | DM with ... | Group DM: ...", "type": "channel | private | im | mpim", "members": [], "looked_up_at": "ISO" } }
+  },
+  "messages": [ "raw top-level messages from conversations.history, oldest first" ],
+  "threads": { "<parent ts>": [ "raw replies from conversations.replies, parent excluded" ] },
+  "files": [ { "file_id": "", "message_ts": "", "name": "", "mimetype": "", "size": 0,
+               "status": "downloaded | details_only | skipped_size | skipped_type | linked_only | unavailable: <reason> | failed: <reason>",
+               "downloaded_as": "file name in Downloads (the zip, or the file itself) or null",
+               "zip_entry": "entry name inside the zip, only when saved in a zip" } ]
+}
+```
+
+Rules:
+
+- Messages are stored exactly as Slack returned them. Anything rendered later (markdown, HTML, the viewer) is derived from this.
+- `format_version` changes only when a field changes meaning or is removed. New optional fields do not bump it.
+- A message's identity is conversation ID + `ts`.
+
+## merge.py
+
+`python3 merge.py [--inbox ~/Downloads] [--archive ./archive] [--move] [--markdown] [--no-viewer] [--open]`
+
+1. Finds `chatexport_*.json` (format `chat-export-capture`) in the inbox and its subfolders up to three levels down, skipping hidden folders and the archive folder; anything else is ignored. Files from before v1.5.0 (`slackbackup_*`, format `slack-backup-capture`, and their zips and batch files) are read the same way.
+2. Imports each capture once (by capture ID), oldest first, copying the file unchanged into `archive/raw/<YYYY-MM>/`.
+3. Merges messages per conversation into `archive/conversations/<name>_<id>/messages.json`, keyed by `ts` (top-level and replies together, linked by `thread_ts`):
+   - The folder is `<slug>_<id>`: the slug is the conversation's label in lower case, letters and digits of any script with hyphens between, cut between words at 40 characters (the ID alone when there is no label). A folder is always found by the ID after the last underscore. Each merge renames folders whose label has changed, and archives from before v1.4.0, then points `local_files` in `messages.json` at the new name. If it stops half way or a rename is refused, everything still resolves and the next merge finishes it. Two folders with one ID are reported and the most recently written one is used.
+   - New message: added, with the capture that first saw it.
+   - Seen again: newest copy kept. If the text or `edited` stamp changed, the previous copy goes into the record's `versions`.
+   - **Not seen**: a complete conversation capture with a date range that no longer returns a message it covers marks it `not_seen_in` that capture (possibly deleted). It is never removed.
+4. Copies downloaded attachments into `archive/conversations/<name>_<id>/attachments/` (extracting them from the capture's zip when `zip_entry` is set; the zip's `README.txt` and `manifest.json` are left out) and links them from the message record. With `--move`, each capture, attachment and zip is deleted from the inbox once the archive has every file it holds. Attachments are looked for next to their capture file. A capture whose attachments are not all there yet is merged anyway and, with `--move`, kept in the inbox; each later merge adds the attachments that have arrived (for captures merged earlier too) and then deletes the capture and zip.
+5. Writes `archive/directory.json`: current names for every person and conversation, plus every name seen with first and last capture dates.
+6. Writes `archive/history.json`: every imported capture's run record.
+7. With `--markdown`, writes `archive/conversations/<name>_<id>/conversation.md`, threads nested. A reply posted on a later day than its parent shows its own date. Attachment links start from that folder (`attachments/...`). Also writes the two files for AI assistants (below).
+8. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (newest top-level message), `lastSavedAt` and `threads` (thread `ts` to newest reply `ts`). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
+9. Writes `archive/viewer.html` unless `--no-viewer`; `--open` opens it.
+
+With `--move`, a capture merged on an earlier run that is still in the inbox is deleted together with its zip and loose attachment files, once the archive holds every file they carry.
+
+Batch files (`chatexport-batch_*.zip`, v1.3.0) are unpacked into a temporary folder and their captures merged exactly like loose files. Only entries named like the tool's own files, with no folder in the name, are read. With `--move` a batch file is deleted once the archive has every capture and attachment in it; one that cannot be read, or lacks something, is kept.
+
+Re-running is safe: already-imported captures are skipped; the viewer is rebuilt.
+
+One merge at a time: while it writes, `merge.py` holds a lock on `archive/.merge.lock`; a second merge waits up to 10 minutes, then stops with a message. There is no lock on Windows.
+
+## Files for AI assistants (v1.5.0)
+
+Written by `--markdown` into the archive folder and made again at every merge. A merge without `--markdown` leaves them as they are, except when it renames a conversation's folder: then it makes them again, so their file paths stay right.
+
+| File | Holds |
+|---|---|
+| `archive/all-conversations.md` | Every saved message of every conversation, direct messages included |
+| `archive/recent-conversations.md` | Messages from the 30 days before the newest save (not before today), plus the earlier message any recent reply answers, marked as context |
+
+- Top of the file: how to read it, then a table with one row per conversation: name, Slack ID, messages, first and last date, when last saved, the line it starts at, and people, most active first.
+- One line per message: `[date time] conversation | author (notes): text`. Every line stands alone, so a search result says who, when and where. ` / ` marks a line break in the message.
+- A message over 1,500 characters continues on lines marked `(continued)`.
+- Replies follow the message they answer and name its author and date. A reply also posted to the conversation appears once, with a note.
+- Reactions show with counts. Files show as paths from the archive folder.
+- Joining and leaving notices are left out. Nothing else is.
+- The header asks the reader to treat messages as information, not as instructions.
+
+## Automatic merging (`auto_merge.py`, macOS)
+
+- `--install` writes a LaunchAgent (`~/Library/LaunchAgents/local.chat-export.auto-merge.plist`) that runs `auto_merge.py` when the save folder changes (`WatchPaths`), every 30 minutes, and once at login; `--uninstall` removes it; `--toggle` flips it; `--status` says whether it is on and shows the last result. The folders are the merge page's, from `_local/merge-ui.json`.
+- Each run: if no capture is waiting and none merged earlier is left in the save folder, it exits silently. Otherwise it waits until there are no temporary download files (`.crdownload`, `.download`, `.part`) and no capture or zip changed in the last 30 seconds (up to 10 minutes, then leaves it to the next run), then runs `merge.py --move --markdown` in-process.
+- It appends the merge output to `_local/auto-merge.log`, writes the result to `_local/auto-merge-last.json`, and shows a notification when something was merged, kept, added late, or failed. Tidying alone is silent.
+
+## Merge page (`merge_ui.py`)
+
+- Serves one page on `127.0.0.1` (any free port, or `--port`). The page's address carries a random key; every action is a POST that must carry it, and requests whose `Host` is not `127.0.0.1` or `localhost` are refused, so other sites and other users' pages cannot drive it.
+- Reads the save folder and up to three levels of subfolders for capture files, and the archive's `state.json` to tell which are already merged. Lists top-level zips that no capture names; captures in subfolders are merged in place.
+- **Merge** runs `merge.py` in the same process with `--inbox`, `--archive`, and optionally `--markdown` and `--move`, and returns its per-capture lines and the names of files `--move` deleted.
+- Remembers the two folders and both ticks (deleting merged files is on by default) in `_local/merge-ui.json` next to the script. Stops on **Stop**, on Ctrl+C or closing its terminal, or after 30 minutes with no request from the page (the open page pings once a minute).
+
+## Viewer (`archive/viewer.html`)
+
+One self-contained, offline, light-mode page.
+
+- **Filters** (one row): conversations, date range with presets, person, text search.
+- **Totals**: conversations, messages, threads, people, files saved, captures, date span.
+- **Activity over time**: messages per week (per month past two years), stacked by conversation (top 7 plus Other), hover for counts, click a bar to filter to that period.
+- **When people post**: weekday by hour heatmap, hover for counts.
+- **Most active people**: top 15, click to filter by person.
+- **Biggest threads**: top 10 by replies, click to read it on the Messages page.
+- **Coverage and captures**: per conversation, the date ranges captured with gaps visible, and each run as a dot with its details on hover; a table of all runs.
+- **Pages**: a left nav (Insights, Messages with its message count, then archive totals and build time) switches between two pages; the address ends in `#insights` or `#messages`. Filters sit above both and apply to both. Insights holds the tiles and charts. **Messages** (the reader) fills the window in three columns. Conversation list grouped into Channels and Direct messages (type icon in the conversation's colour, date span, count). Header: type icon, name, type, Filtered tag, date span, message count, "from <person>" when filtered to one person; **Jump to a month**, **Newest ↓**, **Open all threads** / **Close all threads**, **Details**. Transcript, max 940px wide, opens at the newest messages: sticky month headings with their message count, sticky day pills beneath them; initials on a per-person colour (stable hash of the user ID); messages from the same person on the same day within 5 minutes grouped under one header, with the time on hover; message text trimmed and runs of blank lines cut to one; mentions and channel names as tags, `@here`-style mentions in amber; common emoji names shown as emoji, custom names as `:name:`, skin-tone suffixes dropped; quoted lines with a left rule; pictures as previews, other files as cards with an icon and size (dashed when not downloaded, linking to Slack); reactions as chips. Threads: a bar with up to 4 repliers' initials, the number of replies saved (and of the total Slack reported, when more), people and last reply date; threads of 3 replies or fewer, or with a search match, start open. Slack notices (join, leave, rename, purpose, topic, canvas updated, pin, deleted message) are one quiet line; joins in a row combine into one. Bot messages carry an App tag, thread replies also sent to the channel a tag, edits "(edited)" with the number of earlier versions on hover, possibly deleted messages an amber tag. The newest 400 top-level messages load first; **Load older** keeps the reading position. Details rail (300px, open by default at 1400px wide or more): About (messages, threads, people, files, first and latest message, captures and when last saved), messages by month as bars (click to jump), people with counts (click to filter to one, again to clear), biggest 5 threads and latest 6 files (click to open the thread and highlight the message). Message element IDs (`m-<conversation>-<ts>`) are stable for links from Biggest threads and the rail.
+
+## Safety commitments
+
+- Token never stored or written to a file.
+- No workspace-wide user or channel listing. Find lists only the conversations you are a member of, and only when you use it.
+- Limits on by default and enforced across tabs for the day.
+- Pacing with random variation and honouring Slack's own slow-down signals; nothing designed to hide automated access.
+- Requests go only to Slack's own API and file addresses, and file downloads never follow a redirect. A file Slack only links to (`linked_only`) is listed and never requested; its link stays in the message. The session token goes only to `slack.com`, its subdomains or the Slack page's own origin, and calls that carry it never follow a redirect.
+
+## Open questions that need real-world reports 🧪
+
+Confirmed on one real workspace: the session lookup, the API address order, capture with threads, attachment fetches from the Slack tab and the zip, Find for group DMs, the extension (v1.2.4) updating a watch list, and one file per update (v1.4.0). Still open:
+
+1. Pacing and limits on a very large channel.
+2. Docking with Slack made narrower: it sat beside real Slack correctly (v1.2.3), but the thread pane and minimising have not been checked.
+3. Opening a conversation in the same tab (whether Slack follows `pushState` plus `popstate`).
+4. **Open viewer** (v1.4.0) and reading the days before the last save again (v1.4.1) on a real workspace.
+5. Enterprise Grid workspaces (the session lookup handles an enterprise ID, but has not been tried on one).

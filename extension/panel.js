@@ -1,0 +1,2748 @@
+/*
+ * Message Export & Archive for Slack - capture panel (v1.5.2)
+ * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
+ *
+ * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
+ * https://app.slack.com tab when its toolbar button is clicked. Inside the extension the panel keeps
+ * its data in the extension's own storage and saves files through the browser's downloads, into a
+ * chat-export subfolder of the downloads folder. Run any other way (for example as a DevTools
+ * Snippet, for development), it falls back to page storage and ordinary downloads.
+ * Opens a floating panel. Captures a conversation or thread as one JSON file
+ * (a normal browser download). merge.py turns the downloads into an archive.
+ *
+ * Spec: docs/SPEC.md   How to use: docs/USAGE.md
+ * Copyright (c) 2026 prisant-labs. License: not chosen yet (see LICENSE).
+ *
+ * Safety:
+ * - The Slack session token is read from the page and kept in memory only.
+ *   It is never written to browser storage, a capture file or the history.
+ * - Calls go only to Slack's own API and file addresses. Files Slack only links to are listed, not fetched.
+ * - Pacing and limits keep volume modest. Nothing here disguises automation.
+ */
+(() => {
+  'use strict';
+
+  const TOOL_VERSION = '1.5.2';
+  const FORMAT_VERSION = 1;
+
+  // Running the panel again: same version brings the panel back; a different version replaces the
+  // loaded one, unless a capture is running in it.
+  const prior = window.__chatExport;
+  if (prior && prior.show) {
+    if (prior.version === TOOL_VERSION) { prior.show(); return; }
+    if (prior.isRunning && prior.isRunning()) {
+      prior.show();
+      alert(`Message Archive: a capture is running in the loaded version (v${prior.version}). Let it finish or Cancel it, then open the panel again to load v${TOOL_VERSION}.`);
+      return;
+    }
+    if (prior.stop) prior.stop();
+    else {
+      // Versions before 1.0.2 have no stop(): remove their panel; their timers stop when the tab reloads.
+      const old = document.getElementById('chat-export-host');
+      if (old) old.remove();
+      delete window.__chatExport;
+      console.info(`Message Archive: replaced v${prior.version || '?'} with v${TOOL_VERSION}. Reloading the Slack tab clears anything left from the old version.`);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Small helpers
+  // ------------------------------------------------------------------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const nowIso = () => new Date().toISOString();
+  const pad = (n) => String(n).padStart(2, '0');
+  const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const stamp = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  }));
+  const tsNum = (ts) => parseFloat(ts || '0');
+  const tsDate = (ts) => new Date(tsNum(ts) * 1000);
+  const fmtDate = (d) => d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : '';
+  const fmtDateTime = (d) => d ? `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+  const fmtDuration = (ms) => {
+    const s = Math.round(ms / 1000);
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  };
+  const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
+  const scrub = (s) => String(s == null ? '' : s).replace(/xox[a-z]-[A-Za-z0-9-]+/g, 'xox?-[hidden]');
+  const slug = (s) => (String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'conversation';
+  const safeFile = (s) => String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  class CancelError extends Error { constructor() { super('Cancelled'); this.kind = 'cancel'; } }
+  class LimitError extends Error { constructor(reason) { super(reason); this.kind = 'limit'; this.reason = reason; } }
+  class ApiError extends Error { constructor(method, code) { super(`${method}: ${code}`); this.kind = 'api'; this.code = code; this.method = method; } }
+
+  // ------------------------------------------------------------------
+  // Storage. Inside the extension: the extension's own storage, reached through its bridge content
+  // script (it survives the browser clearing site data on close). Otherwise: an IndexedDB key-value
+  // store on the page (separate database from Slack's).
+  // ------------------------------------------------------------------
+  const BRIDGE = (() => {
+    if (document.documentElement.dataset.chatExportBridge !== '2') return null; // message format 2 (bridge.js)
+    let n = 0;
+    const wait = new Map();
+    window.addEventListener('message', (e) => {
+      if (e.source !== window || !e.data || e.data.chatExportBridge !== 'res2') return;
+      const w = wait.get(e.data.id);
+      if (!w) return;
+      wait.delete(e.data.id);
+      if (e.data.error) w.rej(new Error(e.data.error)); else w.res(e.data.value);
+    });
+    const call = (op, args = {}) => new Promise((res, rej) => {
+      const id = `${Date.now()}-${++n}`;
+      wait.set(id, { res, rej });
+      window.postMessage({ chatExportBridge: 'req2', id, op, ...args }, location.origin);
+      setTimeout(() => { if (wait.delete(id)) rej(new Error(`the extension did not answer (${op})`)); }, op === 'download' ? 600000 : 20000);
+    });
+    return { call };
+  })();
+
+  // The browser reads this file fresh from disk on every click, but keeps running the rest of the
+  // extension (background.js) as it was when last loaded. After an update, the two differ until the
+  // extension is reloaded on the browser's extensions page. Returns the version still running, or ''.
+  const staleExtension = () => {
+    const v = document.documentElement.dataset.chatExportExtension || '';
+    return BRIDGE && v && v !== TOOL_VERSION ? v : '';
+  };
+  const EXT_PAGE = /\bEdg\//.test(navigator.userAgent) ? 'edge://extensions' : 'chrome://extensions';
+
+  const PAGE_DB = (() => {
+    let dbp = null;
+    const open = () => {
+      dbp = dbp || new Promise((res, rej) => {
+        const r = indexedDB.open('chat-export', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      return dbp;
+    };
+    const run = async (mode, fn) => {
+      const db = await open();
+      return new Promise((res, rej) => {
+        const t = db.transaction('kv', mode);
+        const req = fn(t.objectStore('kv'));
+        t.oncomplete = () => res(req ? req.result : undefined);
+        t.onerror = () => rej(t.error);
+        t.onabort = () => rej(t.error);
+      });
+    };
+    return {
+      get: (k) => run('readonly', (s) => s.get(k)),
+      set: (k, v) => run('readwrite', (s) => { s.put(v, k); return null; }),
+      del: (k) => run('readwrite', (s) => { s.delete(k); return null; }),
+      keys: () => run('readonly', (s) => s.getAllKeys()),
+      wipe: async () => {
+        if (dbp) { (await dbp).close(); dbp = null; }
+        await new Promise((res) => { const r = indexedDB.deleteDatabase('chat-export'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+      },
+    };
+  })();
+
+  const DB = BRIDGE ? {
+    get: (k) => BRIDGE.call('get', { key: k }),
+    set: (k, v) => BRIDGE.call('set', { key: k, value: v }),
+    del: (k) => BRIDGE.call('del', { key: k }),
+    keys: () => BRIDGE.call('keys'),
+    wipe: () => BRIDGE.call('wipe'),
+  } : PAGE_DB;
+
+  // First run inside the extension: move anything the page store still holds (watch list, history,
+  // since-last-save points) into the extension's storage. The page copy is left as it was.
+  const moveIntoExtension = async () => {
+    if (!BRIDGE) return 0;
+    if ((await DB.keys()).length) return 0;
+    let keys = [];
+    try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
+    const items = [];
+    for (const k of keys) if (k !== 'checkpoint') items.push([k, await PAGE_DB.get(k)]);
+    if (items.length) await BRIDGE.call('setMany', { items });
+    return items.length;
+  };
+
+  const DEFAULTS = {
+    delayMs: 1300, jitter: 0.4,
+    maxMessages: 10000, maxThreads: 400, maxCallsRun: 800, maxCallsDay: 2000,
+    maxFileMB: 25, maxRunMB: 250,
+    recheckDays: 14, confirmMinutes: 2, pageSize: 200, downloadsDir: '~/Downloads', toolDir: '', zipAttachments: true, batchZip: true,
+    panelMode: 'float', dockPush: true, dockWidth: 420,
+    apiBase: '', sendCookies: true,
+  };
+  let settings = { ...DEFAULTS };
+  const loadSettings = async () => { settings = { ...DEFAULTS, ...((await DB.get('settings')) || {}) }; };
+  const saveSettings = async () => DB.set('settings', settings);
+
+  // ------------------------------------------------------------------
+  // Slack session (memory only)
+  // ------------------------------------------------------------------
+  // /client/<team>/<conversation>[/thread/<conversation>-<ts>], also with a view segment before the
+  // conversation (such as /dms/<id>). A path with no conversation ID (the DMs list) gives channel null.
+  const parseClientPath = (path = location.pathname) => {
+    const m = path.match(/^\/client\/([A-Z0-9]+)(\/.*)?$/);
+    if (!m) return null;
+    const segs = (m[2] || '').split('/').filter(Boolean);
+    const ti = segs.indexOf('thread');
+    const tm = ti >= 0 && segs[ti + 1] ? segs[ti + 1].match(/^([A-Z0-9]+)-([0-9]+\.[0-9]+)$/) : null;
+    const channel = segs.slice(0, ti >= 0 ? ti : segs.length).find((x) => /^[CDG][A-Z0-9]{6,}$/.test(x)) || null;
+    return { teamOrEnt: m[1], channel, threadChannel: tm ? tm[1] : null, threadTs: tm ? tm[2] : null };
+  };
+
+  const parseMessageLink = (link) => {
+    try {
+      const u = new URL(link.trim());
+      const m = u.pathname.match(/\/archives\/([A-Z0-9]+)\/p([0-9]{10})([0-9]{6})/);
+      if (m) {
+        const ts = `${m[2]}.${m[3]}`;
+        return { channel: m[1], ts, threadTs: u.searchParams.get('thread_ts') || ts };
+      }
+      const c = parseClientPath(u.pathname);
+      if (c && c.threadTs) return { channel: c.threadChannel, ts: c.threadTs, threadTs: c.threadTs };
+      if (c && c.channel) return { channel: c.channel, ts: null, threadTs: null };
+    } catch (e) { /* not a URL */ }
+    return null;
+  };
+
+  // The session token goes to Slack only: slack.com, its subdomains, or the origin of the Slack page itself.
+  const isSlackAddress = (address) => {
+    try {
+      const u = new URL(address);
+      if (u.username || u.password) return false;
+      return u.origin === location.origin || (u.protocol === 'https:' && !u.port && /^([a-z0-9-]+\.)*slack\.com$/.test(u.hostname));
+    } catch (e) { return false; }
+  };
+  // Every call that carries the token gets its address and options here. It throws before anything is sent,
+  // and a redirect is an error, because following one could pass the token on to another site.
+  const tokenCall = (apiBase, method, body) => {
+    const url = apiBase + method;
+    if (!isSlackAddress(url)) throw new Error('Stopped: the session token is only sent to Slack addresses.');
+    return [url, { method: 'POST', body, credentials: settings.sendCookies ? 'include' : 'omit', redirect: 'error' }];
+  };
+
+  const Session = (() => {
+    let s = null; // { teamId, token, team, apiBase }
+    const read = () => {
+      let cfg = null;
+      try { cfg = JSON.parse(localStorage.getItem('localConfig_v2') || 'null'); } catch (e) { cfg = null; }
+      if (!cfg || !cfg.teams) throw new Error('No Slack session found on this page. Open Slack at app.slack.com and sign in first.');
+      const p = parseClientPath();
+      let teamId = p && cfg.teams[p.teamOrEnt] ? p.teamOrEnt : null;
+      if (!teamId && cfg.lastActiveTeamId && cfg.teams[cfg.lastActiveTeamId]) teamId = cfg.lastActiveTeamId;
+      if (!teamId) { const ids = Object.keys(cfg.teams); if (ids.length === 1) teamId = ids[0]; }
+      if (!teamId) throw new Error('Could not tell which Slack workspace this tab is for. Open a conversation in the workspace first.');
+      const team = cfg.teams[teamId];
+      if (!team || !team.token) throw new Error('This workspace has no session token in the page. Reload Slack and try again.');
+      return { teamId, token: team.token, team };
+    };
+    // API addresses the Slack page itself has already called (most used first), from the browser's own request timings.
+    const discovered = () => {
+      try {
+        const seen = new Map();
+        for (const e of performance.getEntriesByType('resource')) {
+          const m = /^(https:\/\/[^/?#]+\/api\/)[a-zA-Z]+\.[a-zA-Z.]+/.exec(e.name || '');
+          if (m) seen.set(m[1], (seen.get(m[1]) || 0) + 1);
+        }
+        return [...seen.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]);
+      } catch (e) { return []; }
+    };
+    const candidates = (team) => {
+      const list = [];
+      if (settings.apiBase) list.push(settings.apiBase);
+      list.push(...discovered());
+      if (team.url) list.push(team.url.replace(/\/?$/, '/') + 'api/');
+      if (team.domain) list.push(`https://${team.domain}.slack.com/api/`);
+      if (/^https:\/\//.test(location.origin)) list.push(location.origin + '/api/');
+      list.push('https://slack.com/api/');
+      return [...new Set(list.map((b) => b.replace(/\/?$/, '/')))].filter(isSlackAddress);
+    };
+    return {
+      get: () => s,
+      info: () => s && { teamId: s.teamId, name: s.team.name || '', url: s.team.url || '', enterpriseId: s.team.enterprise_id || null, apiBase: s.apiBase },
+      // Try each API base with auth.test until one answers ok.
+      connect: async () => {
+        const base = read();
+        const tried = [];
+        for (const apiBase of candidates(base.team)) {
+          try {
+            const fd = new FormData();
+            fd.append('token', base.token);
+            const res = await fetch(...tokenCall(apiBase, 'auth.test', fd));
+            await Budget.add(1);
+            const j = await res.json();
+            if (j.ok) { s = { ...base, apiBase }; return j; }
+            tried.push(`${apiBase}: ${j.error}`);
+          } catch (e) { tried.push(`${apiBase}: ${scrub(e.message)}`); }
+        }
+        // Every address failed before answering. One call without cookies or token tells a blocked
+        // connection (this fails too) apart from a cookie or cross-site rule (this answers).
+        let probe = '';
+        if (tried.length && tried.every((t) => /Failed to fetch|NetworkError|Load failed/i.test(t))) {
+          const first = candidates(base.team)[0];
+          try {
+            const r = await fetch(first + 'api.test', { method: 'POST', credentials: 'omit' });
+            await Budget.add(1);
+            probe = ` Check without cookies (${first}api.test): answered ${r.status}, so the connection works and Slack refused the cookie request.`;
+          } catch (e) {
+            probe = ` Check without cookies (${first}api.test): also failed, so something is blocking the connection itself.`;
+          }
+          probe += ' The DevTools Console should have a red line about it (CORS or Content Security Policy): copy that line and send it.';
+        }
+        throw new Error('Could not reach Slack with this session. Tried: ' + tried.join(' | ') + '.' + probe);
+      },
+    };
+  })();
+
+  // ------------------------------------------------------------------
+  // Call budget (daily, shared by all tabs through IndexedDB)
+  // ------------------------------------------------------------------
+  const Budget = {
+    key: () => `calls:${localDay()}`,
+    today: async () => (await DB.get(Budget.key())) || 0,
+    add: async (n = 1) => { const k = Budget.key(); const v = ((await DB.get(k)) || 0) + n; await DB.set(k, v); return v; },
+    lastDays: async (days = 14) => {
+      const out = [];
+      for (let i = days - 1; i >= 0; i--) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        out.push({ day: localDay(d), calls: (await DB.get(`calls:${localDay(d)}`)) || 0 });
+      }
+      return out;
+    },
+  };
+
+  // ------------------------------------------------------------------
+  // API caller with pacing, limits, retries, cancel
+  // ------------------------------------------------------------------
+  const makeCtx = () => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {} });
+
+  const pace = async (ctx) => {
+    const base = Math.max(200, Number(settings.delayMs) || DEFAULTS.delayMs);
+    const j = Math.min(0.9, Math.max(0, Number(settings.jitter) || 0));
+    const wait = base * (1 - j + Math.random() * 2 * j);
+    const elapsed = Date.now() - ctx.lastCall;
+    if (elapsed < wait) await sleepCancellable(wait - elapsed, ctx);
+  };
+
+  const sleepCancellable = async (ms, ctx) => {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      if (ctx.cancelled) throw new CancelError();
+      await sleep(Math.min(250, end - Date.now()));
+    }
+  };
+
+  const api = async (method, params, ctx) => {
+    const sess = Session.get();
+    if (!sess) throw new Error('Not connected. Press Test connection first.');
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (ctx.cancelled) throw new CancelError();
+      if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
+      if ((await Budget.today()) >= settings.maxCallsDay) throw new LimitError(`API calls per day limit (${settings.maxCallsDay}) reached`);
+      await pace(ctx);
+      const fd = new FormData();
+      fd.append('token', sess.token);
+      for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') fd.append(k, String(v));
+      const call = tokenCall(sess.apiBase, method, fd); // outside the try: a refused address is not retried
+      let res;
+      ctx.lastCall = Date.now();
+      try {
+        res = await fetch(...call);
+      } catch (e) {
+        if (attempt >= 4) throw new LimitError(`Network error on ${method} after retries: ${scrub(e.message)}`);
+        await sleepCancellable(2000 * 2 ** attempt, ctx);
+        continue;
+      }
+      ctx.calls++;
+      await Budget.add(1);
+      ctx.onTick();
+      if (res.status === 429) {
+        const ra = Number(res.headers.get('Retry-After')) || 30;
+        ctx.waits++;
+        ctx.onTick(`Slack asked to slow down, waiting ${ra}s`);
+        await sleepCancellable(ra * 1000 * (1 + Math.random() * 0.2), ctx);
+        continue;
+      }
+      let j;
+      try { j = await res.json(); } catch (e) { throw new ApiError(method, `bad response (HTTP ${res.status})`); }
+      if (!j.ok) {
+        if (j.error === 'ratelimited') {
+          ctx.waits++;
+          ctx.onTick('Slack asked to slow down, waiting 30s');
+          await sleepCancellable(30000 * (1 + Math.random() * 0.2), ctx);
+          continue;
+        }
+        throw new ApiError(method, j.error || 'unknown_error');
+      }
+      return j;
+    }
+    throw new LimitError(`${method} kept failing after retries`);
+  };
+
+  // ------------------------------------------------------------------
+  // Names cache (people and conversations)
+  // ------------------------------------------------------------------
+  const NAME_TTL_DAYS = 30;
+  const Names = {
+    user: async (id) => DB.get(`user:${id}`),
+    conv: async (id) => DB.get(`conv-name:${id}`),
+    putUser: async (id, rec) => DB.set(`user:${id}`, rec),
+    putConv: async (id, rec) => DB.set(`conv-name:${id}`, rec),
+    label: async (id) => {
+      if (!id) return '';
+      if (/^[UW]/.test(id)) { const u = await Names.user(id); return u ? (u.display_name || u.real_name || u.name) : id; }
+      const c = await Names.conv(id);
+      return c ? c.label : id;
+    },
+  };
+
+  // Group DM names look like mpdm-ann.lee--bob--me-1: list the people, leaving out the signed-in user.
+  const mpimLabel = (name, selfName) => {
+    const m = String(name || '').match(/^mpdm-(.+)-\d+$/);
+    if (!m) return '';
+    const who = m[1].split('--').filter((h) => h && h !== selfName);
+    return who.length ? `Group DM: ${who.join(', ')}` : '';
+  };
+  const convType = (c) => (c.is_im ? 'im' : c.is_mpim ? 'mpim' : c.is_private || c.is_group ? 'private' : 'channel');
+
+  const convLabel = async (c, members) => {
+    const t = convType(c);
+    if (t === 'im') return `DM with ${await Names.label(c.user)}`;
+    if (t === 'mpim') {
+      if (members && members.length) {
+        const names = [];
+        for (const m of members) names.push(await Names.label(m));
+        return `Group DM: ${names.join(', ')}`;
+      }
+      return mpimLabel(c.name) || `Group DM ${c.id}`;
+    }
+    return `#${c.name || c.id}`;
+  };
+
+  const userRecord = (u) => ({
+    name: u.name || '',
+    real_name: u.real_name || (u.profile && u.profile.real_name) || '',
+    display_name: (u.profile && u.profile.display_name) || '',
+    deleted: !!u.deleted,
+    is_bot: !!u.is_bot,
+    looked_up_at: nowIso(),
+  });
+
+  // ------------------------------------------------------------------
+  // Capture engine
+  // ------------------------------------------------------------------
+  const collectUserIds = (msgs, conversation) => {
+    const ids = new Set();
+    const add = (id) => { if (id && /^[UW][A-Z0-9]+$/.test(id)) ids.add(id); };
+    for (const m of msgs) {
+      add(m.user);
+      (m.reply_users || []).forEach(add);
+      (m.reactions || []).forEach((r) => (r.users || []).forEach(add));
+      (m.files || []).forEach((f) => add(f.user));
+      const text = m.text || '';
+      for (const mm of text.matchAll(/<@([UW][A-Z0-9]+)/g)) add(mm[1]);
+    }
+    if (conversation && conversation.user) add(conversation.user);
+    return ids;
+  };
+
+  const collectBots = (msgs) => {
+    const bots = {};
+    for (const m of msgs) {
+      if (m.bot_id) bots[m.bot_id] = { name: (m.bot_profile && m.bot_profile.name) || m.username || m.bot_id };
+    }
+    return bots;
+  };
+
+  const allMessages = (st) => st.messages.concat(...Object.values(st.threads));
+
+  const fileList = (st) => {
+    const out = [];
+    const seen = new Set();
+    const reread = new Set(st.messages.filter((m) => isReread(st, m)).map((m) => m.ts)); // their files were handled by an earlier save
+    for (const m of allMessages(st)) {
+      if (reread.has(m.ts)) continue;
+      for (const f of m.files || []) {
+        if (!f.id || seen.has(f.id)) continue;
+        seen.add(f.id);
+        out.push({ f, message_ts: m.ts });
+      }
+    }
+    return out;
+  };
+
+  const resolveRange = async (job) => {
+    if (job.kind === 'thread') return { mode: 'thread', oldest: null, latest: null };
+    if (job.range === 'dates') {
+      const from = job.from ? new Date(`${job.from}T00:00:00`) : null;
+      const to = job.to ? new Date(`${job.to}T23:59:59.999`) : null;
+      return { mode: 'dates', oldest: from ? (from.getTime() / 1000).toFixed(6) : null, latest: to ? (to.getTime() / 1000).toFixed(6) : null };
+    }
+    if (job.range === 'since_last') {
+      const st = await DB.get(`conv:${job.channel}`);
+      // Start before the last save, so a first reply, an edit or a deletion on a message already saved is
+      // seen. Counted back from the last save, not from today, so a long gap between updates misses nothing.
+      const since = st && st.lastLatestTs ? st.lastLatestTs : null;
+      const days = Math.max(0, Number(settings.recheckDays) || 0);
+      if (!since || !days) return { mode: 'since_last', oldest: since, since, latest: null };
+      const from = Math.min(tsNum(since), Math.max(tsNum(since) - days * 86400, await firstSavedFrom(job.channel)));
+      return { mode: 'since_last', oldest: from.toFixed(6), since, latest: null };
+    }
+    return { mode: 'all', oldest: null, latest: null };
+  };
+
+  // Where a conversation first saved from a date begins, so an update does not reach back past it. 0 when
+  // it was saved from its start, or when this browser's history does not show the first save.
+  const firstSavedFrom = async (channel) => {
+    const runs = ((await DB.get('history')) || []).filter((h) => h.channel === channel && h.kind === 'conversation' && h.range);
+    if (!runs.length || runs[runs.length - 1].range.mode !== 'dates' || runs.some((h) => h.range.mode === 'all')) return 0;
+    return Math.min(...runs.filter((h) => h.range.mode === 'dates').map((h) => tsNum(h.range.oldest)));
+  };
+
+  // The last save an update starts from (0 for other ranges), and the messages from before it that are read again
+  const sinceTs = (st) => (st.range.mode === 'since_last' ? tsNum(st.range.since || st.range.oldest) : 0);
+  const isReread = (st, m) => tsNum(m.ts) < sinceTs(st);
+
+  const newState = (job, range) => ({
+    captureId: uuid(),
+    job,
+    range,
+    startedAt: nowIso(),
+    sourceUrl: location.origin + location.pathname,
+    phase: 'lookup',
+    cursor: null,
+    messages: [],
+    threads: {},
+    parents: [],
+    rechecks: [],
+    doneThreads: [],
+    conversation: null,
+    members: null,
+    users: {},
+    files: [],
+    filesDone: [],
+    counts: { messages: 0, thread_parents: 0, replies: 0, rechecked_threads: 0, files_seen: 0, files_downloaded: 0, api_calls: 0, rate_limit_waits: 0 },
+    errors: [],
+    skipThreads: false,
+  });
+
+  const checkpoint = async (st, ctx) => {
+    st.counts.api_calls = (st.counts.api_calls_base || 0) + ctx.calls;
+    st.counts.rate_limit_waits = (st.counts.waits_base || 0) + ctx.waits;
+    await DB.set('checkpoint', st);
+  };
+
+  const fetchReplies = async (channel, ts, ctx) => {
+    const out = [];
+    let cursor = null;
+    do {
+      const j = await api('conversations.replies', { channel, ts, limit: settings.pageSize, cursor }, ctx);
+      for (const m of j.messages || []) if (m.ts !== ts) out.push(m);
+      cursor = j.has_more && j.response_metadata && j.response_metadata.next_cursor;
+    } while (cursor);
+    return out;
+  };
+
+  // Known threads whose last saved reply is from this time on are checked for new replies
+  const recheckFrom = (since) => Math.min(Date.now() / 1000, since || Infinity) - Number(settings.recheckDays) * 86400;
+
+  // hooks = { phase(name), progress(done,total,label), log(text), confirm(estimate) -> 'continue'|'skip_threads'|'cancel' }
+  const runCapture = async (st, ctx, hooks) => {
+    const job = st.job;
+    const limitMsgs = Number(settings.maxMessages);
+    const limitThreads = Number(settings.maxThreads);
+
+    // 1. Look up conversation
+    if (st.phase === 'lookup') {
+      hooks.phase('Looking up conversation');
+      const info = await api('conversations.info', { channel: job.channel }, ctx);
+      st.conversation = info.channel;
+      if (convType(st.conversation) === 'mpim') {
+        try {
+          const mem = await api('conversations.members', { channel: job.channel, limit: 50 }, ctx);
+          st.members = mem.members || [];
+        } catch (e) { if (e.kind !== 'api') throw e; st.errors.push(`members: ${e.code}`); }
+      }
+      st.phase = 'scan';
+      await checkpoint(st, ctx);
+    }
+
+    // 2. Scan
+    if (st.phase === 'scan') {
+      hooks.phase(job.kind === 'thread' ? 'Fetching thread' : 'Scanning history');
+      if (job.kind === 'thread') {
+        let cursor = st.cursor;
+        const parentTs = job.threadTs;
+        do {
+          const j = await api('conversations.replies', { channel: job.channel, ts: parentTs, limit: settings.pageSize, cursor }, ctx);
+          for (const m of j.messages || []) {
+            if (m.ts === parentTs) { if (!st.messages.length) st.messages.push(m); }
+            else (st.threads[parentTs] = st.threads[parentTs] || []).push(m);
+          }
+          cursor = j.has_more && j.response_metadata && j.response_metadata.next_cursor;
+          st.cursor = cursor || null;
+          hooks.progress(st.messages.length + (st.threads[parentTs] || []).length, null, 'messages');
+          await checkpoint(st, ctx);
+        } while (st.cursor);
+        st.doneThreads = [parentTs];
+        st.phase = 'names';
+      } else {
+        const seen = new Set(st.messages.map((m) => m.ts));
+        let cursor = st.cursor;
+        do {
+          const j = await api('conversations.history', {
+            channel: job.channel, limit: settings.pageSize, inclusive: 'true',
+            oldest: st.range.oldest, latest: st.range.latest, cursor,
+          }, ctx);
+          for (const m of j.messages || []) if (!seen.has(m.ts)) { seen.add(m.ts); st.messages.push(m); }
+          if (!st.pageTop) st.pageTop = Math.max(0, ...st.messages.map((m) => tsNum(m.ts)));
+          cursor = j.has_more && j.response_metadata && j.response_metadata.next_cursor;
+          st.cursor = cursor || null;
+          hooks.progress(st.messages.length, null, 'messages');
+          await checkpoint(st, ctx);
+          if (st.messages.length >= limitMsgs && st.cursor) {
+            const reached = Math.min(...st.messages.map((m) => tsNum(m.ts)));
+            const newest = Math.max(...st.messages.map((m) => tsNum(m.ts)));
+            // Slack sends the newest first. Only then is everything new in; otherwise the run is partial.
+            if (reached < sinceTs(st) && newest >= sinceTs(st) && newest === st.pageTop) {
+              // Only the reading again stops early. The range says how far it got.
+              st.range.oldest = reached.toFixed(6);
+              log(`Messages per run limit (${limitMsgs}) reached while reading earlier messages again; everything new was collected`);
+              break;
+            }
+            st.partialReason = `Messages per run limit (${limitMsgs}) reached; older messages in the range were not saved`;
+            log(st.partialReason);
+            break;
+          }
+        } while (st.cursor);
+        st.messages.sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
+        const known = (await DB.get(`threads:${job.channel}`)) || {};
+        // New threads, plus threads on messages read again that were never saved or have newer replies
+        st.parents = st.messages.filter((m) => m.reply_count > 0 && (!m.thread_ts || m.thread_ts === m.ts)
+          && (!isReread(st, m) || !known[m.ts] || tsNum(m.latest_reply) > tsNum(known[m.ts]))).map((m) => m.ts);
+        // Known threads from earlier captures that were active in the days before the last save, or since
+        const cutoff = recheckFrom(sinceTs(st));
+        const parentSet = new Set(st.parents);
+        st.rechecks = Number(settings.recheckDays) > 0
+          ? Object.entries(known).filter(([ts, last]) => !parentSet.has(ts) && tsNum(last) >= cutoff).map(([ts]) => ts)
+          : [];
+        st.phase = 'estimate';
+      }
+      await checkpoint(st, ctx);
+    }
+
+    // 3. Estimate
+    if (st.phase === 'estimate') {
+      const files = fileList(st);
+      const wanted = files.filter(({ f }) => wantFile(f, job.attachments) && !isLinkedOnly(f));
+      const cachedUsers = new Set();
+      for (const id of collectUserIds(allMessages(st), st.conversation)) {
+        const u = await Names.user(id);
+        if (u && (Date.now() - new Date(u.looked_up_at).getTime()) < NAME_TTL_DAYS * 86400000) cachedUsers.add(id);
+      }
+      const userIds = collectUserIds(allMessages(st), st.conversation);
+      const est = {
+        messages: st.messages.filter((m) => !isReread(st, m)).length,
+        reread: st.messages.filter((m) => isReread(st, m)).length,
+        threads: st.parents.length,
+        rechecks: st.rechecks.length,
+        replyCountHint: st.messages.filter((m) => st.parents.includes(m.ts)).reduce((a, m) => a + (m.reply_count || 0), 0),
+        names: [...userIds].filter((id) => !cachedUsers.has(id)).length,
+        filesSeen: files.length,
+        filesWanted: wanted.length,
+        filesBytes: wanted.reduce((a, x) => a + (x.f.size || 0), 0),
+        days: perDay(st.messages.filter((m) => !isReread(st, m))),
+        callsUsed: ctx.calls,
+      };
+      est.calls = est.threads + est.rechecks + Math.ceil(est.names * 1.0) + est.filesWanted;
+      est.minutes = (est.calls * Number(settings.delayMs)) / 60000;
+      est.runLeft = Math.max(0, settings.maxCallsRun - ctx.calls);
+      est.dayLeft = Math.max(0, settings.maxCallsDay - (await Budget.today()));
+      const choice = job.kind === 'thread' ? 'continue' : await hooks.confirm(est);
+      if (choice === 'cancel') throw new CancelError();
+      st.skipThreads = choice === 'skip_threads';
+      st.phase = 'threads';
+      await checkpoint(st, ctx);
+    }
+
+    // 4. Threads
+    if (st.phase === 'threads') {
+      if (!st.skipThreads && job.threads !== false && job.kind !== 'thread') {
+        const queue = st.parents.concat(st.rechecks);
+        const done = new Set(st.doneThreads);
+        hooks.phase('Fetching thread replies');
+        for (let i = 0; i < queue.length; i++) {
+          const ts = queue[i];
+          if (done.has(ts)) continue;
+          if ((ctx.threads || 0) >= limitThreads) throw new LimitError(`Threads per run limit (${limitThreads}) reached`);
+          ctx.threads = (ctx.threads || 0) + 1;
+          try {
+            const replies = await fetchReplies(job.channel, ts, ctx);
+            st.threads[ts] = replies;
+            if (st.rechecks.includes(ts)) st.counts.rechecked_threads++;
+          } catch (e) {
+            if (e.kind !== 'api') throw e;
+            st.errors.push(`replies ${ts}: ${e.code}`);
+          }
+          done.add(ts);
+          st.doneThreads = [...done];
+          hooks.progress(done.size, queue.length, 'threads');
+          await checkpoint(st, ctx);
+        }
+      }
+      st.phase = 'names';
+      await checkpoint(st, ctx);
+    }
+
+    // 5. Names
+    if (st.phase === 'names') {
+      hooks.phase('Looking up names');
+      const ids = [...collectUserIds(allMessages(st), st.conversation)];
+      (st.members || []).forEach((m) => { if (!ids.includes(m)) ids.push(m); });
+      let i = 0;
+      for (const id of ids) {
+        i++;
+        if (st.users[id]) continue;
+        let rec = await Names.user(id);
+        const stale = !rec || (Date.now() - new Date(rec.looked_up_at).getTime()) > NAME_TTL_DAYS * 86400000;
+        if (stale) {
+          try {
+            const j = await api('users.info', { user: id }, ctx);
+            rec = userRecord(j.user);
+            await Names.putUser(id, rec);
+          } catch (e) {
+            if (e.kind === 'limit') { st.errors.push('names incomplete: ' + e.reason); break; }
+            if (e.kind !== 'api') throw e;
+            st.errors.push(`users.info ${id}: ${e.code}`);
+          }
+        }
+        if (rec) st.users[id] = rec;
+        hooks.progress(i, ids.length, 'names');
+      }
+      const label = await convLabel(st.conversation, st.members);
+      await Names.putConv(job.channel, { label, name: st.conversation.name || '', type: convType(st.conversation), looked_up_at: nowIso() });
+      st.phase = 'files';
+      await checkpoint(st, ctx);
+    }
+
+    // 6. Attachments
+    if (st.phase === 'files') {
+      const files = fileList(st);
+      st.files = st.files || [];
+      const curZip = zipNameFor(st);
+      const held = zipStore.get(curZip);
+      const lost = st.files.filter((r) => r.zip_entry && r.downloaded_as === curZip && !(held && held.has(r.zip_entry)));
+      if (lost.length) {
+        // These were fetched into a zip that was never saved (the tab reloaded): fetch them again.
+        const lostIds = new Set(lost.map((r) => r.file_id));
+        st.files = st.files.filter((r) => !lostIds.has(r.file_id));
+        st.filesDone = st.filesDone.filter((id) => !lostIds.has(id));
+        st.counts.files_downloaded = Math.max(0, st.counts.files_downloaded - lost.length);
+      }
+      const doneIds = new Set(st.filesDone);
+      let runBytes = st.files.filter((x) => x.status === 'downloaded').reduce((a, x) => a + (x.size || 0), 0);
+      if (files.length) hooks.phase('Attachments');
+      let i = 0;
+      for (const { f, message_ts } of files) {
+        i++;
+        if (doneIds.has(f.id)) continue;
+        const rec = { file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0, user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null };
+        if (f.mode === 'tombstone' || f.mode === 'hidden_by_limit') rec.status = `unavailable: ${f.mode}`;
+        else if (!wantFile(f, job.attachments)) rec.status = job.attachments === 'images' ? 'skipped_type' : 'details_only';
+        else if (isLinkedOnly(f)) rec.status = 'linked_only';
+        else if ((f.size || 0) > settings.maxFileMB * 1048576) rec.status = 'skipped_size';
+        else if (runBytes + (f.size || 0) > settings.maxRunMB * 1048576) rec.status = 'skipped_size';
+        else {
+          const url = f.url_private_download || f.url_private;
+          try {
+            if (ctx.cancelled) throw new CancelError();
+            await pace(ctx);
+            ctx.lastCall = Date.now();
+            // 'manual': a redirect is reported, not followed, so the request cannot end up at another site.
+            const res = await fetch(url, { credentials: 'include', redirect: 'manual' });
+            if (res.type === 'opaqueredirect') throw new Error('the address redirects, and was not followed');
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            if (/text\/html/.test(blob.type) && !/html/.test(rec.mimetype)) throw new Error('got a web page, not the file');
+            if (settings.zipAttachments || (batch && batch.live && batch.one)) { // a one-file update holds everything
+              const entry = `${f.id}_${safeFile(rec.name)}`;
+              await zipAdd(curZip, entry, blob);
+              rec.status = 'downloaded';
+              rec.downloaded_as = curZip;
+              rec.zip_entry = entry;
+            } else {
+              const name = `chatexport-file_${st.captureId.slice(0, 8)}_${f.id}_${safeFile(rec.name)}`;
+              await saveDownload(name, blob);
+              rec.status = 'downloaded';
+              rec.downloaded_as = name;
+            }
+            runBytes += blob.size;
+            st.counts.files_downloaded++;
+          } catch (e) {
+            if (e.kind === 'cancel') throw e;
+            rec.status = `failed: ${scrub(e.message)}`;
+          }
+        }
+        st.files.push(rec);
+        st.filesDone.push(f.id);
+        hooks.progress(i, files.length, 'files');
+        await checkpoint(st, ctx);
+      }
+      st.phase = 'save';
+      await checkpoint(st, ctx);
+    }
+    return st;
+  };
+
+  // A file Slack does not hold, only links to (a Google Drive document, say), or one whose address is not
+  // Slack's. It is listed with its details and never requested: that request would go to another site.
+  const isLinkedOnly = (f) => f.mode === 'external' || !!f.is_external || !isSlackAddress(f.url_private_download || f.url_private);
+
+  const wantFile = (f, mode) => {
+    if (!f || f.mode === 'tombstone' || f.mode === 'hidden_by_limit') return false;
+    if (!(f.url_private_download || f.url_private)) return false;
+    if (mode === 'all') return true;
+    if (mode === 'images') return /^image\//.test(f.mimetype || '');
+    return false;
+  };
+
+  const perDay = (msgs) => {
+    const m = new Map();
+    for (const x of msgs) { const d = fmtDate(tsDate(x.ts)); m.set(d, (m.get(d) || 0) + 1); }
+    return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  };
+
+  const filesFailed = (st) => {
+    const n = (st.files || []).filter((r) => /^failed/.test(r.status)).length;
+    return n ? ` ${n} attachment${n === 1 ? '' : 's'} could not be downloaded; the capture file says why.` : '';
+  };
+
+  // Build the capture file from state
+  const buildCapture = async (st, ctx, status, reason, me) => {
+    const sess = Session.info() || {};
+    const finished = new Date();
+    const msgs = st.messages.slice().sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
+    const threads = {};
+    for (const [ts, list] of Object.entries(st.threads)) threads[ts] = list.slice().sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
+    const files = st.files && st.files.length ? st.files : fileList(st).map(({ f, message_ts }) => ({
+      file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0,
+      user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null,
+    }));
+    const counts = {
+      messages: msgs.length,
+      reread_messages: msgs.filter((m) => isReread(st, m)).length,
+      thread_parents: Object.keys(threads).length,
+      replies: Object.values(threads).reduce((a, l) => a + l.length, 0),
+      rechecked_threads: st.counts.rechecked_threads || 0,
+      files_seen: files.length,
+      files_downloaded: files.filter((x) => x.status === 'downloaded').length,
+      api_calls: ctx.calls ? (st.counts.api_calls_base || 0) + ctx.calls : (st.counts.api_calls || 0),
+      rate_limit_waits: ctx.calls ? (st.counts.waits_base || 0) + ctx.waits : (st.counts.rate_limit_waits || 0),
+    };
+    const conv = st.conversation || { id: st.job.channel };
+    const label = (await Names.conv(st.job.channel) || {}).label || conv.name || st.job.channel;
+    const directory = {
+      users: st.users,
+      bots: collectBots(allMessages(st)),
+      conversations: {
+        [st.job.channel]: { name: conv.name || '', label, type: st.conversation ? convType(st.conversation) : 'unknown', members: st.members || (conv.user ? [conv.user] : []), looked_up_at: nowIso() },
+      },
+    };
+    const capture = {
+      format: 'chat-export-capture',
+      format_version: FORMAT_VERSION,
+      capture: {
+        id: st.captureId,
+        resumed_from: st.resumedFrom || null,
+        tool: 'panel.js',
+        tool_version: TOOL_VERSION,
+        status,
+        partial_reason: reason || null,
+        started_at: st.startedAt,
+        finished_at: finished.toISOString(),
+        duration_ms: finished.getTime() - new Date(st.startedAt).getTime(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        workspace: { team_id: sess.teamId || null, enterprise_id: sess.enterpriseId || null, name: sess.name || '', url: sess.url || '' },
+        captured_by: me ? { user_id: me.user_id, name: me.user } : null,
+        source_url: st.sourceUrl,
+        target: { kind: st.job.kind, channel: st.job.channel, thread_ts: st.job.threadTs || null },
+        range: { mode: st.range.mode, oldest: st.range.oldest, ...(st.range.since ? { since: st.range.since } : {}), latest: st.range.latest },
+        options: { threads: st.job.threads !== false && !st.skipThreads, recheck_days: Number(settings.recheckDays), attachments: st.job.attachments || 'none' },
+        limits: {
+          max_messages: settings.maxMessages, max_threads: settings.maxThreads, max_calls_run: settings.maxCallsRun,
+          max_calls_day: settings.maxCallsDay, max_file_mb: settings.maxFileMB, max_run_mb: settings.maxRunMB,
+        },
+        pacing: { delay_ms: Number(settings.delayMs), jitter: Number(settings.jitter) },
+        counts,
+        errors: st.errors.map(scrub),
+      },
+      conversation: conv,
+      directory,
+      messages: msgs,
+      threads,
+      files,
+    };
+    const name = `chatexport_${slug(label.replace(/^#/, ''))}_${st.job.channel}_${stamp(finished)}_${st.captureId.slice(0, 8)}.json`;
+    return { capture, name, label, counts };
+  };
+
+  // ---------------- Zip of attachments ----------------
+  // One zip per capture instead of one download per file. Files are stored, not compressed
+  // (images and documents are compressed already). Kept in memory until the capture is saved.
+  const zipStore = new Map(); // zip name -> Map(entry name -> { blob, crc, size })
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  const crc32 = (bytes) => {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  // Named like the capture file (conversation name, ID, code). Fixed on first use so a rename mid-run cannot split the zip.
+  const zipNameFor = (st) => (st.zipName = st.zipName || `chatexport-files_${slug(String(st.label || '').replace(/^#/, '') || st.job.channel)}_${st.job.channel}_${st.captureId.slice(0, 8)}.zip`);
+  const zipEntry = async (blob) => {
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    return { blob, crc: crc32(bytes), size: bytes.length };
+  };
+  const zipAdd = async (zipName, entry, blob) => {
+    const e = await zipEntry(blob);
+    if (!zipStore.has(zipName)) zipStore.set(zipName, new Map());
+    zipStore.get(zipName).set(entry, e);
+  };
+  const buildZip = (entries) => {
+    const enc = new TextEncoder();
+    const d = new Date();
+    const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const dosDate = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const parts = []; const central = []; let offset = 0;
+    for (const [name, e] of entries) {
+      const nb = enc.encode(name);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, e.crc, true);
+      lh.setUint32(18, e.size, true); lh.setUint32(22, e.size, true); lh.setUint16(26, nb.length, true); lh.setUint16(28, 0, true);
+      parts.push(lh.buffer, nb, e.blob);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, e.crc, true);
+      ch.setUint32(20, e.size, true); ch.setUint32(24, e.size, true); ch.setUint16(28, nb.length, true);
+      ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true);
+      ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+      central.push(ch.buffer, nb);
+      offset += 30 + nb.length + e.size;
+    }
+    const cdSize = central.reduce((a, b) => a + (b.byteLength !== undefined ? b.byteLength : b.length), 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+  };
+  // manifest.json and README.txt at the top of the zip, so it explains itself without the capture file:
+  // which conversation or thread, which range, who captured it, and for each file who posted it and when.
+  const zipMeta = (zipName, built) => {
+    const cap = built.capture;
+    const c = cap.capture;
+    const users = (cap.directory && cap.directory.users) || {};
+    const uname = (u) => (u && users[u] ? (users[u].display_name || users[u].real_name || users[u].name || u) : (u || ''));
+    const conv = cap.conversation || {};
+    const dconv = ((cap.directory && cap.directory.conversations) || {})[c.target.channel] || {};
+    const inZip = cap.files.filter((f) => f.zip_entry && f.downloaded_as === zipName);
+    const notInZip = cap.files.filter((f) => !(f.zip_entry && f.downloaded_as === zipName));
+    const fileOut = (f) => ({
+      entry: f.zip_entry || null, file_id: f.file_id, name: f.name, mimetype: f.mimetype, size: f.size,
+      posted_by: f.user || null, posted_by_name: uname(f.user), message_ts: f.message_ts,
+      posted_at: f.message_ts ? tsDate(f.message_ts).toISOString() : null, permalink: f.permalink || null,
+      ...(f.zip_entry && f.downloaded_as === zipName ? {} : { status: f.status, downloaded_as: f.downloaded_as || null }),
+    });
+    const manifest = {
+      format: 'chat-export-files', format_version: 1,
+      zip: zipName, capture_file: built.name, capture_id: c.id, resumed_from: c.resumed_from || null,
+      tool: c.tool, tool_version: c.tool_version, status: c.status, partial_reason: c.partial_reason,
+      finished_at: c.finished_at, timezone: c.timezone, workspace: c.workspace, captured_by: c.captured_by,
+      conversation: { id: c.target.channel, label: built.label, type: dconv.type || null, name: conv.name || dconv.name || null,
+        members: dconv.members || null, topic: (conv.topic && conv.topic.value) || null, purpose: (conv.purpose && conv.purpose.value) || null },
+      target: c.target, range: c.range, options: c.options,
+      counts: { files_in_zip: inZip.length, files_not_in_zip: notInZip.length, messages: c.counts.messages, replies: c.counts.replies },
+      files: inZip.map(fileOut),
+      not_in_zip: notInZip.map(fileOut),
+      people: Object.fromEntries([...new Set(cap.files.map((f) => f.user).filter(Boolean))].map((u) => [u, uname(u)])),
+    };
+    const when = (ts) => (ts ? fmtDateTime(tsDate(ts)) : '');
+    const lines = [
+      'Message Archive - attachments',
+      '',
+      `${c.target.kind === 'thread' ? 'Thread in' : 'Conversation'}: ${built.label} (${c.target.channel})${c.target.thread_ts ? `, thread ${c.target.thread_ts} started ${when(c.target.thread_ts)}` : ''}`,
+      `Workspace: ${(c.workspace && c.workspace.name) || ''}`,
+      `Range: ${rangeText(c.range)}`,
+      `Captured: ${fmtDateTime(new Date(c.finished_at))} (${c.timezone}) by ${(c.captured_by && c.captured_by.name) || ''}, ${c.status}${c.partial_reason ? ` (${c.partial_reason})` : ''}`,
+      `Capture file (messages and threads): ${built.name}`,
+      `Files in this zip: ${inZip.length}${notInZip.length ? `; ${notInZip.length} more listed in manifest.json under not_in_zip with the reason` : ''}`,
+      '',
+      'Posted            By                    File',
+      ...inZip.map((f) => `${when(f.message_ts).padEnd(17)} ${uname(f.user).slice(0, 20).padEnd(21)} ${f.zip_entry}`),
+      '',
+      'manifest.json has the same list with Slack IDs, sizes, types and links. merge.py uses the capture file to put each file next to its message.',
+    ];
+    const enc = new TextEncoder();
+    const entry = (name, text) => { const bytes = enc.encode(text); return [name, { blob: new Blob([bytes]), crc: crc32(bytes), size: bytes.length }]; };
+    return [entry('README.txt', lines.join('\n') + '\n'), entry('manifest.json', JSON.stringify(manifest, null, 1))];
+  };
+  // The files one capture saves: its attachments zip (if any), then the capture file itself.
+  const captureFiles = (st, built) => {
+    const zipName = zipNameFor(st);
+    const entries = zipStore.get(zipName);
+    const out = [];
+    if (entries && entries.size) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries.entries()])]);
+    out.push([built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })]);
+    return out;
+  };
+  const saveCaptureDownloads = async (st, built) => {
+    for (const [name, blob] of captureFiles(st, built)) {
+      await saveDownload(name, blob);
+      if (name !== built.name) zipStore.delete(name);
+    }
+  };
+
+  const saveDownload = async (name, blob) => {
+    if (typeof window.__CHATEXPORT_TEST__ === 'function') return window.__CHATEXPORT_TEST__(name, blob);
+    if (BRIDGE) {
+      // Saved by the extension into <downloads>/chat-export/, with no Save dialog
+      try { await BRIDGE.call('download', { name, blob }); return; } catch (e) {
+        // The browser started the download and it did not finish (a Save dialog cancelled, a disk
+        // error): stop here, so the since-last-save point does not move past messages never saved.
+        if (/^download /.test(e.message)) throw new Error(`${name} was not saved (${e.message.replace(/^download /, '')}). Nothing was recorded; save again.`);
+        console.warn(`Message Archive: the extension could not save ${name} (${e.message}); using an ordinary download.`);
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    // Keep the file available for an hour: a browser that asks where to save each download may not
+    // get to this one for a while, and once the link is released the download can no longer complete.
+    setTimeout(() => URL.revokeObjectURL(url), 3600000);
+  };
+
+  // After a save: history, per-conversation state, known threads, watch list
+  const recordSaved = async (st, built, status, reason, batchName = null) => {
+    const { capture, name, label, counts } = built;
+    const latest = capture.messages.length ? capture.messages[capture.messages.length - 1].ts : null;
+    const hist = (await DB.get('history')) || [];
+    hist.unshift({
+      id: capture.capture.id, at: capture.capture.finished_at, status, reason: reason || null,
+      channel: st.job.channel, label, kind: st.job.kind, range: capture.capture.range,
+      counts, duration_ms: capture.capture.duration_ms, file: name, errors: capture.capture.errors.length,
+      attachments: [...new Set(capture.files.filter((f) => f.downloaded_as).map((f) => f.downloaded_as))],
+      ...(batchName ? { batch: batchName } : {}),
+    });
+    await DB.set('history', hist.slice(0, 500));
+    if (st.job.kind === 'conversation' && status === 'complete' && latest) {
+      const prev = (await DB.get(`conv:${st.job.channel}`)) || {};
+      const lastLatestTs = prev.lastLatestTs && tsNum(prev.lastLatestTs) > tsNum(latest) ? prev.lastLatestTs : latest;
+      await DB.set(`conv:${st.job.channel}`, { lastLatestTs, lastSavedAt: capture.capture.finished_at });
+    }
+    const known = (await DB.get(`threads:${st.job.channel}`)) || {};
+    for (const [ts, list] of Object.entries(capture.threads)) {
+      const last = list.length ? list[list.length - 1].ts : ts;
+      known[ts] = tsNum(last) > tsNum(known[ts]) ? last : (known[ts] || last);
+    }
+    await DB.set(`threads:${st.job.channel}`, known);
+    const watch = (await DB.get('watch')) || [];
+    const w = watch.find((x) => x.channel === st.job.channel);
+    if (w) {
+      w.label = label;
+      w.lastSavedAt = capture.capture.finished_at;
+      if (status === 'complete' && st.job.kind === 'conversation') w.lastLatestTs = tsNum(latest) > tsNum(w.lastLatestTs) ? latest : w.lastLatestTs;
+      w.runs = (w.runs || 0) + 1;
+      await DB.set('watch', watch);
+    }
+  };
+
+  // ------------------------------------------------------------------
+  // Cross-tab lock
+  // ------------------------------------------------------------------
+  const TAB_ID = uuid();
+  const LOCK_KEY = 'chatexport:lock';
+  const Lock = {
+    other: () => {
+      try {
+        const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
+        return l && l.tab !== TAB_ID && Date.now() - l.t < 12000 ? l : null;
+      } catch (e) { return null; }
+    },
+    timer: null,
+    take: () => {
+      const beat = () => localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() }));
+      beat();
+      Lock.timer = setInterval(beat, 4000);
+    },
+    release: () => {
+      clearInterval(Lock.timer); Lock.timer = null;
+      try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); if (l && l.tab === TAB_ID) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
+    },
+  };
+
+  // ------------------------------------------------------------------
+  // UI
+  // ------------------------------------------------------------------
+  const CSS = `
+  :host { all: initial; }
+  * { box-sizing: border-box; }
+  .panel { position: fixed; right: 16px; bottom: 16px; width: 400px; max-height: calc(100vh - 32px); display: flex; flex-direction: column;
+    background: #fff; color: #191919; color-scheme: light; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    border: 1px solid #d9d9d9; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 2147483000; overflow: hidden; }
+  .panel.min .body, .panel.min .tabs, .panel.min .meta { display: none; }
+  .panel.docked { top: 0; right: 0; bottom: 0; left: auto; height: 100vh; max-height: 100vh; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -2px 0 10px rgba(0,0,0,.08); }
+  .panel.docked .head { cursor: default; }
+  .panel.docked.min { bottom: auto; height: auto; width: auto !important; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
+  .grip { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 2; }
+  .grip:hover, .grip.on { background: rgba(37,125,224,.25); }
+  .panel.docked:not(.min) .grip { display: block; }
+  .head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f7f9; border-bottom: 1px solid #e5e5e5; cursor: move; user-select: none; }
+  .head b { font-size: 14px; }
+  .head .sp { flex: 1; }
+  .iconbtn { border: 0; background: transparent; font-size: 16px; cursor: pointer; color: #555; padding: 0 4px; }
+  .viewerbtn { border: 0; background: transparent; font: inherit; font-size: 12px; cursor: pointer; color: #1b64be; padding: 2px 4px; white-space: nowrap; }
+  .viewerbtn:hover { text-decoration: underline; }
+  .stale { background: #fff4d6; border: 1px solid #e8c766; border-radius: 6px; padding: 6px 8px; color: #4a3800; line-height: 1.4; }
+  .meta { padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 12px; color: #555; display: grid; gap: 4px; }
+  .meter { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: #257de0; }
+  .meter.warn > i { background: #f2a600; } .meter.full > i { background: #dc3c3d; }
+  .tabs { display: flex; border-bottom: 1px solid #e5e5e5; }
+  .tabs button { flex: 1 1 auto; border: 0; background: #fff; padding: 7px 5px; cursor: pointer; font: inherit; color: #555; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tabs button.on { color: #191919; border-bottom-color: #257de0; font-weight: 600; }
+  .body { overflow: auto; padding: 10px; display: grid; gap: 10px; align-content: start; flex: 1 1 auto; min-height: 0; }
+  .card { border: 1px solid #e5e5e5; border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
+  .card h4 { margin: 0; font-size: 12px; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  input[type=text], input[type=date], input[type=number], select { font: inherit; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; color: #191919; }
+  input[type=text] { width: 100%; }
+  input[type=number] { width: 90px; }
+  .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #c8c8c8; background: #fff; cursor: pointer; color: #191919; }
+  .btn:hover { background: #f3f3f3; }
+  .btn.primary { background: #257de0; border-color: #257de0; color: #fff; }
+  .btn.primary:hover { background: #1b64be; }
+  .btn.danger { color: #b42828; border-color: #e3b4b4; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .muted { color: #666; font-size: 12px; }
+  .runs { display: grid; gap: 8px; }
+  .run { border: 1px solid #ececec; border-radius: 8px; padding: 7px 9px; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  .run-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .run-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-top .when { color: #666; font-size: 11px; white-space: nowrap; }
+  .st { font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { background: #f3f5f8; border-radius: 9px; padding: 0 7px; font-size: 11px; color: #444; }
+  .chip b { color: #191919; }
+  details.files summary { cursor: pointer; font-size: 12px; color: #1b64be; }
+  details.files[open] summary { margin-bottom: 4px; }
+  .file { display: flex; align-items: center; gap: 6px; font: 11px/1.35 ui-monospace, Menlo, monospace; color: #333; padding: 2px 0; border-top: 1px solid #f2f2f2; }
+  .file span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .file .tag { font: 10px -apple-system, sans-serif; color: #666; flex: none; }
+  .btn.sm { padding: 1px 7px; font-size: 11px; flex: none; }
+  .target { font-weight: 600; }
+  .pill { display: inline-block; padding: 0 6px; border-radius: 9px; background: #eef4fc; color: #1b64be; font-size: 11px; font-weight: 600; }
+  .bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: #257de0; transition: width .3s; }
+  .bar.indet > i { width: 30% !important; animation: slide 1.2s infinite linear; }
+  @keyframes slide { from { margin-left: -30%; } to { margin-left: 100%; } }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stat { background: #f6f7f9; border-radius: 6px; padding: 4px 6px; }
+  .stat b { display: block; font-size: 15px; }
+  .stat span { font-size: 11px; color: #666; }
+  .log { font: 11px/1.4 ui-monospace, Menlo, monospace; color: #444; max-height: 110px; overflow: auto; background: #fafafa; border-radius: 6px; padding: 4px 6px; white-space: pre-wrap; }
+  .banner { padding: 8px 10px; border-radius: 8px; background: #fff7e0; border: 1px solid #f2d27a; display: grid; gap: 6px; }
+  .banner.err { background: #fdecec; border-color: #efb4b4; }
+  .banner.ok { background: #e9f7ec; border-color: #a8dcb3; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td, th { text-align: left; padding: 4px 4px; border-bottom: 1px solid #eee; vertical-align: top; }
+  th { color: #666; font-weight: 600; }
+  .st-complete { color: #0a7a1e; } .st-partial { color: #9a6700; } .st-cancelled, .st-failed { color: #b42828; }
+  svg text { font: 10px -apple-system, BlinkMacSystemFont, sans-serif; fill: #666; }
+  .tip { position: fixed; pointer-events: none; background: #191919; color: #fff; font-size: 12px; padding: 4px 7px; border-radius: 5px; z-index: 2147483001; display: none; white-space: nowrap; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .grid2 label { justify-content: space-between; }
+  .hidden { display: none !important; }
+  .finder { margin-top: 6px; border: 1px solid #e3e3e3; border-radius: 8px; padding: 6px; background: #fafafa; }
+  .finder input { width: 100%; }
+  [data-id=finder-results] { max-height: 220px; overflow: auto; margin-top: 6px; }
+  .pick { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; border: 0; border-radius: 6px; background: none; padding: 5px 6px; cursor: pointer; color: inherit; }
+  .pick:hover { background: #e8f1fc; }
+  .listbar { display: flex; align-items: center; gap: 8px; }
+  .listbar .sp { flex: 1; }
+  .linkbtn { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: #1b64be; cursor: pointer; }
+  .linkbtn:hover { text-decoration: underline; }
+  .wlist { display: grid; gap: 6px; }
+  .wcard { border: 1px solid #e3e3e3; border-radius: 8px; background: #fff; min-width: 0; }
+  .wcard.open { border-color: #b9d3f3; box-shadow: 0 1px 4px rgba(37,125,224,.10); }
+  .whead { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; min-width: 0; }
+  .whead:hover { background: #f3f7fd; }
+  .caret { flex: none; width: 12px; color: #777; font-size: 11px; transition: transform .15s; }
+  .wcard.open .caret { transform: rotate(90deg); }
+  .wname { flex: 1; min-width: 0; display: grid; }
+  .wname b, .wname .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wtag { flex: none; font-size: 11px; color: #444; background: #f3f5f8; border-radius: 9px; padding: 0 7px; }
+  .wtag.blue { background: #eef4fc; color: #1b64be; }
+  .wbody { display: none; padding: 4px 10px 10px 28px; gap: 8px; }
+  .wcard.open .wbody { display: grid; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .kv div { min-width: 0; overflow-wrap: anywhere; }
+  .kv i { display: block; font-style: normal; font-size: 11px; color: #666; }
+  .crow { display: flex; align-items: center; gap: 6px; border-top: 1px solid #f0f0f0; padding: 6px 2px; min-width: 0; }
+  .crow:first-child { border-top: 0; }
+  .copen { flex: 1; min-width: 0; display: grid; border: 0; background: none; padding: 3px 4px; margin: -3px 0; text-align: left; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
+  .copen:hover { background: #eef4fc; }
+  .copen b { color: #1b64be; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .copen .muted { overflow-wrap: anywhere; }
+  .fchips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .fchip { border: 1px solid #d9d9d9; background: #fff; border-radius: 12px; padding: 1px 9px; font: inherit; font-size: 12px; cursor: pointer; color: #444; }
+  .fchip.on { background: #257de0; border-color: #257de0; color: #fff; }
+  .batch { border-color: #b9d3f3; }
+  .blist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; max-height: 520px; overflow: auto; }
+  .bitem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 5px 2px; border-top: 1px solid #f0f0f0; }
+  .bitem:first-child { border-top: 0; }
+  .bitem .bi { text-align: center; color: #777; }
+  .bitem b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bitem .bs { font-size: 11px; font-weight: 600; white-space: nowrap; color: #666; }
+  .bitem .bd { grid-column: 2 / -1; color: #666; font-size: 12px; overflow-wrap: anywhere; }
+  .bitem .bar { grid-column: 2 / -1; height: 5px; margin-top: 3px; }
+  .bitem.waiting b, .bitem.notrun b, .bitem.skipped b { font-weight: 400; color: #666; }
+  .bitem.running .bi, .bitem.running .bs { color: #1b64be; }
+  .bitem.saved .bi, .bitem.saved .bs { color: #0a7a1e; }
+  .bitem.partial .bi, .bitem.partial .bs { color: #9a6700; }
+  .bitem.failed .bi, .bitem.failed .bs, .bitem.cancelled .bi, .bitem.cancelled .bs { color: #b42828; }
+  details.how summary { cursor: pointer; font-size: 12px; color: #1b64be; }
+  details.how ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #333; display: grid; gap: 4px; }
+  `;
+
+  const host = document.createElement('div');
+  host.id = 'chat-export-host';
+  const root = host.attachShadow({ mode: 'open' });
+  root.innerHTML = `<style>${CSS}</style>
+  <div class="panel" part="panel">
+    <div class="grip" data-grip title="Drag to change the panel's width"></div>
+    <div class="head" data-drag>
+      <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
+      ${BRIDGE ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
+      <button class="iconbtn" data-act="dock" title="Dock on the right">&#8677;</button>
+      <button class="iconbtn" data-act="min" title="Minimise">&#8211;</button>
+      <button class="iconbtn" data-act="close" title="Close (keeps any run going)">&#215;</button>
+    </div>
+    <div class="meta">
+      <div class="row"><span data-id="who">Not connected</span><span class="sp" style="flex:1"></span><button class="btn" data-act="connect">Test connection</button></div>
+      <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">API calls today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
+      ${staleExtension() ? `<div class="stale" data-id="stale"><b>Reload the extension to finish updating.</b> The browser is still running version ${esc(staleExtension())}; this panel is ${TOOL_VERSION}. Open <code>${EXT_PAGE}</code>, press <b>Reload</b> on Message Export &amp; Archive for Slack, then reload this tab and click the toolbar button.</div>` : ''}
+    </div>
+    <div class="tabs">
+      <button class="on" data-tab="save">Save</button><button data-tab="watch">Watch list</button><button data-tab="convs">Conversations</button><button data-tab="history">History</button><button data-tab="settings">Settings</button>
+    </div>
+    <div class="body" data-pane="save"></div>
+    <div class="body hidden" data-pane="watch"></div>
+    <div class="body hidden" data-pane="convs"></div>
+    <div class="body hidden" data-pane="history"></div>
+    <div class="body hidden" data-pane="settings"></div>
+  </div>
+  <div class="tip" data-id="tip"></div>`;
+  document.documentElement.appendChild(host);
+
+  // Slack moves typing and pastes that do not land in a text box into its own message box. Inside the
+  // panel's shadow DOM Slack only sees this host element, so while a panel field has focus the host is
+  // marked editable (its own content stays read-only), and key, paste and input events stop at the panel.
+  const isField = (el) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(radio|checkbox|button|file)$/.test(el.type || '');
+  root.addEventListener('focusin', (e) => { if (isField(e.target)) host.setAttribute('contenteditable', 'true'); else host.removeAttribute('contenteditable'); });
+  root.addEventListener('focusout', () => host.removeAttribute('contenteditable'));
+  const KEY_EVENTS = ['keydown', 'keypress', 'keyup', 'paste', 'copy', 'cut', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend'];
+  KEY_EVENTS.forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
+  // Listeners Slack adds in the capture phase below the window never see an event typed into a panel field.
+  const fieldGuard = (e) => { const path = e.composedPath ? e.composedPath() : []; if (path.includes(host) && isField(path[0])) e.stopImmediatePropagation(); };
+  const GUARD_EVENTS = ['keydown', 'keypress', 'keyup', 'paste'];
+  GUARD_EVENTS.forEach((t) => window.addEventListener(t, fieldGuard, true));
+
+  const $ = (sel, el = root) => el.querySelector(sel);
+  const $$ = (sel, el = root) => [...el.querySelectorAll(sel)];
+  const panel = $('.panel');
+  const tip = $('[data-id=tip]');
+  const showTip = (e, html) => { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = `${Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`; tip.style.top = `${e.clientY - 30}px`; };
+  const hideTip = () => { tip.style.display = 'none'; };
+  const bindTips = (el) => {
+    $$('[data-tip]', el).forEach((n) => {
+      n.addEventListener('mousemove', (e) => showTip(e, n.getAttribute('data-tip')));
+      n.addEventListener('mouseleave', hideTip);
+    });
+  };
+
+  // Floating or docked on the right. Docked can also narrow Slack so the panel does not cover it:
+  // the page body gets a transform, which makes it the containing block for Slack's fixed-position
+  // layout, and a width that leaves room for the panel. The panel's own element hangs off <html>,
+  // outside <body>, so it is not affected. Closing, minimising, floating or unloading the panel
+  // removes that style again.
+  const DOCK_STYLE_ID = 'chat-export-dock-style';
+  const dockWidth = () => Math.round(Math.min(Math.max(Number(settings.dockWidth) || 420, 320), Math.max(320, innerWidth - 360)));
+  // Narrowing the body is not enough on a page that sizes parts of itself to the window (width:100vw,
+  // or a width worked out from the window): those still reach under the panel. So, while docked, any
+  // large element that still crosses into the panel's strip is capped at the width of its container
+  // (data-chat-export-fit), looking again every 1.5 s because Slack redraws parts of the page.
+  const FIT = 'data-chat-export-fit';
+  let fitTimer = null;
+  let roomPx = 0;
+  const fitToRoom = () => {
+    if (!roomPx || !document.body) return;
+    const edge = innerWidth - roomPx + 1;
+    const big = innerWidth * 0.25;
+    let level = [...document.body.children];
+    for (let depth = 0; depth < 12 && level.length && level.length < 600; depth++) {
+      const next = [];
+      for (const el of level) {
+        if (el === host || /^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(el.tagName)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < big) continue;
+        if (r.right > edge && !el.hasAttribute(FIT)) el.setAttribute(FIT, '');
+        next.push(...el.children);
+      }
+      level = next;
+    }
+  };
+  const setRoom = (px) => {
+    let s = document.getElementById(DOCK_STYLE_ID);
+    const css = px ? `body{transform:translateZ(0)!important;width:calc(100vw - ${px}px)!important;min-width:0!important;max-width:none!important;height:100vh!important;overflow:hidden!important;}
+      [${FIT}]{max-width:100%!important;box-sizing:border-box!important;}` : '';
+    roomPx = px;
+    if (px && !fitTimer) fitTimer = setInterval(fitToRoom, 1500);
+    if (!px && fitTimer) { clearInterval(fitTimer); fitTimer = null; }
+    if ((s ? s.textContent : '') === css) { fitToRoom(); return; }
+    if (css) {
+      if (!s) { s = document.createElement('style'); s.id = DOCK_STYLE_ID; (document.head || document.documentElement).appendChild(s); }
+      s.textContent = css;
+    } else {
+      if (s) s.remove();
+      document.querySelectorAll(`[${FIT}]`).forEach((el) => el.removeAttribute(FIT));
+    }
+    fitToRoom();
+    window.dispatchEvent(new Event('resize')); // let Slack re-measure its lists
+    setTimeout(fitToRoom, 300); // and fit what it drew after re-measuring
+  };
+  const applyLayout = () => {
+    const docked = settings.panelMode === 'dock';
+    const shown = host.style.display !== 'none';
+    const min = panel.classList.contains('min');
+    panel.classList.toggle('docked', docked);
+    const db = $('[data-act=dock]');
+    db.innerHTML = docked ? '&#8689;' : '&#8677;';
+    db.title = docked ? 'Float the panel' : 'Dock on the right';
+    if (docked) {
+      ['left', 'top', 'right', 'bottom'].forEach((k) => { panel.style[k] = ''; });
+      panel.style.width = `${dockWidth()}px`;
+    } else panel.style.width = '';
+    setRoom(docked && shown && !min && settings.dockPush !== false ? dockWidth() : 0);
+  };
+  const setPanelMode = async (mode) => { settings.panelMode = mode; await saveSettings(); applyLayout(); render(true); };
+  const onResize = () => { if (settings.panelMode === 'dock') applyLayout(); };
+  window.addEventListener('resize', onResize);
+
+  // Drag the left edge to change the docked width
+  (() => {
+    const grip = $('[data-grip]');
+    let on = false;
+    grip.addEventListener('mousedown', (e) => { on = true; grip.classList.add('on'); e.preventDefault(); });
+    window.addEventListener('mousemove', (e) => {
+      if (!on) return;
+      settings.dockWidth = Math.round(innerWidth - e.clientX);
+      panel.style.width = `${dockWidth()}px`;
+    });
+    window.addEventListener('mouseup', async () => {
+      if (!on) return;
+      on = false; grip.classList.remove('on');
+      settings.dockWidth = dockWidth(); await saveSettings(); applyLayout();
+    });
+  })();
+
+  // Drag to move (floating only)
+  (() => {
+    let sx, sy, ox, oy, drag = false;
+    $('[data-drag]').addEventListener('mousedown', (e) => {
+      if (e.target.closest('button') || settings.panelMode === 'dock') return;
+      drag = true; const r = panel.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      panel.style.right = 'auto'; panel.style.bottom = 'auto'; panel.style.left = `${ox}px`; panel.style.top = `${oy}px`;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => { if (drag) { panel.style.left = `${ox + e.clientX - sx}px`; panel.style.top = `${Math.max(0, oy + e.clientY - sy)}px`; } });
+    window.addEventListener('mouseup', () => { drag = false; });
+  })();
+
+  let me = null; // auth.test result (no token)
+  let running = null; // { st, ctx }
+  let currentTab = 'save';
+
+  const setTab = (t) => {
+    currentTab = t;
+    if (t === 'watch') restoreOffer.at = 0; // look for a newer restore file each time the tab is opened
+    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $$('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== t));
+    render(true);
+  };
+  $$('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+
+  $('[data-act=min]').addEventListener('click', () => { panel.classList.toggle('min'); applyLayout(); });
+  // Open the archive's viewer.html. Only the extension can: a web page may not open a local file.
+  const openViewer = async () => {
+    const say = (text, act) => { if (panel.classList.contains('min')) { panel.classList.remove('min'); applyLayout(); } flash(text, 'err', act || null); };
+    if (staleExtension()) { say(`Reload the extension first (see the note at the top): the version still running, ${staleExtension()}, cannot open the viewer.`); return; }
+    let r;
+    try { r = await BRIDGE.call('viewer'); } catch (e) { r = { why: e.message }; }
+    if (r.ok) { if (flashMsg && flashMsg.viewer) { flashMsg = null; render(true); } return; }
+    if (r.why === 'merge') say('There is no viewer to open yet. It appears after the next merge with merge.py 1.4.0 or later.');
+    else if (r.why === 'access') {
+      say('The browser does not let this extension open files on your computer yet. In its settings, turn on "Allow access to file URLs", then come back here, click the Message Archive toolbar button and try again.',
+        { label: 'Open its settings', fn: () => BRIDGE.call('viewer', { settings: true }).catch(() => {}) });
+    } else say(`Could not open the viewer: ${r.why}.`);
+    if (flashMsg) flashMsg.viewer = true;
+  };
+  { const v = $('[data-act=viewer]'); if (v) v.addEventListener('click', openViewer); }
+  $('[data-act=close]').addEventListener('click', () => { host.style.display = 'none'; applyLayout(); });
+  $('[data-act=dock]').addEventListener('click', () => setPanelMode(settings.panelMode === 'dock' ? 'float' : 'dock'));
+  $('[data-act=connect]').addEventListener('click', () => connect());
+
+  const connect = async () => {
+    const who = $('[data-id=who]');
+    who.textContent = 'Connecting...';
+    try {
+      const j = await Session.connect();
+      me = { user_id: j.user_id, user: j.user, team: j.team, url: j.url };
+      who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`;
+      await refreshBudget();
+      return true;
+    } catch (e) {
+      who.innerHTML = `<span style="color:#b42828">Not connected</span>`;
+      flash(scrub(e.message), 'err');
+      return false;
+    }
+  };
+
+  const refreshBudget = async () => {
+    const used = await Budget.today();
+    const cap = Number(settings.maxCallsDay);
+    const pct = Math.min(100, (used / cap) * 100);
+    const m = $('[data-id=budget]');
+    m.firstElementChild.style.width = `${pct}%`;
+    m.classList.toggle('warn', pct >= 75 && pct < 100);
+    m.classList.toggle('full', pct >= 100);
+    $('[data-id=budgetText]').textContent = `API calls today: ${used} / ${cap}`;
+  };
+
+  let flashMsg = null;
+  // act: optional { label, fn } shown as a second button (for example Undo or Open in a new tab)
+  const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; render(true); };
+
+  // ---------------- Save tab ----------------
+  const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
+  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null };
+  const loadConversations = async (refresh) => {
+    if (finder.loading || (finder.list && !refresh)) return;
+    finder.loading = true; finder.error = '';
+    try {
+      const ctx = makeCtx();
+      const out = [];
+      let cursor = '';
+      do {
+        const r = await api('users.conversations', { types: 'public_channel,private_channel,mpim,im', exclude_archived: 'true', limit: '999', cursor }, ctx);
+        out.push(...(r.channels || []));
+        cursor = (r.response_metadata && r.response_metadata.next_cursor) || '';
+      } while (cursor);
+      const self = me ? me.user : '';
+      finder.list = [];
+      for (const c of out) {
+        const type = convType(c);
+        let label;
+        if (type === 'im') label = `DM with ${await Names.label(c.user)}`;
+        else if (type === 'mpim') label = mpimLabel(c.name, self) || `Group DM ${c.id}`;
+        else label = `#${c.name || c.id}`;
+        finder.list.push({ id: c.id, type, label, user: c.user || null, name: c.name || '' });
+      }
+      finder.at = nowIso();
+      refreshBudget();
+    } catch (e) { finder.error = e.message; }
+    finder.loading = false;
+  };
+  const TYPE_WORD = { channel: 'channel', private: 'private channel', mpim: 'group DM', im: 'DM' };
+  const finderMatches = () => {
+    const q = finder.q.trim().toLowerCase();
+    if (!finder.list || q.length < 2) return [];
+    const words = q.split(/\s+/);
+    return finder.list.filter((c) => words.every((w) => `${c.label} ${c.name} ${c.id}`.toLowerCase().includes(w)))
+      .sort((a, b) => (a.label.toLowerCase().startsWith(q) ? 0 : 1) - (b.label.toLowerCase().startsWith(q) ? 0 : 1) || a.label.localeCompare(b.label))
+      .slice(0, 25);
+  };
+  // DMs whose person is not in the names cache yet: look up a few shown ones.
+  const resolveShownDMs = async (shown) => {
+    const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label)).slice(0, 8);
+    if (!todo.length || running) return;
+    const ctx = makeCtx();
+    for (const c of todo) {
+      try {
+        const u = await api('users.info', { user: c.user }, ctx);
+        await Names.putUser(c.user, userRecord(u.user));
+        c.label = `DM with ${await Names.label(c.user)}`;
+      } catch (e) { /* keep the ID */ }
+    }
+    refreshBudget();
+    paintFinder();
+  };
+  let paintFinder = () => {};
+  let estimateResolver = null;
+  let lastEstimate = null;
+  let progress = { phase: '', done: 0, total: null, unit: '', log: [] };
+  let resumeOffer = null; // checkpoint found at start
+  let afterCancel = null; // st waiting for a decision
+
+  const detectTarget = () => {
+    if (saveForm.pick && !saveForm.link) return { kind: 'conversation', channel: saveForm.pick, from: 'finder' };
+    const linked = saveForm.link ? parseMessageLink(saveForm.link) : null;
+    if (linked) {
+      if (linked.threadTs) return { kind: 'thread', channel: linked.channel, threadTs: linked.threadTs, from: 'link' };
+      return { kind: 'conversation', channel: linked.channel, from: 'link' };
+    }
+    const p = parseClientPath();
+    if (!p) return null;
+    if (saveForm.scope === 'thread' && p.threadTs) return { kind: 'thread', channel: p.threadChannel, threadTs: p.threadTs, from: 'tab' };
+    if (p.channel) return { kind: 'conversation', channel: p.channel, from: 'tab', threadOpen: !!p.threadTs };
+    if (p.threadTs) return { kind: 'thread', channel: p.threadChannel, threadTs: p.threadTs, from: 'tab' };
+    return null;
+  };
+
+  const lookedUp = new Set();
+  const lookupName = async (channel) => {
+    if (!channel || lookedUp.has(channel) || running || !Session.get()) return;
+    lookedUp.add(channel);
+    if (await Names.conv(channel)) return;
+    try {
+      const ctx = makeCtx();
+      const info = await api('conversations.info', { channel }, ctx);
+      if (info.channel.is_im && info.channel.user && !(await Names.user(info.channel.user))) {
+        const u = await api('users.info', { user: info.channel.user }, ctx);
+        await Names.putUser(info.channel.user, userRecord(u.user));
+      }
+      await Names.putConv(channel, { label: await convLabel(info.channel, null), name: info.channel.name || '', type: convType(info.channel), looked_up_at: nowIso() });
+      refreshBudget();
+      render();
+    } catch (e) { /* the name shows as the ID until the first save */ }
+  };
+
+  const renderSave = async (pane) => {
+    const t = detectTarget();
+    if (t) lookupName(t.channel);
+    const p = parseClientPath();
+    const label = t ? await Names.label(t.channel) : '';
+    const convState = t ? await DB.get(`conv:${t.channel}`) : null;
+    if (!saveForm.range) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
+    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs)) saveForm.range = 'dates';
+    const watch = (await DB.get('watch')) || [];
+    const inWatch = t && watch.some((w) => w.channel === t.channel);
+    const busy = isBusy();
+
+    let html = '';
+    html += bannersHtml();
+    html += batchHtml();
+    if (lastEstimate && estimateResolver) html += estimateHtml(lastEstimate);
+    if (busy || progress.phase) html += progressHtml();
+
+    html += `<div class="card"><h4>What to save</h4>`;
+    if (t) {
+      html += `<div><span class="target">${esc(label)}</span> <span class="muted">${esc(t.channel)}${t.kind === 'thread' ? ' / thread ' + esc(t.threadTs) : ''}</span></div>`;
+      if (p && p.threadTs && !saveForm.link) {
+        html += `<div class="row"><label><input type="radio" name="scope" value="conversation" ${saveForm.scope === 'conversation' ? 'checked' : ''}> Whole conversation</label>
+          <label><input type="radio" name="scope" value="thread" ${saveForm.scope === 'thread' ? 'checked' : ''}> Just the open thread</label></div>`;
+      }
+      if (t.from === 'finder') html += `<div class="row muted">Chosen with Find. <button class="btn" data-act="unpick">Use the open conversation instead</button></div>`;
+    } else {
+      html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
+    }
+    html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
+      <button class="btn" data-act="paste-link" title="Paste the link from the clipboard (Chrome may ask to allow clipboard access)">Paste</button>
+      ${saveForm.link ? '<button class="btn" data-act="clear-link">Clear</button>' : ''}</div>`;
+    html += `<div class="row"><button class="btn" data-act="find">${finder.open ? 'Close Find' : 'Find a conversation'}</button></div>`;
+    if (finder.open) {
+      html += `<div class="finder"><input type="text" data-in="find" placeholder="Type 2+ letters: a channel, a person or group DM members" value="${esc(finder.q)}" autocomplete="off">
+        <div data-id="finder-results"></div></div>`;
+    }
+    if (t && t.kind === 'conversation') {
+      html += `<button class="btn" data-act="watch-add" ${inWatch ? 'disabled' : ''}>${inWatch ? 'On watch list' : 'Add to watch list'}</button>`;
+    }
+    html += `</div>`;
+
+    if (!t || t.kind === 'conversation') {
+      html += `<div class="card"><h4>Date range</h4>
+        <label><input type="radio" name="range" value="since_last" ${saveForm.range === 'since_last' ? 'checked' : ''} ${convState && convState.lastLatestTs ? '' : 'disabled'}>
+          Since last save ${convState && convState.lastLatestTs ? `<span class="muted">(${fmtDateTime(tsDate(convState.lastLatestTs))})</span>` : '<span class="muted">(not saved yet)</span>'}</label>
+        <label><input type="radio" name="range" value="dates" ${saveForm.range === 'dates' ? 'checked' : ''}> From
+          <input type="date" data-in="from" value="${esc(saveForm.from)}"> to <input type="date" data-in="to" value="${esc(saveForm.to)}"></label>
+        <div class="row muted">Quick: <button class="btn" data-preset="7">7 days</button><button class="btn" data-preset="30">30 days</button><button class="btn" data-preset="90">90 days</button><button class="btn" data-preset="365">1 year</button></div>
+        <label><input type="radio" name="range" value="all" ${saveForm.range === 'all' ? 'checked' : ''}> Everything</label>
+      </div>`;
+    }
+    html += `<div class="card"><h4>Options</h4>
+      ${!t || t.kind === 'conversation' ? `<label><input type="checkbox" data-in="threads" ${saveForm.threads ? 'checked' : ''}> Include thread replies</label>` : ''}
+      <label>Attachments <select data-in="attachments">
+        <option value="none" ${saveForm.attachments === 'none' ? 'selected' : ''}>Details only (no download)</option>
+        <option value="images" ${saveForm.attachments === 'images' ? 'selected' : ''}>Download images</option>
+        <option value="all" ${saveForm.attachments === 'all' ? 'selected' : ''}>Download all files</option></select></label>
+      <div class="muted">Limits: ${settings.maxMessages} messages, ${settings.maxThreads} threads, ${settings.maxCallsRun} calls per run; ${settings.maxFileMB} MB per file. Change in Settings.</div>
+    </div>
+    <div class="row"><button class="btn primary" data-act="start" ${busy || !t ? 'disabled' : ''}>${t && t.kind === 'thread' ? 'Save thread' : 'Scan and estimate'}</button>
+      ${busy ? '<button class="btn danger" data-act="cancel">Cancel</button>' : ''}</div>`;
+    pane.innerHTML = html;
+    bindTips(pane);
+
+    $$('input[name=scope]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.scope = r.value; render(true); }));
+    $$('input[name=range]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.range = r.value; }));
+    const li = $('[data-in=link]', pane);
+    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) saveForm.pick = null; render(true); });
+    const pl = $('[data-act=paste-link]', pane); if (pl) pl.addEventListener('click', async () => {
+      try {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (!parseMessageLink(text)) { flash('The clipboard does not hold a Slack link. In Slack, use Copy link on a message, then press Paste.', 'err'); return; }
+        saveForm.link = text; saveForm.pick = null; render(true);
+      } catch (e) { flash(`Could not read the clipboard (${e.message}). Click in the box and paste with the keyboard instead.`, 'err'); }
+    });
+    const cl = $('[data-act=clear-link]', pane); if (cl) cl.addEventListener('click', () => { saveForm.link = ''; saveForm.range = null; render(true); });
+    const up = $('[data-act=unpick]', pane); if (up) up.addEventListener('click', () => { saveForm.pick = null; saveForm.range = null; render(true); });
+    const fb = $('[data-act=find]', pane); if (fb) fb.addEventListener('click', async () => {
+      finder.open = !finder.open; render(true);
+      if (finder.open) { await loadConversations(); paintFinder(); }
+    });
+    const fq = $('[data-in=find]', pane);
+    paintFinder = () => {
+      const box = root.querySelector('[data-id=finder-results]');
+      if (!box) return;
+      if (finder.loading) { box.innerHTML = '<div class="muted">Loading your conversations...</div>'; return; }
+      if (finder.error) { box.innerHTML = `<div class="muted">Could not load conversations: ${esc(finder.error)}</div>`; return; }
+      if (!finder.list) { box.innerHTML = ''; return; }
+      const shown = finderMatches();
+      const head = `<div class="muted">${nf(finder.list.length)} conversations you are in. <button class="btn sm" data-act="find-refresh">Reload</button></div>`;
+      box.innerHTML = head + (finder.q.trim().length < 2 ? ''
+        : shown.length ? shown.map((c) => `<button class="pick" data-pick="${esc(c.id)}"><b>${esc(c.label)}</b> <span class="muted">${esc(TYPE_WORD[c.type] || c.type)} ${esc(c.id)}</span></button>`).join('')
+        : '<div class="muted">No match.</div>');
+      $$('[data-pick]', box).forEach((b) => b.addEventListener('click', async () => {
+        const c = finder.list.find((x) => x.id === b.dataset.pick);
+        await Names.putConv(c.id, { label: c.label, name: c.name, type: c.type, looked_up_at: nowIso() });
+        saveForm.pick = c.id; saveForm.link = ''; saveForm.range = null; finder.open = false; finder.q = '';
+        render(true);
+      }));
+      const rf = $('[data-act=find-refresh]', box); if (rf) rf.addEventListener('click', async () => { await loadConversations(true); paintFinder(); });
+      resolveShownDMs(shown);
+    };
+    if (fq) {
+      fq.addEventListener('input', () => { finder.q = fq.value; paintFinder(); });
+      paintFinder();
+      if (root.activeElement !== fq) { fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
+    }
+    const fi = $('[data-in=from]', pane); if (fi) fi.addEventListener('change', () => { saveForm.from = fi.value; saveForm.range = 'dates'; render(true); });
+    const ti = $('[data-in=to]', pane); if (ti) ti.addEventListener('change', () => { saveForm.to = ti.value; saveForm.range = 'dates'; render(true); });
+    $$('[data-preset]', pane).forEach((b) => b.addEventListener('click', () => {
+      const d = new Date(); d.setDate(d.getDate() - Number(b.dataset.preset) + 1);
+      saveForm.from = fmtDate(d); saveForm.to = fmtDate(new Date()); saveForm.range = 'dates'; render(true);
+    }));
+    const th = $('[data-in=threads]', pane); if (th) th.addEventListener('change', () => { saveForm.threads = th.checked; });
+    const at = $('[data-in=attachments]', pane); at.addEventListener('change', () => { saveForm.attachments = at.value; });
+    const wa = $('[data-act=watch-add]', pane); if (wa) wa.addEventListener('click', () => addToWatch(t, label));
+    const sb = $('[data-act=start]', pane); if (sb) sb.addEventListener('click', () => startFromForm());
+    const cb = $('[data-act=cancel]', pane); if (cb) cb.addEventListener('click', () => cancelRun());
+    bindEstimate(pane);
+    bindBanners(pane);
+    bindBatch(pane);
+  };
+
+  const bannersHtml = () => {
+    let h = '';
+    if (flashMsg) h += `<div class="banner ${flashMsg.kind === 'err' ? 'err' : flashMsg.kind === 'ok' ? 'ok' : ''}"><div>${esc(flashMsg.text)}</div><div class="row">${flashMsg.act ? `<button class="btn primary" data-act="flash-act">${esc(flashMsg.act.label)}</button>` : ''}<button class="btn" data-act="flash-x">OK</button></div></div>`;
+    const other = Lock.other();
+    if (other && !running) h += `<div class="banner">A capture is running in another Slack tab. Wait for it to finish, or run here anyway (both share the same Slack limits).</div>`;
+    if (resumeOffer && !running) {
+      const c = resumeOffer;
+      h += `<div class="banner"><div><b>Unfinished capture:</b> ${esc(c.label || c.job.channel)}, stopped at "${esc(c.phase)}" with ${c.messages.length} messages${Object.keys(c.threads).length ? ` and ${Object.keys(c.threads).length} threads` : ''}.</div>
+        <div class="row"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="save-collected">Save what was collected</button><button class="btn danger" data-act="discard">Discard</button></div></div>`;
+    }
+    if (afterCancel && !running) {
+      h += `<div class="banner"><div><b>Cancelled.</b> ${afterCancel.messages.length} messages collected so far.</div>
+        <div class="row"><button class="btn" data-act="save-collected">Save what was collected</button><button class="btn" data-act="keep">Keep to resume later</button><button class="btn danger" data-act="discard">Discard</button></div></div>`;
+    }
+    return h;
+  };
+
+  const bindBanners = (pane) => {
+    const x = $('[data-act=flash-x]', pane); if (x) x.addEventListener('click', () => { flashMsg = null; render(); });
+    const fa = $('[data-act=flash-act]', pane); if (fa) fa.addEventListener('click', () => { const a = flashMsg && flashMsg.act; flashMsg = null; render(); if (a) a.fn(); });
+    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => { const st = resumeOffer; resumeOffer = null; execute(st, { resumed: true }); });
+    $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', async () => {
+      const st = resumeOffer || afterCancel; resumeOffer = null; afterCancel = null;
+      await saveCollected(st, 'cancelled', 'Saved after cancel or interruption');
+    }));
+    const k = $('[data-act=keep]', pane); if (k) k.addEventListener('click', async () => { resumeOffer = afterCancel; afterCancel = null; flash('Kept. Resume it from this panel any time.', 'ok'); });
+    $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Discard the collected messages from this unfinished capture?')) return;
+      resumeOffer = null; afterCancel = null; await DB.del('checkpoint'); render();
+    }));
+  };
+
+  const progressHtml = () => {
+    const pct = progress.total ? Math.min(100, (progress.done / progress.total) * 100) : 0;
+    const st = running && running.st;
+    const ctx = running && running.ctx;
+    return `<div class="card"><h4>${running ? 'Running' : 'Last run'}</h4>
+      <div class="row"><b>${esc(progress.phase)}</b><span class="muted">${progress.total ? `${progress.done} / ${progress.total} ${esc(progress.unit)}` : progress.done ? `${progress.done} ${esc(progress.unit)}` : ''}</span></div>
+      <div class="bar ${running && !progress.total ? 'indet' : ''}"><i style="width:${pct}%"></i></div>
+      ${st ? `<div class="stats">
+        <div class="stat"><b>${st.messages.length}</b><span>messages</span></div>
+        <div class="stat"><b>${Object.keys(st.threads).length}</b><span>threads</span></div>
+        <div class="stat"><b>${(st.counts.api_calls_base || 0) + (ctx ? ctx.calls : 0)}</b><span>API calls</span></div>
+        <div class="stat"><b>${(st.counts.waits_base || 0) + (ctx ? ctx.waits : 0)}</b><span>slow-downs</span></div></div>` : ''}
+      <div class="log">${progress.log.slice(-40).map(esc).join('\n')}</div></div>`;
+  };
+
+  const histogramSvg = (days, w = 360, h = 70) => {
+    if (!days.length) return '<div class="muted">No messages in range.</div>';
+    // Fill gaps so the time axis is honest
+    const start = new Date(`${days[0][0]}T12:00:00`);
+    const end = new Date(`${days[days.length - 1][0]}T12:00:00`);
+    const map = new Map(days);
+    const all = [];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) all.push([fmtDate(d), map.get(fmtDate(d)) || 0]);
+    let series = all;
+    let unit = 'day';
+    if (all.length > 120) { // weekly buckets
+      unit = 'week';
+      series = [];
+      for (let i = 0; i < all.length; i += 7) series.push([all[i][0], all.slice(i, i + 7).reduce((a, x) => a + x[1], 0)]);
+    }
+    const max = Math.max(...series.map((x) => x[1]), 1);
+    const bw = w / series.length;
+    const gap = bw > 4 ? 1 : 0;
+    let bars = '';
+    series.forEach(([d, n], i) => {
+      const bh = n ? Math.max(2, (n / max) * (h - 16)) : 0;
+      bars += `<rect x="${(i * bw).toFixed(2)}" y="${(h - 14 - bh).toFixed(2)}" width="${Math.max(1, bw - gap).toFixed(2)}" height="${bh.toFixed(2)}" rx="${bw > 6 ? 2 : 0}" fill="#257de0"></rect>`;
+      bars += `<rect x="${(i * bw).toFixed(2)}" y="0" width="${bw.toFixed(2)}" height="${h - 14}" fill="transparent" data-tip="${esc(`${unit === 'week' ? 'Week of ' : ''}${d}: ${n} message${n === 1 ? '' : 's'}`)}"></rect>`;
+    });
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Messages per ${unit}">
+      <line x1="0" y1="${h - 14}" x2="${w}" y2="${h - 14}" stroke="#ddd"></line>${bars}
+      <text x="0" y="${h - 2}">${esc(series[0][0])}</text><text x="${w}" y="${h - 2}" text-anchor="end">${esc(series[series.length - 1][0])}</text></svg>
+      <div class="muted">Messages per ${unit}, highest ${max}. Hover a bar for the count.</div>`;
+  };
+
+  const estimateHtml = (e) => {
+    const over = e.calls > Math.min(e.runLeft, e.dayLeft);
+    return `<div class="card" style="border-color:#257de0"><h4>Estimate</h4>
+      <div class="stats">
+        <div class="stat"><b>${e.messages}</b><span>messages</span></div>
+        <div class="stat"><b>${e.threads}</b><span>threads</span></div>
+        <div class="stat"><b>${e.rechecks}</b><span>re-checks</span></div>
+        <div class="stat"><b>${e.filesWanted}</b><span>files${e.filesWanted ? ' (' + fmtMB(e.filesBytes) + ')' : ''}</span></div>
+      </div>
+      ${histogramSvg(e.days)}
+      <div>About <b>${e.calls}</b> more API calls (${e.replyCountHint} replies in ${e.threads} threads, ${e.names} new names), roughly <b>${Math.max(1, Math.round(e.minutes))} min</b>.</div>
+      ${e.reread ? `<div class="muted">Also read again: ${nf(e.reread)} message${e.reread === 1 ? '' : 's'} from the ${esc(settings.recheckDays)} days before the last save, to catch first replies, edits and deletions.</div>` : ''}
+      ${e.filesSeen && !e.filesWanted ? `<div class="muted">${e.filesSeen} files found; details only will be saved.</div>` : ''}
+      ${over ? `<div class="banner">This is more than the calls left (${Math.min(e.runLeft, e.dayLeft)}). It will stop at the limit and save a partial file you can resume.</div>` : ''}
+      <div class="row"><button class="btn primary" data-est="continue">Continue</button>
+        ${e.threads + e.rechecks ? '<button class="btn" data-est="skip_threads">Save without threads</button>' : ''}
+        <button class="btn danger" data-est="cancel">Cancel</button></div></div>`;
+  };
+
+  const bindEstimate = (pane) => {
+    $$('[data-est]', pane).forEach((b) => b.addEventListener('click', () => {
+      const r = estimateResolver; estimateResolver = null; lastEstimate = null;
+      if (r) r(b.dataset.est);
+      render();
+    }));
+  };
+
+  const log = (text) => { progress.log.push(`${new Date().toLocaleTimeString()}  ${text}`); if (progress.log.length > 200) progress.log.shift(); };
+
+  const startFromForm = async () => {
+    const t = detectTarget();
+    if (!t) return;
+    if (t.kind === 'conversation' && saveForm.range === 'dates' && !saveForm.from && !saveForm.to) {
+      flash('Pick a from or to date, a quick range, or Everything.', 'err');
+      return;
+    }
+    const job = {
+      kind: t.kind, channel: t.channel, threadTs: t.threadTs || null,
+      range: t.kind === 'thread' ? 'thread' : saveForm.range, from: saveForm.from, to: saveForm.to,
+      threads: saveForm.threads, attachments: saveForm.attachments,
+    };
+    await startJob(job, { confirmAlways: true });
+  };
+
+  const startJob = async (job, opts = {}) => {
+    if (running) return false;
+    if (batch && batch.live && opts.batch !== batch) { flash('A watch-list update is running. Wait for it to finish first.', 'info'); return false; }
+    if (!Session.get() && !(await connect())) return false;
+    if (Lock.other() && !opts.lockOk) {
+      if (!confirm('A capture seems to be running in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
+    }
+    const existing = await DB.get('checkpoint');
+    if (existing && !opts.replaceCheckpoint) {
+      if (!confirm('There is an unfinished capture. Starting a new one discards it. Continue?')) return false;
+    }
+    resumeOffer = null; afterCancel = null; flashMsg = null;
+    const range = await resolveRange(job);
+    const st = newState(job, range);
+    st.label = await Names.label(job.channel);
+    return execute(st, opts);
+  };
+
+  const execute = async (st, opts = {}) => {
+    const ctx = makeCtx();
+    if (opts.resumed) {
+      st.counts.api_calls_base = st.counts.api_calls || 0;
+      st.counts.waits_base = st.counts.rate_limit_waits || 0;
+    }
+    running = { st, ctx };
+    progress = { phase: 'Starting', done: 0, total: null, unit: '', log: [] };
+    log(`${opts.resumed ? 'Resuming' : 'Starting'}: ${st.label || st.job.channel} (${st.job.kind}, ${st.range.mode})`);
+    Lock.take();
+    let lastRender = 0;
+    const item = opts.item || null; // this conversation's row in a watch-list update
+    const tick = (msg) => {
+      if (msg) log(msg);
+      if (item) Object.assign(item, { phase: progress.phase, done: progress.done, total: progress.total, unit: progress.unit });
+      if (Date.now() - lastRender > 400) { lastRender = Date.now(); if (!(item && paintBatch())) render(); refreshBudget(); }
+    };
+    // Save now, or in a one-file update keep it until the batch file is written (see saveBatch)
+    const keep = async (built, status, reason) => {
+      if (item) {
+        item.fresh = await countNew(st, built.capture);
+        item.files = built.counts.files_downloaded;
+        item.ms = built.capture.capture.duration_ms;
+        item.note = reason || filesFailed(st).trim();
+      }
+      if (opts.batch && opts.batch.one) {
+        const files = captureFiles(st, built);
+        zipStore.delete(zipNameFor(st)); // the built zip now holds its blobs
+        opts.batch.held.push({ st, built, status, reason, files, item });
+      } else {
+        await saveCaptureDownloads(st, built);
+        await recordSaved(st, built, status, reason);
+      }
+      if (item) item.state = status === 'partial' ? 'partial' : opts.batch.one ? 'held' : 'saved';
+    };
+    ctx.onTick = tick;
+    const hooks = {
+      phase: (p) => { progress.phase = p; progress.done = 0; progress.total = null; log(p); tick(); },
+      progress: (d, t, u) => { progress.done = d; progress.total = t; progress.unit = u; tick(); },
+      confirm: (est) => {
+        const quiet = !opts.confirmAlways && est.minutes <= Number(settings.confirmMinutes) && est.calls <= Math.min(est.runLeft, est.dayLeft);
+        if (quiet) return Promise.resolve('continue');
+        lastEstimate = est;
+        progress.phase = 'Waiting for your go-ahead';
+        render();
+        const from = currentTab;
+        if (currentTab !== 'save') setTab('save');
+        return new Promise((res) => { estimateResolver = res; }).then((v) => { if (item && from === 'watch' && currentTab === 'save') setTab(from); return v; });
+      },
+    };
+    let outcome = 'complete';
+    try {
+      await runCapture(st, ctx, hooks);
+      const status = st.partialReason ? 'partial' : 'complete';
+      outcome = status;
+      const built = await buildCapture(st, ctx, status, st.partialReason || null, me);
+      await keep(built, status, st.partialReason || null);
+      await DB.del('checkpoint');
+      log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
+      progress.phase = 'Done';
+      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesFailed(st)}`, st.partialReason || filesFailed(st) ? 'info' : 'ok');
+    } catch (e) {
+      if (e.kind === 'cancel') {
+        outcome = 'cancelled';
+        if (item) Object.assign(item, { state: 'cancelled', note: 'Cancelled before it finished; nothing from it is in the file.' });
+        log('Cancelled');
+        progress.phase = 'Cancelled';
+        afterCancel = st;
+      } else if (e.kind === 'limit') {
+        outcome = 'partial';
+        log(`Stopped: ${e.reason}`);
+        progress.phase = 'Stopped at a limit';
+        const built = await buildCapture(st, ctx, 'partial', e.reason, me);
+        await keep(built, 'partial', e.reason);
+        // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
+        const cp = await DB.get('checkpoint');
+        if (cp) { cp.resumedFrom = cp.captureId; cp.captureId = uuid(); await DB.set('checkpoint', cp); }
+        resumeOffer = cp || null;
+        if (!item) flash(`${e.reason}. Saved a partial file (${built.name}). Resume later from this panel; merge.py removes the overlap.`, 'info');
+      } else {
+        outcome = 'failed';
+        const msg = e.kind === 'api' ? friendlyApiError(e) : scrub(e.message);
+        if (item) Object.assign(item, { state: 'failed', note: msg });
+        log(`Error: ${msg}`);
+        progress.phase = 'Failed';
+        const hist = (await DB.get('history')) || [];
+        hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
+        await DB.set('history', hist.slice(0, 500));
+        resumeOffer = st.messages.length ? await DB.get('checkpoint') : null;
+        if (!resumeOffer) await DB.del('checkpoint');
+        if (!item) flash(msg, 'err');
+      }
+    } finally {
+      running = null;
+      estimateResolver = null; lastEstimate = null;
+      Lock.release();
+      await refreshBudget();
+      render();
+    }
+    return outcome;
+  };
+
+  const friendlyApiError = (e) => {
+    const map = {
+      invalid_auth: 'Slack says the session is not valid. Reload Slack, sign in again, then Test connection.',
+      not_authed: 'Slack did not accept the session. Reload Slack and Test connection.',
+      channel_not_found: 'Slack cannot find that conversation, or you do not have access to it.',
+      not_in_channel: 'You are not a member of that channel.',
+      thread_not_found: 'That thread was not found.',
+      enterprise_is_restricted: 'Your Slack organisation restricts this kind of access.',
+      missing_scope: 'This session cannot call that Slack method.',
+    };
+    return map[e.code] || `Slack error on ${e.method}: ${e.code}`;
+  };
+
+  const cancelRun = () => {
+    if (!running) return;
+    running.ctx.cancelled = true;
+    if (estimateResolver) { const r = estimateResolver; estimateResolver = null; lastEstimate = null; r('cancel'); }
+    log('Cancelling after the current call...');
+    render();
+  };
+
+  const saveCollected = async (st, status, reason) => {
+    if (!st) return;
+    const ctx = makeCtx();
+    const built = await buildCapture(st, ctx, status, reason, me);
+    await saveCaptureDownloads(st, built);
+    await recordSaved(st, built, status, reason);
+    await DB.del('checkpoint');
+    flash(`Saved what was collected to ${built.name}.`, 'ok');
+  };
+
+  // ---------------- Watch list ----------------
+  const addToWatch = async (t, label) => {
+    const watch = (await DB.get('watch')) || [];
+    if (watch.some((w) => w.channel === t.channel)) return;
+    const convState = await DB.get(`conv:${t.channel}`);
+    watch.push({ channel: t.channel, label, attachments: saveForm.attachments, addedAt: nowIso(), lastSavedAt: convState ? convState.lastSavedAt : null, runs: 0 });
+    await DB.set('watch', watch);
+    flash(`Added ${label} to the watch list.`, 'ok');
+  };
+
+  // A whole-conversation job that carries on from the newest saved message (or saves everything
+  // when this browser has no starting point for it yet).
+  const sinceLastJob = (channel, attachments, cs) => ({
+    kind: 'conversation', channel, threadTs: null,
+    range: cs && cs.lastLatestTs ? 'since_last' : 'all',
+    from: '', to: '', threads: true, attachments: attachments || 'none',
+  });
+
+  // ---------------- Watch-list updates: progress per conversation, one file ----------------
+  // batch is the update running now, or the last one (on screen until dismissed). items has one row per
+  // conversation, in order. held has the finished conversations whose files are not on disk yet: their
+  // history and since-last-save points are written only once the one batch file holding them has finished
+  // downloading, so a cancelled or failed save never moves a starting point past messages not saved.
+  // item.state: waiting, running, held, saved, partial, failed, cancelled, skipped, notrun
+  const BATCH_MAX_MB = 500; // save what is held and carry on in another file past this size
+  let batch = null;
+  let batchStop = false;
+  const isBusy = () => !!running || !!(batch && batch.live);
+  const keepTabOpen = (e) => { e.preventDefault(); e.returnValue = ''; };
+
+  // Messages and replies this capture has that were not saved before
+  const countNew = async (st, capture) => {
+    const from = sinceTs(st);
+    const known = (await DB.get(`threads:${st.job.channel}`)) || {};
+    const fresh = new Set(capture.messages.filter((m) => tsNum(m.ts) > from).map((m) => m.ts));
+    for (const [parent, list] of Object.entries(capture.threads)) list.forEach((r) => { if (tsNum(r.ts) > tsNum(known[parent])) fresh.add(r.ts); });
+    return fresh.size;
+  };
+
+  // Write everything held into one zip: each capture file and attachments zip, as it would have been
+  // saved on its own, plus batch.json saying what is inside. merge.py opens it.
+  const saveBatch = async () => {
+    const b = batch;
+    if (!b || !b.held.length || b.saving) return false;
+    b.saving = true; b.error = ''; render(true);
+    try {
+      const held = b.held.slice();
+      const id = uuid();
+      const name = `chatexport-batch_${stamp()}_${id.slice(0, 8)}.zip`;
+      const entries = [];
+      for (const h of held) for (const [n, blob] of h.files) entries.push([n, await zipEntry(blob)]);
+      entries.push(['batch.json', await zipEntry(new Blob([JSON.stringify({
+        format: 'chat-export-batch', format_version: 1, id, saved_at: nowIso(), tool_version: TOOL_VERSION,
+        captures: held.map((h) => ({ id: h.built.capture.capture.id, channel: h.st.job.channel, label: h.built.label, status: h.status, files: h.files.map(([n]) => n) })),
+      }, null, 1)]))]);
+      await saveDownload(name, buildZip(entries));
+      for (const h of held) {
+        await recordSaved(h.st, h.built, h.status, h.reason, name);
+        if (h.item && h.item.state === 'held') h.item.state = 'saved';
+        b.held.splice(b.held.indexOf(h), 1);
+      }
+      b.files.push(name);
+      return true;
+    } catch (e) {
+      b.error = scrub(e.message);
+      return false;
+    } finally {
+      b.saving = false;
+      if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
+      render(true);
+    }
+  };
+
+  // Save what is new in these watched conversations, one after another
+  const runWatch = async (list) => {
+    if (isBusy()) { flash('A capture is running. Wait for it to finish first.', 'info'); return; }
+    if (batch && batch.held.length) { flash('The last update is collected but not saved. Press Save the file again, or Discard, first.', 'err'); return; }
+    const items = [];
+    for (const w of list) {
+      const cs = await DB.get(`conv:${w.channel}`);
+      const item = { channel: w.channel, label: w.label, attachments: w.attachments, cs, state: 'waiting', note: '' };
+      // Asked for all of them before starting, so an update never stops halfway to ask
+      if (!(cs && cs.lastLatestTs) && !confirm(`${w.label} has not been saved in this browser yet. Save its whole history now?${list.length > 1 ? ' (Cancel skips it.)' : ''}`)) {
+        item.state = 'skipped'; item.note = 'Never saved; you chose to skip it.';
+      }
+      items.push(item);
+    }
+    if (!items.some((i) => i.state === 'waiting')) return;
+    batchStop = false;
+    const b = batch = { live: true, one: settings.batchZip !== false, items, held: [], files: [], saving: false, error: '', startedAt: Date.now(), ms: 0 };
+    window.addEventListener('beforeunload', keepTabOpen);
+    flashMsg = null;
+    render(true);
+    try {
+      for (const item of items) {
+        if (item.state !== 'waiting') continue;
+        if (batchStop) break;
+        item.state = 'running';
+        const out = await startJob(sinceLastJob(item.channel, item.attachments, item.cs), { replaceCheckpoint: false, lockOk: true, batch: b, item });
+        if (out === false) { item.state = 'notrun'; item.note = 'Could not start.'; break; }
+        if (out !== 'complete') break;
+        if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
+      }
+      items.forEach((i) => { if (i.state === 'waiting') i.state = 'notrun'; });
+      if (b.held.length && !b.error) await saveBatch();
+    } catch (e) {
+      b.error = scrub(e.message);
+      items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
+    } finally {
+      b.live = false; b.ms = Date.now() - b.startedAt;
+      if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
+      render(true);
+    }
+  };
+  const updateAll = async () => { const watch = (await DB.get('watch')) || []; if (watch.length) await runWatch(watch); };
+
+  const BATCH_STATE = {
+    waiting: ['&#9675;', 'waiting'], running: ['&#9679;', 'working'], held: ['&#10003;', 'collected'], saved: ['&#10003;', 'saved'],
+    partial: ['&#9888;', 'partial'], failed: ['&#10005;', 'failed'], cancelled: ['&#10005;', 'cancelled'], skipped: ['&#8211;', 'skipped'], notrun: ['&#8211;', 'not reached'],
+  };
+  const plural = (n, one, many = `${one}s`) => `${nf(n)} ${n === 1 ? one : many}`;
+  const batchBody = () => {
+    const b = batch;
+    const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : /^(held|saved|partial|skipped)$/.test(i.state) ? 1 : 0);
+    const done = b.items.filter((i) => frac(i) === 1).length;
+    const pct = Math.round((b.items.reduce((n, i) => n + frac(i), 0) / b.items.length) * 100);
+    const fresh = b.items.reduce((n, i) => n + (i.fresh || 0), 0);
+    const word = b.saving ? (b.one ? 'Saving the file...' : 'Saving...') : b.live ? `${done} of ${b.items.length} done`
+      : b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`;
+    const rows = b.items.map((i) => {
+      const [icon, text] = BATCH_STATE[i.state];
+      let d = esc(i.note || '');
+      if (i.state === 'running') d = `${esc(i.phase || 'Starting')}${i.total ? `, ${nf(i.done)} of ${nf(i.total)} ${esc(i.unit)}` : i.done ? `, ${nf(i.done)} ${esc(i.unit)}` : ''}`;
+      else if (i.fresh !== undefined) d = `${i.fresh ? plural(i.fresh, 'new message') : 'Nothing new'}${i.files ? `, ${plural(i.files, 'file')}` : ''}, ${esc(fmtDuration(i.ms))}${i.note ? `. ${esc(i.note)}` : ''}`;
+      return `<li class="bitem ${i.state}" data-bitem="${esc(i.channel)}" data-state="${i.state}"><span class="bi" aria-hidden="true">${icon}</span><b title="${esc(i.label)}">${esc(i.label)}</b><span class="bs">${text}</span>
+        ${d ? `<span class="bd">${d}</span>` : ''}${i.state === 'running' ? `<div class="bar ${i.total ? '' : 'indet'}"><i style="width:${i.total ? Math.min(100, (i.done / i.total) * 100) : 0}%"></i></div>` : ''}</li>`;
+    }).join('');
+    return `<div class="row"><b>${word}</b><span class="muted">${plural(fresh, 'new message')}${b.live ? '' : `, ${esc(fmtDuration(b.ms))}`}</span></div>
+      <div class="bar" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
+      <ul class="blist">${rows}</ul>
+      ${b.files.map((f) => `<div class="muted">Saved as one file: <code>${esc(f)}</code></div>`).join('')}
+      ${b.error ? `<div class="banner err" data-batch-error>${esc(b.error)}${b.held.length ? ' What was collected is still here: save it again before closing or reloading this tab.' : ''}</div>` : ''}
+      ${b.live && b.one ? '<div class="muted">Everything is saved as one file at the end. Keep this tab open until then; if it closes first, nothing is marked as saved and the next update collects it again.</div>' : ''}`;
+  };
+  const batchHtml = () => {
+    if (!batch) return '';
+    const b = batch;
+    const actions = b.live
+      ? `<button class="btn" data-act="b-stop" ${batchStop ? 'disabled' : ''}>${batchStop ? 'Stopping after this one' : 'Stop after this one'}</button><button class="btn danger" data-act="b-cancel">Cancel this one and stop</button>`
+      : b.held.length ? `<button class="btn primary" data-act="b-again" ${b.saving ? 'disabled' : ''}>Save the file again</button><button class="btn danger" data-act="b-discard" ${b.saving ? 'disabled' : ''}>Discard</button>`
+      : '<button class="btn" data-act="b-close">Dismiss</button>';
+    return `<div class="card batch" data-batch><h4>${b.live ? 'Updating' : 'Last update'}</h4><div data-batch-body style="display:grid;gap:6px;min-width:0">${batchBody()}</div><div class="row">${actions}</div></div>`;
+  };
+  // While an update runs, redraw only its progress, not the whole Watch list tab (so its buttons stay clickable)
+  const paintBatch = () => {
+    if (currentTab !== 'watch' || !batch) return false;
+    const el = $('[data-pane=watch] [data-batch-body]');
+    if (!el) return false;
+    const top = el.querySelector('.blist') ? el.querySelector('.blist').scrollTop : 0;
+    el.innerHTML = batchBody();
+    const l = el.querySelector('.blist'); l.scrollTop = top;
+    const now = el.querySelector('.bitem.running');
+    if (now && batch.shown !== now.dataset.bitem) { // keep a long list on the conversation it has reached
+      batch.shown = now.dataset.bitem;
+      const by = now.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom; if (by > 0) l.scrollTop += by + 4;
+    }
+    return true;
+  };
+  const bindBatch = (pane) => {
+    const on = (act, fn) => { const el = $(`[data-act=${act}]`, pane); if (el) el.addEventListener('click', fn); };
+    on('b-stop', () => { batchStop = true; render(true); });
+    on('b-cancel', () => { batchStop = true; cancelRun(); render(true); });
+    on('b-again', () => saveBatch());
+    on('b-discard', () => {
+      if (!confirm('Discard what this update collected? Nothing was marked as saved, so the next update collects it again.')) return;
+      batch = null; window.removeEventListener('beforeunload', keepTabOpen); render(true);
+    });
+    on('b-close', () => { batch = null; render(true); });
+  };
+
+  // What has been saved for each conversation, from the History tab's saved runs (whole-conversation runs only).
+  const savedByConv = (hist) => {
+    const out = new Map();
+    for (const h of hist) {
+      if (h.kind !== 'conversation' || !h.file || !(h.status === 'complete' || h.status === 'partial')) continue;
+      const o = out.get(h.channel) || { channel: h.channel, label: h.label || h.channel, runs: 0, fromStart: false, oldest: null, last: null, files: false };
+      o.runs++;
+      if (!o.last || h.at > o.last) { o.last = h.at; o.label = h.label || o.label; }
+      const r = h.range || {};
+      if (r.mode === 'all' || (r.mode === 'dates' && !r.oldest)) o.fromStart = true;
+      else if (r.oldest && (!o.oldest || tsNum(r.oldest) < tsNum(o.oldest))) o.oldest = r.oldest;
+      if ((h.attachments && h.attachments.length) || (h.counts && h.counts.files_downloaded)) o.files = true;
+      out.set(h.channel, o);
+    }
+    return out;
+  };
+  const savedText = (o) => !o ? 'not saved yet'
+    : `${o.runs} save${o.runs === 1 ? '' : 's'}, ${o.fromStart ? 'from the start' : `from ${fmtDate(tsDate(o.oldest))}`}`;
+
+  // Add a saved conversation to the watch list, keeping its starting point
+  const addWatched = async (list, channel, label, o) => {
+    if (list.some((x) => x.channel === channel)) return false;
+    const cs = await DB.get(`conv:${channel}`);
+    list.push({ channel, label, attachments: o && o.files ? 'images' : 'none', addedAt: nowIso(), runs: o ? o.runs : 0, lastLatestTs: cs && cs.lastLatestTs, lastSavedAt: o ? o.last : null });
+    return true;
+  };
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const shortWhen = (d) => {
+    if (!d) return '';
+    const now = new Date();
+    const t = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(now) - day(d)) / 86400000);
+    if (diff === 0) return `today ${t}`;
+    if (diff === 1) return `yesterday ${t}`;
+    if (d.getFullYear() === now.getFullYear()) return `${MONTHS[d.getMonth()]} ${d.getDate()} ${t}`;
+    return fmtDate(d);
+  };
+  const TYPE_SHORT = { channel: 'Channel', private: 'Private channel', mpim: 'Group DM', im: 'DM' };
+  const kindOf = async (channel, label) => {
+    const c = await Names.conv(channel);
+    if (c && c.type) return c.type;
+    if (/^D/.test(channel) || /^DM with /.test(label || '')) return 'im';
+    if (/^Group DM/.test(label || '')) return 'mpim';
+    return 'channel';
+  };
+  const FILES_WORD = { none: 'Details', images: 'Images', all: 'All files' };
+
+  // ---------------- Open a conversation in Slack ----------------
+  // In this tab: change the address the way Slack's back and forward buttons do, without reloading
+  // (a reload would remove the panel). If Slack does not switch, put the address back and offer a new tab.
+  const slackPath = (channel) => {
+    const p = parseClientPath();
+    const info = Session.info();
+    const team = (p && p.teamOrEnt) || (info && info.teamId);
+    return team ? `/client/${team}/${channel}` : null;
+  };
+  const openNewTab = (channel) => {
+    const path = slackPath(channel);
+    if (!path) { flash('Could not tell which workspace this tab is on. Open any conversation in Slack first.', 'err'); return; }
+    window.open(location.origin + path, '_blank', 'noopener');
+  };
+  const openHere = async (channel, label) => {
+    const path = slackPath(channel);
+    if (!path) { flash('Could not tell which workspace this tab is on. Open any conversation in Slack first.', 'err'); return; }
+    if (location.pathname.split('/').includes(channel)) { flash(`${label} is already open in Slack.`, 'info'); return; }
+    const before = document.title;
+    history.pushState(null, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    for (let i = 0; i < 12; i++) { await sleep(250); if (document.title !== before) return; }
+    if (location.pathname === path) history.back(); // so the panel does not take the address for the open conversation
+    flash(`Slack did not switch to ${label} in this tab.`, 'info', { label: 'Open in a new tab', fn: () => openNewTab(channel) });
+  };
+  const bindOpen = (pane) => {
+    $$('[data-open]', pane).forEach((b) => b.addEventListener('click', () => openHere(b.dataset.open, b.dataset.label || b.dataset.open)));
+    $$('[data-opentab]', pane).forEach((b) => b.addEventListener('click', () => openNewTab(b.dataset.opentab)));
+  };
+
+  // ---------------- Watch list tab ----------------
+  // Adds watch-list items (from Import JSON or the restore file merge.py writes) and, where an item
+  // says where its conversation left off, uses that only where this browser knows less.
+  const importWatchItems = async (items) => {
+    const list = (await DB.get('watch')) || [];
+    let added = 0, restored = 0;
+    for (const it of items || []) {
+      if (!it || !it.channel) continue;
+      if (!list.some((x) => x.channel === it.channel)) { list.push({ channel: it.channel, label: it.label || it.channel, attachments: it.attachments || 'none', addedAt: nowIso(), lastSavedAt: it.lastSavedAt || null, runs: 0 }); added++; }
+      if (it.lastLatestTs) {
+        const cs = (await DB.get(`conv:${it.channel}`)) || {};
+        if (!cs.lastLatestTs || tsNum(it.lastLatestTs) > tsNum(cs.lastLatestTs)) {
+          await DB.set(`conv:${it.channel}`, { lastLatestTs: it.lastLatestTs, lastSavedAt: it.lastSavedAt || cs.lastSavedAt || null });
+          restored++;
+        }
+      }
+      if (it.threads && typeof it.threads === 'object') {
+        const known = (await DB.get(`threads:${it.channel}`)) || {};
+        for (const [ts, last] of Object.entries(it.threads)) if (!known[ts] || tsNum(last) > tsNum(known[ts])) known[ts] = last;
+        await DB.set(`threads:${it.channel}`, known);
+      }
+    }
+    await DB.set('watch', list);
+    return { added, restored };
+  };
+  const importedText = ({ added, restored }) => `${added} conversation${added === 1 ? '' : 's'}${restored ? `; since last save restored for ${restored}` : ''}`;
+
+  const restoreOffer = { value: null, why: '', at: 0, busy: false };
+  const checkRestore = () => {
+    if (!BRIDGE || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
+    restoreOffer.busy = true;
+    Promise.race([BRIDGE.call('restore'), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
+      .catch((e) => ({ value: null, why: `the extension could not be asked (${e.message})` }))
+      .then((r) => {
+        restoreOffer.busy = false; restoreOffer.at = Date.now();
+        // An older bridge answers with the list itself; this one answers { value, why }.
+        const v = r && Array.isArray(r.items) ? r : r && r.value;
+        const before = JSON.stringify([restoreOffer.value && restoreOffer.value.exported_at, restoreOffer.why]);
+        restoreOffer.value = v && Array.isArray(v.items) ? v : null;
+        restoreOffer.why = restoreOffer.value ? '' : staleExtension() ? `the browser is still running version ${staleExtension()} of the extension (see the note at the top)` : ((r && r.why) || 'nothing to restore');
+        if (restoreOffer.why) console.warn('Message Archive: no restore offer:', restoreOffer.why);
+        if (currentTab === 'watch' && before !== JSON.stringify([restoreOffer.value && restoreOffer.value.exported_at, restoreOffer.why])) render();
+      });
+  };
+
+  const openCards = new Set(); // kept outside the pane: it is redrawn often while a run is going
+  let howOpen = false;
+  const renderWatch = async (pane) => {
+    const watch = (await DB.get('watch')) || [];
+    const hist = (await DB.get('history')) || [];
+    const saved = savedByConv(hist);
+    const unwatchedN = [...saved.values()].filter((o) => !watch.some((w) => w.channel === o.channel)).length;
+    let cards = ''; let never = 0; let rechecks = 0; let groups = 0;
+    for (const w of watch) {
+      const cs = await DB.get(`conv:${w.channel}`);
+      const o = saved.get(w.channel);
+      const newest = cs && cs.lastLatestTs ? tsDate(cs.lastLatestTs) : null;
+      if (!newest) never++;
+      else if (Number(settings.recheckDays) > 0) {
+        const known = (await DB.get(`threads:${w.channel}`)) || {};
+        const cutoff = recheckFrom(tsNum(cs.lastLatestTs));
+        rechecks += Object.values(known).filter((last) => tsNum(last) >= cutoff).length;
+      }
+      const type = await kindOf(w.channel, w.label);
+      if (type === 'mpim') groups++;
+      const lastH = hist.find((h) => h.channel === w.channel);
+      const open = openCards.has(w.channel);
+      const ch = esc(w.channel);
+      cards += `<div class="wcard${open ? ' open' : ''}">
+        <button class="whead" data-wtoggle="${ch}" aria-expanded="${open}" title="${open ? 'Hide details' : 'Show details and actions'}">
+          <span class="caret">&#9654;</span>
+          <span class="wname"><b>${esc(w.label)}</b><span class="muted">${esc(TYPE_SHORT[type] || 'Conversation')} &middot; ${newest ? `newest ${esc(shortWhen(newest))}` : 'not saved yet'}</span></span>
+          <span class="wtag" title="Files saved by updates">${esc(FILES_WORD[w.attachments] || 'Details')}</span>
+        </button>
+        <div class="wbody">
+          <div class="kv">
+            <div><i>Newest message saved</i>${newest ? esc(fmtDateTime(newest)) : 'none yet'}</div>
+            <div><i>Last run</i>${lastH ? `${esc(fmtDateTime(new Date(lastH.at)))} <span class="st st-${esc(lastH.status)}">${esc(lastH.status)}</span>` : 'none yet'}</div>
+            <div><i>Saved so far</i>${esc(savedText(o))}</div>
+            <div><i>Slack ID</i>${ch}</div>
+          </div>
+          <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Files to save with updates</span>
+            <select data-watt="${ch}">
+              <option value="none" ${w.attachments === 'none' ? 'selected' : ''}>Details only</option>
+              <option value="images" ${w.attachments === 'images' ? 'selected' : ''}>Images</option>
+              <option value="all" ${w.attachments === 'all' ? 'selected' : ''}>All files</option></select></label>
+          <div class="row">
+            <button class="btn sm primary" data-wsave="${ch}" ${isBusy() ? 'disabled' : ''}>${newest ? 'Save new messages' : 'Save whole history'}</button>
+            <button class="btn sm" data-open="${ch}" data-label="${esc(w.label)}" title="Show this conversation in Slack, in this tab">Open in Slack</button>
+            <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">New tab &#8599;</button>
+            <span style="flex:1"></span>
+            <button class="btn sm danger" data-wdel="${ch}">Remove</button>
+          </div>
+        </div></div>`;
+    }
+    const n = watch.length;
+    const minCalls = 2 * (n - never) + groups + rechecks; // conversations.info + one page of history each, members for group DMs, one call per thread re-check
+    const pace = Number(settings.delayMs) / 1000;
+    const secs = (minCalls * Number(settings.delayMs)) / 1000;
+    const dur = secs < 60 ? 'under a minute' : `roughly ${Math.round(secs / 60)} min`;
+    const left = Math.max(0, Number(settings.maxCallsDay) - (await Budget.today()));
+    // Empty list inside the extension: offer the copy of the restore file merge.py keeps in the extension
+    // folder. Asked in the background (never holds up drawing the list); the tab redraws when it answers.
+    if (!n) checkRestore();
+    const restore = !n ? restoreOffer.value : null;
+    const rn = restore ? restore.items.filter((it) => it && it.channel).length : 0;
+    const restoreCard = rn ? `<div class="card"><h4>Restore from your last merge</h4>
+      <div class="muted">Your last merge${restore.exported_at ? ` (${esc(fmtDateTime(new Date(restore.exported_at)))})` : ''} lists ${rn} conversation${rn === 1 ? '' : 's'} and where each one left off. Restoring adds them to this list, so <b>Update all since last save</b> carries on from there instead of saving whole histories again.</div>
+      <div class="row"><button class="btn primary" data-act="w-restore">Restore ${rn} conversation${rn === 1 ? '' : 's'}</button></div></div>` : '';
+    const how = n ? `<div class="muted">Saves what is new in each of these ${n} conversation${n === 1 ? '' : 's'}, one after another${settings.batchZip !== false ? ', into one zip file' : '. Each one writes its own files'}, even when nothing is new.</div>
+      <details class="how" data-how ${howOpen ? 'open' : ''}><summary>What to expect</summary><ul>
+        <li><b>Where each starts:</b> at its newest saved message, shown on each card.${Number(settings.recheckDays) > 0 ? ` The ${esc(settings.recheckDays)} days before it are read again, which catches first replies, edits and deletions on messages already saved.` : ' That message is fetched again as an overlap.'} Every file holds at least one message.</li>
+        <li><b>Threads:</b> ${Number(settings.recheckDays) > 0 ? `new replies are fetched for threads active in those ${esc(settings.recheckDays)} days or since (${nf(rechecks)} thread${rechecks === 1 ? '' : 's'} now). Replies, edits and deletions in anything older` : 'replies, edits and deletions on messages already saved'} are not picked up; save the whole conversation again for those, or raise the number of days in Settings.</li>
+        ${never ? `<li><b>Not saved yet (${never}):</b> asks first, then saves the whole history, which takes longer.</li>` : ''}
+        <li><b>Time and API calls:</b> at least about ${nf(minCalls)} calls, ${dur} at the current pace (${pace}s between calls)${never ? ', plus the whole-history saves' : ''}; busy conversations need more. ${nf(left)} calls are left today. It asks first only when one conversation would take over ${esc(settings.confirmMinutes)} min or hit a limit.</li>
+        <li><b>Stopping:</b> it stops at the first conversation that ends partial, cancelled or failed; the rest wait for the next update, and what was already collected is still saved. <b>Stop after this one</b> ends it cleanly.</li>
+        <li><b>While it runs:</b> keep this Slack tab open. Each conversation's progress shows here.</li>
+        <li><b>Afterwards:</b> ${settings.batchZip !== false ? 'leave the zip as it is; merge.py opens it. If automatic merging watches the folder it lands in, there is nothing to do.' : 'move the new files next to the earlier ones (never replace or rename earlier files), then run merge.py.'}</li>
+        <li><b>This browser only:</b> the starting points are kept in this browser profile. In another browser or on another computer, the first update saves everything from the start.</li>
+      </ul></details>` : '';
+    pane.innerHTML = `${bannersHtml()}${batchHtml()}${restoreCard}<div class="card">
+      <div class="listbar"><h4>Watch list (${n})</h4><span class="sp"></span>${n ? '<button class="linkbtn" data-act="w-expand">Expand all</button><span class="muted">&middot;</span><button class="linkbtn" data-act="w-collapse">Collapse all</button>' : ''}</div>
+      ${n ? `<div class="wlist">${cards}</div>` : '<div class="muted">Empty. Open a conversation and use "Add to watch list" on the Save tab, or add saved ones from the Conversations tab.</div>'}
+      <div class="row"><button class="btn primary" data-act="update-all" ${!n || isBusy() || (batch && batch.held.length) ? 'disabled' : ''}>Update all since last save</button></div>
+      ${how}
+      ${unwatchedN ? `<div class="muted">${unwatchedN} saved conversation${unwatchedN === 1 ? ' is' : 's are'} not on this list. <button class="linkbtn" data-act="to-unwatched">Show in Conversations</button></div>` : ''}</div>
+      <div class="card"><h4>Back up the list</h4><div class="row"><button class="btn" data-act="w-export">Export JSON</button>
+      <label class="btn">Import JSON<input type="file" accept="application/json" data-act="w-import" style="display:none"></label></div>
+      ${!n && BRIDGE && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
+    bindBanners(pane);
+    bindBatch(pane);
+    bindOpen(pane);
+    $$('[data-wtoggle]', pane).forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.wtoggle; const card = b.closest('.wcard');
+      if (openCards.has(id)) openCards.delete(id); else openCards.add(id);
+      card.classList.toggle('open', openCards.has(id)); b.setAttribute('aria-expanded', String(openCards.has(id)));
+    }));
+    const ex = $('[data-act=w-expand]', pane); if (ex) ex.addEventListener('click', () => { watch.forEach((w) => openCards.add(w.channel)); render(true); });
+    const co = $('[data-act=w-collapse]', pane); if (co) co.addEventListener('click', () => { openCards.clear(); render(true); });
+    const hw = $('[data-how]', pane); if (hw) hw.addEventListener('toggle', () => { howOpen = hw.open; });
+    const tu = $('[data-act=to-unwatched]', pane); if (tu) tu.addEventListener('click', () => { convFilter.type = 'unwatched'; setTab('convs'); });
+    $$('[data-watt]', pane).forEach((s) => s.addEventListener('change', async () => {
+      const list = (await DB.get('watch')) || []; const w = list.find((x) => x.channel === s.dataset.watt); if (w) { w.attachments = s.value; await DB.set('watch', list); }
+      render(true);
+    }));
+    $$('[data-wsave]', pane).forEach((b) => b.addEventListener('click', () => {
+      const w = watch.find((x) => x.channel === b.dataset.wsave); if (w) runWatch([w]);
+    }));
+    $$('[data-wdel]', pane).forEach((b) => b.addEventListener('click', async () => {
+      const list = (await DB.get('watch')) || [];
+      const idx = list.findIndex((x) => x.channel === b.dataset.wdel); if (idx < 0) return;
+      const [item] = list.splice(idx, 1);
+      await DB.set('watch', list); openCards.delete(item.channel);
+      flash(`Removed ${item.label} from the watch list.`, 'info', { label: 'Undo', fn: async () => {
+        const l = (await DB.get('watch')) || [];
+        if (!l.some((x) => x.channel === item.channel)) l.splice(Math.min(idx, l.length), 0, item);
+        await DB.set('watch', l); render(true);
+      } });
+    }));
+    const ua = $('[data-act=update-all]', pane); if (ua) ua.addEventListener('click', () => updateAll());
+    $('[data-act=w-export]', pane).addEventListener('click', async () => {
+      const list = (await DB.get('watch')) || [];
+      const wname = `chatexport-watchlist_${stamp()}.json`;
+      await recordExport('Watch list', wname);
+      await saveDownload(wname, new Blob([JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: nowIso(), items: list }, null, 1)], { type: 'application/json' }));
+    });
+    const rb = $('[data-act=w-restore]', pane);
+    if (rb) rb.addEventListener('click', async () => {
+      rb.disabled = true;
+      try {
+        const a = restoreOffer.value ? null : await BRIDGE.call('restore');
+        const j = restoreOffer.value || (a && (Array.isArray(a.items) ? a : a.value));
+        if (!j) throw new Error('the restore file is gone; run a merge, or use Import JSON');
+        const r = await importWatchItems(j.items);
+        flash(`Restored ${importedText(r)}.`, 'ok');
+      } catch (err) { flash(`Could not restore: ${err.message}`, 'err'); }
+    });
+    $('[data-act=w-import]', pane).addEventListener('change', async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const j = JSON.parse(await f.text());
+        const r = await importWatchItems(Array.isArray(j) ? j : j.items);
+        flash(`Imported ${importedText(r)}.`, 'ok');
+      } catch (err) { flash(`Could not read that file: ${err.message}`, 'err'); }
+    });
+  };
+
+  // ---------------- Conversations tab ----------------
+  // Every conversation with a run in History (saved, partial, cancelled or failed; thread saves count
+  // under their conversation), plus anything on the watch list. Click a name to open it in Slack.
+  const convFilter = { q: '', type: 'all' };
+  const CAT = { channel: 'channels', private: 'channels', im: 'dms', mpim: 'groups' };
+  const applyConvFilter = (pane) => {
+    const q = convFilter.q.trim().toLowerCase();
+    let shown = 0;
+    $$('.crow', pane).forEach((r) => {
+      const okType = convFilter.type === 'all' || (convFilter.type === 'unwatched' ? r.dataset.watched === '0' : r.dataset.cat === convFilter.type);
+      const ok = okType && (!q || r.dataset.q.includes(q));
+      r.classList.toggle('hidden', !ok); if (ok) shown++;
+    });
+    $$('.fchip', pane).forEach((c) => c.classList.toggle('on', c.dataset.f === convFilter.type));
+    const none = $('[data-id=conv-none]', pane); if (none) none.classList.toggle('hidden', shown > 0);
+  };
+  const renderConvs = async (pane) => {
+    const hist = (await DB.get('history')) || [];
+    const watch = (await DB.get('watch')) || [];
+    const saved = savedByConv(hist);
+    const by = new Map();
+    for (const h of hist) {
+      const o = by.get(h.channel) || { channel: h.channel, label: h.label || h.channel, runs: 0, threadRuns: 0, last: null, lastStatus: null };
+      if (h.kind === 'thread') o.threadRuns++; else o.runs++;
+      if (!o.last || h.at > o.last) { o.last = h.at; o.lastStatus = h.status; if (h.label) o.label = h.label; }
+      by.set(h.channel, o);
+    }
+    for (const w of watch) if (!by.has(w.channel)) by.set(w.channel, { channel: w.channel, label: w.label, runs: 0, threadRuns: 0, last: null, lastStatus: null });
+    const list = [...by.values()].sort((a, b) => (b.last || '').localeCompare(a.last || ''));
+    const counts = { all: list.length, channels: 0, dms: 0, groups: 0, unwatched: 0 };
+    let rows = '';
+    for (const o of list) {
+      const type = await kindOf(o.channel, o.label);
+      const cat = CAT[type] || 'channels';
+      const watched = watch.some((w) => w.channel === o.channel);
+      counts[cat]++; if (!watched) counts.unwatched++;
+      const cs = await DB.get(`conv:${o.channel}`);
+      const bits = [TYPE_SHORT[type] || 'Conversation'];
+      if (o.runs) bits.push(`${o.runs} run${o.runs === 1 ? '' : 's'}`);
+      if (o.threadRuns) bits.push(`${o.threadRuns} thread run${o.threadRuns === 1 ? '' : 's'}`);
+      if (o.last) bits.push(`last ${shortWhen(new Date(o.last))}${o.lastStatus && o.lastStatus !== 'complete' ? ` (${o.lastStatus})` : ''}`);
+      else bits.push('not saved yet');
+      if (cs && cs.lastLatestTs) bits.push(`newest ${shortWhen(tsDate(cs.lastLatestTs))}`);
+      const ch = esc(o.channel);
+      rows += `<div class="crow" data-cat="${cat}" data-watched="${watched ? 1 : 0}" data-q="${esc(`${o.label} ${o.channel}`.toLowerCase())}">
+        <button class="copen" data-open="${ch}" data-label="${esc(o.label)}" title="Open in Slack, in this tab"><b>${esc(o.label)}</b><span class="muted">${esc(bits.join(' · '))}</span></button>
+        <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">&#8599;</button>
+        ${watched ? '<span class="wtag blue" title="On the watch list">Watched</span>' : `<button class="btn sm" data-cadd="${ch}" title="Add to the watch list">+ Watch</button>`}
+      </div>`;
+    }
+    const addable = list.filter((o) => saved.has(o.channel) && !watch.some((w) => w.channel === o.channel));
+    const chip = (f, label) => `<button class="fchip" data-f="${f}">${label} (${counts[f]})</button>`;
+    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Conversations (${list.length})</h4>
+      <div class="muted">Every conversation saved or scanned from this browser, newest run first. Click a name to open it in Slack in this tab; &#8599; opens a new tab, where the panel is not loaded.</div>
+      <input type="text" data-in="convq" placeholder="Filter by name or ID" value="${esc(convFilter.q)}">
+      <div class="fchips">${chip('all', 'All')}${chip('channels', 'Channels')}${chip('dms', 'DMs')}${chip('groups', 'Group DMs')}${chip('unwatched', 'Not watched')}</div>
+      ${list.length ? `<div>${rows}</div><div class="muted hidden" data-id="conv-none">Nothing matches.</div>` : '<div class="muted">Nothing saved from this browser yet.</div>'}
+      ${addable.length ? `<div class="row"><button class="btn" data-act="c-addall">Add the ${addable.length} saved conversation${addable.length === 1 ? '' : 's'} not on the watch list</button></div>` : ''}
+    </div>`;
+    bindBanners(pane);
+    bindOpen(pane);
+    applyConvFilter(pane);
+    const qi = $('[data-in=convq]', pane);
+    qi.addEventListener('input', () => { convFilter.q = qi.value; applyConvFilter(pane); });
+    $$('.fchip', pane).forEach((c) => c.addEventListener('click', () => { convFilter.type = c.dataset.f; applyConvFilter(pane); }));
+    $$('[data-cadd]', pane).forEach((b) => b.addEventListener('click', async () => {
+      const o = by.get(b.dataset.cadd); const l = (await DB.get('watch')) || [];
+      if (await addWatched(l, o.channel, o.label, saved.get(o.channel))) { await DB.set('watch', l); flash(`Added ${o.label} to the watch list.`, 'ok'); }
+    }));
+    const aa = $('[data-act=c-addall]', pane); if (aa) aa.addEventListener('click', async () => {
+      const l = (await DB.get('watch')) || []; let k = 0;
+      for (const o of addable) if (await addWatched(l, o.channel, o.label, saved.get(o.channel))) k++;
+      await DB.set('watch', l);
+      flash(`Added ${k} conversation${k === 1 ? '' : 's'} to the watch list.`, 'ok');
+    });
+  };
+
+  // ---------------- History ----------------
+  const usageSvg = (days, cap, w = 360, h = 80) => {
+    const max = Math.max(cap * 1.2, ...days.map((d) => d.calls), 1);
+    const bw = w / days.length;
+    const capY = h - 14 - (cap / max) * (h - 18);
+    let bars = '';
+    days.forEach((d, i) => {
+      const bh = d.calls ? Math.max(2, (d.calls / max) * (h - 18)) : 0;
+      bars += `<rect x="${(i * bw + 1).toFixed(1)}" y="${(h - 14 - bh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${d.calls >= cap ? '#dc3c3d' : '#257de0'}"></rect>
+        <rect x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${h - 14}" fill="transparent" data-tip="${esc(`${d.day}: ${d.calls} calls`)}"></rect>`;
+    });
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="API calls per day">
+      <line x1="0" y1="${h - 14}" x2="${w}" y2="${h - 14}" stroke="#ddd"></line>
+      <line x1="0" y1="${capY.toFixed(1)}" x2="${w}" y2="${capY.toFixed(1)}" stroke="#999" stroke-dasharray="3 3"></line>
+      <text x="${w}" y="${(capY - 3).toFixed(1)}" text-anchor="end">daily cap ${cap}</text>${bars}
+      <text x="0" y="10">${esc(String(days[days.length - 1].calls))} today</text>
+      <text x="0" y="${h - 2}">${esc(days[0].day)}</text><text x="${w}" y="${h - 2}" text-anchor="end">today</text></svg>`;
+  };
+
+  // Paths and copying for files the tool or the user saved. A web page cannot open files on the computer,
+  // so the History tab offers paths and Terminal commands to copy instead of links.
+  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/\/+$/, '') + (BRIDGE ? '/chat-export' : '');
+  const dlPath = (name) => `${dlDir()}/${name}`;
+  const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
+  const toolDir = () => String(settings.toolDir || '').trim().replace(/\/+$/, '');
+  const mergeCommand = () => {
+    const t = toolDir();
+    return `python3 ${t ? shq(`${t}/merge.py`) : 'merge.py'} --inbox ${shq(dlDir())} --open`;
+  };
+  const shq = (p) => {
+    const q = (x) => `'${x.replace(/'/g, `'\\''`)}'`;
+    if (/^[\w~\/.\-+@:]+$/.test(p)) return p;
+    return p.startsWith('~/') ? `~/${q(p.slice(2))}` : q(p);
+  };
+  const copyText = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      root.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      ta.remove(); return ok;
+    }
+  };
+  const recordExport = async (kind, file) => {
+    const list = (await DB.get('exports')) || [];
+    list.unshift({ at: nowIso(), kind, file });
+    await DB.set('exports', list.slice(0, 50));
+  };
+  const nf = (n) => Number(n || 0).toLocaleString();
+
+  const renderHistory = async (pane) => {
+    const hist = (await DB.get('history')) || [];
+    const exportsList = (await DB.get('exports')) || [];
+    const days = await Budget.lastDays(14);
+    const icon = { complete: '&#10003;', partial: '&#9888;', cancelled: '&#10005;', failed: '&#10005;' };
+    const shown = hist.slice(0, 100);
+    const card = (h, i) => {
+      const c = h.counts || {};
+      const chips = [
+        [(c.messages || 0) - (c.reread_messages || 0), 'messages'], [c.reread_messages, 'read again'], [c.replies, 'replies'], [c.thread_parents, 'threads'],
+        [c.files_downloaded, 'attachments saved'], [c.api_calls, 'API calls'], [c.rate_limit_waits, 'slow-downs'], [h.errors, 'errors'],
+      ].filter(([n]) => n).map(([n, l]) => `<span class="chip"><b>${nf(n)}</b> ${l}</span>`).join('');
+      const att = Array.isArray(h.attachments) ? h.attachments : null;
+      const nAtt = att ? att.length : (c.files_downloaded || 0);
+      const nFiles = (h.file ? 1 : 0) + nAtt;
+      let files = '';
+      if (nFiles) {
+        const rows = [];
+        const copy = (key) => (h.batch ? '' : `<button class="btn sm" data-copy="${i}:${key}">Copy path</button>`); // inside a batch file there is no path of its own
+        if (h.batch) rows.push(`<div class="file"><span>${esc(h.batch)}</span><i class="tag">one file, holds:</i><button class="btn sm" data-copy="${i}:batch">Copy path</button></div>`);
+        if (h.file) rows.push(`<div class="file"><span>${esc(h.file)}</span><i class="tag">capture</i>${copy('capture')}</div>`);
+        if (att) {
+          att.slice(0, 8).forEach((a, k) => rows.push(`<div class="file"><span>${esc(a)}</span>${/\.zip$/.test(a) ? `<i class="tag">${nf(c.files_downloaded)} attachments</i>` : ''}${copy(`att:${k}`)}</div>`));
+          if (att.length > 8) rows.push(`<div class="muted">and ${nf(att.length - 8)} more attachment files (Copy all paths includes them)</div>`);
+        } else if (nAtt) {
+          rows.push(`<div class="file"><span>chatexport-file_${esc(String(h.id || '').slice(0, 8))}_*</span><i class="tag">${nf(nAtt)} attachments</i></div>`);
+        }
+        files = `<details class="files"><summary>Files saved to your computer (${nf(nFiles)})</summary>${rows.join('')}
+          <div class="row" style="margin-top:4px">
+            <button class="btn sm" data-copy="${i}:all">Copy all paths</button>
+            ${h.file && IS_MAC ? `<button class="btn sm" data-copy="${i}:reveal" title="Paste into Terminal to show the capture file in Finder">Copy Finder command</button>` : ''}
+            <button class="btn sm" data-copy="merge" title="Paste into Terminal to merge downloaded captures into the archive">Copy merge command</button>
+          </div></details>`;
+      } else if (h.status === 'cancelled') {
+        files = '<div class="muted">Nothing was saved.</div>';
+      }
+      return `<div class="run">
+        <div class="run-top"><span class="st st-${esc(h.status)}">${icon[h.status] || ''} ${esc(h.status)}</span><b title="${esc(h.label || h.channel)}">${esc(h.label || h.channel)}</b><span class="when">${esc(fmtDateTime(new Date(h.at)))}</span></div>
+        <div class="muted">${esc(h.kind === 'thread' ? 'Thread' : 'Conversation')} &middot; ${esc(rangeText(h.range))}${h.duration_ms != null ? ` &middot; took ${esc(fmtDuration(h.duration_ms))}` : ''}</div>
+        ${chips ? `<div class="chips">${chips}</div>` : ''}
+        ${h.reason ? `<div class="muted">${esc(h.reason)}</div>` : ''}
+        ${files}</div>`;
+    };
+    const exportsHtml = exportsList.length ? `<div class="card"><h4>Your exports (${nf(exportsList.length)})</h4>
+        ${exportsList.slice(0, 20).map((e, k) => `<div class="file"><span>${esc(e.file)}</span><i class="tag">${esc(e.kind)}, ${esc(fmtDateTime(new Date(e.at)))}</i><button class="btn sm" data-copy="x:${k}">Copy path</button></div>`).join('')}</div>` : '';
+    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>API calls, last 14 days</h4>${usageSvg(days, Number(settings.maxCallsDay))}</div>
+      <div class="card"><h4>Runs${hist.length ? ` (${nf(hist.length)})` : ''}</h4>
+        ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
+        ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
+        <div class="row"><button class="btn" data-act="h-export" ${hist.length ? '' : 'disabled'}>Export history JSON</button></div>
+        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). If a file of the same name already existed, Chrome adds a number such as (1). A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
+        <div class="muted">This list lives in this browser. The permanent record is inside each capture file; merge.py builds the full history.</div></div>
+      ${exportsHtml}`;
+    bindTips(pane);
+    bindBanners(pane);
+    $$('[data-copy]', pane).forEach((b) => b.addEventListener('click', async () => {
+      const key = b.dataset.copy;
+      let text = '';
+      if (key === 'merge') text = mergeCommand();
+      else if (key.startsWith('x:')) text = dlPath(exportsList[Number(key.slice(2))].file);
+      else {
+        const [i, what, k] = key.split(':');
+        const h = shown[Number(i)];
+        const att = Array.isArray(h.attachments) ? h.attachments : [];
+        if (h.batch) text = what === 'reveal' ? `open -R ${shq(dlPath(h.batch))}` : dlPath(h.batch);
+        else if (what === 'capture') text = dlPath(h.file);
+        else if (what === 'att') text = dlPath(att[Number(k)]);
+        else if (what === 'reveal') text = `open -R ${shq(dlPath(h.file))}`;
+        else if (what === 'all') {
+          const list = [];
+          if (h.file) list.push(dlPath(h.file));
+          att.forEach((a) => list.push(dlPath(a)));
+          if (!att.length && (h.counts || {}).files_downloaded) list.push(dlPath(`chatexport-file_${String(h.id || '').slice(0, 8)}_*`));
+          text = list.join('\n');
+        }
+      }
+      const ok = await copyText(text);
+      const old = b.textContent; b.textContent = ok ? 'Copied' : 'Copy failed';
+      setTimeout(() => { b.textContent = old; }, 1300);
+    }));
+    $('[data-act=h-export]', pane).addEventListener('click', async () => {
+      const hname = `chatexport-history_${stamp()}.json`;
+      await recordExport('History', hname);
+      await saveDownload(hname, new Blob([JSON.stringify({ format: 'chat-export-history', exported_at: nowIso(), runs: hist }, null, 1)], { type: 'application/json' }));
+      render(true);
+    });
+  };
+
+  const rangeText = (r) => {
+    if (!r) return '';
+    if (r.mode === 'thread') return 'thread';
+    if (r.mode === 'all') return 'everything';
+    const a = r.since || r.oldest ? fmtDate(tsDate(r.since || r.oldest)) : 'start';
+    const b = r.latest ? fmtDate(tsDate(r.latest)) : 'now';
+    return r.mode === 'since_last' ? `since ${a}` : `${a} to ${b}`;
+  };
+
+  // ---------------- Settings ----------------
+  const SETTING_FIELDS = [
+    ['delayMs', 'Pause between calls (ms)', 'Average pause. Each pause varies by the amount below.'],
+    ['jitter', 'Variation (0 to 0.9)', '0.4 means each pause is 60% to 140% of the average.'],
+    ['maxMessages', 'Messages per run', ''],
+    ['maxThreads', 'Threads per run', ''],
+    ['maxCallsRun', 'API calls per run', ''],
+    ['maxCallsDay', 'API calls per day', 'Shared by all tabs.'],
+    ['maxFileMB', 'Max size per file (MB)', ''],
+    ['maxRunMB', 'Max files per run (MB)', ''],
+    ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],
+    ['confirmMinutes', 'Ask before runs longer than (min)', 'Watch-list updates only. Manual saves always show the estimate.'],
+  ];
+
+  const renderSettings = async (pane) => {
+    const info = Session.info();
+    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Pacing and limits</h4><div class="grid2">
+      ${SETTING_FIELDS.map(([k, l, h]) => `<label title="${esc(h)}">${esc(l)} <input type="number" step="any" data-set="${k}" value="${esc(settings[k])}"></label>`).join('')}
+      </div><div class="row"><button class="btn primary" data-act="s-save">Save settings</button><button class="btn" data-act="s-reset">Restore defaults</button></div></div>
+      <div class="card"><h4>Connection</h4>
+        <div class="muted">Workspace: ${info ? esc(`${info.name || ''} ${info.teamId}`) : 'not connected'}${info ? `<br>API address in use: ${esc(info.apiBase)}` : ''}</div>
+        <label>API address override (Slack addresses only) <input type="text" data-set-text="apiBase" placeholder="blank = automatic" value="${esc(settings.apiBase)}"></label>
+        <label>Browser downloads folder (for copied paths${BRIDGE ? '; the extension saves into its chat-export subfolder' : ''}) <input type="text" data-set-text="downloadsDir" placeholder="~/Downloads" value="${esc(settings.downloadsDir || '~/Downloads')}"></label>
+        <label>Tool folder, where merge.py is (for the copied merge command) <input type="text" data-set-text="toolDir" placeholder="blank = run it from the tool folder" value="${esc(settings.toolDir || '')}"></label>
+        <label><input type="checkbox" data-set-check="sendCookies" ${settings.sendCookies ? 'checked' : ''}> Send Slack cookies with API calls (leave on)</label>
+        <label><input type="checkbox" data-set-check="zipAttachments" ${settings.zipAttachments !== false ? 'checked' : ''}> Save downloaded attachments as one zip per capture (off: one download per file)</label>
+        <label><input type="checkbox" data-set-check="batchZip" ${settings.batchZip !== false ? 'checked' : ''}> Save watch-list updates as one zip for all conversations (off: separate files for each)</label>
+        <div class="muted">The session token stays in this page's memory. It is never saved.</div></div>
+      <div class="card"><h4>Local data</h4><div class="muted">Settings, history, watch list, names cache and any unfinished capture are kept in this browser for app.slack.com.</div>
+        <div class="row"><button class="btn danger" data-act="s-wipe">Forget all local data</button></div></div>
+      <div class="card"><h4>Panel</h4>
+        <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Position</span>
+          <select data-act="s-pos">
+            <option value="float" ${settings.panelMode !== 'dock' ? 'selected' : ''}>Floating (drag the title bar to move)</option>
+            <option value="room" ${settings.panelMode === 'dock' && settings.dockPush !== false ? 'selected' : ''}>Docked on the right, Slack made narrower</option>
+            <option value="over" ${settings.panelMode === 'dock' && settings.dockPush === false ? 'selected' : ''}>Docked on the right, on top of Slack</option>
+          </select></label>
+        <div class="muted">The &#8677; button in the title bar switches between floating and docked. Docked, drag the panel's left edge to change its width (now ${dockWidth()}px). If Slack looks wrong with "made narrower", choose "on top of Slack".</div>
+        <div class="muted">Unload removes the panel from this tab and stops it completely. Saved data stays. Click the toolbar button to load it again.</div>
+        <div class="row"><button class="btn" data-act="s-unload">Unload panel</button></div></div>`;
+    bindBanners(pane);
+    $('[data-act=s-save]', pane).addEventListener('click', async () => {
+      $$('[data-set]', pane).forEach((i) => { const v = Number(i.value); if (!Number.isNaN(v) && v >= 0) settings[i.dataset.set] = v; });
+      settings.jitter = Math.min(0.9, Math.max(0, settings.jitter));
+      settings.delayMs = Math.max(200, settings.delayMs);
+      const override = $('[data-set-text=apiBase]', pane).value.trim();
+      const refused = !!override && !isSlackAddress(override);
+      if (!refused) settings.apiBase = override;
+      else if (!isSlackAddress(settings.apiBase)) settings.apiBase = '';
+      settings.downloadsDir = $('[data-set-text=downloadsDir]', pane).value.trim() || '~/Downloads';
+      settings.toolDir = $('[data-set-text=toolDir]', pane).value.trim();
+      settings.sendCookies = $('[data-set-check=sendCookies]', pane).checked;
+      settings.zipAttachments = $('[data-set-check=zipAttachments]', pane).checked;
+      settings.batchZip = $('[data-set-check=batchZip]', pane).checked;
+      await saveSettings();
+      await refreshBudget();
+      if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
+      else flash('Settings saved.', 'ok');
+    });
+    $('[data-act=s-reset]', pane).addEventListener('click', async () => {
+      const keep = { panelMode: settings.panelMode, dockPush: settings.dockPush, dockWidth: settings.dockWidth, downloadsDir: settings.downloadsDir, toolDir: settings.toolDir };
+      settings = { ...DEFAULTS, ...keep }; await saveSettings(); flash('Defaults restored (the panel position and folders are kept).', 'ok');
+    });
+    $('[data-act=s-unload]', pane).addEventListener('click', () => { window.__chatExport && window.__chatExport.stop(); });
+    $('[data-act=s-pos]', pane).addEventListener('change', async (e) => {
+      const v = e.target.value;
+      if (v !== 'float') settings.dockPush = v === 'room';
+      await setPanelMode(v === 'float' ? 'float' : 'dock');
+    });
+    $('[data-act=s-wipe]', pane).addEventListener('click', async () => {
+      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser? Saved files are not touched.')) return;
+      await DB.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
+    });
+  };
+
+  // ---------------- Render loop ----------------
+  let rendering = false;
+  let renderAgain = false;
+  const render = async (force) => {
+    if (rendering) { renderAgain = true; return; }
+    rendering = true;
+    try {
+      // Background refreshes do not re-draw over a field you are typing in
+      const active = root.activeElement;
+      const typing = !force && active && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
+      const pane = $(`[data-pane=${currentTab}]`);
+      if (!typing) {
+        if (currentTab === 'save') await renderSave(pane);
+        else if (currentTab === 'watch') await renderWatch(pane);
+        else if (currentTab === 'convs') await renderConvs(pane);
+        else if (currentTab === 'history') await renderHistory(pane);
+        else await renderSettings(pane);
+      }
+    } catch (e) {
+      console.error('Message Archive: could not draw the tab:', e);
+      const pane = $(`[data-pane=${currentTab}]`);
+      if (pane) pane.innerHTML = `<div class="card"><h4>This tab could not be drawn</h4><div class="muted">${esc(String((e && e.message) || e))}</div>
+        <div class="muted">Reload the Slack tab and open the panel again. If it happens again, send this message.</div></div>`;
+    } finally {
+      rendering = false;
+      if (renderAgain) { renderAgain = false; render(); }
+    }
+  };
+
+  // Follow Slack navigation (it is a single-page app)
+  let lastPath = location.pathname;
+  const pathTimer = setInterval(() => {
+    if (location.pathname !== lastPath) {
+      lastPath = location.pathname;
+      saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
+      if (!running && currentTab === 'save') { saveForm.range = null; render(); }
+    }
+  }, 1000);
+
+  // ---------------- Start ----------------
+  window.__chatExport = {
+    show: () => { host.style.display = ''; applyLayout(); render(); },
+    version: TOOL_VERSION,
+    isRunning: () => isBusy() || !!(batch && batch.held.length),
+    // Unload the panel completely (refused while a capture runs; Cancel it first). Saved settings,
+    // history, watch list and any unfinished run stay in browser storage.
+    stop: () => {
+      if (isBusy()) { alert('Message Archive: Cancel the running capture first.'); return false; }
+      if (batch && batch.held.length) { alert('Message Archive: the last update is collected but not saved. On the Watch list tab, save the file again or discard it first.'); return false; }
+      clearInterval(pathTimer);
+      GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
+      window.removeEventListener('resize', onResize);
+      setRoom(0); // give Slack its full width back
+      host.remove();
+      delete window.__chatExport;
+      return true;
+    },
+  };
+
+  (async () => {
+    let moved = 0;
+    try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
+    await loadSettings();
+    applyLayout();
+    resumeOffer = (await DB.get('checkpoint')) || null;
+    await refreshBudget();
+    await render();
+    await connect();
+    render();
+    if (moved) flash(`Moved ${moved} saved items (watch list, history, since-last-save points) into the extension's storage.`, 'ok');
+  })();
+})();

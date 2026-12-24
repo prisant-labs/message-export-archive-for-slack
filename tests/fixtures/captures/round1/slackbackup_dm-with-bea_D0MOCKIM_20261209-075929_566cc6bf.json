@@ -1,0 +1,765 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:29.449Z",
+  "finished_at": "2026-12-09T15:59:29.982Z",
+  "duration_ms": 533,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/D0MOCKIM",
+  "target": {
+   "kind": "conversation",
+   "channel": "D0MOCKIM",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 25,
+   "thread_parents": 0,
+   "replies": 0,
+   "rechecked_threads": 0,
+   "files_seen": 1,
+   "files_downloaded": 1,
+   "api_calls": 2,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "D0MOCKIM",
+  "created": 1789052400,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "is_im": true,
+  "user": "U01BBB",
+  "is_user_deleted": false
+ },
+ "directory": {
+  "users": {
+   "U01BBB": {
+    "name": "bea",
+    "real_name": "Bea Ortiz",
+    "display_name": "Bea",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.827Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "D0MOCKIM": {
+    "name": "",
+    "label": "DM with Bea",
+    "type": "im",
+    "members": [
+     "U01BBB"
+    ],
+    "looked_up_at": "2026-12-09T15:59:29.983Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789082682.888772",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Hey! Got a sec to talk about the shared trips scope before kickoff?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b54925",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Hey! Got a sec to talk about the shared trips scope before kickoff?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789082983.066056",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Sure, call in 5?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b62724",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Sure, call in 5?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789083226.221744",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "👍",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b01656",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "👍"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789085592.895978",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Thanks, that helped. So to confirm: even split only for 2.0, custom splits later.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b64070",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Thanks, that helped. So to confirm: even split only for 2.0, custom splits later."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789085670.208276",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Yes. I'd rather ship even split well than custom splits badly.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b07724",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Yes. I'd rather ship even split well than custom splits badly."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790355840.488863",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b49086",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790355923.738446",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Then you see the last person's name and \"and 1 other\". I'll add that state.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b83668",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Then you see the last person's name and \"and 1 other\". I'll add that state."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790355992.480572",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Perfect.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b78489",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Perfect."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791247831.870806",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b99013",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791247978.111933",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "No problem, hope it goes OK.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b02910",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "No problem, hope it goes OK."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792175473.018167",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b81561",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792175689.899447",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Looking now.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b64010",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Looking now."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792176139.270318",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Two small things: \"owes\" might sound harsh for small amounts. And \"settle up\" vs \"pay back\", support uses \"settle up\" everywhere.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b06972",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Two small things: \"owes\" might sound harsh for small amounts. And \"settle up\" vs \"pay back\", support uses \"settle up\" everywhere."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792176327.223419",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Good, keeping \"owes\" (it's the clearest) and switching to \"settle up\".",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b32642",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Good, keeping \"owes\" (it's the clearest) and switching to \"settle up\"."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "edited": {
+    "user": "U01BBB",
+    "ts": "1792179607.223419"
+   }
+  },
+  {
+   "type": "message",
+   "ts": "1793420158.818319",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b71290",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793420209.674112",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Trip's currency. Converting would just add another place to be wrong.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b52372",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Trip's currency. Converting would just add another place to be wrong."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793420517.751286",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Agreed, thanks. Going to bed now :sleeping:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b76596",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Agreed, thanks. Going to bed now "
+        },
+        {
+         "type": "emoji",
+         "name": "sleeping"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794175574.330343",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Can I share your split screens with Jo's board update? They're the clearest explanation of the feature.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b47962",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Can I share your split screens with Jo's board update? They're the clearest explanation of the feature."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794175860.332696",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Of course. Use v4, the earlier ones have the old button.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b02849",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Of course. Use v4, the earlier ones have the old button."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00037KIM",
+     "created": 1794175860,
+     "timestamp": 1794175860,
+     "user": "U01BBB",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": false,
+     "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00037KIM/",
+     "editable": false,
+     "name": "split-summary-v4-board.png",
+     "title": "Split summary v4 board",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 640,
+     "original_h": 400,
+     "thumb_360": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 225,
+     "size": 2254,
+     "url_private": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png",
+     "url_private_download": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false
+  },
+  {
+   "type": "message",
+   "ts": "1794176132.786968",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Thanks!",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b79376",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Thanks!"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795972652.609879",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "We did it! :tada:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b23253",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "We did it! "
+        },
+        {
+         "type": "emoji",
+         "name": "tada"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795973030.368802",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b37018",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795973157.416291",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "That was the thing I lost sleep over. Glad it held up.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b40013",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "That was the thing I lost sleep over. Glad it held up."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796754818.138383",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b83365",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796754960.016210",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Yes! Tuesday morning?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b82182",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Yes! Tuesday morning?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {},
+ "files": [
+  {
+   "file_id": "F00037KIM",
+   "message_ts": "1794175860.332696",
+   "name": "split-summary-v4-board.png",
+   "mimetype": "image/png",
+   "size": 2254,
+   "user": "U01BBB",
+   "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00037KIM/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_dm-with-bea_D0MOCKIM_566cc6bf.zip",
+   "zip_entry": "F00037KIM_split-summary-v4-board.png"
+  }
+ ]
+}

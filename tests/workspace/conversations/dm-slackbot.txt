@@ -1,0 +1,16 @@
+# DM with Slackbot: reminders and Slackbot's own messages (user USLACKBOT, no profile in users.info beyond the basics).
+
+= day 1 09:00
+slackbot: Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too.
+
+= day 4 17:00
+slackbot: Reminder: send kickoff notes to #product-launch.
+sam: Done!
+
+= day 25 09:00
+slackbot: Reminder: expense report due Friday.
+= day 49 18:00
+slackbot: Reminder: check the beta invite list one last time.
+= day 79 21:00
+slackbot: Reminder: go to bed, launch is tomorrow :sleeping:
+sam: Fair.

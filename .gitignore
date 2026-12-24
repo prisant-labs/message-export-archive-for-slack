@@ -1,2 +1,22 @@
 # Local-only working files: never commit
 _local/
+
+# Your data: never commit it. The older names are from before version 1.5.0
+archive/
+chat-export/
+chatexport_*
+chatexport-*
+slackbackup_*
+slackbackup-*
+extension/restore-watchlist.json
+
+# The made-up captures the tests use are the one exception
+!tests/fixtures/captures/**
+
+# Built or local files
+tests/out/
+tests/archive/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store

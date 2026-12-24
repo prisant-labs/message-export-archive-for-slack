@@ -1,0 +1,37 @@
+# #ext-tidewater-maps: a Slack Connect channel shared with Tidewater Maps, another company.
+# Rosa and Tomás are their people, from their own workspace. Includes a Google Drive file (only its details are in Slack).
+
+= day 60 15:00
+sam: !purpose Offline maps data: licence, tile format and timeline.
+sam: Welcome Tidewater folks :wave: This channel is shared between our two companies. @dee leads the offline maps work on our side, @ari for anything about servers.
+rosa: !join
+rosa: Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.
+tomas: !join
+tomas: Hola a todos. Happy to help with tile formats and update schedules.
+
+= day 61 10:20
+dee: First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip.
+> tomas: Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:
+  ```
+  city         zoom<=14   zoom<=16
+  Lisbon       18 MB      44 MB
+  Tokyo (23 wards) 31 MB  88 MB
+  Mexico City  27 MB      79 MB
+  ```
+> dee: That works. We'd cap at zoom 16 and let people pick the area.
+> tomas: Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable. {{react: +1=dee,ari}}
+
+= day 63 13:30
+rosa: Draft licence is in our Drive. Commenting is open to Sam and Ari. {{gdoc: Tidewater data licence (draft) | https://docs.example.com/d/tidewater-licence-draft}}
+> sam: Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days.
+> rosa: That's a common one. We can do 90 days for trips, it's in clause 4b already.
+> sam: Great, that answers it.
+
+= day 70 09:00
+ari: Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?
+> tomas: 10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.
+> ari: Perfect, thanks.
+
+= day 88 16:15
+rosa: Congratulations on the shared trips launch! Our team planned an offsite with it already :tada: {{react: heart=sam,dee,ari}}
+> sam: That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here.

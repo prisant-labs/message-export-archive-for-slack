@@ -1,0 +1,1087 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "creator": "U01SELF",
+  "id": "C0GENERAL",
+  "is_archived": false,
+  "is_channel": true,
+  "is_general": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "name": "general",
+  "name_normalized": "general",
+  "num_members": 15,
+  "purpose": {
+   "creator": "U01SELF",
+   "last_set": 1789052400,
+   "value": "Announcements and news for everyone at Fernwood Labs."
+  },
+  "topic": {
+   "creator": "U01SELF",
+   "last_set": 1789052400,
+   "value": "Company-wide news. Questions go in the right team channel."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0GENERAL",
+ "info_as_of": "2026-12-09T15:59:06.861Z",
+ "label": "#general",
+ "messages": {
+  "1789054260.297836": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b52271",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Good morning everyone ",
+          "type": "text"
+         },
+         {
+          "name": "sunrise",
+          "type": "emoji"
+         },
+         {
+          "text": " Quick reminder that the all-hands is at 11. Agenda: Q3 numbers, Driftwood 2.0, and the new office plants (Noor insisted).",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 2,
+      "name": "potted_plant",
+      "users": [
+       "U01NNN",
+       "U01LLL"
+      ]
+     },
+     {
+      "count": 1,
+      "name": "seedling",
+      "users": [
+       "U01BBB"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Good morning everyone :sunrise: Quick reminder that the all-hands is at 11. Agenda: Q3 numbers, Driftwood 2.0, and the new office plants (Noor insisted).",
+    "ts": "1789054260.297836",
+    "type": "message",
+    "user": "U01JJJ"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789054326.882517": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b02418",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "The plants are non-negotiable ",
+          "type": "text"
+         },
+         {
+          "name": "potted_plant",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "The plants are non-negotiable :potted_plant:",
+    "ts": "1789054326.882517",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789430784.717590": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b26148",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Expense tool switches over on Monday. Old reports need to be in by Friday. How-to: ",
+          "type": "text"
+         },
+         {
+          "text": "Expenses, the new way",
+          "type": "link",
+          "url": "https://intranet.example.com/expenses"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789431182.264683",
+    "reactions": [
+     {
+      "count": 4,
+      "name": "+1",
+      "users": [
+       "U01SELF",
+       "U01AAA",
+       "U01FFF",
+       "U01GGG"
+      ]
+     }
+    ],
+    "reply_count": 2,
+    "reply_users": [
+     "U01GGG",
+     "U01NNN"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Expense tool switches over on Monday. Old reports need to be in by Friday. How-to: <https://intranet.example.com/expenses|Expenses, the new way>",
+    "thread_ts": "1789430784.717590",
+    "ts": "1789430784.717590",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789430784.717590",
+   "versions": []
+  },
+  "1789430891.895262": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b56074",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Does the new tool take photos of receipts?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01NNN",
+    "team": "T0MOCK",
+    "text": "Does the new tool take photos of receipts?",
+    "thread_ts": "1789430784.717590",
+    "ts": "1789430891.895262",
+    "type": "message",
+    "user": "U01GGG"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789430784.717590",
+   "versions": []
+  },
+  "1789431182.264683": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01818",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes, from the phone app. Takes about ten seconds.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01NNN",
+    "team": "T0MOCK",
+    "text": "Yes, from the phone app. Takes about ten seconds.",
+    "thread_ts": "1789430784.717590",
+    "ts": "1789431182.264683",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789430784.717590",
+   "versions": []
+  },
+  "1790206508.812959": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b55193",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Today is Omar's last day. Five years, the notes sync, the export job, and every single office playlist. Thank you Omar, and good luck in the new role ",
+          "type": "text"
+         },
+         {
+          "name": "heart",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1790209294.331489",
+    "reactions": [
+     {
+      "count": 12,
+      "name": "heart",
+      "users": [
+       "U01AAA",
+       "U01BBB",
+       "U01CCC",
+       "U01DDD",
+       "U01EEE",
+       "U01FFF",
+       "U01GGG",
+       "U01HHH",
+       "U01III",
+       "U01LLL",
+       "U01NNN",
+       "U01SELF"
+      ]
+     },
+     {
+      "count": 1,
+      "name": "wave",
+      "users": [
+       "U01MMM"
+      ]
+     }
+    ],
+    "reply_count": 3,
+    "reply_users": [
+     "U01CCC",
+     "U01HHH",
+     "U01III"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Today is Omar's last day. Five years, the notes sync, the export job, and every single office playlist. Thank you Omar, and good luck in the new role :heart:",
+    "thread_ts": "1790206508.812959",
+    "ts": "1790206508.812959",
+    "type": "message",
+    "user": "U01JJJ"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790206508.812959",
+   "versions": []
+  },
+  "1790207332.846354": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b18382",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "The playlist is going to get so much worse.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01JJJ",
+    "team": "T0MOCK",
+    "text": "The playlist is going to get so much worse.",
+    "thread_ts": "1790206508.812959",
+    "ts": "1790207332.846354",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790206508.812959",
+   "versions": []
+  },
+  "1790208014.268808": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b75841",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Danke für alles, Omar!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01JJJ",
+    "team": "T0MOCK",
+    "text": "Danke für alles, Omar!",
+    "thread_ts": "1790206508.812959",
+    "ts": "1790208014.268808",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790206508.812959",
+   "versions": []
+  },
+  "1790209294.331489": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b94840",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "お疲れさまでした！ Thank you for all the help with the data exports.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01JJJ",
+    "team": "T0MOCK",
+    "text": "お疲れさまでした！ Thank you for all the help with the data exports.",
+    "thread_ts": "1790206508.812959",
+    "ts": "1790209294.331489",
+    "type": "message",
+    "user": "U01HHH"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790206508.812959",
+   "versions": []
+  },
+  "1790794901.865081": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0POLLY",
+    "bot_profile": {
+     "app_id": "A0LUNCH",
+     "deleted": false,
+     "id": "B0POLLY",
+     "name": "Lunch Roulette",
+     "team_id": "T0MOCK"
+    },
+    "subtype": "bot_message",
+    "text": "This week's lunch pairs are out :fork_and_knife: Check your DMs.",
+    "ts": "1790794901.865081",
+    "type": "message",
+    "username": "Lunch Roulette"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791399723.191718": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0POLLY",
+    "bot_profile": {
+     "app_id": "A0LUNCH",
+     "deleted": false,
+     "id": "B0POLLY",
+     "name": "Lunch Roulette",
+     "team_id": "T0MOCK"
+    },
+    "subtype": "bot_message",
+    "text": "This week's lunch pairs are out :fork_and_knife: Check your DMs.",
+    "ts": "1791399723.191718",
+    "type": "message",
+    "username": "Lunch Roulette"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792425761.719045": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b15373",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Please welcome ",
+          "type": "text"
+         },
+         {
+          "type": "user",
+          "user_id": "U01KKK"
+         },
+         {
+          "text": ", who joins us as a frontend engineer and will start on shared trips. Kai was building travel booking tools before this, so expect strong opinions about date pickers ",
+          "type": "text"
+         },
+         {
+          "name": "wink",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1792427841.433625",
+    "reactions": [
+     {
+      "count": 13,
+      "name": "wave",
+      "users": [
+       "U01SELF",
+       "U01AAA",
+       "U01BBB",
+       "U01CCC",
+       "U01DDD",
+       "U01EEE",
+       "U01FFF",
+       "U01GGG",
+       "U01HHH",
+       "U01III",
+       "U01LLL",
+       "U01MMM",
+       "U01NNN"
+      ]
+     }
+    ],
+    "reply_count": 2,
+    "reply_users": [
+     "U01BBB",
+     "U01KKK"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Please welcome <@U01KKK>, who joins us as a frontend engineer and will start on shared trips. Kai was building travel booking tools before this, so expect strong opinions about date pickers :wink:",
+    "thread_ts": "1792425761.719045",
+    "ts": "1792425761.719045",
+    "type": "message",
+    "user": "U01JJJ"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792425761.719045",
+   "versions": []
+  },
+  "1792426495.546878": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b99669",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks Jo! Strong opinions confirmed.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01JJJ",
+    "team": "T0MOCK",
+    "text": "Thanks Jo! Strong opinions confirmed.",
+    "thread_ts": "1792425761.719045",
+    "ts": "1792426495.546878",
+    "type": "message",
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792425761.719045",
+   "versions": []
+  },
+  "1792427841.433625": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b71462",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Welcome Kai! Coffee this week?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01JJJ",
+    "team": "T0MOCK",
+    "text": "Welcome Kai! Coffee this week?",
+    "thread_ts": "1792425761.719045",
+    "ts": "1792427841.433625",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792425761.719045",
+   "versions": []
+  },
+  "1792609546.055326": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0POLLY",
+    "bot_profile": {
+     "app_id": "A0LUNCH",
+     "deleted": false,
+     "id": "B0POLLY",
+     "name": "Lunch Roulette",
+     "team_id": "T0MOCK"
+    },
+    "subtype": "bot_message",
+    "text": "This week's lunch pairs are out :fork_and_knife: Check your DMs.",
+    "ts": "1792609546.055326",
+    "type": "message",
+    "username": "Lunch Roulette"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793480498.942059": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b29769",
+      "elements": [
+       {
+        "elements": [
+         {
+          "range": "here",
+          "type": "broadcast"
+         },
+         {
+          "text": " Some people may be unable to save trips right now. We're on it in ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0INCSYNC",
+          "type": "channel"
+         },
+         {
+          "text": ". Support has a ready answer if customers ask.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "<!here> Some people may be unable to save trips right now. We're on it in <#C0INCSYNC|inc-sync-outage>. Support has a ready answer if customers ask.",
+    "ts": "1793480498.942059",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794508607.761741": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b07349",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Office closed next Monday for the public holiday. On call as usual: ",
+          "type": "text"
+         },
+         {
+          "type": "usergroup",
+          "usergroup_id": "S0ONCALL"
+         },
+         {
+          "text": ".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Office closed next Monday for the public holiday. On call as usual: <!subteam^S0ONCALL|@oncall>.",
+    "ts": "1794508607.761741",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795829787.017550": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b08482",
+      "elements": [
+       {
+        "elements": [
+         {
+          "range": "channel",
+          "type": "broadcast"
+         },
+         {
+          "text": " Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0MOCK1",
+          "type": "channel"
+         },
+         {
+          "text": ".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 14,
+      "name": "rocket",
+      "users": [
+       "U01SELF",
+       "U01AAA",
+       "U01BBB",
+       "U01CCC",
+       "U01DDD",
+       "U01EEE",
+       "U01FFF",
+       "U01GGG",
+       "U01HHH",
+       "U01III",
+       "U01KKK",
+       "U01LLL",
+       "U01MMM",
+       "U01NNN"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "<!channel> Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in <#C0MOCK1|product-launch>.",
+    "ts": "1795829787.017550",
+    "type": "message",
+    "user": "U01JJJ"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795897500.984750": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "attachments": [
+     {
+      "fallback": "blog.example.org: Introducing shared trips in Driftwood",
+      "from_url": "https://blog.example.org/introducing-shared-trips",
+      "id": 1,
+      "original_url": "https://blog.example.org/introducing-shared-trips",
+      "service_name": "blog.example.org",
+      "text": "Plan a trip together, keep one itinerary, and split costs without a spreadsheet.",
+      "title": "Introducing shared trips in Driftwood",
+      "title_link": "https://blog.example.org/introducing-shared-trips"
+     }
+    ],
+    "blocks": [
+     {
+      "block_id": "b72115",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Shared trips is live! Blog post: ",
+          "type": "text"
+         },
+         {
+          "text": "Introducing shared trips",
+          "type": "link",
+          "url": "https://blog.example.org/introducing-shared-trips"
+         },
+         {
+          "text": ". Please share it with friends who plan trips together.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 14,
+      "name": "tada",
+      "users": [
+       "U01SELF",
+       "U01AAA",
+       "U01BBB",
+       "U01CCC",
+       "U01DDD",
+       "U01EEE",
+       "U01GGG",
+       "U01HHH",
+       "U01III",
+       "U01JJJ",
+       "U01KKK",
+       "U01LLL",
+       "U01MMM",
+       "U01NNN"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Shared trips is live! Blog post: <https://blog.example.org/introducing-shared-trips|Introducing shared trips>. Please share it with friends who plan trips together.",
+    "ts": "1795897500.984750",
+    "type": "message",
+    "user": "U01FFF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1796317581.494034": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "top",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b58751",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Team dinner to celebrate the launch is on Friday at 7. Vegetarian and vegan options confirmed. Reply in thread if you have other needs.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1796318721.086654",
+    "reply_count": 3,
+    "reply_users": [
+     "U01LLL",
+     "U01MMM",
+     "U01NNN"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Team dinner to celebrate the launch is on Friday at 7. Vegetarian and vegan options confirmed. Reply in thread if you have other needs.",
+    "thread_ts": "1796317581.494034",
+    "ts": "1796317581.494034",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796317581.494034",
+   "versions": []
+  },
+  "1796317982.687227": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b09963",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Gluten free please ",
+          "type": "text"
+         },
+         {
+          "name": "pray",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01NNN",
+    "team": "T0MOCK",
+    "text": "Gluten free please :pray:",
+    "thread_ts": "1796317581.494034",
+    "ts": "1796317982.687227",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796317581.494034",
+   "versions": []
+  },
+  "1796318342.201468": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14456",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Noted!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01NNN",
+    "team": "T0MOCK",
+    "text": "Noted!",
+    "thread_ts": "1796317581.494034",
+    "ts": "1796318342.201468",
+    "type": "message",
+    "user": "U01NNN"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796317581.494034",
+   "versions": []
+  },
+  "1796318721.086654": {
+   "first_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "first_seen_at": "2026-12-09T15:59:06.861Z",
+   "kind": "reply",
+   "last_seen": "ddf6ebaf-9f4c-4f38-91a9-ce877aae7662",
+   "last_seen_at": "2026-12-09T15:59:06.861Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b25783",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "I'll join remotely for the toast, it'll be 9pm here.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01NNN",
+    "team": "T0MOCK",
+    "text": "I'll join remotely for the toast, it'll be 9pm here.",
+    "thread_ts": "1796317581.494034",
+    "ts": "1796318721.086654",
+    "type": "message",
+    "user": "U01MMM"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796317581.494034",
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

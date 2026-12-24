@@ -1,0 +1,4069 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "71551fb1-c638-4eb3-87ba-e0276408abe7",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:44.700Z",
+  "finished_at": "2026-12-09T15:59:50.692Z",
+  "duration_ms": 5992,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0MOCK1",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0MOCK1",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 40,
+   "thread_parents": 16,
+   "replies": 54,
+   "rechecked_threads": 0,
+   "files_seen": 14,
+   "files_downloaded": 13,
+   "api_calls": 18,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0MOCK1",
+  "created": 1789052400,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "product-launch",
+  "name_normalized": "product-launch",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01SELF",
+  "num_members": 12,
+  "topic": {
+   "value": "Driftwood 2.0 ships on launch day. Checklist pinned.",
+   "creator": "U01SELF",
+   "last_set": 1789052400
+  },
+  "purpose": {
+   "value": "Everything about getting Driftwood 2.0 (shared trips) out the door.",
+   "creator": "U01SELF",
+   "last_set": 1789052400
+  }
+ },
+ "directory": {
+  "users": {
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01FFF": {
+    "name": "fay",
+    "real_name": "Fay Morgan",
+    "display_name": "Fay",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.565Z"
+   },
+   "U01GGG": {
+    "name": "gus",
+    "real_name": "Gus Alvarez",
+    "display_name": "Gus",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.087Z"
+   },
+   "U01JJJ": {
+    "name": "jo",
+    "real_name": "Jo Kim",
+    "display_name": "Jo",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.253Z"
+   },
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   },
+   "U01BBB": {
+    "name": "bea",
+    "real_name": "Bea Ortiz",
+    "display_name": "Bea",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.827Z"
+   },
+   "U01DDD": {
+    "name": "dee",
+    "real_name": "Dee Patel",
+    "display_name": "Dee P",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.363Z"
+   },
+   "U01MMM": {
+    "name": "max",
+    "real_name": "Max Duarte",
+    "display_name": "Max (contractor)",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.737Z"
+   },
+   "U01CCC": {
+    "name": "cam",
+    "real_name": "Cam Nguyen",
+    "display_name": "",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.705Z"
+   },
+   "U01EEE": {
+    "name": "eli",
+    "real_name": "Eli Brown",
+    "display_name": "Eli",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.554Z"
+   },
+   "U01HHH": {
+    "name": "hana",
+    "real_name": "Hana Sato",
+    "display_name": "Hana",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.947Z"
+   },
+   "U01KKK": {
+    "name": "kai",
+    "real_name": "Kai Mensah",
+    "display_name": "Kai",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.860Z"
+   },
+   "U01LLL": {
+    "name": "lena",
+    "real_name": "Lena Fischer",
+    "display_name": "Lena",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.657Z"
+   },
+   "U01III": {
+    "name": "ivan",
+    "real_name": "Ivan Petrov",
+    "display_name": "Ivan",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.090Z"
+   },
+   "U01NNN": {
+    "name": "noor",
+    "real_name": "Noor Haddad",
+    "display_name": "Noor",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.528Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "C0MOCK1": {
+    "name": "product-launch",
+    "label": "#product-launch",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:50.692Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789056496.390525",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "subtype": "channel_purpose",
+   "purpose": "Everything about getting Driftwood 2.0 (shared trips) out the door.",
+   "text": "<@U01SELF> set the channel description: Everything about getting Driftwood 2.0 (shared trips) out the door."
+  },
+  {
+   "type": "message",
+   "ts": "1789056851.908733",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Welcome to <#C0MOCK1|product-launch> :wave: This is the home for Driftwood 2.0. The short version: people can plan a trip *together*, see one shared itinerary, and split costs without a spreadsheet.\nKickoff is Thursday at 10. Agenda and the one-pager: <https://docs.example.com/driftwood-2-one-pager|Driftwood 2.0 one-pager>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b50790",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Welcome to "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0MOCK1"
+        },
+        {
+         "type": "text",
+         "text": " "
+        },
+        {
+         "type": "emoji",
+         "name": "wave"
+        },
+        {
+         "type": "text",
+         "text": " This is the home for Driftwood 2.0. The short version: people can plan a trip "
+        },
+        {
+         "type": "text",
+         "text": "together",
+         "style": {
+          "bold": true
+         }
+        },
+        {
+         "type": "text",
+         "text": ", see one shared itinerary, and split costs without a spreadsheet."
+        },
+        {
+         "type": "text",
+         "text": "\n"
+        },
+        {
+         "type": "text",
+         "text": "Kickoff is Thursday at 10. Agenda and the one-pager: "
+        },
+        {
+         "type": "link",
+         "url": "https://docs.example.com/driftwood-2-one-pager",
+         "text": "Driftwood 2.0 one-pager"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00001CK1",
+     "created": 1789056851,
+     "timestamp": 1789056851,
+     "user": "U01SELF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00001CK1/",
+     "editable": false,
+     "name": "driftwood-2-one-pager.pdf",
+     "title": "Driftwood 2 one pager",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 776,
+     "url_private": "http://localhost:8767/files/F00001CK1/driftwood-2-one-pager.pdf",
+     "url_private_download": "http://localhost:8767/files/F00001CK1/driftwood-2-one-pager.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "raised_hands",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01FFF"
+     ],
+     "count": 3
+    },
+    {
+     "name": "tada",
+     "users": [
+      "U01JJJ"
+     ],
+     "count": 1
+    }
+   ],
+   "thread_ts": "1789056851.908733",
+   "reply_count": 4,
+   "reply_users_count": 4,
+   "reply_users": [
+    "U01FFF",
+    "U01GGG",
+    "U01JJJ",
+    "U01SELF"
+   ],
+   "latest_reply": "1789060686.990751",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1789063082.157040",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Engineering estimate is in the doc. Rough shape:\n• sync service changes: 3 weeks\n• invites and permissions: 2 weeks\n• cost splitting: 2 weeks\n• mobile polish: ongoing\nThat gets us to a beta around day 50 if nothing explodes.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b10109",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Engineering estimate is in the doc. Rough shape:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "bullet",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "sync service changes: 3 weeks"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "invites and permissions: 2 weeks"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "cost splitting: 2 weeks"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "mobile polish: ongoing"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "That gets us to a beta around day 50 if nothing explodes."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789322618.841542",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Kickoff notes, decisions in *bold*:\n1. *Launch target is the week of day 80.* Beta about four weeks before.\n2. *Cost splitting ships as \"even split\" only.* Custom splits come later.\n3. Offline maps stay out of 2.0. <@U01DDD> will spike it anyway so we know the cost.\n4. Name: Fay and Max to bring three options next week.\nRecording:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b98672",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Kickoff notes, decisions in "
+        },
+        {
+         "type": "text",
+         "text": "bold",
+         "style": {
+          "bold": true
+         }
+        },
+        {
+         "type": "text",
+         "text": ":"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "ordered",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Launch target is the week of day 80.",
+           "style": {
+            "bold": true
+           }
+          },
+          {
+           "type": "text",
+           "text": " Beta about four weeks before."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Cost splitting ships as \"even split\" only.",
+           "style": {
+            "bold": true
+           }
+          },
+          {
+           "type": "text",
+           "text": " Custom splits come later."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Offline maps stay out of 2.0. "
+          },
+          {
+           "type": "user",
+           "user_id": "U01DDD"
+          },
+          {
+           "type": "text",
+           "text": " will spike it anyway so we know the cost."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Name: Fay and Max to bring three options next week."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Recording:"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00002CK1",
+     "created": 1789322618,
+     "timestamp": 1789322618,
+     "user": "U01SELF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00002CK1/",
+     "editable": false,
+     "name": "kickoff-recording.mov",
+     "title": "Kickoff recording",
+     "mimetype": "video/quicktime",
+     "filetype": "mov",
+     "pretty_type": "QuickTime Movie",
+     "size": 325058560,
+     "url_private": "http://localhost:8767/files/F00002CK1/kickoff-recording.mov",
+     "url_private_download": "http://localhost:8767/files/F00002CK1/kickoff-recording.mov?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "+1",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01CCC",
+      "U01DDD"
+     ],
+     "count": 4
+    },
+    {
+     "name": "pray",
+     "users": [
+      "U01FFF"
+     ],
+     "count": 1
+    }
+   ],
+   "thread_ts": "1789322618.841542",
+   "reply_count": 4,
+   "reply_users_count": 4,
+   "reply_users": [
+    "U01DDD",
+    "U01FFF",
+    "U01MMM",
+    "U01SELF"
+   ],
+   "latest_reply": "1789326598.107545",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1789766639.054363",
+   "user": "U01FFF",
+   "team": "T0MOCK",
+   "text": "Naming options, ranked by our gut:\n1. *Trip Crew*\n2. *Shared trips* (plain, safe)\n3. *Plan Together*\nFull write-up with the reasoning:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b10207",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Naming options, ranked by our gut:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "ordered",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Trip Crew",
+           "style": {
+            "bold": true
+           }
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Shared trips",
+           "style": {
+            "bold": true
+           }
+          },
+          {
+           "type": "text",
+           "text": " (plain, safe)"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Plan Together",
+           "style": {
+            "bold": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Full write-up with the reasoning:"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00003CK1",
+     "created": 1789766639,
+     "timestamp": 1789766639,
+     "user": "U01FFF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00003CK1/",
+     "editable": false,
+     "name": "naming-options.pdf",
+     "title": "Naming options",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 762,
+     "url_private": "http://localhost:8767/files/F00003CK1/naming-options.pdf",
+     "url_private_download": "http://localhost:8767/files/F00003CK1/naming-options.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1789766639.054363",
+   "reply_count": 4,
+   "reply_users_count": 4,
+   "reply_users": [
+    "U01BBB",
+    "U01JJJ",
+    "U01MMM",
+    "U01SELF"
+   ],
+   "latest_reply": "1789769852.083349",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1790273840.715756",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Status: sync service branch is up. Conflict handling works for itinerary items; costs are next. <@U01CCC> is pairing with me on the merge rules.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b69130",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Status: sync service branch is up. Conflict handling works for itinerary items; costs are next. "
+        },
+        {
+         "type": "user",
+         "user_id": "U01CCC"
+        },
+        {
+         "type": "text",
+         "text": " is pairing with me on the merge rules."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790274108.229685",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "The hard case is two people editing the same stop offline. Right now last write wins, which is fine for notes and terrible for times.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b17219",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "The hard case is two people editing the same stop offline. Right now last write wins, which is fine for notes and terrible for times."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1790274108.229685",
+   "reply_count": 4,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01BBB",
+    "U01CCC",
+    "U01SELF"
+   ],
+   "latest_reply": "1790276670.975854",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1790898542.972107",
+   "user": "U01EEE",
+   "team": "T0MOCK",
+   "text": "Test plan for shared trips is ready for review. Biggest risks I see: offline edits, invite links forwarded to the wrong person, and currency rounding in splits.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b85454",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Test plan for shared trips is ready for review. Biggest risks I see: offline edits, invite links forwarded to the wrong person, and currency rounding in splits."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00004CK1",
+     "created": 1790898542,
+     "timestamp": 1790898542,
+     "user": "U01EEE",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01EEE/F00004CK1/",
+     "editable": false,
+     "name": "shared-trips-test-plan.pdf",
+     "title": "Shared trips test plan",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 778,
+     "url_private": "http://localhost:8767/files/F00004CK1/shared-trips-test-plan.pdf",
+     "url_private_download": "http://localhost:8767/files/F00004CK1/shared-trips-test-plan.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1790898542.972107",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01CCC",
+    "U01EEE",
+    "U01HHH"
+   ],
+   "latest_reply": "1790899976.023761",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1791477319.352957",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Two weeks to beta. Where we are:\n• Itinerary sync: done\n• Invites: in review\n• Cost splitting: in progress, needs design sign-off\n• Conflict notes: designed, not built\nAnything blocked? <!subteam^S0LAUNCH|@launch-crew>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b97360",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Two weeks to beta. Where we are:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "bullet",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Itinerary sync: done"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Invites: in review"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Cost splitting: in progress, needs design sign-off"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Conflict notes: designed, not built"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Anything blocked? "
+        },
+        {
+         "type": "usergroup",
+         "usergroup_id": "S0LAUNCH"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1791477319.352957",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01AAA",
+    "U01DDD",
+    "U01KKK"
+   ],
+   "latest_reply": "1791479091.942391",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1792429744.244075",
+   "user": "U01KKK",
+   "team": "T0MOCK",
+   "subtype": "channel_join",
+   "text": "<@U01KKK> has joined the channel"
+  },
+  {
+   "type": "message",
+   "ts": "1792429942.820887",
+   "user": "U01KKK",
+   "team": "T0MOCK",
+   "text": "Hi all, first day :wave: Excited to be here. Picking up the invite email template today.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b95881",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Hi all, first day "
+        },
+        {
+         "type": "emoji",
+         "name": "wave"
+        },
+        {
+         "type": "text",
+         "text": " Excited to be here. Picking up the invite email template today."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1792429942.820887",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01MMM",
+    "U01SELF"
+   ],
+   "latest_reply": "1792432632.070278",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1792793866.092706",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Beta plan:\n• 200 people from the waitlist, invites go out day 50\n• Feedback form in the app, plus a #beta-feedback label in support\n• Daily check of sync errors and crash rate\n&gt; We stop the beta if sync errors go above 0.5% of trips for a day.\n<@U01HHH> can you set up the dashboard?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b82480",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Beta plan:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "bullet",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "200 people from the waitlist, invites go out day 50"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Feedback form in the app, plus a #beta-feedback label in support"
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Daily check of sync errors and crash rate"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_quote",
+       "elements": [
+        {
+         "type": "text",
+         "text": "We stop the beta if sync errors go above 0.5% of trips for a day."
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "user",
+         "user_id": "U01HHH"
+        },
+        {
+         "type": "text",
+         "text": " can you set up the dashboard?"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1792793866.092706",
+   "reply_count": 2,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01HHH"
+   ],
+   "latest_reply": "1792794281.531750",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793288771.524966",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Beta invites are going out now :rocket:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b07222",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Beta invites are going out now "
+        },
+        {
+         "type": "emoji",
+         "name": "rocket"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "rocket",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01CCC",
+      "U01DDD",
+      "U01EEE",
+      "U01KKK"
+     ],
+     "count": 6
+    },
+    {
+     "name": "tada",
+     "users": [
+      "U01JJJ",
+      "U01FFF"
+     ],
+     "count": 2
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793299581.340895",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b58794",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1793299581.340895",
+   "reply_count": 4,
+   "reply_users_count": 4,
+   "reply_users": [
+    "U01CCC",
+    "U01EEE",
+    "U01GGG",
+    "U01SELF"
+   ],
+   "latest_reply": "1793301607.700222",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793301515.745133",
+   "user": "U01EEE",
+   "team": "T0MOCK",
+   "thread_ts": "1793299581.340895",
+   "parent_user_id": "U01GGG",
+   "subtype": "thread_broadcast",
+   "text": "Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b46603",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "root": {
+    "type": "message",
+    "ts": "1793299581.340895",
+    "text": "First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits.",
+    "user": "U01GGG",
+    "thread_ts": "1793299581.340895",
+    "reply_count": 4,
+    "latest_reply": "1793301607.700222"
+   }
+  },
+  {
+   "type": "message",
+   "ts": "1793479489.476297",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Heads up: we have a sync incident in progress, details in <#C0INCSYNC|inc-sync-outage>. Beta is paused until it's resolved.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b24780",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Heads up: we have a sync incident in progress, details in "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0INCSYNC"
+        },
+        {
+         "type": "text",
+         "text": ". Beta is paused until it's resolved."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "eyes",
+     "users": [
+      "U01SELF",
+      "U01EEE",
+      "U01GGG"
+     ],
+     "count": 3
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793585782.897642",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Sync incident resolved, beta resumed. Postmortem to follow.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b85026",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Sync incident resolved, beta resumed. Postmortem to follow."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793991959.202338",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Final cost-splitting screens for sign-off. Changes since last week: bigger totals, \"who owes who\" in plain words, and the settle-up button moved to the bottom.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b34063",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Final cost-splitting screens for sign-off. Changes since last week: bigger totals, \"who owes who\" in plain words, and the settle-up button moved to the bottom."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00007CK1",
+     "created": 1793991959,
+     "timestamp": 1793991959,
+     "user": "U01BBB",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00007CK1/",
+     "editable": false,
+     "name": "split-summary-v4.png",
+     "title": "Split summary v4",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 640,
+     "original_h": 400,
+     "thumb_360": "http://localhost:8767/files/F00007CK1/split-summary-v4.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 225,
+     "size": 2542,
+     "url_private": "http://localhost:8767/files/F00007CK1/split-summary-v4.png",
+     "url_private_download": "http://localhost:8767/files/F00007CK1/split-summary-v4.png?download=1"
+    },
+    {
+     "id": "F00008CK1",
+     "created": 1793991959,
+     "timestamp": 1793991959,
+     "user": "U01BBB",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00008CK1/",
+     "editable": false,
+     "name": "settle-up-v4.png",
+     "title": "Settle up v4",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 640,
+     "original_h": 400,
+     "thumb_360": "http://localhost:8767/files/F00008CK1/settle-up-v4.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 225,
+     "size": 2347,
+     "url_private": "http://localhost:8767/files/F00008CK1/settle-up-v4.png",
+     "url_private_download": "http://localhost:8767/files/F00008CK1/settle-up-v4.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1793991959.202338",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01DDD",
+    "U01JJJ",
+    "U01SELF"
+   ],
+   "latest_reply": "1793993608.635885",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1794417780.801041",
+   "user": "U01EEE",
+   "team": "T0MOCK",
+   "text": "Bug bash results: 31 bugs filed, 4 launch blockers, 3 already fixed. Spreadsheet: <https://sheets.example.com/bug-bash-shared-trips|Bug bash, shared trips>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b73284",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Bug bash results: 31 bugs filed, 4 launch blockers, 3 already fixed. Spreadsheet: "
+        },
+        {
+         "type": "link",
+         "url": "https://sheets.example.com/bug-bash-shared-trips",
+         "text": "Bug bash, shared trips"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "bug",
+     "users": [
+      "U01CCC",
+      "U01DDD",
+      "U01KKK"
+     ],
+     "count": 3
+    },
+    {
+     "name": "muscle",
+     "users": [
+      "U01SELF"
+     ],
+     "count": 1
+    }
+   ],
+   "thread_ts": "1794417780.801041",
+   "reply_count": 4,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01AAA",
+    "U01EEE",
+    "U01SELF"
+   ],
+   "latest_reply": "1794420030.893894",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795039437.635439",
+   "user": "U01FFF",
+   "team": "T0MOCK",
+   "text": "Launch comms draft: blog post, email to everyone, and a short video. Max's copy is in, screenshots needed from <@U01BBB>.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b85809",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Launch comms draft: blog post, email to everyone, and a short video. Max's copy is in, screenshots needed from "
+        },
+        {
+         "type": "user",
+         "user_id": "U01BBB"
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00009CK1",
+     "created": 1795039437,
+     "timestamp": 1795039437,
+     "user": "U01FFF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00009CK1/",
+     "editable": false,
+     "name": "launch-comms-plan.pdf",
+     "title": "Launch comms plan",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 768,
+     "url_private": "http://localhost:8767/files/F00009CK1/launch-comms-plan.pdf",
+     "url_private_download": "http://localhost:8767/files/F00009CK1/launch-comms-plan.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1795039437.635439",
+   "reply_count": 4,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01BBB",
+    "U01FFF",
+    "U01LLL"
+   ],
+   "latest_reply": "1795043549.618194",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795545203.642060",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Launch day run sheet, also in the snippet below. Go or no-go call at 08:00 on launch day.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b22469",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Launch day run sheet, also in the snippet below. Go or no-go call at 08:00 on launch day."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00011CK1",
+     "created": 1795545203,
+     "timestamp": 1795545203,
+     "user": "U01SELF",
+     "user_team": "T0MOCK",
+     "mode": "snippet",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00011CK1/",
+     "editable": false,
+     "name": "launch-run-sheet.txt",
+     "title": "Launch run sheet",
+     "mimetype": "text/plain",
+     "filetype": "text",
+     "pretty_type": "Text",
+     "lines": 7,
+     "preview": "Launch day run sheet\n\n08:00  Feature flag to 10%\n09:30  Check sync error rate\n10:00  Flag to 50% if healthy\n12:00  Flag to 100%\n12:15  Blog post and email go out\n",
+     "size": 162,
+     "url_private": "http://localhost:8767/files/F00011CK1/launch-run-sheet.txt",
+     "url_private_download": "http://localhost:8767/files/F00011CK1/launch-run-sheet.txt?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1795545203.642060",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01AAA",
+    "U01III"
+   ],
+   "latest_reply": "1795547257.811959",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795881947.443360",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "*Go.* Flag to 10% now. <!subteam^S0LAUNCH|@launch-crew>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b04414",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Go.",
+         "style": {
+          "bold": true
+         }
+        },
+        {
+         "type": "text",
+         "text": " Flag to 10% now. "
+        },
+        {
+         "type": "usergroup",
+         "usergroup_id": "S0LAUNCH"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "rocket",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01CCC",
+      "U01DDD",
+      "U01EEE",
+      "U01FFF",
+      "U01GGG",
+      "U01HHH",
+      "U01JJJ",
+      "U01KKK"
+     ],
+     "count": 10
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795887630.390446",
+   "user": "U01HHH",
+   "team": "T0MOCK",
+   "text": "10% looks healthy. Sync errors 0.08% of trips, crash rate flat.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b58816",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "10% looks healthy. Sync errors 0.08% of trips, crash rate flat."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795896337.917446",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Flag to 100% :tada: Shared trips is live for everyone.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b92846",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Flag to 100% "
+        },
+        {
+         "type": "emoji",
+         "name": "tada"
+        },
+        {
+         "type": "text",
+         "text": " Shared trips is live for everyone."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "tada",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01CCC",
+      "U01DDD",
+      "U01EEE",
+      "U01FFF",
+      "U01GGG",
+      "U01HHH",
+      "U01III",
+      "U01JJJ",
+      "U01KKK",
+      "U01LLL",
+      "U01MMM"
+     ],
+     "count": 13
+    },
+    {
+     "name": "confetti_ball",
+     "users": [
+      "U01NNN"
+     ],
+     "count": 1
+    }
+   ],
+   "thread_ts": "1795896337.917446",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01FFF",
+    "U01GGG",
+    "U01JJJ"
+   ],
+   "latest_reply": "1795898856.723280",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795898856.723280",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "thread_ts": "1795896337.917446",
+   "parent_user_id": "U01SELF",
+   "subtype": "thread_broadcast",
+   "text": "Support queue is calm so far. Three \"how do I invite\" questions, all answered by the help article.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b30390",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Support queue is calm so far. Three \"how do I invite\" questions, all answered by the help article."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "root": {
+    "type": "message",
+    "ts": "1795896337.917446",
+    "text": "Flag to 100% :tada: Shared trips is live for everyone.",
+    "user": "U01SELF",
+    "thread_ts": "1795896337.917446",
+    "reply_count": 3,
+    "latest_reply": "1795898856.723280"
+   }
+  },
+  {
+   "type": "message",
+   "ts": "1796059215.779218",
+   "user": "U01HHH",
+   "team": "T0MOCK",
+   "text": "First 48 hours: 18% of active planners created a shared trip, and shared trips have twice as many itinerary items on average. Details:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b41129",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "First 48 hours: 18% of active planners created a shared trip, and shared trips have twice as many itinerary items on average. Details:"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00012CK1",
+     "created": 1796059215,
+     "timestamp": 1796059215,
+     "user": "U01HHH",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00012CK1/",
+     "editable": false,
+     "name": "launch-48h.png",
+     "title": "Launch 48h",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 800,
+     "original_h": 500,
+     "thumb_360": "http://localhost:8767/files/F00012CK1/launch-48h.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 225,
+     "size": 3708,
+     "url_private": "http://localhost:8767/files/F00012CK1/launch-48h.png",
+     "url_private_download": "http://localhost:8767/files/F00012CK1/launch-48h.png?download=1"
+    },
+    {
+     "id": "F00013CK1",
+     "created": 1796059215,
+     "timestamp": 1796059215,
+     "user": "U01HHH",
+     "user_team": "T0MOCK",
+     "mode": "snippet",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00013CK1/",
+     "editable": false,
+     "name": "shared-trips-week1.sql",
+     "title": "Shared trips week1",
+     "mimetype": "text/plain",
+     "filetype": "sql",
+     "pretty_type": "Sql",
+     "lines": 6,
+     "preview": "-- Trips shared in the first week after launch, by plan\nselect plan, count(*) as shared_trips\nfrom trips\nwhere shared_at >= date '2026-01-01'\ngroup by plan\norder by shared_trips desc;\n",
+     "size": 184,
+     "url_private": "http://localhost:8767/files/F00013CK1/shared-trips-week1.sql",
+     "url_private_download": "http://localhost:8767/files/F00013CK1/shared-trips-week1.sql?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1796059215.779218",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01HHH",
+    "U01JJJ",
+    "U01SELF"
+   ],
+   "latest_reply": "1796060550.827780",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1796429042.554484",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Retro on Thursday. Add notes before then: what went well, what didn't, what we'd change. <https://board.example.com/shared-trips-retro|Retro board>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b37642",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Retro on Thursday. Add notes before then: what went well, what didn't, what we'd change. "
+        },
+        {
+         "type": "link",
+         "url": "https://board.example.com/shared-trips-retro",
+         "text": "Retro board"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1796429042.554484",
+   "reply_count": 5,
+   "reply_users_count": 4,
+   "reply_users": [
+    "U01AAA",
+    "U01BBB",
+    "U01EEE",
+    "U01GGG"
+   ],
+   "latest_reply": "1796831977.829532",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1796672524.092078",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Retro summary:\nNext up is custom splits, then offline maps. Thanks everyone, this was a good one. (Update: numbers corrected after a recount.)",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b20265",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Retro summary:"
+        },
+        {
+         "type": "text",
+         "text": "\n"
+        },
+        {
+         "type": "text",
+         "text": "Next up is custom splits, then offline maps. Thanks everyone, this was a good one."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00014CK1",
+     "created": 1796672524,
+     "timestamp": 1796672524,
+     "user": "U01SELF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00014CK1/",
+     "editable": false,
+     "name": "shared-trips-retro.pdf",
+     "title": "Shared trips retro",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 770,
+     "url_private": "http://localhost:8767/files/F00014CK1/shared-trips-retro.pdf",
+     "url_private_download": "http://localhost:8767/files/F00014CK1/shared-trips-retro.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "heart",
+     "users": [
+      "U01AAA",
+      "U01BBB",
+      "U01CCC",
+      "U01DDD",
+      "U01EEE",
+      "U01FFF",
+      "U01GGG",
+      "U01HHH",
+      "U01JJJ",
+      "U01KKK"
+     ],
+     "count": 10
+    }
+   ],
+   "edited": {
+    "user": "U01SELF",
+    "ts": "1796831952.829532"
+   }
+  },
+  {
+   "type": "message",
+   "ts": "1796829025.093868",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "Support update: 40 tickets about shared trips this week, 31 of them asking for custom splits. Adding them to the request tracker.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0000",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Support update: 40 tickets about shared trips this week, 31 of them asking for custom splits. Adding them to the request tracker."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796829275.846976",
+   "user": "U01HHH",
+   "team": "T0MOCK",
+   "text": "Week two numbers are in: 21% of active planners have now created a shared trip.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0001",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Week two numbers are in: 21% of active planners have now created a shared trip."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796829572.915571",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Custom splits scoping on Tuesday with <@U01BBB> and <@U01AAA>. Bring your favourite support tickets.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0002",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Custom splits scoping on Tuesday with "
+        },
+        {
+         "type": "user",
+         "user_id": "U01BBB"
+        },
+        {
+         "type": "text",
+         "text": " and "
+        },
+        {
+         "type": "user",
+         "user_id": "U01AAA"
+        },
+        {
+         "type": "text",
+         "text": ". Bring your favourite support tickets."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796829787.532481",
+   "user": "U01FFF",
+   "team": "T0MOCK",
+   "text": "The launch video passed 10,000 views :tada:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0003",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "The launch video passed 10,000 views "
+        },
+        {
+         "type": "emoji",
+         "name": "tada"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796830016.038758",
+   "user": "U01EEE",
+   "team": "T0MOCK",
+   "text": "Regression run on the 2.9.2 build is clean, nothing new.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0004",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Regression run on the 2.9.2 build is clean, nothing new."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796830249.361158",
+   "user": "U01DDD",
+   "team": "T0MOCK",
+   "text": "Android widget for upcoming trips is in review. Screenshots in <#C0MOCK2|design-crit> later today.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0005",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Android widget for upcoming trips is in review. Screenshots in "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0MOCK2"
+        },
+        {
+         "type": "text",
+         "text": " later today."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796830444.998626",
+   "user": "U01KKK",
+   "team": "T0MOCK",
+   "text": "Small fix shipped: the invite email now shows the trip's dates in the right time zone.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0006",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Small fix shipped: the invite email now shows the trip's dates in the right time zone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796830769.797997",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Reminder: no deploys on Friday afternoon this week, half the team is out.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0007",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reminder: no deploys on Friday afternoon this week, half the team is out."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796830955.705185",
+   "user": "U01JJJ",
+   "team": "T0MOCK",
+   "text": "Thanks again everyone. Board was very happy with the launch numbers.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0008",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Thanks again everyone. Board was very happy with the launch numbers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796831226.406590",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "Sync error rate still under 0.05%. Quiet week, the best kind.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0009",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Sync error rate still under 0.05%. Quiet week, the best kind."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796831453.945961",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Custom splits sketches coming Monday. Early, please be brutal.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0010",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Custom splits sketches coming Monday. Early, please be brutal."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1796831722.528311",
+   "user": "U01MMM",
+   "team": "T0MOCK",
+   "text": "Help article for shared trips is now in Portuguese and Spanish too.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "n0011",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Help article for shared trips is now in Portuguese and Spanish too."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {
+  "1789056851.908733": [
+   {
+    "type": "message",
+    "ts": "1789057972.082476",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1789056851.908733",
+    "parent_user_id": "U01SELF",
+    "text": "Excited about this one. Shared trips is the most requested thing in every support queue we have.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b84544",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Excited about this one. Shared trips is the most requested thing in every support queue we have."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789058794.073212",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1789056851.908733",
+    "parent_user_id": "U01SELF",
+    "text": "Can confirm. \"Can my partner edit the trip too?\" is our number one ticket tag :sweat_smile:",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b14497",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Can confirm. \"Can my partner edit the trip too?\" is our number one ticket tag "
+         },
+         {
+          "type": "emoji",
+          "name": "sweat_smile"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789059606.338370",
+    "user": "U01FFF",
+    "team": "T0MOCK",
+    "thread_ts": "1789056851.908733",
+    "parent_user_id": "U01SELF",
+    "text": "Do we have a working name for marketing yet, or is it just \"shared trips\"?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b61222",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Do we have a working name for marketing yet, or is it just \"shared trips\"?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789060686.990751",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1789056851.908733",
+    "parent_user_id": "U01SELF",
+    "text": "\"Shared trips\" for now. Naming is on the kickoff agenda.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b32768",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\"Shared trips\" for now. Naming is on the kickoff agenda."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1789322618.841542": [
+   {
+    "type": "message",
+    "ts": "1789324107.484048",
+    "user": "U01DDD",
+    "team": "T0MOCK",
+    "thread_ts": "1789322618.841542",
+    "parent_user_id": "U01SELF",
+    "text": "Spike sounds good. I'll timebox it to three days.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b77290",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Spike sounds good. I'll timebox it to three days."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789325601.196759",
+    "user": "U01MMM",
+    "team": "T0MOCK",
+    "thread_ts": "1789322618.841542",
+    "parent_user_id": "U01SELF",
+    "text": "Happy to take the naming. Any words we definitely *don't* want?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b64452",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Happy to take the naming. Any words we definitely "
+         },
+         {
+          "type": "text",
+          "text": "don't",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " want?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789325916.487865",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1789322618.841542",
+    "parent_user_id": "U01SELF",
+    "text": "Anything that sounds like a social network. It's for planning, not posting.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b01155",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Anything that sounds like a social network. It's for planning, not posting."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789326598.107545",
+    "user": "U01FFF",
+    "team": "T0MOCK",
+    "thread_ts": "1789322618.841542",
+    "parent_user_id": "U01SELF",
+    "text": ":100:",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b33877",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "emoji",
+          "name": "100"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1789766639.054363": [
+   {
+    "type": "message",
+    "ts": "1789767396.149317",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1789766639.054363",
+    "parent_user_id": "U01FFF",
+    "text": "Plain wins for me. \"Shared trips\" says what it does.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b64283",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Plain wins for me. \"Shared trips\" says what it does."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789768134.436711",
+    "user": "U01BBB",
+    "team": "T0MOCK",
+    "thread_ts": "1789766639.054363",
+    "parent_user_id": "U01FFF",
+    "text": "Agree. \"Trip Crew\" is fun but it reads like a feature for big groups only.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b91583",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Agree. \"Trip Crew\" is fun but it reads like a feature for big groups only."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789768993.200012",
+    "user": "U01MMM",
+    "team": "T0MOCK",
+    "thread_ts": "1789766639.054363",
+    "parent_user_id": "U01FFF",
+    "text": "Fair. I'll write the copy around \"shared trips\" and keep Trip Crew for the campaign line.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b28784",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Fair. I'll write the copy around \"shared trips\" and keep Trip Crew for the campaign line."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1789769852.083349",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1789766639.054363",
+    "parent_user_id": "U01FFF",
+    "text": "Decision: the feature is *Shared trips*. Thanks both.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b74582",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Decision: the feature is "
+         },
+         {
+          "type": "text",
+          "text": "Shared trips",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": ". Thanks both."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "reactions": [
+     {
+      "name": "white_check_mark",
+      "users": [
+       "U01FFF",
+       "U01MMM",
+       "U01BBB"
+      ],
+      "count": 3
+     }
+    ]
+   }
+  ],
+  "1790274108.229685": [
+   {
+    "type": "message",
+    "ts": "1790274572.870332",
+    "user": "U01BBB",
+    "team": "T0MOCK",
+    "thread_ts": "1790274108.229685",
+    "parent_user_id": "U01CCC",
+    "text": "What does the person see when we drop their change?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b31305",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "What does the person see when we drop their change?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790275127.288288",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1790274108.229685",
+    "parent_user_id": "U01CCC",
+    "text": "Today, nothing. That's the bit I don't like.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b80808",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Today, nothing. That's the bit I don't like."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790275826.407049",
+    "user": "U01BBB",
+    "team": "T0MOCK",
+    "thread_ts": "1790274108.229685",
+    "parent_user_id": "U01CCC",
+    "text": "Let's show a small \"Your change to *Dinner* was replaced by Ari's\" note. I'll mock it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b72103",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Let's show a small \"Your change to "
+         },
+         {
+          "type": "text",
+          "text": "Dinner",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " was replaced by Ari's\" note. I'll mock it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790276670.975854",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1790274108.229685",
+    "parent_user_id": "U01CCC",
+    "text": "+1, silent data loss is the thing that would actually hurt trust.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b57679",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "+1, silent data loss is the thing that would actually hurt trust."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1790898542.972107": [
+   {
+    "type": "message",
+    "ts": "1790899425.828641",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1790898542.972107",
+    "parent_user_id": "U01EEE",
+    "text": "For rounding, which currency has the worst case? JPY has no minor unit, which trips up a lot of splitters.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b32034",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "For rounding, which currency has the worst case? JPY has no minor unit, which trips up a lot of splitters."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790899518.678401",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1790898542.972107",
+    "parent_user_id": "U01EEE",
+    "text": "Good one. Adding JPY and KWD (three decimals) to the matrix.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b59783",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Good one. Adding JPY and KWD (three decimals) to the matrix."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790899976.023761",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1790898542.972107",
+    "parent_user_id": "U01EEE",
+    "text": "We store minor units as integers so it *should* be fine, but \"should\" is doing a lot of work there.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b45427",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "We store minor units as integers so it "
+         },
+         {
+          "type": "text",
+          "text": "should",
+          "style": {
+           "bold": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " be fine, but \"should\" is doing a lot of work there."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1791477319.352957": [
+   {
+    "type": "message",
+    "ts": "1791478169.729096",
+    "user": "U01KKK",
+    "team": "T0MOCK",
+    "thread_ts": "1791477319.352957",
+    "parent_user_id": "U01SELF",
+    "text": "Not blocked, but I start Monday and would love a starter ticket in this area.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b88121",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Not blocked, but I start Monday and would love a starter ticket in this area."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1791478552.053995",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1791477319.352957",
+    "parent_user_id": "U01SELF",
+    "text": "<@U01KKK> welcome in advance! The invite email template is a nice first one.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b38698",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "user",
+          "user_id": "U01KKK"
+         },
+         {
+          "type": "text",
+          "text": " welcome in advance! The invite email template is a nice first one."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "edited": {
+     "user": "U01AAA",
+     "ts": "1791480258.053995"
+    }
+   },
+   {
+    "type": "message",
+    "ts": "1791479091.942391",
+    "user": "U01DDD",
+    "team": "T0MOCK",
+    "thread_ts": "1791477319.352957",
+    "parent_user_id": "U01SELF",
+    "text": "Offline maps spike result: doable, about 5 weeks. Confirms we leave it out of 2.0.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b30766",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Offline maps spike result: doable, about 5 weeks. Confirms we leave it out of 2.0."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1792429942.820887": [
+   {
+    "type": "message",
+    "ts": "1792431467.621834",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1792429942.820887",
+    "parent_user_id": "U01KKK",
+    "text": "Welcome Kai! The template copy is in Max's doc, ping him with questions.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b19651",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Welcome Kai! The template copy is in Max's doc, ping him with questions."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1792432632.070278",
+    "user": "U01MMM",
+    "team": "T0MOCK",
+    "thread_ts": "1792429942.820887",
+    "parent_user_id": "U01KKK",
+    "text": "Doc is here: <https://docs.example.com/invite-copy-v3|Invite copy v3>. Comments welcome.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b56422",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Doc is here: "
+         },
+         {
+          "type": "link",
+          "url": "https://docs.example.com/invite-copy-v3",
+          "text": "Invite copy v3"
+         },
+         {
+          "type": "text",
+          "text": ". Comments welcome."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1792793866.092706": [
+   {
+    "type": "message",
+    "ts": "1792794111.937253",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1792793866.092706",
+    "parent_user_id": "U01SELF",
+    "text": "Yes. I'll have a first version by Thursday.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b54752",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Yes. I'll have a first version by Thursday."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1792794281.531750",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1792793866.092706",
+    "parent_user_id": "U01SELF",
+    "text": "Dashboard is live: <https://analytics.example.com/d/shared-trips-beta|Shared trips beta>",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b36478",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Dashboard is live: "
+         },
+         {
+          "type": "link",
+          "url": "https://analytics.example.com/d/shared-trips-beta",
+          "text": "Shared trips beta"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "id": "F00005CK1",
+      "created": 1792794281,
+      "timestamp": 1792794281,
+      "user": "U01HHH",
+      "user_team": "T0MOCK",
+      "mode": "hosted",
+      "is_external": false,
+      "is_public": true,
+      "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00005CK1/",
+      "editable": false,
+      "name": "beta-dashboard.png",
+      "title": "Beta dashboard",
+      "mimetype": "image/png",
+      "filetype": "png",
+      "pretty_type": "PNG",
+      "original_w": 800,
+      "original_h": 500,
+      "thumb_360": "http://localhost:8767/files/F00005CK1/beta-dashboard.png",
+      "thumb_360_w": 360,
+      "thumb_360_h": 225,
+      "size": 3606,
+      "url_private": "http://localhost:8767/files/F00005CK1/beta-dashboard.png",
+      "url_private_download": "http://localhost:8767/files/F00005CK1/beta-dashboard.png?download=1"
+     }
+    ],
+    "upload": true,
+    "display_as_bot": false,
+    "reactions": [
+     {
+      "name": "chart_with_upwards_trend",
+      "users": [
+       "U01SELF",
+       "U01AAA"
+      ],
+      "count": 2
+     },
+     {
+      "name": "heart",
+      "users": [
+       "U01JJJ"
+      ],
+      "count": 1
+     }
+    ]
+   }
+  ],
+  "1793299581.340895": [
+   {
+    "type": "message",
+    "ts": "1793300812.191604",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1793299581.340895",
+    "parent_user_id": "U01GGG",
+    "text": "Expected. Logging them, not changing scope.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b47449",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Expected. Logging them, not changing scope."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793301006.424405",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1793299581.340895",
+    "parent_user_id": "U01GGG",
+    "text": "One bug report: a beta tester in Japan sees costs rounded to two decimals.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b69382",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "One bug report: a beta tester in Japan sees costs rounded to two decimals."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "id": "F00006CK1",
+      "created": 1793301006,
+      "timestamp": 1793301006,
+      "user": "U01GGG",
+      "user_team": "T0MOCK",
+      "mode": "hosted",
+      "is_external": false,
+      "is_public": true,
+      "permalink": "https://fernwood-labs.example.com/files/U01GGG/F00006CK1/",
+      "editable": false,
+      "name": "jpy-rounding-bug.png",
+      "title": "Jpy rounding bug",
+      "mimetype": "image/png",
+      "filetype": "png",
+      "pretty_type": "PNG",
+      "original_w": 640,
+      "original_h": 400,
+      "thumb_360": "http://localhost:8767/files/F00006CK1/jpy-rounding-bug.png",
+      "thumb_360_w": 360,
+      "thumb_360_h": 225,
+      "size": 2259,
+      "url_private": "http://localhost:8767/files/F00006CK1/jpy-rounding-bug.png",
+      "url_private_download": "http://localhost:8767/files/F00006CK1/jpy-rounding-bug.png?download=1"
+     }
+    ],
+    "upload": true,
+    "display_as_bot": false
+   },
+   {
+    "type": "message",
+    "ts": "1793301515.745133",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1793299581.340895",
+    "parent_user_id": "U01GGG",
+    "subtype": "thread_broadcast",
+    "text": "Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b46603",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "root": {
+     "type": "message",
+     "ts": "1793299581.340895",
+     "text": "First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits.",
+     "user": "U01GGG",
+     "thread_ts": "1793299581.340895",
+     "reply_count": 4,
+     "latest_reply": "1793301607.700222"
+    }
+   },
+   {
+    "type": "message",
+    "ts": "1793301607.700222",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1793299581.340895",
+    "parent_user_id": "U01GGG",
+    "text": "My fault, the formatter ignores the currency's minor unit. Fix is small.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b47073",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "My fault, the formatter ignores the currency's minor unit. Fix is small."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1793991959.202338": [
+   {
+    "type": "message",
+    "ts": "1793992237.261950",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1793991959.202338",
+    "parent_user_id": "U01BBB",
+    "text": "Signed off. The plain-words summary is so much better than the table.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b20053",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Signed off. The plain-words summary is so much better than the table."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793993046.488007",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1793991959.202338",
+    "parent_user_id": "U01BBB",
+    "text": "Agree. Ship it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b75641",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Agree. Ship it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793993608.635885",
+    "user": "U01DDD",
+    "team": "T0MOCK",
+    "thread_ts": "1793991959.202338",
+    "parent_user_id": "U01BBB",
+    "text": "Mobile build has these by Wednesday.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b63990",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Mobile build has these by Wednesday."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1794417780.801041": [
+   {
+    "type": "message",
+    "ts": "1794418886.202472",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1794417780.801041",
+    "parent_user_id": "U01EEE",
+    "text": "Which one is the scariest?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b03230",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Which one is the scariest?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794419154.338868",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1794417780.801041",
+    "parent_user_id": "U01EEE",
+    "text": "Invites: forwarding a link lets the second person join even after the first used it. Security-ish.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b31742",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Invites: forwarding a link lets the second person join even after the first used it. Security-ish."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794419935.707534",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1794417780.801041",
+    "parent_user_id": "U01EEE",
+    "text": "On it today. Links become single use, with a \"request access\" fallback.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b49545",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "On it today. Links become single use, with a \"request access\" fallback."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794420030.893894",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1794417780.801041",
+    "parent_user_id": "U01EEE",
+    "text": "Verified fixed on staging.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b62189",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Verified fixed on staging."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "reactions": [
+     {
+      "name": "white_check_mark",
+      "users": [
+       "U01AAA",
+       "U01SELF"
+      ],
+      "count": 2
+     }
+    ]
+   }
+  ],
+  "1795039437.635439": [
+   {
+    "type": "message",
+    "ts": "1795040649.085008",
+    "user": "U01BBB",
+    "team": "T0MOCK",
+    "thread_ts": "1795039437.635439",
+    "parent_user_id": "U01FFF",
+    "text": "Screenshots by Friday.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b79591",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Screenshots by Friday."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795041946.291815",
+    "user": "U01FFF",
+    "team": "T0MOCK",
+    "thread_ts": "1795039437.635439",
+    "parent_user_id": "U01FFF",
+    "text": "Here's the hero image I'm thinking for the blog.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b91534",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Here's the hero image I'm thinking for the blog."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "files": [
+     {
+      "id": "F00010CK1",
+      "created": 1795041946,
+      "timestamp": 1795041946,
+      "user": "U01FFF",
+      "user_team": "T0MOCK",
+      "mode": "hosted",
+      "is_external": false,
+      "is_public": true,
+      "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00010CK1/",
+      "editable": false,
+      "name": "blog-hero-draft.png",
+      "title": "Blog hero draft",
+      "mimetype": "image/png",
+      "filetype": "png",
+      "pretty_type": "PNG",
+      "original_w": 800,
+      "original_h": 450,
+      "thumb_360": "http://localhost:8767/files/F00010CK1/blog-hero-draft.png",
+      "thumb_360_w": 360,
+      "thumb_360_h": 202,
+      "size": 2916,
+      "url_private": "http://localhost:8767/files/F00010CK1/blog-hero-draft.png",
+      "url_private_download": "http://localhost:8767/files/F00010CK1/blog-hero-draft.png?download=1"
+     }
+    ],
+    "upload": true,
+    "display_as_bot": false
+   },
+   {
+    "type": "message",
+    "ts": "1795042387.333439",
+    "user": "U01LLL",
+    "team": "T0MOCK",
+    "thread_ts": "1795039437.635439",
+    "parent_user_id": "U01FFF",
+    "text": "Love it. Could the trip card use the real app font? It reads a bit generic at the moment.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b39498",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Love it. Could the trip card use the real app font? It reads a bit generic at the moment."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795043549.618194",
+    "user": "U01FFF",
+    "team": "T0MOCK",
+    "thread_ts": "1795039437.635439",
+    "parent_user_id": "U01FFF",
+    "text": "Good catch, fixing.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b39750",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Good catch, fixing."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1795545203.642060": [
+   {
+    "type": "message",
+    "ts": "1795546442.253088",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1795545203.642060",
+    "parent_user_id": "U01SELF",
+    "text": "Rollback plan: flag off. Data written by shared trips stays readable by old clients, we tested that.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b81431",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Rollback plan: flag off. Data written by shared trips stays readable by old clients, we tested that."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795547257.811959",
+    "user": "U01III",
+    "team": "T0MOCK",
+    "thread_ts": "1795545203.642060",
+    "parent_user_id": "U01SELF",
+    "text": "I'm on call that day. <!subteam^S0ONCALL|@oncall> pages go to me first, then Cam.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b44820",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "I'm on call that day. "
+         },
+         {
+          "type": "usergroup",
+          "usergroup_id": "S0ONCALL"
+         },
+         {
+          "type": "text",
+          "text": " pages go to me first, then Cam."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1795896337.917446": [
+   {
+    "type": "message",
+    "ts": "1795897083.494951",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1795896337.917446",
+    "parent_user_id": "U01SELF",
+    "text": "Proud of this team. Thank you all.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b19066",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Proud of this team. Thank you all."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795897584.973435",
+    "user": "U01FFF",
+    "team": "T0MOCK",
+    "thread_ts": "1795896337.917446",
+    "parent_user_id": "U01SELF",
+    "text": "Blog post and email are out: <https://blog.example.org/introducing-shared-trips|Introducing shared trips>",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b69513",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Blog post and email are out: "
+         },
+         {
+          "type": "link",
+          "url": "https://blog.example.org/introducing-shared-trips",
+          "text": "Introducing shared trips"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "attachments": [
+     {
+      "id": 1,
+      "from_url": "https://blog.example.org/introducing-shared-trips",
+      "original_url": "https://blog.example.org/introducing-shared-trips",
+      "fallback": "blog.example.org: Introducing shared trips in Driftwood",
+      "title": "Introducing shared trips in Driftwood",
+      "title_link": "https://blog.example.org/introducing-shared-trips",
+      "text": "Plan a trip together, keep one itinerary, and split costs without a spreadsheet.",
+      "service_name": "blog.example.org"
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795898856.723280",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1795896337.917446",
+    "parent_user_id": "U01SELF",
+    "subtype": "thread_broadcast",
+    "text": "Support queue is calm so far. Three \"how do I invite\" questions, all answered by the help article.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b30390",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Support queue is calm so far. Three \"how do I invite\" questions, all answered by the help article."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "root": {
+     "type": "message",
+     "ts": "1795896337.917446",
+     "text": "Flag to 100% :tada: Shared trips is live for everyone.",
+     "user": "U01SELF",
+     "thread_ts": "1795896337.917446",
+     "reply_count": 3,
+     "latest_reply": "1795898856.723280"
+    }
+   }
+  ],
+  "1796059215.779218": [
+   {
+    "type": "message",
+    "ts": "1796059367.109027",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1796059215.779218",
+    "parent_user_id": "U01HHH",
+    "text": "That's well above the 10% we hoped for.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b19637",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "That's well above the 10% we hoped for."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796059690.193774",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1796059215.779218",
+    "parent_user_id": "U01HHH",
+    "text": "Can we break it down by plan? Curious whether free users share more.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b12905",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Can we break it down by plan? Curious whether free users share more."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796060550.827780",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1796059215.779218",
+    "parent_user_id": "U01HHH",
+    "text": "Free users share slightly more, 19% against 16%. The SQL is in the snippet if anyone wants to rerun it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b54000",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Free users share slightly more, 19% against 16%. The SQL is in the snippet if anyone wants to rerun it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1796429042.554484": [
+   {
+    "type": "message",
+    "ts": "1796429706.815756",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1796429042.554484",
+    "parent_user_id": "U01SELF",
+    "text": "Went well: the beta caught the rounding bug and the invite bug. Didn't: the sync incident, we should load-test before inviting people.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b99883",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Went well: the beta caught the rounding bug and the invite bug. Didn't: the sync incident, we should load-test before inviting people."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796430127.264971",
+    "user": "U01BBB",
+    "team": "T0MOCK",
+    "thread_ts": "1796429042.554484",
+    "parent_user_id": "U01SELF",
+    "text": "Went well: conflict notes. Nobody complained about lost edits, which was my biggest worry.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b39024",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Went well: conflict notes. Nobody complained about lost edits, which was my biggest worry."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796430643.673653",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1796429042.554484",
+    "parent_user_id": "U01SELF",
+    "text": "Didn't: the bug bash was too late. Two weeks earlier would have been calmer.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b04400",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Didn't: the bug bash was too late. Two weeks earlier would have been calmer."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796430800.906027",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1796429042.554484",
+    "parent_user_id": "U01SELF",
+    "text": "Went well: the help article was ready on day one. Support was quiet.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b80117",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Went well: the help article was ready on day one. Support was quiet."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796831977.829532",
+    "thread_ts": "1796429042.554484",
+    "parent_user_id": "U01SELF",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "Late reply on an older thread: one more customer asked about this today."
+   }
+  ]
+ },
+ "files": [
+  {
+   "file_id": "F00001CK1",
+   "message_ts": "1789056851.908733",
+   "name": "driftwood-2-one-pager.pdf",
+   "mimetype": "application/pdf",
+   "size": 776,
+   "user": "U01SELF",
+   "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00001CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00001CK1_driftwood-2-one-pager.pdf"
+  },
+  {
+   "file_id": "F00002CK1",
+   "message_ts": "1789322618.841542",
+   "name": "kickoff-recording.mov",
+   "mimetype": "video/quicktime",
+   "size": 325058560,
+   "user": "U01SELF",
+   "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00002CK1/",
+   "status": "skipped_size",
+   "downloaded_as": null
+  },
+  {
+   "file_id": "F00003CK1",
+   "message_ts": "1789766639.054363",
+   "name": "naming-options.pdf",
+   "mimetype": "application/pdf",
+   "size": 762,
+   "user": "U01FFF",
+   "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00003CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00003CK1_naming-options.pdf"
+  },
+  {
+   "file_id": "F00004CK1",
+   "message_ts": "1790898542.972107",
+   "name": "shared-trips-test-plan.pdf",
+   "mimetype": "application/pdf",
+   "size": 778,
+   "user": "U01EEE",
+   "permalink": "https://fernwood-labs.example.com/files/U01EEE/F00004CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00004CK1_shared-trips-test-plan.pdf"
+  },
+  {
+   "file_id": "F00007CK1",
+   "message_ts": "1793991959.202338",
+   "name": "split-summary-v4.png",
+   "mimetype": "image/png",
+   "size": 2542,
+   "user": "U01BBB",
+   "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00007CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00007CK1_split-summary-v4.png"
+  },
+  {
+   "file_id": "F00008CK1",
+   "message_ts": "1793991959.202338",
+   "name": "settle-up-v4.png",
+   "mimetype": "image/png",
+   "size": 2347,
+   "user": "U01BBB",
+   "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00008CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00008CK1_settle-up-v4.png"
+  },
+  {
+   "file_id": "F00009CK1",
+   "message_ts": "1795039437.635439",
+   "name": "launch-comms-plan.pdf",
+   "mimetype": "application/pdf",
+   "size": 768,
+   "user": "U01FFF",
+   "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00009CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00009CK1_launch-comms-plan.pdf"
+  },
+  {
+   "file_id": "F00011CK1",
+   "message_ts": "1795545203.642060",
+   "name": "launch-run-sheet.txt",
+   "mimetype": "text/plain",
+   "size": 162,
+   "user": "U01SELF",
+   "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00011CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00011CK1_launch-run-sheet.txt"
+  },
+  {
+   "file_id": "F00012CK1",
+   "message_ts": "1796059215.779218",
+   "name": "launch-48h.png",
+   "mimetype": "image/png",
+   "size": 3708,
+   "user": "U01HHH",
+   "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00012CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00012CK1_launch-48h.png"
+  },
+  {
+   "file_id": "F00013CK1",
+   "message_ts": "1796059215.779218",
+   "name": "shared-trips-week1.sql",
+   "mimetype": "text/plain",
+   "size": 184,
+   "user": "U01HHH",
+   "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00013CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00013CK1_shared-trips-week1.sql"
+  },
+  {
+   "file_id": "F00014CK1",
+   "message_ts": "1796672524.092078",
+   "name": "shared-trips-retro.pdf",
+   "mimetype": "application/pdf",
+   "size": 770,
+   "user": "U01SELF",
+   "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00014CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00014CK1_shared-trips-retro.pdf"
+  },
+  {
+   "file_id": "F00005CK1",
+   "message_ts": "1792794281.531750",
+   "name": "beta-dashboard.png",
+   "mimetype": "image/png",
+   "size": 3606,
+   "user": "U01HHH",
+   "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00005CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00005CK1_beta-dashboard.png"
+  },
+  {
+   "file_id": "F00006CK1",
+   "message_ts": "1793301006.424405",
+   "name": "jpy-rounding-bug.png",
+   "mimetype": "image/png",
+   "size": 2259,
+   "user": "U01GGG",
+   "permalink": "https://fernwood-labs.example.com/files/U01GGG/F00006CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00006CK1_jpy-rounding-bug.png"
+  },
+  {
+   "file_id": "F00010CK1",
+   "message_ts": "1795041946.291815",
+   "name": "blog-hero-draft.png",
+   "mimetype": "image/png",
+   "size": 2916,
+   "user": "U01FFF",
+   "permalink": "https://fernwood-labs.example.com/files/U01FFF/F00010CK1/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_product-launch_C0MOCK1_71551fb1.zip",
+   "zip_entry": "F00010CK1_blog-hero-draft.png"
+  }
+ ]
+}

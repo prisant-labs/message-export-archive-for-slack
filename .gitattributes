@@ -1,0 +1,5 @@
+# The tests compare files exactly, and macOS launchers need LF on every system
+* text=auto eol=lf
+*.zip binary
+*.png binary
+*.pdf binary

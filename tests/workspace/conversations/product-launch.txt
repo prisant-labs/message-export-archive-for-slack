@@ -1,0 +1,144 @@
+# #product-launch: Driftwood 2.0 (shared trips), from kickoff to retro.
+
+= day 1 09:02
+sam: !purpose Everything about getting Driftwood 2.0 (shared trips) out the door.
+sam: Welcome to #product-launch :wave: This is the home for Driftwood 2.0. The short version: people can plan a trip *together*, see one shared itinerary, and split costs without a spreadsheet.
+  Kickoff is Thursday at 10. Agenda and the one-pager: [Driftwood 2.0 one-pager](https://docs.example.com/driftwood-2-one-pager) {{file: driftwood-2-one-pager.pdf}} {{react: raised_hands=ari,bea,fay tada=jo}}
+> jo: Excited about this one. Shared trips is the most requested thing in every support queue we have.
+> gus: Can confirm. "Can my partner edit the trip too?" is our number one ticket tag :sweat_smile:
+> fay: Do we have a working name for marketing yet, or is it just "shared trips"?
+> sam: "Shared trips" for now. Naming is on the kickoff agenda.
++40 ari: Engineering estimate is in the doc. Rough shape:
+  - sync service changes: 3 weeks
+  - invites and permissions: 2 weeks
+  - cost splitting: 2 weeks
+  - mobile polish: ongoing
+  That gets us to a beta around day 50 if nothing explodes.
+
+= day 4 10:58
+sam: Kickoff notes, decisions in *bold*:
+  1. *Launch target is the week of day 80.* Beta about four weeks before.
+  2. *Cost splitting ships as "even split" only.* Custom splits come later.
+  3. Offline maps stay out of 2.0. @dee will spike it anyway so we know the cost.
+  4. Name: Fay and Max to bring three options next week.
+  Recording: {{bigfile: kickoff-recording.mov 310MB}} {{react: +1=ari,bea,cam,dee pray=fay}}
+> dee: Spike sounds good. I'll timebox it to three days.
+> max: Happy to take the naming. Any words we definitely *don't* want?
+> sam: Anything that sounds like a social network. It's for planning, not posting.
+> fay: :100:
+
+= day 9 14:20
+fay: Naming options, ranked by our gut:
+  1. *Trip Crew*
+  2. *Shared trips* (plain, safe)
+  3. *Plan Together*
+  Full write-up with the reasoning: {{file: naming-options.pdf}}
+> jo: Plain wins for me. "Shared trips" says what it does.
+> bea: Agree. "Trip Crew" is fun but it reads like a feature for big groups only.
+> max: Fair. I'll write the copy around "shared trips" and keep Trip Crew for the campaign line.
+> sam: Decision: the feature is *Shared trips*. Thanks both. {{react: white_check_mark=fay,max,bea}}
+
+= day 15 11:12
+ari: Status: sync service branch is up. Conflict handling works for itinerary items; costs are next. @cam is pairing with me on the merge rules.
+cam: The hard case is two people editing the same stop offline. Right now last write wins, which is fine for notes and terrible for times.
+> bea: What does the person see when we drop their change?
+> cam: Today, nothing. That's the bit I don't like.
+> bea: Let's show a small "Your change to *Dinner* was replaced by Ari's" note. I'll mock it.
+> sam: +1, silent data loss is the thing that would actually hurt trust.
+
+= day 22 16:45
+eli: Test plan for shared trips is ready for review. Biggest risks I see: offline edits, invite links forwarded to the wrong person, and currency rounding in splits. {{file: shared-trips-test-plan.pdf}}
+> hana: For rounding, which currency has the worst case? JPY has no minor unit, which trips up a lot of splitters.
+> eli: Good one. Adding JPY and KWD (three decimals) to the matrix.
+> cam: We store minor units as integers so it *should* be fine, but "should" is doing a lot of work there.
+
+= day 29 09:30
+sam: Two weeks to beta. Where we are:
+  - Itinerary sync: done
+  - Invites: in review
+  - Cost splitting: in progress, needs design sign-off
+  - Conflict notes: designed, not built
+  Anything blocked? @launch-crew
+> kai: Not blocked, but I start Monday and would love a starter ticket in this area.
+> ari: @kai welcome in advance! The invite email template is a nice first one. {{edited}}
+> dee: Offline maps spike result: doable, about 5 weeks. Confirms we leave it out of 2.0.
+
+= day 40 10:05
+kai: !join
+kai: Hi all, first day :wave: Excited to be here. Picking up the invite email template today.
+> sam: Welcome Kai! The template copy is in Max's doc, ping him with questions.
+> max: Doc is here: [Invite copy v3](https://docs.example.com/invite-copy-v3). Comments welcome.
+
+= day 44 15:15
+sam: Beta plan:
+  - 200 people from the waitlist, invites go out day 50
+  - Feedback form in the app, plus a #beta-feedback label in support
+  - Daily check of sync errors and crash rate
+  > We stop the beta if sync errors go above 0.5% of trips for a day.
+  @hana can you set up the dashboard?
+> hana: Yes. I'll have a first version by Thursday.
+> hana: Dashboard is live: [Shared trips beta](https://analytics.example.com/d/shared-trips-beta) {{image: beta-dashboard.png 800x500}} {{react: chart_with_upwards_trend=sam,ari heart=jo}}
+
+= day 50 08:45
+sam: Beta invites are going out now :rocket: {{react: rocket=ari,bea,cam,dee,eli,kai tada=jo,fay}}
++180 gus: First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits.
+> sam: Expected. Logging them, not changing scope.
+> gus: One bug report: a beta tester in Japan sees costs rounded to two decimals. {{image: jpy-rounding-bug.png 640x400}}
+>! eli: Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch.
+> cam: My fault, the formatter ignores the currency's minor unit. Fix is small.
+
+= day 52 13:40
+ari: Heads up: we have a sync incident in progress, details in #inc-sync-outage. Beta is paused until it's resolved. {{react: eyes=sam,eli,gus}}
+= day 53 18:10
+ari: Sync incident resolved, beta resumed. Postmortem to follow.
+
+= day 58 11:00
+bea: Final cost-splitting screens for sign-off. Changes since last week: bigger totals, "who owes who" in plain words, and the settle-up button moved to the bottom. {{image: split-summary-v4.png 640x400}} {{image: settle-up-v4.png 640x400}}
+> sam: Signed off. The plain-words summary is so much better than the table.
+> jo: Agree. Ship it.
+> dee: Mobile build has these by Wednesday.
+
+= day 63 09:20
+eli: Bug bash results: 31 bugs filed, 4 launch blockers, 3 already fixed. Spreadsheet: [Bug bash, shared trips](https://sheets.example.com/bug-bash-shared-trips) {{react: bug=cam,dee,kai muscle=sam}}
+> sam: Which one is the scariest?
+> eli: Invites: forwarding a link lets the second person join even after the first used it. Security-ish.
+> ari: On it today. Links become single use, with a "request access" fallback.
+> eli: Verified fixed on staging. {{react: white_check_mark=ari,sam}}
+
+= day 70 14:00
+fay: Launch comms draft: blog post, email to everyone, and a short video. Max's copy is in, screenshots needed from @bea. {{file: launch-comms-plan.pdf}}
+> bea: Screenshots by Friday.
+> fay: Here's the hero image I'm thinking for the blog. {{image: blog-hero-draft.png 800x450}}
+> lena: Love it. Could the trip card use the real app font? It reads a bit generic at the moment.
+> fay: Good catch, fixing.
+
+= day 76 10:30
+sam: Launch day run sheet, also in the snippet below. Go or no-go call at 08:00 on launch day. {{snippet: launch-run-sheet.txt text}}
+> ari: Rollback plan: flag off. Data written by shared trips stays readable by old clients, we tested that.
+> ivan: I'm on call that day. @oncall pages go to me first, then Cam.
+
+= day 80 08:02
+sam: *Go.* Flag to 10% now. @launch-crew {{react: rocket=ari,bea,cam,dee,eli,fay,gus,hana,jo,kai}}
++95 hana: 10% looks healthy. Sync errors 0.08% of trips, crash rate flat.
++25 sam: Flag to 50%.
++120 sam: Flag to 100% :tada: Shared trips is live for everyone. {{react: tada=ari,bea,cam,dee,eli,fay,gus,hana,ivan,jo,kai,lena,max confetti_ball=noor}}
+> jo: Proud of this team. Thank you all.
+> fay: Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips) {{unfurl: https://blog.example.org/introducing-shared-trips | Introducing shared trips in Driftwood | Plan a trip together, keep one itinerary, and split costs without a spreadsheet.}}
+>! gus: Support queue is calm so far. Three "how do I invite" questions, all answered by the help article.
+
+= day 82 09:15
+hana: First 48 hours: 18% of active planners created a shared trip, and shared trips have twice as many itinerary items on average. Details: {{image: launch-48h.png 800x500}} {{snippet: shared-trips-week1.sql sql}}
+> sam: That's well above the 10% we hoped for.
+> jo: Can we break it down by plan? Curious whether free users share more.
+> hana: Free users share slightly more, 19% against 16%. The SQL is in the snippet if anyone wants to rerun it.
+
+= day 86 16:00
+sam: Retro on Thursday. Add notes before then: what went well, what didn't, what we'd change. [Retro board](https://board.example.com/shared-trips-retro)
+> ari: Went well: the beta caught the rounding bug and the invite bug. Didn't: the sync incident, we should load-test before inviting people.
+> bea: Went well: conflict notes. Nobody complained about lost edits, which was my biggest worry.
+> eli: Didn't: the bug bash was too late. Two weeks earlier would have been calmer.
+> gus: Went well: the help article was ready on day one. Support was quiet.
+
+= day 89 11:40
+sam: Retro summary: {{file: shared-trips-retro.pdf}}
+  Next up is custom splits, then offline maps. Thanks everyone, this was a good one. {{react: heart=ari,bea,cam,dee,eli,fay,gus,hana,jo,kai}}

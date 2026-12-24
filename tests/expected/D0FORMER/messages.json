@@ -1,0 +1,295 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789225200,
+  "id": "D0FORMER",
+  "is_archived": false,
+  "is_im": true,
+  "is_org_shared": false,
+  "is_user_deleted": true,
+  "user": "U01OOO"
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "D0FORMER",
+ "info_as_of": "2026-12-09T15:59:30.709Z",
+ "label": "DM with Omar",
+ "messages": {
+  "1789247137.312469": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b12687",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get.",
+    "ts": "1789247137.312469",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789247472.761696": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b32648",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Of course. Thursday after standup?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Of course. Thursday after standup?",
+    "ts": "1789247472.761696",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789247598.059289": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b20725",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Perfect.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Perfect.",
+    "ts": "1789247598.059289",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789755813.420869": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {
+    "F00038MER": "conversations/dm-with-omar_D0FORMER/attachments/F00038MER_export-format.pdf"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b45463",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Here's the export format doc I mentioned. It's a bit dated but the shapes are right.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1789755813,
+      "editable": false,
+      "filetype": "pdf",
+      "id": "F00038MER",
+      "is_external": false,
+      "is_public": false,
+      "mimetype": "application/pdf",
+      "mode": "hosted",
+      "name": "export-format.pdf",
+      "permalink": "https://fernwood-labs.example.com/files/U01OOO/F00038MER/",
+      "pretty_type": "PDF",
+      "size": 760,
+      "timestamp": 1789755813,
+      "title": "Export format",
+      "url_private": "http://localhost:8767/files/F00038MER/export-format.pdf",
+      "url_private_download": "http://localhost:8767/files/F00038MER/export-format.pdf?download=1",
+      "user": "U01OOO",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Here's the export format doc I mentioned. It's a bit dated but the shapes are right.",
+    "ts": "1789755813.420869",
+    "type": "message",
+    "upload": true,
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789756189.914095": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b29609",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks! This is great.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Thanks! This is great.",
+    "ts": "1789756189.914095",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790210061.445764": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b08258",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thank you for everything, Omar. Keep in touch!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Thank you for everything, Omar. Keep in touch!",
+    "ts": "1790210061.445764",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790210146.271883": {
+   "first_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "first_seen_at": "2026-12-09T15:59:30.709Z",
+   "kind": "top",
+   "last_seen": "f3e50706-53a3-4852-966e-c8743af07d16",
+   "last_seen_at": "2026-12-09T15:59:30.709Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b73085",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Will do. Good luck with shared trips, I'll be watching the launch ",
+          "type": "text"
+         },
+         {
+          "name": "wave",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Will do. Good luck with shared trips, I'll be watching the launch :wave:",
+    "ts": "1790210146.271883",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "im"
+}

@@ -1,0 +1,938 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "id": "D0MOCKIM",
+  "is_archived": false,
+  "is_im": true,
+  "is_org_shared": false,
+  "is_user_deleted": false,
+  "user": "U01BBB"
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "D0MOCKIM",
+ "info_as_of": "2026-12-09T15:59:29.982Z",
+ "label": "DM with Bea",
+ "messages": {
+  "1789082682.888772": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b54925",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Hey! Got a sec to talk about the shared trips scope before kickoff?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Hey! Got a sec to talk about the shared trips scope before kickoff?",
+    "ts": "1789082682.888772",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789082983.066056": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b62724",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sure, call in 5?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Sure, call in 5?",
+    "ts": "1789082983.066056",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789083226.221744": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01656",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "👍",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "👍",
+    "ts": "1789083226.221744",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789085592.895978": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b64070",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks, that helped. So to confirm: even split only for 2.0, custom splits later.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Thanks, that helped. So to confirm: even split only for 2.0, custom splits later.",
+    "ts": "1789085592.895978",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789085670.208276": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b07724",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes. I'd rather ship even split well than custom splits badly.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Yes. I'd rather ship even split well than custom splits badly.",
+    "ts": "1789085670.208276",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790355840.488863": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b49086",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?",
+    "ts": "1790355840.488863",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790355923.738446": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b83668",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Then you see the last person's name and \"and 1 other\". I'll add that state.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Then you see the last person's name and \"and 1 other\". I'll add that state.",
+    "ts": "1790355923.738446",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790355992.480572": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b78489",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Perfect.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Perfect.",
+    "ts": "1790355992.480572",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791247831.870806": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b99013",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit.",
+    "ts": "1791247831.870806",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791247978.111933": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b02910",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "No problem, hope it goes OK.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "No problem, hope it goes OK.",
+    "ts": "1791247978.111933",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792175473.018167": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b81561",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say.",
+    "ts": "1792175473.018167",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792175689.899447": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b64010",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Looking now.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Looking now.",
+    "ts": "1792175689.899447",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792176139.270318": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b06972",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Two small things: \"owes\" might sound harsh for small amounts. And \"settle up\" vs \"pay back\", support uses \"settle up\" everywhere.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Two small things: \"owes\" might sound harsh for small amounts. And \"settle up\" vs \"pay back\", support uses \"settle up\" everywhere.",
+    "ts": "1792176139.270318",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792176327.223419": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b32642",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Good, keeping \"owes\" (it's the clearest) and switching to \"settle up\".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "edited": {
+     "ts": "1792179607.223419",
+     "user": "U01BBB"
+    },
+    "team": "T0MOCK",
+    "text": "Good, keeping \"owes\" (it's the clearest) and switching to \"settle up\".",
+    "ts": "1792176327.223419",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793420158.818319": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b71290",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?",
+    "ts": "1793420158.818319",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793420209.674112": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b52372",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Trip's currency. Converting would just add another place to be wrong.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Trip's currency. Converting would just add another place to be wrong.",
+    "ts": "1793420209.674112",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793420517.751286": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b76596",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Agreed, thanks. Going to bed now ",
+          "type": "text"
+         },
+         {
+          "name": "sleeping",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Agreed, thanks. Going to bed now :sleeping:",
+    "ts": "1793420517.751286",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794175574.330343": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b47962",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Can I share your split screens with Jo's board update? They're the clearest explanation of the feature.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Can I share your split screens with Jo's board update? They're the clearest explanation of the feature.",
+    "ts": "1794175574.330343",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794175860.332696": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {
+    "F00037KIM": "conversations/dm-with-bea_D0MOCKIM/attachments/F00037KIM_split-summary-v4-board.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b02849",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Of course. Use v4, the earlier ones have the old button.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1794175860,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00037KIM",
+      "is_external": false,
+      "is_public": false,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "split-summary-v4-board.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00037KIM/",
+      "pretty_type": "PNG",
+      "size": 2254,
+      "thumb_360": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1794175860,
+      "title": "Split summary v4 board",
+      "url_private": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png",
+      "url_private_download": "http://localhost:8767/files/F00037KIM/split-summary-v4-board.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Of course. Use v4, the earlier ones have the old button.",
+    "ts": "1794175860.332696",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794176132.786968": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b79376",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Thanks!",
+    "ts": "1794176132.786968",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795972652.609879": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b23253",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "We did it! ",
+          "type": "text"
+         },
+         {
+          "name": "tada",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "We did it! :tada:",
+    "ts": "1795972652.609879",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795973030.368802": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b37018",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits.",
+    "ts": "1795973030.368802",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795973157.416291": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b40013",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That was the thing I lost sleep over. Glad it held up.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "That was the thing I lost sleep over. Glad it held up.",
+    "ts": "1795973157.416291",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1796754818.138383": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b83365",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?",
+    "ts": "1796754818.138383",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1796754960.016210": {
+   "first_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "first_seen_at": "2026-12-09T15:59:29.982Z",
+   "kind": "top",
+   "last_seen": "566cc6bf-4417-4f95-bb8c-3d0017012445",
+   "last_seen_at": "2026-12-09T15:59:29.982Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b82182",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes! Tuesday morning?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Yes! Tuesday morning?",
+    "ts": "1796754960.016210",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "im"
+}

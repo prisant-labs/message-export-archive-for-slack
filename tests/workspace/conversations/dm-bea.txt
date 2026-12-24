@@ -1,0 +1,42 @@
+# DM between Sam (the person saving) and Bea.
+
+= day 1 16:20
+bea: Hey! Got a sec to talk about the shared trips scope before kickoff?
+sam: Sure, call in 5?
+bea: 👍
++40 bea: Thanks, that helped. So to confirm: even split only for 2.0, custom splits later.
+sam: Yes. I'd rather ship even split well than custom splits badly.
+
+= day 16 10:02
+sam: Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?
+bea: Then you see the last person's name and "and 1 other". I'll add that state.
+sam: Perfect.
+
+= day 26 17:45
+bea: Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit.
+sam: No problem, hope it goes OK.
+
+= day 37 11:30
+bea: Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say.
+sam: Looking now.
++8 sam: Two small things: "owes" might sound harsh for small amounts. And "settle up" vs "pay back", support uses "settle up" everywhere.
+bea: Good, keeping "owes" (it's the clearest) and switching to "settle up". {{edited}}
+
+= day 51 21:10
+bea: Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?
+sam: Trip's currency. Converting would just add another place to be wrong.
+bea: Agreed, thanks. Going to bed now :sleeping:
+
+= day 60 14:00
+sam: Can I share your split screens with Jo's board update? They're the clearest explanation of the feature.
+bea: Of course. Use v4, the earlier ones have the old button. {{image: split-summary-v4-board.png 640x400}}
+sam: Thanks!
+
+= day 81 09:15
+bea: We did it! :tada:
+sam: We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits.
+bea: That was the thing I lost sleep over. Glad it held up.
+
+= day 90 10:30
+sam: Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?
+bea: Yes! Tuesday morning?

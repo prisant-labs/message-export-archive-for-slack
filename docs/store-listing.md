@@ -1,0 +1,89 @@
+# Store listing: draft text
+
+Draft words for a Chrome Web Store page, so the method and risk are as plain there as in the README. Nothing has been submitted. The name is chosen, but not yet cleared with Slack (P0.1).
+
+**Not ready to submit.** It waits on an answer about Slack's rules (P0.4), the consent screen and privacy policy (P0.9), and less access (P2.12). The line marked P2.12 is true only once that is done.
+
+## Name
+
+Message Export & Archive for Slack
+
+## Summary
+
+Chrome allows [132 characters](https://developer.chrome.com/docs/extensions/reference/manifest/description). This is 126.
+
+> Save the Slack conversations you choose as files on your computer. Uses your signed-in Slack tab. Unofficial, not a Slack app.
+
+## Description
+
+> **Keep your own copy of the Slack conversations that matter to you, and read them without Slack.**
+>
+> **READ THIS FIRST**
+>
+> - This is an unofficial tool. Slack did not make it, approve it or check it.
+> - It works by using the sign-in in your open Slack tab. From when you open its panel until you unload it or reload the Slack tab, it could do anything your account can do. It is written only to read.
+> - Slack's rules may not allow it, and your workspace may not either. If this is a work Slack, ask first.
+> - Your saved messages are ordinary files on your computer. They are not encrypted.
+>
+> The full explanation of the method and every risk we know of: [link to docs/RISKS.md]
+>
+> **What it does**
+>
+> - Saves a channel, direct message, group message or single thread that you choose
+> - Adds only what is new the next time
+> - Keeps threads, edits and, if you want, pictures and files
+> - Builds a page you can search and read offline
+>
+> **What it does not do**
+>
+> - No copy of a whole workspace
+> - Nothing runs by itself: every save starts with a click
+> - No server and no usage tracking. Requests go to Slack only
+
+## Consent screen in the extension
+
+Chrome says a store description [does not count](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) as telling people how their data is handled. It has to be inside the extension, with a clear action to agree, before anything is collected. Draft:
+
+> **Before you start**
+>
+> This tool uses your Slack sign-in to read the conversations you choose, and saves them as unencrypted files on this computer. It is not made or approved by Slack.
+>
+> Until you unload it or reload this tab, it could do anything your Slack account can do. It only reads.
+>
+> Your workspace may have rules about keeping copies.
+>
+> [How it works and the risks]
+>
+> **I understand, and I am allowed to save these conversations** / **Not now**
+
+- Shown once, before the first request to Slack, and again if what the tool collects changes.
+- **Not now** closes the panel. Nothing has been read.
+
+## Privacy answers
+
+| Asked for | Draft answer |
+|---|---|
+| Single purpose | Save Slack conversations the person chooses as files on their own computer |
+| Authentication information | Yes. The Slack session token is used in memory to ask Slack for messages. It is not stored |
+| Personal communications | Yes. The messages the person chooses to save |
+| Names and other personal details | Yes. Names of people in those messages |
+| Privacy policy | Not written. Required, even though everything stays on the computer |
+
+| Permission | Why |
+|---|---|
+| `scripting` | Opens the panel in the Slack tab when the button is pressed |
+| `storage`, `unlimitedStorage` | Keeps settings, the watch list and an unfinished save, which can be large |
+| `downloads` | Saves the files |
+| `activeTab` (after P2.12) | Gives access to the Slack tab only when the button is pressed. Today the extension asks for standing access to app.slack.com instead |
+
+## Pictures
+
+- **Required:** a 128 by 128 icon (none exists yet, see P2.7) and at least one screenshot, 1280 by 800 or 640 by 400.
+- Take screenshots on the test workspace, so no real message appears.
+- Use the first screenshot for the consent screen, so the method is visible before anyone installs.
+
+## Still open
+
+Chrome's rules ask for stored user data to be encrypted. They don't say whether files a person saves to their own computer count, and the unfinished save kept in the extension's storage is a closer match. Ask before submitting; if they count, P3.3 comes first.
+
+Sources: [listing](https://developer.chrome.com/docs/webstore/cws-dashboard-listing), [images](https://developer.chrome.com/docs/webstore/images), [privacy answers](https://developer.chrome.com/docs/webstore/cws-dashboard-privacy), [user data](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).

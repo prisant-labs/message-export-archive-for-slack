@@ -1,0 +1,1857 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789138800,
+  "creator": "U01SELF",
+  "id": "C0MOCK2",
+  "is_archived": false,
+  "is_channel": false,
+  "is_general": false,
+  "is_group": true,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": true,
+  "name": "design-crit",
+  "name_normalized": "design-crit",
+  "num_members": 6,
+  "purpose": {
+   "creator": "U01SELF",
+   "last_set": 1789138800,
+   "value": "Design reviews."
+  },
+  "topic": {
+   "creator": "U01SELF",
+   "last_set": 1789138800,
+   "value": "Post work in progress early. Kind, specific, actionable."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0MOCK2",
+ "info_as_of": "2026-12-09T15:59:19.304Z",
+ "label": "#design-crit",
+ "messages": {
+  "1789147160.747370": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "purpose": "Design reviews.",
+    "subtype": "group_purpose",
+    "team": "T0MOCK",
+    "text": "<@U01BBB> set the group description: Design reviews.",
+    "ts": "1789147160.747370",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789147474.333170": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "subtype": "group_topic",
+    "team": "T0MOCK",
+    "text": "<@U01BBB> set the group topic: Post work in progress early. Kind, specific, actionable.",
+    "topic": "Post work in progress early. Kind, specific, actionable.",
+    "ts": "1789147474.333170",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789147831.932132": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00015CK2": "conversations/design-crit_C0MOCK2/attachments/F00015CK2_itinerary-sketch-1.png",
+    "F00016CK2": "conversations/design-crit_C0MOCK2/attachments/F00016CK2_itinerary-sketch-2.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b08172",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Kicking this channel off with the first rough shared-itinerary sketches. Very early, please be brutal about the structure, not the pixels.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1789147831,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00015CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "itinerary-sketch-1.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00015CK2/",
+      "pretty_type": "PNG",
+      "size": 2363,
+      "thumb_360": "http://localhost:8767/files/F00015CK2/itinerary-sketch-1.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1789147831,
+      "title": "Itinerary sketch 1",
+      "url_private": "http://localhost:8767/files/F00015CK2/itinerary-sketch-1.png",
+      "url_private_download": "http://localhost:8767/files/F00015CK2/itinerary-sketch-1.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1789147831,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00016CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "itinerary-sketch-2.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00016CK2/",
+      "pretty_type": "PNG",
+      "size": 2534,
+      "thumb_360": "http://localhost:8767/files/F00016CK2/itinerary-sketch-2.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1789147831,
+      "title": "Itinerary sketch 2",
+      "url_private": "http://localhost:8767/files/F00016CK2/itinerary-sketch-2.png",
+      "url_private_download": "http://localhost:8767/files/F00016CK2/itinerary-sketch-2.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789149520.884547",
+    "reply_count": 3,
+    "reply_users": [
+     "U01AAA",
+     "U01BBB",
+     "U01LLL"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Kicking this channel off with the first rough shared-itinerary sketches. Very early, please be brutal about the structure, not the pixels.",
+    "thread_ts": "1789147831.932132",
+    "ts": "1789147831.932132",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789147831.932132",
+   "versions": []
+  },
+  "1789148505.655171": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b26619",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sketch 2 is clearer. In sketch 1 I can't tell whose stop is whose.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Sketch 2 is clearer. In sketch 1 I can't tell whose stop is whose.",
+    "thread_ts": "1789147831.932132",
+    "ts": "1789148505.655171",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789147831.932132",
+   "versions": []
+  },
+  "1789149346.499049": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b38230",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "From the engineering side, sketch 2 also maps better to how we store days.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "From the engineering side, sketch 2 also maps better to how we store days.",
+    "thread_ts": "1789147831.932132",
+    "ts": "1789149346.499049",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789147831.932132",
+   "versions": []
+  },
+  "1789149520.884547": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72063",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sketch 2 it is. Thanks!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Sketch 2 it is. Thanks!",
+    "thread_ts": "1789147831.932132",
+    "ts": "1789149520.884547",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789147831.932132",
+   "versions": []
+  },
+  "1789944130.717160": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00017CK2": "conversations/design-crit_C0MOCK2/attachments/F00017CK2_avatars-a.png",
+    "F00018CK2": "conversations/design-crit_C0MOCK2/attachments/F00018CK2_avatars-b.png",
+    "F00019CK2": "conversations/design-crit_C0MOCK2/attachments/F00019CK2_avatars-c.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b47340",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Avatars on itinerary stops, three options. I prefer B: initials in the person's colour, small, top right.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1789944130,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00017CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "avatars-a.png",
+      "original_h": 300,
+      "original_w": 480,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00017CK2/",
+      "pretty_type": "PNG",
+      "size": 1768,
+      "thumb_360": "http://localhost:8767/files/F00017CK2/avatars-a.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1789944130,
+      "title": "Avatars a",
+      "url_private": "http://localhost:8767/files/F00017CK2/avatars-a.png",
+      "url_private_download": "http://localhost:8767/files/F00017CK2/avatars-a.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1789944130,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00018CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "avatars-b.png",
+      "original_h": 300,
+      "original_w": 480,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00018CK2/",
+      "pretty_type": "PNG",
+      "size": 1618,
+      "thumb_360": "http://localhost:8767/files/F00018CK2/avatars-b.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1789944130,
+      "title": "Avatars b",
+      "url_private": "http://localhost:8767/files/F00018CK2/avatars-b.png",
+      "url_private_download": "http://localhost:8767/files/F00018CK2/avatars-b.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1789944130,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00019CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "avatars-c.png",
+      "original_h": 300,
+      "original_w": 480,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00019CK2/",
+      "pretty_type": "PNG",
+      "size": 1550,
+      "thumb_360": "http://localhost:8767/files/F00019CK2/avatars-c.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1789944130,
+      "title": "Avatars c",
+      "url_private": "http://localhost:8767/files/F00019CK2/avatars-c.png",
+      "url_private_download": "http://localhost:8767/files/F00019CK2/avatars-c.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789947200.887498",
+    "reactions": [
+     {
+      "count": 3,
+      "name": "b",
+      "users": [
+       "U01BBB",
+       "U01SELF",
+       "U01KKK"
+      ]
+     }
+    ],
+    "reply_count": 3,
+    "reply_users": [
+     "U01DDD",
+     "U01LLL",
+     "U01SELF"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Avatars on itinerary stops, three options. I prefer B: initials in the person's colour, small, top right.",
+    "thread_ts": "1789944130.717160",
+    "ts": "1789944130.717160",
+    "type": "message",
+    "upload": true,
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789944130.717160",
+   "versions": []
+  },
+  "1789945482.991432": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b75133",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "B. A is too loud with six people on a trip.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "team": "T0MOCK",
+    "text": "B. A is too loud with six people on a trip.",
+    "thread_ts": "1789944130.717160",
+    "ts": "1789945482.991432",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789944130.717160",
+   "versions": []
+  },
+  "1789946402.563347": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b96438",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "B also scales down nicely on small phones.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "team": "T0MOCK",
+    "text": "B also scales down nicely on small phones.",
+    "thread_ts": "1789944130.717160",
+    "ts": "1789946402.563347",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789944130.717160",
+   "versions": []
+  },
+  "1789947200.887498": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b94799",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Danke! Going with B.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "team": "T0MOCK",
+    "text": "Danke! Going with B.",
+    "thread_ts": "1789944130.717160",
+    "ts": "1789947200.887498",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789944130.717160",
+   "versions": []
+  },
+  "1790446106.475335": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00020CK2": "conversations/design-crit_C0MOCK2/attachments/F00020CK2_conflict-note-v1.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b54482",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Conflict note, first pass. Shows when someone else's edit replaced yours.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1790446106,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00020CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "conflict-note-v1.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00020CK2/",
+      "pretty_type": "PNG",
+      "size": 2357,
+      "thumb_360": "http://localhost:8767/files/F00020CK2/conflict-note-v1.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1790446106,
+      "title": "Conflict note v1",
+      "url_private": "http://localhost:8767/files/F00020CK2/conflict-note-v1.png",
+      "url_private_download": "http://localhost:8767/files/F00020CK2/conflict-note-v1.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1790448357.353275",
+    "reply_count": 4,
+    "reply_users": [
+     "U01AAA",
+     "U01BBB",
+     "U01SELF"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Conflict note, first pass. Shows when someone else's edit replaced yours.",
+    "thread_ts": "1790446106.475335",
+    "ts": "1790446106.475335",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790446106.475335",
+   "versions": []
+  },
+  "1790446235.113403": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b92183",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Love that it names the person. Can it link to what they changed?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Love that it names the person. Can it link to what they changed?",
+    "thread_ts": "1790446106.475335",
+    "ts": "1790446235.113403",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790446106.475335",
+   "versions": []
+  },
+  "1790447351.998733": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b27142",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes, \"See change\" opens the stop with the other version above it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Yes, \"See change\" opens the stop with the other version above it.",
+    "thread_ts": "1790446106.475335",
+    "ts": "1790447351.998733",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790446106.475335",
+   "versions": []
+  },
+  "1790447647.073003": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14056",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Note we only keep the last version, not a full history. So \"See change\" can show one step back, no more.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Note we only keep the last version, not a full history. So \"See change\" can show one step back, no more.",
+    "thread_ts": "1790446106.475335",
+    "ts": "1790447647.073003",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790446106.475335",
+   "versions": []
+  },
+  "1790448357.353275": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b63372",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Good to know, I'll make sure the copy doesn't promise history.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Good to know, I'll make sure the copy doesn't promise history.",
+    "thread_ts": "1790446106.475335",
+    "ts": "1790448357.353275",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790446106.475335",
+   "versions": []
+  },
+  "1791149635.543903": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b48525",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Colour check for the trip colours. All pass 3:1 against white for the avatar ring. Spreadsheet: ",
+          "type": "text"
+         },
+         {
+          "text": "Trip colours contrast",
+          "type": "link",
+          "url": "https://sheets.example.com/trip-colours"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "edited": {
+     "ts": "1791153124.543903",
+     "user": "U01LLL"
+    },
+    "is_locked": false,
+    "latest_reply": "1791150569.126934",
+    "reply_count": 1,
+    "reply_users": [
+     "U01BBB"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Colour check for the trip colours. All pass 3:1 against white for the avatar ring. Spreadsheet: <https://sheets.example.com/trip-colours|Trip colours contrast>",
+    "thread_ts": "1791149635.543903",
+    "ts": "1791149635.543903",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791149635.543903",
+   "versions": []
+  },
+  "1791150569.126934": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b89957",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "heart",
+          "type": "emoji"
+         },
+         {
+          "text": " thank you for doing the boring bit properly.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "team": "T0MOCK",
+    "text": ":heart: thank you for doing the boring bit properly.",
+    "thread_ts": "1791149635.543903",
+    "ts": "1791150569.126934",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791149635.543903",
+   "versions": []
+  },
+  "1792083206.072954": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00021CK2": "conversations/design-crit_C0MOCK2/attachments/F00021CK2_split-sentences.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b12462",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Cost splitting, round 2. The table is gone; \"who owes who\" is now sentences:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "elements": [
+         {
+          "text": "Ari owes Bea €42.10",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_quote"
+       },
+       {
+        "elements": [
+         {
+          "text": "Sam owes Bea €18.00",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_quote"
+       },
+       {
+        "elements": [
+         {
+          "text": "Is that clearer or just longer?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1792083206,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00021CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "split-sentences.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00021CK2/",
+      "pretty_type": "PNG",
+      "size": 2358,
+      "thumb_360": "http://localhost:8767/files/F00021CK2/split-sentences.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1792083206,
+      "title": "Split sentences",
+      "url_private": "http://localhost:8767/files/F00021CK2/split-sentences.png",
+      "url_private_download": "http://localhost:8767/files/F00021CK2/split-sentences.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1792086600.134694",
+    "reply_count": 4,
+    "reply_users": [
+     "U01BBB",
+     "U01KKK",
+     "U01LLL",
+     "U01SELF"
+    ],
+    "reply_users_count": 4,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Cost splitting, round 2. The table is gone; \"who owes who\" is now sentences:\n&gt; Ari owes Bea €42.10\n&gt; Sam owes Bea €18.00\nIs that clearer or just longer?",
+    "thread_ts": "1792083206.072954",
+    "ts": "1792083206.072954",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792083206.072954",
+   "versions": []
+  },
+  "1792083533.418355": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b61280",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "(lurking, first week) Much clearer. I'd scan for my own name, and sentences make that easy.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "(lurking, first week) Much clearer. I'd scan for my own name, and sentences make that easy.",
+    "thread_ts": "1792083206.072954",
+    "ts": "1792083533.418355",
+    "type": "message",
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792083206.072954",
+   "versions": []
+  },
+  "1792084580.540351": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b18617",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Clearer. It also reads well out loud, which matters for the screen reader.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Clearer. It also reads well out loud, which matters for the screen reader.",
+    "thread_ts": "1792083206.072954",
+    "ts": "1792084580.540351",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792083206.072954",
+   "versions": []
+  },
+  "1792085139.947721": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b37287",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Maybe bold the amounts? My eye goes to the names first and then hunts for the number.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Maybe bold the amounts? My eye goes to the names first and then hunts for the number.",
+    "thread_ts": "1792083206.072954",
+    "ts": "1792085139.947721",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792083206.072954",
+   "versions": []
+  },
+  "1792086600.134694": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00022CK2": "conversations/design-crit_C0MOCK2/attachments/F00022CK2_split-sentences-v3.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b22567",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Bolded, see v3.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1792086600,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00022CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "split-sentences-v3.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00022CK2/",
+      "pretty_type": "PNG",
+      "size": 2356,
+      "thumb_360": "http://localhost:8767/files/F00022CK2/split-sentences-v3.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1792086600,
+      "title": "Split sentences v3",
+      "url_private": "http://localhost:8767/files/F00022CK2/split-sentences-v3.png",
+      "url_private_download": "http://localhost:8767/files/F00022CK2/split-sentences-v3.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "reactions": [
+     {
+      "count": 3,
+      "name": "fire",
+      "users": [
+       "U01LLL",
+       "U01KKK",
+       "U01SELF"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Bolded, see v3.",
+    "thread_ts": "1792083206.072954",
+    "ts": "1792086600.134694",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792083206.072954",
+   "versions": []
+  },
+  "1793056377.818069": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00023CK2": "conversations/design-crit_C0MOCK2/attachments/F00023CK2_invite-email-light.png",
+    "F00024CK2": "conversations/design-crit_C0MOCK2/attachments/F00024CK2_invite-email-dark.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b53075",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Invite email, rendered in light and dark mail clients. The button looks thin in dark mode, would love eyes on it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1793056377,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00023CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "invite-email-light.png",
+      "original_h": 700,
+      "original_w": 600,
+      "permalink": "https://fernwood-labs.example.com/files/U01KKK/F00023CK2/",
+      "pretty_type": "PNG",
+      "size": 4200,
+      "thumb_360": "http://localhost:8767/files/F00023CK2/invite-email-light.png",
+      "thumb_360_h": 420,
+      "thumb_360_w": 360,
+      "timestamp": 1793056377,
+      "title": "Invite email light",
+      "url_private": "http://localhost:8767/files/F00023CK2/invite-email-light.png",
+      "url_private_download": "http://localhost:8767/files/F00023CK2/invite-email-light.png?download=1",
+      "user": "U01KKK",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1793056377,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00024CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "invite-email-dark.png",
+      "original_h": 700,
+      "original_w": 600,
+      "permalink": "https://fernwood-labs.example.com/files/U01KKK/F00024CK2/",
+      "pretty_type": "PNG",
+      "size": 4351,
+      "thumb_360": "http://localhost:8767/files/F00024CK2/invite-email-dark.png",
+      "thumb_360_h": 420,
+      "thumb_360_w": 360,
+      "timestamp": 1793056377,
+      "title": "Invite email dark",
+      "url_private": "http://localhost:8767/files/F00024CK2/invite-email-dark.png",
+      "url_private_download": "http://localhost:8767/files/F00024CK2/invite-email-dark.png?download=1",
+      "user": "U01KKK",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793059192.386334",
+    "reply_count": 3,
+    "reply_users": [
+     "U01BBB",
+     "U01KKK",
+     "U01LLL"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Invite email, rendered in light and dark mail clients. The button looks thin in dark mode, would love eyes on it.",
+    "thread_ts": "1793056377.818069",
+    "ts": "1793056377.818069",
+    "type": "message",
+    "upload": true,
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793056377.818069",
+   "versions": []
+  },
+  "1793056730.146703": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b96678",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thicken the border and use the accent colour on the text in dark mode. Otherwise it disappears.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01KKK",
+    "team": "T0MOCK",
+    "text": "Thicken the border and use the accent colour on the text in dark mode. Otherwise it disappears.",
+    "thread_ts": "1793056377.818069",
+    "ts": "1793056730.146703",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793056377.818069",
+   "versions": []
+  },
+  "1793058184.487949": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b62822",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Fixed ",
+          "type": "text"
+         },
+         {
+          "name": "raised_hands",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01KKK",
+    "team": "T0MOCK",
+    "text": "Fixed :raised_hands:",
+    "thread_ts": "1793056377.818069",
+    "ts": "1793058184.487949",
+    "type": "message",
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793056377.818069",
+   "versions": []
+  },
+  "1793059192.386334": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b83723",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Nice work for week two!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01KKK",
+    "team": "T0MOCK",
+    "text": "Nice work for week two!",
+    "thread_ts": "1793056377.818069",
+    "ts": "1793059192.386334",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793056377.818069",
+   "versions": []
+  },
+  "1793990504.587229": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00025CK2": "conversations/design-crit_C0MOCK2/attachments/F00025CK2_split-summary-v4.png",
+    "F00026CK2": "conversations/design-crit_C0MOCK2/attachments/F00026CK2_settle-up-v4.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01031",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Final split screens before I post them in ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0MOCK1",
+          "type": "channel"
+         },
+         {
+          "text": " for sign-off. Last chance for nitpicks.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1793990504,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00025CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "split-summary-v4.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00025CK2/",
+      "pretty_type": "PNG",
+      "size": 2633,
+      "thumb_360": "http://localhost:8767/files/F00025CK2/split-summary-v4.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1793990504,
+      "title": "Split summary v4",
+      "url_private": "http://localhost:8767/files/F00025CK2/split-summary-v4.png",
+      "url_private_download": "http://localhost:8767/files/F00025CK2/split-summary-v4.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1793990504,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00026CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "settle-up-v4.png",
+      "original_h": 400,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00026CK2/",
+      "pretty_type": "PNG",
+      "size": 2355,
+      "thumb_360": "http://localhost:8767/files/F00026CK2/settle-up-v4.png",
+      "thumb_360_h": 225,
+      "thumb_360_w": 360,
+      "timestamp": 1793990504,
+      "title": "Settle up v4",
+      "url_private": "http://localhost:8767/files/F00026CK2/settle-up-v4.png",
+      "url_private_download": "http://localhost:8767/files/F00026CK2/settle-up-v4.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793992200.703617",
+    "reply_count": 2,
+    "reply_users": [
+     "U01DDD",
+     "U01LLL"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Final split screens before I post them in <#C0MOCK1|product-launch> for sign-off. Last chance for nitpicks.",
+    "thread_ts": "1793990504.587229",
+    "ts": "1793990504.587229",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793990504.587229",
+   "versions": []
+  },
+  "1793990859.325959": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b28309",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Settle-up at the bottom is much better for thumbs.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Settle-up at the bottom is much better for thumbs.",
+    "thread_ts": "1793990504.587229",
+    "ts": "1793990859.325959",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793990504.587229",
+   "versions": []
+  },
+  "1793992200.703617": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b46656",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Ship it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "Ship it.",
+    "thread_ts": "1793990504.587229",
+    "ts": "1793992200.703617",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793990504.587229",
+   "versions": []
+  },
+  "1795123346.890546": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {
+    "F00027CK2": "conversations/design-crit_C0MOCK2/attachments/F00027CK2_hero-blog.png",
+    "F00028CK2": "conversations/design-crit_C0MOCK2/attachments/F00028CK2_hero-email.png",
+    "F00029CK2": "conversations/design-crit_C0MOCK2/attachments/F00029CK2_hero-social.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b36351",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Blog hero, three crops for different places: blog, email, social.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1795123346,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00027CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "hero-blog.png",
+      "original_h": 420,
+      "original_w": 800,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00027CK2/",
+      "pretty_type": "PNG",
+      "size": 3123,
+      "thumb_360": "http://localhost:8767/files/F00027CK2/hero-blog.png",
+      "thumb_360_h": 189,
+      "thumb_360_w": 360,
+      "timestamp": 1795123346,
+      "title": "Hero blog",
+      "url_private": "http://localhost:8767/files/F00027CK2/hero-blog.png",
+      "url_private_download": "http://localhost:8767/files/F00027CK2/hero-blog.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1795123346,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00028CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "hero-email.png",
+      "original_h": 300,
+      "original_w": 600,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00028CK2/",
+      "pretty_type": "PNG",
+      "size": 1672,
+      "thumb_360": "http://localhost:8767/files/F00028CK2/hero-email.png",
+      "thumb_360_h": 180,
+      "thumb_360_w": 360,
+      "timestamp": 1795123346,
+      "title": "Hero email",
+      "url_private": "http://localhost:8767/files/F00028CK2/hero-email.png",
+      "url_private_download": "http://localhost:8767/files/F00028CK2/hero-email.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     },
+     {
+      "created": 1795123346,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00029CK2",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "hero-social.png",
+      "original_h": 600,
+      "original_w": 600,
+      "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00029CK2/",
+      "pretty_type": "PNG",
+      "size": 3235,
+      "thumb_360": "http://localhost:8767/files/F00029CK2/hero-social.png",
+      "thumb_360_h": 360,
+      "thumb_360_w": 360,
+      "timestamp": 1795123346,
+      "title": "Hero social",
+      "url_private": "http://localhost:8767/files/F00029CK2/hero-social.png",
+      "url_private_download": "http://localhost:8767/files/F00029CK2/hero-social.png?download=1",
+      "user": "U01LLL",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1795125942.030176",
+    "reply_count": 2,
+    "reply_users": [
+     "U01BBB",
+     "U01LLL"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Blog hero, three crops for different places: blog, email, social.",
+    "thread_ts": "1795123346.890546",
+    "ts": "1795123346.890546",
+    "type": "message",
+    "upload": true,
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795123346.890546",
+   "versions": []
+  },
+  "1795124558.678134": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14898",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "The social crop cuts the trip card's title. Shift it up a bit?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "team": "T0MOCK",
+    "text": "The social crop cuts the trip card's title. Shift it up a bit?",
+    "thread_ts": "1795123346.890546",
+    "ts": "1795124558.678134",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795123346.890546",
+   "versions": []
+  },
+  "1795125942.030176": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01422",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Done in v2. I'll hand off to Fay.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01LLL",
+    "reactions": [
+     {
+      "count": 1,
+      "name": "white_check_mark",
+      "users": [
+       "U01BBB"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Done in v2. I'll hand off to Fay.",
+    "thread_ts": "1795123346.890546",
+    "ts": "1795125942.030176",
+    "type": "message",
+    "user": "U01LLL"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795123346.890546",
+   "versions": []
+  },
+  "1796511750.417200": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "top",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b80226",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "id": "F00030CK2",
+      "mode": "tombstone"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1796512958.110624",
+    "reply_count": 1,
+    "reply_users": [
+     "U01SELF"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise.",
+    "thread_ts": "1796511750.417200",
+    "ts": "1796511750.417200",
+    "type": "message",
+    "upload": false,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796511750.417200",
+   "versions": []
+  },
+  "1796512958.110624": {
+   "first_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "first_seen_at": "2026-12-09T15:59:19.304Z",
+   "kind": "reply",
+   "last_seen": "301cd1fe-bc33-4b2d-8450-0626caacc5ed",
+   "last_seen_at": "2026-12-09T15:59:19.304Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14830",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "No worries.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01BBB",
+    "team": "T0MOCK",
+    "text": "No worries.",
+    "thread_ts": "1796511750.417200",
+    "ts": "1796512958.110624",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796511750.417200",
+   "versions": []
+  }
+ },
+ "type": "private"
+}

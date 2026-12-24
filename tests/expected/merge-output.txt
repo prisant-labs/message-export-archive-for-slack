@@ -1,0 +1,37 @@
+## round1
+Inbox /private<tmp>/round1: 17 capture files, 17 new.
+  + slackbackup_general_C0GENERAL_20261209-075906_ddf6ebaf.json  [complete]  new 23, edited 0, unchanged 0
+  + slackbackup_product-launch_C0MOCK1_20261209-075913_70b700fb.json  [complete]  new 80, edited 0, unchanged 2, files 13
+  + slackbackup_design-crit_C0MOCK2_20261209-075919_301cd1fe.json  [complete]  new 34, edited 0, unchanged 0, files 15
+  + slackbackup_eng-backend_C0ENGBE_20261209-075922_f398789e.json  [complete]  new 37, edited 0, unchanged 0, files 3
+  + slackbackup_inc-sync-outage_C0INCSYNC_20261209-075924_0a670edf.json  [complete]  new 23, edited 0, unchanged 1, files 1
+  + slackbackup_deploys_C0DEPLOYS_20261209-075926_753d39f2.json  [complete]  new 426, edited 0, unchanged 0
+  + slackbackup_random_C0RANDOM_20261209-075928_b0c5dd40.json  [complete]  new 30, edited 0, unchanged 0, files 2
+  + slackbackup_dm-with-bea_D0MOCKIM_20261209-075929_566cc6bf.json  [complete]  new 25, edited 0, unchanged 0, files 1
+  + slackbackup_dm-with-omar_D0FORMER_20261209-075930_f3e50706.json  [complete]  new 7, edited 0, unchanged 0, files 1
+  + slackbackup_group-dm-ari-bea-sam_G0MOCKMP_20261209-075932_d8dd4d73.json  [complete]  new 18, edited 0, unchanged 0, files 2
+  + slackbackup_support_C0SUPPORT_20261209-075934_1aea7ffe.json  [complete]  new 250, edited 0, unchanged 0, files 2
+  + slackbackup_ext-tidewater-maps_C0EXTMAPS_20261209-075936_1c412dfd.json  [complete]  new 19, edited 0, unchanged 0
+  + slackbackup_eng-reviews_C0REVIEWS_20261209-075938_ee662239.json  [complete]  new 17, edited 0, unchanged 0
+  + slackbackup_driftwood-1x_C0OLD1X_20261209-075939_2ee66fef.json  [complete]  new 8, edited 0, unchanged 0
+  + slackbackup_dm-with-sam_D0SELFDM_20261209-075939_a233fac5.json  [complete]  new 6, edited 0, unchanged 0
+  + slackbackup_dm-with-slackbot_D0SLACKBOT_20261209-075940_7ca7ecc2.json  [complete]  new 7, edited 0, unchanged 0
+  + slackbackup_group-dm-fay-lena-max-contractor-sam_G0MPCOPY_20261209-075942_dec6b3ee.json  [complete]  new 8, edited 0, unchanged 0, files 1
+  markdown written for each conversation
+  files for AI assistants written (all-conversations.md, recent-conversations.md)
+  restore file written (restore-watchlist.json)
+Archive /private<tmp>/archive: 17 conversations, 17 captures imported.
+## round2
+Inbox /private<tmp>/round2: 1 capture files, 1 new.
+  + slackbackup_product-launch_C0MOCK1_20261209-075944_5e8cd125.json  [complete]  new 13, edited 1, unchanged 10, files 1
+  markdown written for each conversation
+  files for AI assistants written (all-conversations.md, recent-conversations.md)
+  restore file written (restore-watchlist.json)
+Archive /private<tmp>/archive: 17 conversations, 18 captures imported.
+## round3
+Inbox /private<tmp>/round3: 1 capture files, 1 new.
+  + slackbackup_product-launch_C0MOCK1_20261209-075950_71551fb1.json  [complete]  new 0, edited 0, unchanged 94, flagged not seen 1, files 13
+  markdown written for each conversation
+  files for AI assistants written (all-conversations.md, recent-conversations.md)
+  restore file written (restore-watchlist.json)
+Archive /private<tmp>/archive: 17 conversations, 19 captures imported.

@@ -1,0 +1,830 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1791558000,
+  "creator": "U01AAA",
+  "id": "C0REVIEWS",
+  "is_archived": false,
+  "is_channel": true,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "name": "eng-reviews",
+  "name_normalized": "eng-reviews",
+  "num_members": 6,
+  "purpose": {
+   "creator": "U01AAA",
+   "last_set": 1791558000,
+   "value": "Pull requests waiting for review, and status page updates."
+  },
+  "topic": {
+   "creator": "U01AAA",
+   "last_set": 1791558000,
+   "value": "Review requests from the Code Review app. Claim one with :eyes:"
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0REVIEWS",
+ "info_as_of": "2026-12-09T15:59:38.237Z",
+ "label": "#eng-reviews",
+ "messages": {
+  "1792516279.431832": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "h18452",
+      "text": {
+       "emoji": true,
+       "text": "Review requested",
+       "type": "plain_text"
+      },
+      "type": "header"
+     },
+     {
+      "block_id": "s18452",
+      "text": {
+       "text": "*Kai Mensah* opened a pull request: <https://git.example.com/driftwood/web/pull/941|Invite email template for shared trips>",
+       "type": "mrkdwn",
+       "verbatim": false
+      },
+      "type": "section"
+     },
+     {
+      "block_id": "c184521",
+      "elements": [
+       {
+        "text": "driftwood/web · +214 −37 · 6 files changed",
+        "type": "mrkdwn",
+        "verbatim": false
+       }
+      ],
+      "type": "context"
+     },
+     {
+      "block_id": "a184522",
+      "elements": [
+       {
+        "action_id": "btn_0",
+        "style": "primary",
+        "text": {
+         "emoji": true,
+         "text": "Review",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "review"
+       },
+       {
+        "action_id": "btn_1",
+        "text": {
+         "emoji": true,
+         "text": "Approve",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "approve"
+       },
+       {
+        "action_id": "btn_2",
+        "text": {
+         "emoji": true,
+         "text": "Snooze",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "snooze"
+       }
+      ],
+      "type": "actions"
+     }
+    ],
+    "bot_id": "B0REVIEW",
+    "bot_profile": {
+     "app_id": "A0REVIEW",
+     "deleted": false,
+     "id": "B0REVIEW",
+     "name": "Code Review",
+     "team_id": "T0MOCK"
+    },
+    "is_locked": false,
+    "latest_reply": "1792518341.489300",
+    "reply_count": 3,
+    "reply_users": [
+     "U01AAA",
+     "U01KKK"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "subtype": "bot_message",
+    "text": "*Kai Mensah* opened a pull request: <https://git.example.com/driftwood/web/pull/941|Invite email template for shared trips>",
+    "thread_ts": "1792516279.431832",
+    "ts": "1792516279.431832",
+    "type": "message",
+    "username": "Code Review"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792516279.431832",
+   "versions": []
+  },
+  "1792516795.328359": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b26503",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "eyes",
+          "type": "emoji"
+         },
+         {
+          "text": " taking this one.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": ":eyes: taking this one.",
+    "thread_ts": "1792516279.431832",
+    "ts": "1792516795.328359",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792516279.431832",
+   "versions": []
+  },
+  "1792517255.553590": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72534",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Approved with two small comments about the plain-text version of the email.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "Approved with two small comments about the plain-text version of the email.",
+    "thread_ts": "1792516279.431832",
+    "ts": "1792517255.553590",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792516279.431832",
+   "versions": []
+  },
+  "1792518341.489300": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b99416",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Fixed both, merging. Thanks!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "Fixed both, merging. Thanks!",
+    "thread_ts": "1792516279.431832",
+    "ts": "1792518341.489300",
+    "type": "message",
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792516279.431832",
+   "versions": []
+  },
+  "1793054034.161429": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "h20124",
+      "text": {
+       "emoji": true,
+       "text": "Review requested",
+       "type": "plain_text"
+      },
+      "type": "header"
+     },
+     {
+      "block_id": "s20124",
+      "text": {
+       "text": "*Cam Nguyen* opened a pull request: <https://git.example.com/driftwood/sync/pull/1203|Per-field merge for itinerary items>",
+       "type": "mrkdwn",
+       "verbatim": false
+      },
+      "type": "section"
+     },
+     {
+      "block_id": "c201241",
+      "elements": [
+       {
+        "text": "driftwood/sync · +1,048 −212 · 23 files changed · needs 2 approvals",
+        "type": "mrkdwn",
+        "verbatim": false
+       }
+      ],
+      "type": "context"
+     },
+     {
+      "block_id": "a201242",
+      "elements": [
+       {
+        "action_id": "btn_0",
+        "style": "primary",
+        "text": {
+         "emoji": true,
+         "text": "Review",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "review"
+       },
+       {
+        "action_id": "btn_1",
+        "text": {
+         "emoji": true,
+         "text": "Approve",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "approve"
+       },
+       {
+        "action_id": "btn_2",
+        "text": {
+         "emoji": true,
+         "text": "Snooze",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "snooze"
+       }
+      ],
+      "type": "actions"
+     }
+    ],
+    "bot_id": "B0REVIEW",
+    "bot_profile": {
+     "app_id": "A0REVIEW",
+     "deleted": false,
+     "id": "B0REVIEW",
+     "name": "Code Review",
+     "team_id": "T0MOCK"
+    },
+    "is_locked": false,
+    "latest_reply": "1793056082.797035",
+    "reply_count": 3,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC",
+     "U01III"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "subtype": "bot_message",
+    "text": "*Cam Nguyen* opened a pull request: <https://git.example.com/driftwood/sync/pull/1203|Per-field merge for itinerary items>",
+    "thread_ts": "1793054034.161429",
+    "ts": "1793054034.161429",
+    "type": "message",
+    "username": "Code Review"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793054034.161429",
+   "versions": []
+  },
+  "1793054429.143723": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b43759",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "eyes",
+          "type": "emoji"
+         },
+         {
+          "text": " I'll do the retry and config parts.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": ":eyes: I'll do the retry and config parts.",
+    "thread_ts": "1793054034.161429",
+    "ts": "1793054429.143723",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793054034.161429",
+   "versions": []
+  },
+  "1793055847.590489": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b25776",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "I'll take the merge rules.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "I'll take the merge rules.",
+    "thread_ts": "1793054034.161429",
+    "ts": "1793055847.590489",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793054034.161429",
+   "versions": []
+  },
+  "1793056082.797035": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b83612",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks both. The tests in ",
+          "type": "text"
+         },
+         {
+          "style": {
+           "code": true
+          },
+          "text": "merge_rules_test.go",
+          "type": "text"
+         },
+         {
+          "text": " are the best place to start.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "Thanks both. The tests in `merge_rules_test.go` are the best place to start.",
+    "thread_ts": "1793054034.161429",
+    "ts": "1793056082.797035",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793054034.161429",
+   "versions": []
+  },
+  "1793478443.614516": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0HOOK",
+    "icons": {
+     "emoji": ":satellite_antenna:"
+    },
+    "subtype": "bot_message",
+    "text": ":large_orange_circle: *Degraded performance*: some trips are not saving. We're investigating.",
+    "ts": "1793478443.614516",
+    "type": "message",
+    "username": "Status page"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793481075.801929": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0HOOK",
+    "icons": {
+     "emoji": ":satellite_antenna:"
+    },
+    "subtype": "bot_message",
+    "text": ":large_green_circle: *Monitoring*: a fix is in place and saving works again. We're watching closely.",
+    "ts": "1793481075.801929",
+    "type": "message",
+    "username": "Status page"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793553621.042089": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0HOOK",
+    "icons": {
+     "emoji": ":satellite_antenna:"
+    },
+    "subtype": "bot_message",
+    "text": ":white_check_mark: *Resolved*: trip saving has been working normally since yesterday afternoon.",
+    "ts": "1793553621.042089",
+    "type": "message",
+    "username": "Status page"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794510343.511954": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "h35697",
+      "text": {
+       "emoji": true,
+       "text": "Review requested",
+       "type": "plain_text"
+      },
+      "type": "header"
+     },
+     {
+      "block_id": "s35697",
+      "text": {
+       "text": "*Ari Lee* opened a pull request: <https://git.example.com/driftwood/api/pull/377|Single-use invite links with request-access fallback>",
+       "type": "mrkdwn",
+       "verbatim": false
+      },
+      "type": "section"
+     },
+     {
+      "block_id": "c356971",
+      "elements": [
+       {
+        "text": "driftwood/api · +388 −95 · 9 files changed · security label",
+        "type": "mrkdwn",
+        "verbatim": false
+       }
+      ],
+      "type": "context"
+     },
+     {
+      "block_id": "d356972",
+      "type": "divider"
+     },
+     {
+      "block_id": "a356973",
+      "elements": [
+       {
+        "action_id": "btn_0",
+        "style": "primary",
+        "text": {
+         "emoji": true,
+         "text": "Review",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "review"
+       },
+       {
+        "action_id": "btn_1",
+        "text": {
+         "emoji": true,
+         "text": "Approve",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "approve"
+       },
+       {
+        "action_id": "btn_2",
+        "text": {
+         "emoji": true,
+         "text": "Snooze",
+         "type": "plain_text"
+        },
+        "type": "button",
+        "value": "snooze"
+       }
+      ],
+      "type": "actions"
+     }
+    ],
+    "bot_id": "B0REVIEW",
+    "bot_profile": {
+     "app_id": "A0REVIEW",
+     "deleted": false,
+     "id": "B0REVIEW",
+     "name": "Code Review",
+     "team_id": "T0MOCK"
+    },
+    "is_locked": false,
+    "latest_reply": "1794514084.092304",
+    "reply_count": 4,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "subtype": "bot_message",
+    "text": "*Ari Lee* opened a pull request: <https://git.example.com/driftwood/api/pull/377|Single-use invite links with request-access fallback>",
+    "thread_ts": "1794510343.511954",
+    "ts": "1794510343.511954",
+    "type": "message",
+    "username": "Code Review"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794510343.511954",
+   "versions": []
+  },
+  "1794510975.478807": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b87337",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "eyes",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": ":eyes:",
+    "thread_ts": "1794510343.511954",
+    "ts": "1794510975.478807",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794510343.511954",
+   "versions": []
+  },
+  "1794512454.039191": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01742",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Looks right. One question: what happens to links already sent before this ships?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "Looks right. One question: what happens to links already sent before this ships?",
+    "thread_ts": "1794510343.511954",
+    "ts": "1794512454.039191",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794510343.511954",
+   "versions": []
+  },
+  "1794513380.013353": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b95358",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "They keep working once, then become single use. Covered in the migration test.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "They keep working once, then become single use. Covered in the migration test.",
+    "thread_ts": "1794510343.511954",
+    "ts": "1794513380.013353",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794510343.511954",
+   "versions": []
+  },
+  "1794514084.092304": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "reply",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b80362",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Approved.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "B0REVIEW",
+    "team": "T0MOCK",
+    "text": "Approved.",
+    "thread_ts": "1794510343.511954",
+    "ts": "1794514084.092304",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794510343.511954",
+   "versions": []
+  },
+  "1795881453.232186": {
+   "first_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "first_seen_at": "2026-12-09T15:59:38.237Z",
+   "kind": "top",
+   "last_seen": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+   "last_seen_at": "2026-12-09T15:59:38.237Z",
+   "local_files": {},
+   "msg": {
+    "bot_id": "B0HOOK",
+    "icons": {
+     "emoji": ":satellite_antenna:"
+    },
+    "subtype": "bot_message",
+    "text": ":large_blue_circle: *Scheduled*: new features rolling out today between 08:00 and 12:00. No downtime expected.",
+    "ts": "1795881453.232186",
+    "type": "message",
+    "username": "Status page"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

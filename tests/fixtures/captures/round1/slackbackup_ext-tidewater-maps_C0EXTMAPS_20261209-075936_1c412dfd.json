@@ -1,0 +1,750 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:35.319Z",
+  "finished_at": "2026-12-09T15:59:36.900Z",
+  "duration_ms": 1581,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0EXTMAPS",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0EXTMAPS",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 10,
+   "thread_parents": 4,
+   "replies": 9,
+   "rechecked_threads": 0,
+   "files_seen": 1,
+   "files_downloaded": 0,
+   "api_calls": 8,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0EXTMAPS",
+  "created": 1794153600,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "is_shared": true,
+  "is_ext_shared": true,
+  "shared_team_ids": [
+   "T0MOCK",
+   "T0TIDE"
+  ],
+  "connected_team_ids": [
+   "T0MOCK",
+   "T0TIDE"
+  ],
+  "name": "ext-tidewater-maps",
+  "name_normalized": "ext-tidewater-maps",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01SELF",
+  "num_members": 5,
+  "topic": {
+   "value": "Shared with Tidewater Maps. Nothing confidential about customers here.",
+   "creator": "U01SELF",
+   "last_set": 1794153600
+  },
+  "purpose": {
+   "value": "Offline maps data: licence, tile format and timeline.",
+   "creator": "U01SELF",
+   "last_set": 1794153600
+  }
+ },
+ "directory": {
+  "users": {
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01DDD": {
+    "name": "dee",
+    "real_name": "Dee Patel",
+    "display_name": "Dee P",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.363Z"
+   },
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   },
+   "U0TROSA": {
+    "name": "rosa",
+    "real_name": "Rosa Lindqvist",
+    "display_name": "Rosa (Tidewater)",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:36.494Z"
+   },
+   "U0TTOMAS": {
+    "name": "tomas",
+    "real_name": "Tomás Ibáñez",
+    "display_name": "Tomás",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:36.660Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "C0EXTMAPS": {
+    "name": "ext-tidewater-maps",
+    "label": "#ext-tidewater-maps",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:36.901Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1794179137.850872",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "subtype": "channel_purpose",
+   "purpose": "Offline maps data: licence, tile format and timeline.",
+   "text": "<@U01SELF> set the channel description: Offline maps data: licence, tile format and timeline."
+  },
+  {
+   "type": "message",
+   "ts": "1794179512.831768",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Welcome Tidewater folks :wave: This channel is shared between our two companies. <@U01DDD> leads the offline maps work on our side, <@U01AAA> for anything about servers.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b06529",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Welcome Tidewater folks "
+        },
+        {
+         "type": "emoji",
+         "name": "wave"
+        },
+        {
+         "type": "text",
+         "text": " This channel is shared between our two companies. "
+        },
+        {
+         "type": "user",
+         "user_id": "U01DDD"
+        },
+        {
+         "type": "text",
+         "text": " leads the offline maps work on our side, "
+        },
+        {
+         "type": "user",
+         "user_id": "U01AAA"
+        },
+        {
+         "type": "text",
+         "text": " for anything about servers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794179699.123224",
+   "user": "U0TROSA",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "subtype": "channel_join",
+   "text": "<@U0TROSA> has joined the channel"
+  },
+  {
+   "type": "message",
+   "ts": "1794179838.766476",
+   "user": "U0TROSA",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "text": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b11720",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794180027.698083",
+   "user": "U0TTOMAS",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "subtype": "channel_join",
+   "text": "<@U0TTOMAS> has joined the channel"
+  },
+  {
+   "type": "message",
+   "ts": "1794180075.321026",
+   "user": "U0TTOMAS",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "text": "Hola a todos. Happy to help with tile formats and update schedules.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b04664",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Hola a todos. Happy to help with tile formats and update schedules."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794248690.654069",
+   "user": "U01DDD",
+   "team": "T0MOCK",
+   "text": "First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b13704",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1794248690.654069",
+   "reply_count": 3,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01DDD",
+    "U0TTOMAS"
+   ],
+   "latest_reply": "1794251598.473563",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1794433009.010237",
+   "user": "U0TROSA",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "text": "Draft licence is in our Drive. Commenting is open to Sam and Ari.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b37571",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Draft licence is in our Drive. Commenting is open to Sam and Ari."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00044APS",
+     "created": 1794433009,
+     "timestamp": 1794433009,
+     "user": "U0TROSA",
+     "user_team": "T0TIDE",
+     "mode": "external",
+     "is_external": true,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U0TROSA/F00044APS/",
+     "editable": false,
+     "name": "Tidewater data licence (draft)",
+     "title": "Tidewater data licence (draft)",
+     "external_type": "gdrive",
+     "mimetype": "application/vnd.google-apps.document",
+     "filetype": "gdoc",
+     "pretty_type": "Google Docs",
+     "external_url": "https://docs.example.com/d/tidewater-licence-draft",
+     "url_private": "http://localhost:8767/external/F00044APS",
+     "size": 0
+    }
+   ],
+   "upload": false,
+   "display_as_bot": false,
+   "thread_ts": "1794433009.010237",
+   "reply_count": 3,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01SELF",
+    "U0TROSA"
+   ],
+   "latest_reply": "1794434906.671492",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795021540.591372",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b24048",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1795021540.591372",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01AAA",
+    "U0TTOMAS"
+   ],
+   "latest_reply": "1795022570.411775",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1796602909.314447",
+   "user": "U0TROSA",
+   "team": "T0TIDE",
+   "user_team": "T0TIDE",
+   "source_team": "T0TIDE",
+   "text": "Congratulations on the shared trips launch! Our team planned an offsite with it already :tada:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b45859",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Congratulations on the shared trips launch! Our team planned an offsite with it already "
+        },
+        {
+         "type": "emoji",
+         "name": "tada"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "heart",
+     "users": [
+      "U01SELF",
+      "U01DDD",
+      "U01AAA"
+     ],
+     "count": 3
+    }
+   ],
+   "thread_ts": "1796602909.314447",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01SELF"
+   ],
+   "latest_reply": "1796602994.116002",
+   "is_locked": false,
+   "subscribed": false
+  }
+ ],
+ "threads": {
+  "1794248690.654069": [
+   {
+    "type": "message",
+    "ts": "1794249926.137464",
+    "user": "U0TTOMAS",
+    "team": "T0TIDE",
+    "user_team": "T0TIDE",
+    "source_team": "T0TIDE",
+    "thread_ts": "1794248690.654069",
+    "parent_user_id": "U01DDD",
+    "text": "Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:\n```\ncity         zoom&lt;=14   zoom&lt;=16\nLisbon       18 MB      44 MB\nTokyo (23 wards) 31 MB  88 MB\nMexico City  27 MB      79 MB\n```",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b10982",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:"
+         }
+        ]
+       },
+       {
+        "type": "rich_text_preformatted",
+        "elements": [
+         {
+          "type": "text",
+          "text": "city         zoom<=14   zoom<=16\nLisbon       18 MB      44 MB\nTokyo (23 wards) 31 MB  88 MB\nMexico City  27 MB      79 MB"
+         }
+        ],
+        "border": 0
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794250146.109890",
+    "user": "U01DDD",
+    "team": "T0MOCK",
+    "thread_ts": "1794248690.654069",
+    "parent_user_id": "U01DDD",
+    "text": "That works. We'd cap at zoom 16 and let people pick the area.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b89756",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "That works. We'd cap at zoom 16 and let people pick the area."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794251598.473563",
+    "user": "U0TTOMAS",
+    "team": "T0TIDE",
+    "user_team": "T0TIDE",
+    "source_team": "T0TIDE",
+    "thread_ts": "1794248690.654069",
+    "parent_user_id": "U01DDD",
+    "text": "Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b16194",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "reactions": [
+     {
+      "name": "+1",
+      "users": [
+       "U01DDD",
+       "U01AAA"
+      ],
+      "count": 2
+     }
+    ]
+   }
+  ],
+  "1794433009.010237": [
+   {
+    "type": "message",
+    "ts": "1794433694.765465",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1794433009.010237",
+    "parent_user_id": "U0TROSA",
+    "text": "Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b67536",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794434705.320347",
+    "user": "U0TROSA",
+    "team": "T0TIDE",
+    "user_team": "T0TIDE",
+    "source_team": "T0TIDE",
+    "thread_ts": "1794433009.010237",
+    "parent_user_id": "U0TROSA",
+    "text": "That's a common one. We can do 90 days for trips, it's in clause 4b already.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b77442",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "That's a common one. We can do 90 days for trips, it's in clause 4b already."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794434906.671492",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1794433009.010237",
+    "parent_user_id": "U0TROSA",
+    "text": "Great, that answers it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b27782",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Great, that answers it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1795021540.591372": [
+   {
+    "type": "message",
+    "ts": "1795021943.135429",
+    "user": "U0TTOMAS",
+    "team": "T0TIDE",
+    "user_team": "T0TIDE",
+    "source_team": "T0TIDE",
+    "thread_ts": "1795021540.591372",
+    "parent_user_id": "U01AAA",
+    "text": "10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b34841",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "10 requests per minute per key, and the weekly diff is one file per region. You won't get near it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795022570.411775",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1795021540.591372",
+    "parent_user_id": "U01AAA",
+    "text": "Perfect, thanks.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b94027",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Perfect, thanks."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1796602909.314447": [
+   {
+    "type": "message",
+    "ts": "1796602994.116002",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1796602909.314447",
+    "parent_user_id": "U0TROSA",
+    "text": "That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b58435",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "file_id": "F00044APS",
+   "message_ts": "1794433009.010237",
+   "name": "Tidewater data licence (draft)",
+   "mimetype": "application/vnd.google-apps.document",
+   "size": 0,
+   "user": "U0TROSA",
+   "permalink": "https://fernwood-labs.example.com/files/U0TROSA/F00044APS/",
+   "status": "failed: got a web page, not the file",
+   "downloaded_as": null
+  }
+ ]
+}

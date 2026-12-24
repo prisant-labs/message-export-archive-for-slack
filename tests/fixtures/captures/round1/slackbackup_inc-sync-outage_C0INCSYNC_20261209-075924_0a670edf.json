@@ -1,0 +1,899 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:23.584Z",
+  "finished_at": "2026-12-09T15:59:24.733Z",
+  "duration_ms": 1149,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0INCSYNC",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0INCSYNC",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 16,
+   "thread_parents": 4,
+   "replies": 8,
+   "rechecked_threads": 0,
+   "files_seen": 1,
+   "files_downloaded": 1,
+   "api_calls": 6,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0INCSYNC",
+  "created": 1793458800,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "inc-sync-outage",
+  "name_normalized": "inc-sync-outage",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01III",
+  "num_members": 7,
+  "topic": {
+   "value": "RESOLVED. Postmortem linked in the last message.",
+   "creator": "U01III",
+   "last_set": 1793458800
+  },
+  "purpose": {
+   "value": "Incident: trip sync failing for some users.",
+   "creator": "U01III",
+   "last_set": 1793458800
+  }
+ },
+ "directory": {
+  "users": {
+   "U01III": {
+    "name": "ivan",
+    "real_name": "Ivan Petrov",
+    "display_name": "Ivan",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.090Z"
+   },
+   "U01CCC": {
+    "name": "cam",
+    "real_name": "Cam Nguyen",
+    "display_name": "",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.705Z"
+   },
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   },
+   "U01GGG": {
+    "name": "gus",
+    "real_name": "Gus Alvarez",
+    "display_name": "Gus",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.087Z"
+   },
+   "U01EEE": {
+    "name": "eli",
+    "real_name": "Eli Brown",
+    "display_name": "Eli",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.554Z"
+   },
+   "U01JJJ": {
+    "name": "jo",
+    "real_name": "Jo Kim",
+    "display_name": "Jo",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.253Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   }
+  },
+  "bots": {
+   "B0PAGER": {
+    "name": "Pager Alerts"
+   }
+  },
+  "conversations": {
+   "C0INCSYNC": {
+    "name": "inc-sync-outage",
+    "label": "#inc-sync-outage",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:24.734Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1793478298.594202",
+   "subtype": "bot_message",
+   "bot_id": "B0PAGER",
+   "username": "Pager Alerts",
+   "bot_profile": {
+    "id": "B0PAGER",
+    "name": "Pager Alerts",
+    "app_id": "A0PAGER",
+    "team_id": "T0MOCK",
+    "deleted": false
+   },
+   "text": "[FIRING] Sync error rate above 2% for 5 minutes",
+   "attachments": [
+    {
+     "id": 1,
+     "color": "a30200",
+     "fallback": "Sync error rate high",
+     "title": "Sync error rate high",
+     "text": "sync-worker error rate 4.8% (threshold 2%)",
+     "fields": [
+      {
+       "title": "Service",
+       "value": "sync-worker",
+       "short": true
+      },
+      {
+       "title": "Severity",
+       "value": "P1",
+       "short": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793478351.368991",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "text": "Ack. Looking. <!subteam^S0ONCALL|@oncall>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b36870",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Ack. Looking. "
+        },
+        {
+         "type": "usergroup",
+         "usergroup_id": "S0ONCALL"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793478515.806518",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "text": "Errors are all from shared trips. Worker queue depth is climbing fast.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b58462",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Errors are all from shared trips. Worker queue depth is climbing fast."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793478650.466680",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "Joining. Looks like one trip is producing thousands of change events per second.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b19442",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Joining. Looks like one trip is producing thousands of change events per second."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1793478650.466680",
+   "reply_count": 3,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01CCC",
+    "U01III"
+   ],
+   "latest_reply": "1793481133.519257",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793481504.461629",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "subtype": "channel_name",
+   "old_name": "inc-sync-errors",
+   "name": "inc-sync-outage",
+   "text": "<@U01III> has renamed the channel from \"inc-sync-errors\" to \"inc-sync-outage\""
+  },
+  {
+   "type": "message",
+   "ts": "1793481554.262936",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "text": "Queue depth falling after pausing the trip. Errors down to 1.1%.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b22503",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Queue depth falling after pausing the trip. Errors down to 1.1%."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793481838.679113",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Pausing the beta invite flow too until we understand it. Posted in <#C0MOCK1|product-launch>.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b35727",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Pausing the beta invite flow too until we understand it. Posted in "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0MOCK1"
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793482540.373637",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "Support has 6 tickets about \"my trip won't save\". Can I say anything yet?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b72745",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Support has 6 tickets about \"my trip won't save\". Can I say anything yet?"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1793482540.373637",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01GGG",
+    "U01III"
+   ],
+   "latest_reply": "1793483779.388185",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793485561.455027",
+   "subtype": "bot_message",
+   "bot_id": "B0PAGER",
+   "username": "Pager Alerts",
+   "bot_profile": {
+    "id": "B0PAGER",
+    "name": "Pager Alerts",
+    "app_id": "A0PAGER",
+    "team_id": "T0MOCK",
+    "deleted": false
+   },
+   "text": "[RESOLVED] Sync error rate above 2% for 5 minutes",
+   "attachments": [
+    {
+     "id": 1,
+     "color": "2eb886",
+     "fallback": "Sync error rate normal",
+     "title": "Sync error rate normal",
+     "text": "sync-worker error rate 0.3%",
+     "fields": [
+      {
+       "title": "Service",
+       "value": "sync-worker",
+       "short": true
+      },
+      {
+       "title": "Severity",
+       "value": "P1",
+       "short": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793485873.832300",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "Deploying the retry helper to the worker now. It was only on the API until today.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b41983",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Deploying the retry helper to the worker now. It was only on the API until today."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793487376.882352",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "Deployed. Unpausing the big trip in staging first.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b39056",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Deployed. Unpausing the big trip in staging first."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1793487376.882352",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01CCC",
+    "U01EEE"
+   ],
+   "latest_reply": "1793489105.406466",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793489105.406466",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "thread_ts": "1793487376.882352",
+   "parent_user_id": "U01CCC",
+   "subtype": "thread_broadcast",
+   "text": "Unpausing in production. Watching.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b18030",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Unpausing in production. Watching."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "root": {
+    "type": "message",
+    "ts": "1793487376.882352",
+    "text": "Deployed. Unpausing the big trip in staging first.",
+    "user": "U01CCC",
+    "thread_ts": "1793487376.882352",
+    "reply_count": 2,
+    "latest_reply": "1793489105.406466"
+   }
+  },
+  {
+   "type": "message",
+   "ts": "1793553268.965485",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "text": "Overnight: no alerts, error rate 0.06%. I'm calling this resolved.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b66329",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Overnight: no alerts, error rate 0.06%. I'm calling this resolved."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793553523.449510",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "subtype": "channel_topic",
+   "topic": "RESOLVED. Postmortem linked in the last message.",
+   "text": "<@U01III> set the channel topic: RESOLVED. Postmortem linked in the last message.",
+   "thread_ts": "1793553523.449510",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01JJJ"
+   ],
+   "latest_reply": "1793554540.887602",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793556357.701256",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Beta resumes this afternoon.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b10660",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Beta resumes this afternoon."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793645173.945978",
+   "user": "U01III",
+   "team": "T0MOCK",
+   "text": "Postmortem: <https://docs.example.com/postmortem-sync-fanout|Sync fan-out storm, day 52>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b33970",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Postmortem: "
+        },
+        {
+         "type": "link",
+         "url": "https://docs.example.com/postmortem-sync-fanout",
+         "text": "Sync fan-out storm, day 52"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00034YNC",
+     "created": 1793645173,
+     "timestamp": 1793645173,
+     "user": "U01III",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01III/F00034YNC/",
+     "editable": false,
+     "name": "postmortem-sync-fanout.pdf",
+     "title": "Postmortem sync fanout",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 778,
+     "url_private": "http://localhost:8767/files/F00034YNC/postmortem-sync-fanout.pdf",
+     "url_private_download": "http://localhost:8767/files/F00034YNC/postmortem-sync-fanout.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "pray",
+     "users": [
+      "U01JJJ",
+      "U01SELF",
+      "U01AAA",
+      "U01CCC"
+     ],
+     "count": 4
+    },
+    {
+     "name": "heart",
+     "users": [
+      "U01GGG"
+     ],
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "threads": {
+  "1793478650.466680": [
+   {
+    "type": "message",
+    "ts": "1793480014.571356",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1793478650.466680",
+    "parent_user_id": "U01CCC",
+    "text": "Trip has 40 members. Each change fans out to every member, and failures retry without backoff.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b28330",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Trip has 40 members. Each change fans out to every member, and failures retry without backoff."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793481029.635889",
+    "user": "U01III",
+    "team": "T0MOCK",
+    "thread_ts": "1793478650.466680",
+    "parent_user_id": "U01CCC",
+    "text": "So we're retrying the storm into a bigger storm. Can we pause that trip?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b45228",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "So we're retrying the storm into a bigger storm. Can we pause that trip?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793481133.519257",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1793478650.466680",
+    "parent_user_id": "U01CCC",
+    "text": "Yes, there's a per-trip kill switch from the beta. Flipping it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b88998",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Yes, there's a per-trip kill switch from the beta. Flipping it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1793482540.373637": [
+   {
+    "type": "message",
+    "ts": "1793483692.372167",
+    "user": "U01III",
+    "team": "T0MOCK",
+    "thread_ts": "1793482540.373637",
+    "parent_user_id": "U01GGG",
+    "text": "\"We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed.\" True for all six.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b15736",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\"We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed.\" True for all six."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793483779.388185",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1793482540.373637",
+    "parent_user_id": "U01GGG",
+    "text": "Thanks, sending that.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b67334",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Thanks, sending that."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1793487376.882352": [
+   {
+    "type": "message",
+    "ts": "1793488607.964242",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1793487376.882352",
+    "parent_user_id": "U01CCC",
+    "text": "Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b71693",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793489105.406466",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1793487376.882352",
+    "parent_user_id": "U01CCC",
+    "subtype": "thread_broadcast",
+    "text": "Unpausing in production. Watching.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b18030",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Unpausing in production. Watching."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "root": {
+     "type": "message",
+     "ts": "1793487376.882352",
+     "text": "Deployed. Unpausing the big trip in staging first.",
+     "user": "U01CCC",
+     "thread_ts": "1793487376.882352",
+     "reply_count": 2,
+     "latest_reply": "1793489105.406466"
+    }
+   }
+  ],
+  "1793553523.449510": [
+   {
+    "type": "message",
+    "ts": "1793554540.887602",
+    "user": "U01JJJ",
+    "team": "T0MOCK",
+    "thread_ts": "1793553523.449510",
+    "parent_user_id": "U01III",
+    "text": "Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b14977",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "file_id": "F00034YNC",
+   "message_ts": "1793645173.945978",
+   "name": "postmortem-sync-fanout.pdf",
+   "mimetype": "application/pdf",
+   "size": 778,
+   "user": "U01III",
+   "permalink": "https://fernwood-labs.example.com/files/U01III/F00034YNC/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_inc-sync-outage_C0INCSYNC_0a670edf.zip",
+   "zip_entry": "F00034YNC_postmortem-sync-fanout.pdf"
+  }
+ ]
+}

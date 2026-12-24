@@ -1,0 +1,762 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "ee662239-5445-4b9f-af56-93c745a9eeb4",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:37.472Z",
+  "finished_at": "2026-12-09T15:59:38.237Z",
+  "duration_ms": 765,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0REVIEWS",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0REVIEWS",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 7,
+   "thread_parents": 3,
+   "replies": 10,
+   "rechecked_threads": 0,
+   "files_seen": 0,
+   "files_downloaded": 0,
+   "api_calls": 5,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0REVIEWS",
+  "created": 1791558000,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "eng-reviews",
+  "name_normalized": "eng-reviews",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01AAA",
+  "num_members": 6,
+  "topic": {
+   "value": "Review requests from the Code Review app. Claim one with :eyes:",
+   "creator": "U01AAA",
+   "last_set": 1791558000
+  },
+  "purpose": {
+   "value": "Pull requests waiting for review, and status page updates.",
+   "creator": "U01AAA",
+   "last_set": 1791558000
+  }
+ },
+ "directory": {
+  "users": {
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   },
+   "U01KKK": {
+    "name": "kai",
+    "real_name": "Kai Mensah",
+    "display_name": "Kai",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.860Z"
+   },
+   "U01CCC": {
+    "name": "cam",
+    "real_name": "Cam Nguyen",
+    "display_name": "",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.705Z"
+   },
+   "U01III": {
+    "name": "ivan",
+    "real_name": "Ivan Petrov",
+    "display_name": "Ivan",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.090Z"
+   }
+  },
+  "bots": {
+   "B0REVIEW": {
+    "name": "Code Review"
+   },
+   "B0HOOK": {
+    "name": "Status page"
+   }
+  },
+  "conversations": {
+   "C0REVIEWS": {
+    "name": "eng-reviews",
+    "label": "#eng-reviews",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:38.238Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1792516279.431832",
+   "subtype": "bot_message",
+   "bot_id": "B0REVIEW",
+   "username": "Code Review",
+   "bot_profile": {
+    "id": "B0REVIEW",
+    "name": "Code Review",
+    "app_id": "A0REVIEW",
+    "team_id": "T0MOCK",
+    "deleted": false
+   },
+   "text": "*Kai Mensah* opened a pull request: <https://git.example.com/driftwood/web/pull/941|Invite email template for shared trips>",
+   "blocks": [
+    {
+     "type": "header",
+     "block_id": "h18452",
+     "text": {
+      "type": "plain_text",
+      "text": "Review requested",
+      "emoji": true
+     }
+    },
+    {
+     "type": "section",
+     "block_id": "s18452",
+     "text": {
+      "type": "mrkdwn",
+      "text": "*Kai Mensah* opened a pull request: <https://git.example.com/driftwood/web/pull/941|Invite email template for shared trips>",
+      "verbatim": false
+     }
+    },
+    {
+     "type": "context",
+     "block_id": "c184521",
+     "elements": [
+      {
+       "type": "mrkdwn",
+       "text": "driftwood/web · +214 −37 · 6 files changed",
+       "verbatim": false
+      }
+     ]
+    },
+    {
+     "type": "actions",
+     "block_id": "a184522",
+     "elements": [
+      {
+       "type": "button",
+       "action_id": "btn_0",
+       "text": {
+        "type": "plain_text",
+        "text": "Review",
+        "emoji": true
+       },
+       "value": "review",
+       "style": "primary"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_1",
+       "text": {
+        "type": "plain_text",
+        "text": "Approve",
+        "emoji": true
+       },
+       "value": "approve"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_2",
+       "text": {
+        "type": "plain_text",
+        "text": "Snooze",
+        "emoji": true
+       },
+       "value": "snooze"
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1792516279.431832",
+   "reply_count": 3,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01AAA",
+    "U01KKK"
+   ],
+   "latest_reply": "1792518341.489300",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793054034.161429",
+   "subtype": "bot_message",
+   "bot_id": "B0REVIEW",
+   "username": "Code Review",
+   "bot_profile": {
+    "id": "B0REVIEW",
+    "name": "Code Review",
+    "app_id": "A0REVIEW",
+    "team_id": "T0MOCK",
+    "deleted": false
+   },
+   "text": "*Cam Nguyen* opened a pull request: <https://git.example.com/driftwood/sync/pull/1203|Per-field merge for itinerary items>",
+   "blocks": [
+    {
+     "type": "header",
+     "block_id": "h20124",
+     "text": {
+      "type": "plain_text",
+      "text": "Review requested",
+      "emoji": true
+     }
+    },
+    {
+     "type": "section",
+     "block_id": "s20124",
+     "text": {
+      "type": "mrkdwn",
+      "text": "*Cam Nguyen* opened a pull request: <https://git.example.com/driftwood/sync/pull/1203|Per-field merge for itinerary items>",
+      "verbatim": false
+     }
+    },
+    {
+     "type": "context",
+     "block_id": "c201241",
+     "elements": [
+      {
+       "type": "mrkdwn",
+       "text": "driftwood/sync · +1,048 −212 · 23 files changed · needs 2 approvals",
+       "verbatim": false
+      }
+     ]
+    },
+    {
+     "type": "actions",
+     "block_id": "a201242",
+     "elements": [
+      {
+       "type": "button",
+       "action_id": "btn_0",
+       "text": {
+        "type": "plain_text",
+        "text": "Review",
+        "emoji": true
+       },
+       "value": "review",
+       "style": "primary"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_1",
+       "text": {
+        "type": "plain_text",
+        "text": "Approve",
+        "emoji": true
+       },
+       "value": "approve"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_2",
+       "text": {
+        "type": "plain_text",
+        "text": "Snooze",
+        "emoji": true
+       },
+       "value": "snooze"
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1793054034.161429",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01AAA",
+    "U01CCC",
+    "U01III"
+   ],
+   "latest_reply": "1793056082.797035",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793478443.614516",
+   "subtype": "bot_message",
+   "bot_id": "B0HOOK",
+   "username": "Status page",
+   "icons": {
+    "emoji": ":satellite_antenna:"
+   },
+   "text": ":large_orange_circle: *Degraded performance*: some trips are not saving. We're investigating."
+  },
+  {
+   "type": "message",
+   "ts": "1793481075.801929",
+   "subtype": "bot_message",
+   "bot_id": "B0HOOK",
+   "username": "Status page",
+   "icons": {
+    "emoji": ":satellite_antenna:"
+   },
+   "text": ":large_green_circle: *Monitoring*: a fix is in place and saving works again. We're watching closely."
+  },
+  {
+   "type": "message",
+   "ts": "1793553621.042089",
+   "subtype": "bot_message",
+   "bot_id": "B0HOOK",
+   "username": "Status page",
+   "icons": {
+    "emoji": ":satellite_antenna:"
+   },
+   "text": ":white_check_mark: *Resolved*: trip saving has been working normally since yesterday afternoon."
+  },
+  {
+   "type": "message",
+   "ts": "1794510343.511954",
+   "subtype": "bot_message",
+   "bot_id": "B0REVIEW",
+   "username": "Code Review",
+   "bot_profile": {
+    "id": "B0REVIEW",
+    "name": "Code Review",
+    "app_id": "A0REVIEW",
+    "team_id": "T0MOCK",
+    "deleted": false
+   },
+   "text": "*Ari Lee* opened a pull request: <https://git.example.com/driftwood/api/pull/377|Single-use invite links with request-access fallback>",
+   "blocks": [
+    {
+     "type": "header",
+     "block_id": "h35697",
+     "text": {
+      "type": "plain_text",
+      "text": "Review requested",
+      "emoji": true
+     }
+    },
+    {
+     "type": "section",
+     "block_id": "s35697",
+     "text": {
+      "type": "mrkdwn",
+      "text": "*Ari Lee* opened a pull request: <https://git.example.com/driftwood/api/pull/377|Single-use invite links with request-access fallback>",
+      "verbatim": false
+     }
+    },
+    {
+     "type": "context",
+     "block_id": "c356971",
+     "elements": [
+      {
+       "type": "mrkdwn",
+       "text": "driftwood/api · +388 −95 · 9 files changed · security label",
+       "verbatim": false
+      }
+     ]
+    },
+    {
+     "type": "divider",
+     "block_id": "d356972"
+    },
+    {
+     "type": "actions",
+     "block_id": "a356973",
+     "elements": [
+      {
+       "type": "button",
+       "action_id": "btn_0",
+       "text": {
+        "type": "plain_text",
+        "text": "Review",
+        "emoji": true
+       },
+       "value": "review",
+       "style": "primary"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_1",
+       "text": {
+        "type": "plain_text",
+        "text": "Approve",
+        "emoji": true
+       },
+       "value": "approve"
+      },
+      {
+       "type": "button",
+       "action_id": "btn_2",
+       "text": {
+        "type": "plain_text",
+        "text": "Snooze",
+        "emoji": true
+       },
+       "value": "snooze"
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1794510343.511954",
+   "reply_count": 4,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01AAA",
+    "U01CCC"
+   ],
+   "latest_reply": "1794514084.092304",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795881453.232186",
+   "subtype": "bot_message",
+   "bot_id": "B0HOOK",
+   "username": "Status page",
+   "icons": {
+    "emoji": ":satellite_antenna:"
+   },
+   "text": ":large_blue_circle: *Scheduled*: new features rolling out today between 08:00 and 12:00. No downtime expected."
+  }
+ ],
+ "threads": {
+  "1792516279.431832": [
+   {
+    "type": "message",
+    "ts": "1792516795.328359",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1792516279.431832",
+    "parent_user_id": "B0REVIEW",
+    "text": ":eyes: taking this one.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b26503",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "emoji",
+          "name": "eyes"
+         },
+         {
+          "type": "text",
+          "text": " taking this one."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1792517255.553590",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1792516279.431832",
+    "parent_user_id": "B0REVIEW",
+    "text": "Approved with two small comments about the plain-text version of the email.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b72534",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Approved with two small comments about the plain-text version of the email."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1792518341.489300",
+    "user": "U01KKK",
+    "team": "T0MOCK",
+    "thread_ts": "1792516279.431832",
+    "parent_user_id": "B0REVIEW",
+    "text": "Fixed both, merging. Thanks!",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b99416",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Fixed both, merging. Thanks!"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1793054034.161429": [
+   {
+    "type": "message",
+    "ts": "1793054429.143723",
+    "user": "U01III",
+    "team": "T0MOCK",
+    "thread_ts": "1793054034.161429",
+    "parent_user_id": "B0REVIEW",
+    "text": ":eyes: I'll do the retry and config parts.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b43759",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "emoji",
+          "name": "eyes"
+         },
+         {
+          "type": "text",
+          "text": " I'll do the retry and config parts."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793055847.590489",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1793054034.161429",
+    "parent_user_id": "B0REVIEW",
+    "text": "I'll take the merge rules.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b25776",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "I'll take the merge rules."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793056082.797035",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1793054034.161429",
+    "parent_user_id": "B0REVIEW",
+    "text": "Thanks both. The tests in `merge_rules_test.go` are the best place to start.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b83612",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Thanks both. The tests in "
+         },
+         {
+          "type": "text",
+          "text": "merge_rules_test.go",
+          "style": {
+           "code": true
+          }
+         },
+         {
+          "type": "text",
+          "text": " are the best place to start."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1794510343.511954": [
+   {
+    "type": "message",
+    "ts": "1794510975.478807",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1794510343.511954",
+    "parent_user_id": "B0REVIEW",
+    "text": ":eyes:",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b87337",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "emoji",
+          "name": "eyes"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794512454.039191",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1794510343.511954",
+    "parent_user_id": "B0REVIEW",
+    "text": "Looks right. One question: what happens to links already sent before this ships?",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b01742",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Looks right. One question: what happens to links already sent before this ships?"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794513380.013353",
+    "user": "U01AAA",
+    "team": "T0MOCK",
+    "thread_ts": "1794510343.511954",
+    "parent_user_id": "B0REVIEW",
+    "text": "They keep working once, then become single use. Covered in the migration test.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b95358",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "They keep working once, then become single use. Covered in the migration test."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794514084.092304",
+    "user": "U01CCC",
+    "team": "T0MOCK",
+    "thread_ts": "1794510343.511954",
+    "parent_user_id": "B0REVIEW",
+    "text": "Approved.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b80362",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Approved."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "files": []
+}

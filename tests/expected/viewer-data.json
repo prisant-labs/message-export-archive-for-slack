@@ -1,0 +1,7912 @@
+{
+"conversations": [
+{
+"id": "C0DEPLOYS",
+"label": "#deploys",
+"type": "channel"
+},
+{
+"id": "C0ENGBE",
+"label": "#eng-backend",
+"type": "channel"
+},
+{
+"id": "C0EXTMAPS",
+"label": "#ext-tidewater-maps",
+"type": "channel"
+},
+{
+"id": "C0GENERAL",
+"label": "#general",
+"type": "channel"
+},
+{
+"id": "C0INCSYNC",
+"label": "#inc-sync-outage",
+"type": "channel"
+},
+{
+"id": "C0MOCK1",
+"label": "#product-launch",
+"type": "channel"
+},
+{
+"id": "C0MOCK2",
+"label": "#design-crit",
+"type": "private"
+},
+{
+"id": "C0OLD1X",
+"label": "#driftwood-1x",
+"type": "channel"
+},
+{
+"id": "C0RANDOM",
+"label": "#random",
+"type": "channel"
+},
+{
+"id": "C0REVIEWS",
+"label": "#eng-reviews",
+"type": "channel"
+},
+{
+"id": "C0SUPPORT",
+"label": "#support",
+"type": "channel"
+},
+{
+"id": "D0FORMER",
+"label": "DM with Omar",
+"type": "im"
+},
+{
+"id": "D0MOCKIM",
+"label": "DM with Bea",
+"type": "im"
+},
+{
+"id": "D0SELFDM",
+"label": "DM with Sam",
+"type": "im"
+},
+{
+"id": "D0SLACKBOT",
+"label": "DM with Slackbot",
+"type": "im"
+},
+{
+"id": "G0MOCKMP",
+"label": "Group DM: Ari, Bea, Sam",
+"type": "mpim"
+},
+{
+"id": "G0MPCOPY",
+"label": "Group DM: Fay, Lena, Max (contractor), Sam",
+"type": "mpim"
+}
+],
+"messages": [
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789056091.676366",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789058232.193408",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789061737.531913",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789069361.325552",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.0.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789070004.645027",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.16 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789070780.654077",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789072202.044193",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.5 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789077224.826286",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.6.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789081023.987504",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789083496.547780",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789084527.525909",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789144375.180613",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789144876.600290",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.7.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789158271.281408",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.6 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789160814.689636",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.0.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789165784.880370",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.0.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789165941.326548",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.0.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789167131.724283",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789173620.469883",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789403773.827697",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.12.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789404164.191137",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789410799.489641",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789411174.114365",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789412733.758338",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789415369.043311",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789417302.481276",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.17 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789426645.679683",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789427584.129832",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789428597.364935",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789430397.340369",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789492508.945506",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.18 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789493332.436015",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789493457.082558",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789496467.451866",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.1.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789499701.857141",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789500542.822156",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789503003.628513",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789503678.586428",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789504688.356097",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789504920.749805",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789513711.890283",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789514964.681578",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789517556.476502",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.0.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789579608.081637",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789580676.127992",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789585315.952278",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789588250.699731",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.1.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789590461.184848",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789595250.590674",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789603358.299076",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.19 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789606146.594585",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789661387.225575",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789663576.307463",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789666688.965845",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.6 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789667299.633876",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789669277.769500",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789670921.969860",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789673776.673004",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789675375.268963",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.1.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789675944.610840",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789677439.651522",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789677702.861648",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789680324.505827",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789681910.420722",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789685134.145168",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.20 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789686776.613727",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789749869.920344",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.14 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789755150.098478",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789756755.110502",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789762953.561643",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789768464.323789",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.21 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789768617.744328",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789770997.338885",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.13 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1789778553.326813",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790007807.799340",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790013472.147708",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.1.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790014471.614244",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790014644.284362",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790016748.791352",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790020794.906066",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790030172.730730",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790031278.837325",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.22 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790032959.942094",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.8.7 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790034098.998712",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.2.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790038186.443204",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790038520.968588",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790038632.205080",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790093994.038334",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.11 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790094397.595795",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.8 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790110079.166441",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790111372.506537",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790114324.814276",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790114539.250654",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790115007.035907",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790115320.961750",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790118751.970479",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790120377.803890",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.2.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790122238.047771",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790181180.426954",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.24 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790181340.603214",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.15 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790182206.731610",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790190393.353197",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.9 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790191523.066107",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790192826.836665",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790194172.789277",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790196595.998462",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790200900.796257",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790205213.297146",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790208332.315647",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.23 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790209037.391838",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.9 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790268617.253307",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.11 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790269203.717677",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.26 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790273430.650071",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.25 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790274489.129122",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790275211.649197",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790275619.928991",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790276759.280628",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790278341.578303",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.14 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790278643.519830",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790280781.609244",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.16 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790281124.774155",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790283996.863377",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.13 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790284042.788645",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790287909.959116",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790356404.358000",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790360857.248843",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790376682.540118",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790379191.015474",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.4.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790379791.777114",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790381971.854135",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.17 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790382163.317076",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790622716.080414",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790623457.668917",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790624398.720471",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.18 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790630627.900427",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.5.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790632631.754749",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790636576.419311",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790638059.682057",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790702524.203997",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790706315.531463",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790707507.106498",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.8.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790708729.651161",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.13.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790710370.518545",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790712012.633842",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790714034.981514",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.14 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790715656.944947",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.15 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790716518.202880",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.13 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790719797.108378",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790722535.136621",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.16 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790723706.357736",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.8 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790724491.843340",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.3.9 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790727499.143976",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.0.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790788686.982927",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.5.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790789960.810413",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790791149.765151",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.5.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790793898.494411",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790797934.744437",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.15 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790798343.179316",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.6.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790798974.303929",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.17 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790798984.931807",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790802119.048729",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.19 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790802186.262409",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.16 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790802749.156203",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.14.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790804008.231782",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.20 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790814193.074371",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790871018.608481",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790873144.405372",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.3.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790877618.392812",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790880556.504947",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790884593.281811",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.4.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790885976.668900",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.4.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790893923.492957",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790957385.573212",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.4.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790963472.694197",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.17 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790970051.962060",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790973465.391134",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.5.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790977432.329998",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790977813.968113",
+"u": "B0DEPLOY",
+"x": "Deploy of *android* 2.5.1 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790981209.566852",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.9.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1790982345.445436",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.1.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791217697.246512",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.5.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791221837.052283",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.21 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791222370.620997",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.18 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791226398.211090",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791228506.044209",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.22 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791231063.410254",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791235556.399828",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.18 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791237886.428248",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.14.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791239152.136515",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.14.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791245694.406394",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791308914.937213",
+"u": "B0DEPLOY",
+"x": "Deploy of *ios* 2.7.0 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791314622.832699",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.2.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791319948.645587",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.7.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791321224.006821",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.9.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791325102.095440",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.19 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791326836.927576",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791330039.214088",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.2.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791393270.275275",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.21 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791393820.719889",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.20 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791401230.385516",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.19 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791403978.761025",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791417372.540160",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.8 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791419983.249553",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.20 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791487699.398765",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.21 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791499012.731808",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.0.23 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791502836.564707",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791582401.699211",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.22 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791584371.945250",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791590251.628531",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791822785.518344",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.12 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791824269.065810",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.2.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791836862.307675",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791845479.699057",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.24 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791926299.534405",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.0.25 to staging failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791928919.231415",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.13 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1791935944.944683",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.14 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792000059.735235",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792002288.051171",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.22 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792002502.941658",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.15 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792008689.541840",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.0.26 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792013828.845698",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792023687.525154",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.23 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792024259.155253",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.0.27 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792025622.702784",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792080538.043975",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.16 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792081333.187062",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792083818.011073",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.17 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792086033.844815",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792086932.863537",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.24 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792089689.260321",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.25 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792172963.903983",
+"u": "B0DEPLOY",
+"x": "Deploy of *android* 2.5.9 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792179007.588048",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792179452.408696",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.3 to production"
+},
+{
+"c": 0,
+"r": 3,
+"s": "bot_message",
+"t": "1792194647.660250",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.3.4 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792431889.709974",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.18 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792434062.427077",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792435422.536792",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.19 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792437893.339828",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.23 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792444100.573664",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.1.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792524877.978244",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.20 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792533653.816172",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.11 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792537135.314780",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792540365.953879",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.10 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792542699.461048",
+"u": "B0DEPLOY",
+"x": "Deploy of *ios* 2.1.24 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792543229.507614",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.26 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792615017.111422",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.27 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792619147.578265",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.1.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792626290.094723",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.13 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792687154.158091",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.14 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792692381.688329",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.21 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792706203.615301",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.6 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792714827.111092",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.25 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792784598.759029",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.22 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792785993.942762",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.26 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792787718.123732",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.27 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1792792428.836262",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.28 to staging failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793032571.285362",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.5.15 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793033387.351400",
+"u": "B0DEPLOY",
+"x": "Deploy of *worker* 2.1.2 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793038377.201758",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.31 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793040362.772569",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.23 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793044402.040655",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.28 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793053578.256797",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.29 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793060213.689554",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.30 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793060863.509262",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793127549.419758",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.32 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793133223.343188",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.1.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793136064.404493",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.2.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793148046.457702",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.8 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793205829.941858",
+"u": "B0DEPLOY",
+"x": "Deploy of *web* 2.1.24 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793207932.851811",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793209930.889715",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.25 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793219810.171409",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.29 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793221657.511155",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.30 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793224911.134985",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.1.26 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793227443.705013",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793227760.802432",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.6.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793301001.926573",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.31 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793305366.349643",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.34 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793313100.621145",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.33 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793319881.010626",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.32 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793377323.431352",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793383674.110173",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.6.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793385878.217319",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.2.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793388165.414349",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793390534.683201",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.2.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793400109.298495",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.6.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793645450.658126",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.4.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793645492.412090",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.3.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793654565.021384",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.6.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793656565.210538",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793657895.309435",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.35 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793667658.430667",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793670284.040693",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.36 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793727946.173747",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.6.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793728850.778479",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.4.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793736239.261285",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793738548.222881",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793745233.791136",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.7.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793756190.350242",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.1.34 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793756577.194802",
+"u": "B0DEPLOY",
+"x": "Deploy of *ios* 2.1.33 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793814929.282859",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.7.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793825476.385077",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.2.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793832187.187917",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.2.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793898726.845234",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.2.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793902433.634338",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793906181.249990",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793909110.447673",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793914162.548389",
+"u": "B0DEPLOY",
+"x": "Deploy of *android* 2.8.0 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1793929521.186588",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794009625.488608",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.3.12 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794011131.635050",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.4.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794012839.744555",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794014660.667015",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794256520.788814",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.37 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794261403.480364",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.7 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794264708.143096",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794265445.349124",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794268255.026705",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.4.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794271225.637132",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794274929.574424",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794330637.097613",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794334732.210808",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794337978.341672",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.2.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794347206.253350",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.38 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794353241.944899",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.39 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794354499.041036",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794361809.238174",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794419687.310465",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794426119.222388",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.7 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794432098.788851",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794445152.132424",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794502815.606940",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794514752.433148",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794516484.582464",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794518402.078478",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794526716.533801",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794527175.786845",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794532853.260070",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.4.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794532869.874196",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794590186.881546",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794592914.212160",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794596759.639367",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794597326.041230",
+"u": "B0DEPLOY",
+"x": "Deploy of *sync* 2.4.4 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794602170.774919",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794610073.002513",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.11 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794614073.344844",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794618420.170271",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794857101.414961",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794857277.132951",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.3 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794864308.459153",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794945037.866572",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.41 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794951255.545524",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794951279.729781",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794951509.490434",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.4.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794956049.957383",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1794959870.702436",
+"u": "B0DEPLOY",
+"x": "Deploy of *api* 2.0.40 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795024867.722940",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795029619.305981",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.8.12 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795030917.385948",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.6 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795047679.173073",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795051319.491147",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.3.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795119667.142326",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.8 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795122131.277466",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.9.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795122349.979653",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795130562.984014",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.42 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795194176.037083",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795205035.322846",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795206371.675878",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.43 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795207846.889862",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795459911.160490",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.9.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795462111.034673",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795473487.089382",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795479988.462078",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.9 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795540737.042221",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.44 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795543502.899577",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795548008.776343",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.10.0 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795556305.065087",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.0.45 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795560680.765312",
+"u": "B0DEPLOY",
+"x": "Deploy of *android* 2.11.0 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795563864.225416",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795564107.081465",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795570324.011849",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795630285.298239",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.2 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795640269.791723",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.1.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795651720.854506",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795654471.661079",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.1.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795736004.158222",
+"u": "B0DEPLOY",
+"x": "Deploy of *sync* 2.5.6 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795737503.702172",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795743550.775170",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795799800.705400",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795804586.042104",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795808229.709814",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795808669.900780",
+"u": "B0DEPLOY",
+"x": "Deploy of *web* 2.3.11 to production failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795810472.732405",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.7 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795817026.259647",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.8 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1795822403.057052",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.12 to staging"
+},
+{
+"c": 0,
+"r": 1,
+"re": [
+[
+"rocket",
+5
+]
+],
+"s": "bot_message",
+"t": "1795881738.782824",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.9.0 to production. Feature flag `shared_trips` is ready."
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796068100.822560",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.4 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796073280.627114",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796084401.568351",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796089766.361547",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.4.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796146219.442024",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.13 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796161176.695278",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.5 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796165522.261496",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.9 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796173075.602771",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796231974.321316",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.5.10 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796241620.957131",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.1 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796242334.115287",
+"u": "B0DEPLOY",
+"x": "Deploy of *android* 2.11.5 to staging failed and was rolled back"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796323521.621514",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796337965.053811",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.7 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796348199.282143",
+"u": "B0DEPLOY",
+"x": "Deployed *android* 2.11.6 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796411624.688253",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796414176.020156",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.2 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796418706.408730",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.15 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796422991.265639",
+"u": "B0DEPLOY",
+"x": "Deployed *sync* 2.6.1 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796423161.687937",
+"u": "B0DEPLOY",
+"x": "Deployed *web* 2.3.14 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796664135.129665",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.3 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796679525.289118",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.4 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796683266.210375",
+"u": "B0DEPLOY",
+"x": "Deployed *ios* 2.5.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796766010.168874",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.6 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796766107.451451",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.2.5 to staging"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796767067.045629",
+"u": "B0DEPLOY",
+"x": "Deployed *api* 2.3.0 to production"
+},
+{
+"c": 0,
+"s": "bot_message",
+"t": "1796773908.849252",
+"u": "B0DEPLOY",
+"x": "Deployed *worker* 2.5.8 to production"
+},
+{
+"c": 0,
+"p": "1792194647.660250",
+"t": "1792195037.314899",
+"u": "U01CCC",
+"x": "Missing env var in production. My bad, adding it and redeploying."
+},
+{
+"c": 0,
+"p": "1792194647.660250",
+"t": "1792196455.351504",
+"u": "U01III",
+"x": "Let's add the env var check to the deploy pipeline so this fails before it ships."
+},
+{
+"c": 0,
+"p": "1792194647.660250",
+"t": "1792197702.119093",
+"u": "U01CCC",
+"x": "Ticket filed."
+},
+{
+"c": 0,
+"p": "1795881738.782824",
+"t": "1795882037.019759",
+"u": "U01AAA",
+"x": "This is the launch build. Flag changes happen in <#C0MOCK1|product-launch>, not here."
+},
+{
+"c": 1,
+"r": 5,
+"t": "1789237887.416478",
+"u": "U01CCC",
+"x": "Proposal for shared-trip sync: keep per-field versions on each itinerary item, merge field by field, and fall back to last-write-wins per field. Notes: <https://docs.example.com/sync-merge-rules|Sync merge rules>"
+},
+{
+"c": 1,
+"t": "1789679426.067151",
+"u": "U01AAA",
+"x": "Reminder: anything touching the trips table needs a migration review from me or Cam. The table is big and a careless index costs us an outage."
+},
+{
+"c": 1,
+"r": 2,
+"t": "1789679641.199860",
+"u": "U01CCC",
+"x": "Migration for the shared trips columns. Adds two nullable columns and one concurrent index:\n```\nalter table trips add column shared_at timestamptz;\nalter table trips add column owner_id bigint;\ncreate index concurrently trips_owner_id_idx on trips (owner_id);\n```"
+},
+{
+"c": 1,
+"r": 2,
+"re": [
+[
+"cry",
+3
+],
+[
+"heart",
+1
+]
+],
+"t": "1790006811.875722",
+"u": "U01OOO",
+"x": "Friday is my last day, as most of you know. Handover doc for the notes sync and the export job: <https://docs.example.com/omar-handover|Omar handover>"
+},
+{
+"c": 1,
+"f": [
+[
+"sync-config.yaml",
+"conversations/eng-backend_C0ENGBE/attachments/F00031GBE_sync-config.yaml",
+89,
+"text/plain",
+"https://fernwood-labs.example.com/files/U01III/F00031GBE/"
+]
+],
+"r": 3,
+"t": "1790724835.029125",
+"u": "U01III",
+"x": "Sync service config for the shared trips rollout. Bumping replicas and making retry explicit."
+},
+{
+"c": 1,
+"r": 3,
+"t": "1791827432.462287",
+"u": "U01DDD",
+"x": "The mobile client sometimes sends the same change twice after a reconnect. Is the server idempotent on change IDs?"
+},
+{
+"c": 1,
+"f": [
+[
+"with_retry.py",
+"conversations/eng-backend_C0ENGBE/attachments/F00032GBE_with_retry.py",
+317,
+"text/plain",
+"https://fernwood-labs.example.com/files/U01CCC/F00032GBE/"
+]
+],
+"r": 3,
+"t": "1792959464.730624",
+"u": "U01CCC",
+"x": "Retry helper for the sync client, so we stop hand-rolling backoff in five places."
+},
+{
+"c": 1,
+"r": 3,
+"t": "1793233327.519996",
+"u": "U01AAA",
+"x": "Before beta: should we load-test the sync service with realistic shared trips? We've only tested single-owner trips."
+},
+{
+"c": 1,
+"r": 2,
+"t": "1793646215.152603",
+"u": "U01III",
+"x": "Postmortem for the sync incident is in the incident channel. Short version: one shared trip with 40 people produced a fan-out storm, and the retry helper wasn't deployed to the worker yet. Action items:\n1. Load-test shared trips with 50 members\n2. Cap fan-out per change\n3. Deploy the retry helper everywhere"
+},
+{
+"c": 1,
+"f": [
+[
+"load-test-p95.png",
+"conversations/eng-backend_C0ENGBE/attachments/F00033GBE_load-test-p95.png",
+3032,
+"image/png",
+"https://fernwood-labs.example.com/files/U01AAA/F00033GBE/"
+]
+],
+"r": 2,
+"t": "1794267243.270354",
+"u": "U01AAA",
+"x": "Load test results with 50-member trips: p95 stays under 600ms up to 3x launch traffic. Graph:"
+},
+{
+"c": 1,
+"r": 1,
+"t": "1796235368.823025",
+"u": "U01CCC",
+"x": "Post-launch: sync error rate is 0.04%, the lowest it has ever been. The per-field merge is doing its job."
+},
+{
+"c": 1,
+"p": "1789237887.416478",
+"t": "1789239242.175181",
+"u": "U01AAA",
+"x": "Per-field makes sense. What about deletes racing with edits?"
+},
+{
+"c": 1,
+"p": "1789237887.416478",
+"t": "1789240795.935587",
+"u": "U01CCC",
+"x": "Delete wins, and the person whose edit was dropped gets the conflict note. Bea is designing it."
+},
+{
+"c": 1,
+"p": "1789237887.416478",
+"t": "1789242093.337048",
+"u": "U01OOO",
+"x": "We hit that race on the old notes sync. A tombstone with the delete time solved it, happy to dig up the PR."
+},
+{
+"c": 1,
+"p": "1789237887.416478",
+"t": "1789243282.302770",
+"u": "U01CCC",
+"x": "Yes please!"
+},
+{
+"c": 1,
+"p": "1789237887.416478",
+"t": "1789244444.621887",
+"u": "U01OOO",
+"x": "Here: <https://git.example.com/driftwood/sync/pull/812|PR 812, tombstones for notes>"
+},
+{
+"c": 1,
+"p": "1789679641.199860",
+"t": "1789680974.063421",
+"u": "U01AAA",
+"x": "Looks good. Run the index outside peak hours, please."
+},
+{
+"c": 1,
+"p": "1789679641.199860",
+"t": "1789681873.769501",
+"u": "U01CCC",
+"x": "Will do it tonight."
+},
+{
+"c": 1,
+"p": "1790006811.875722",
+"t": "1790008246.797721",
+"u": "U01AAA",
+"x": "Thank you for the excellent handover. You'll be missed here."
+},
+{
+"c": 1,
+"p": "1790006811.875722",
+"t": "1790008523.269039",
+"u": "U01CCC",
+"x": "Taking the export job. Ping me if anything comes up after you go, I know where you'll be :wink:"
+},
+{
+"c": 1,
+"p": "1790724835.029125",
+"t": "1790726287.129345",
+"u": "U01CCC",
+"x": "Batch size 200 might be too big on mobile networks. Can we try 100 in staging?"
+},
+{
+"c": 1,
+"p": "1790724835.029125",
+"t": "1790727219.303658",
+"u": "U01III",
+"x": "Sure, I'll run both and compare p95 latency."
+},
+{
+"c": 1,
+"p": "1790724835.029125",
+"t": "1790728177.259364",
+"u": "U01III",
+"x": "100 is better: p95 410ms against 690ms with 200. Switching."
+},
+{
+"c": 1,
+"p": "1791827432.462287",
+"t": "1791828184.030698",
+"u": "U01CCC",
+"x": "It is, as long as the client reuses the same change ID. Are you generating a new one on retry?"
+},
+{
+"c": 1,
+"p": "1791827432.462287",
+"t": "1791829677.528596",
+"u": "U01DDD",
+"x": "...yes. Fixing on our side :facepalm:"
+},
+{
+"c": 1,
+"p": "1791827432.462287",
+"t": "1791830939.136535",
+"u": "U01CCC",
+"x": "Easy to miss. Adding a server-side warning log when we see a duplicate payload with a new ID."
+},
+{
+"c": 1,
+"p": "1792959464.730624",
+"t": "1792960973.001953",
+"u": "U01KKK",
+"x": "Should the jitter be random? With five clients retrying at the same moment, fixed backoff lines them all up again."
+},
+{
+"c": 1,
+"p": "1792959464.730624",
+"t": "1792961738.113208",
+"u": "U01CCC",
+"x": "Good point, adding full jitter. Thanks Kai."
+},
+{
+"c": 1,
+"p": "1792959464.730624",
+"t": "1792962440.619957",
+"u": "U01AAA",
+"x": "Nice catch for a week-one review."
+},
+{
+"c": 1,
+"p": "1793233327.519996",
+"t": "1793233897.819815",
+"u": "U01III",
+"x": "Agree, but I can't get to it before Friday."
+},
+{
+"c": 1,
+"p": "1793233327.519996",
+"t": "1793235327.636822",
+"u": "U01SELF",
+"x": "Is it a beta blocker?"
+},
+{
+"c": 1,
+"e": 1,
+"p": "1793233327.519996",
+"t": "1793236665.237692",
+"u": "U01AAA",
+"x": "Not strictly. We'll watch the dashboards."
+},
+{
+"c": 1,
+"p": "1793646215.152603",
+"t": "1793647468.393144",
+"u": "U01AAA",
+"x": "Owning item 1. Should have done it before beta, that one's on me."
+},
+{
+"c": 1,
+"p": "1793646215.152603",
+"t": "1793648558.559479",
+"u": "U01CCC",
+"x": "Owning 2 and 3."
+},
+{
+"c": 1,
+"p": "1794267243.270354",
+"t": "1794267753.865344",
+"u": "U01III",
+"x": ":chart_with_upwards_trend: Good. Fan-out cap is visible in the graph, the old spike is gone."
+},
+{
+"c": 1,
+"p": "1794267243.270354",
+"t": "1794268054.705523",
+"u": "U01SELF",
+"x": "That's the evidence I needed for the go decision. Thanks."
+},
+{
+"c": 1,
+"p": "1796235368.823025",
+"t": "1796235932.928840",
+"u": "U01AAA",
+"x": ":tada: Great work everyone."
+},
+{
+"c": 2,
+"s": "channel_purpose",
+"t": "1794179137.850872",
+"u": "U01SELF",
+"x": "<@U01SELF> set the channel description: Offline maps data: licence, tile format and timeline."
+},
+{
+"c": 2,
+"t": "1794179512.831768",
+"u": "U01SELF",
+"x": "Welcome Tidewater folks :wave: This channel is shared between our two companies. <@U01DDD> leads the offline maps work on our side, <@U01AAA> for anything about servers."
+},
+{
+"c": 2,
+"s": "channel_join",
+"t": "1794179699.123224",
+"u": "U0TROSA",
+"x": "<@U0TROSA> has joined the channel"
+},
+{
+"c": 2,
+"t": "1794179838.766476",
+"u": "U0TROSA",
+"x": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions."
+},
+{
+"c": 2,
+"s": "channel_join",
+"t": "1794180027.698083",
+"u": "U0TTOMAS",
+"x": "<@U0TTOMAS> has joined the channel"
+},
+{
+"c": 2,
+"t": "1794180075.321026",
+"u": "U0TTOMAS",
+"x": "Hola a todos. Happy to help with tile formats and update schedules."
+},
+{
+"c": 2,
+"r": 3,
+"t": "1794248690.654069",
+"u": "U01DDD",
+"x": "First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip."
+},
+{
+"c": 2,
+"f": [
+[
+"Tidewater data licence (draft)",
+null,
+0,
+"application/vnd.google-apps.document",
+"https://fernwood-labs.example.com/files/U0TROSA/F00044APS/"
+]
+],
+"r": 3,
+"t": "1794433009.010237",
+"u": "U0TROSA",
+"x": "Draft licence is in our Drive. Commenting is open to Sam and Ari."
+},
+{
+"c": 2,
+"r": 2,
+"t": "1795021540.591372",
+"u": "U01AAA",
+"x": "Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?"
+},
+{
+"c": 2,
+"r": 1,
+"re": [
+[
+"heart",
+3
+]
+],
+"t": "1796602909.314447",
+"u": "U0TROSA",
+"x": "Congratulations on the shared trips launch! Our team planned an offsite with it already :tada:"
+},
+{
+"c": 2,
+"p": "1794248690.654069",
+"t": "1794249926.137464",
+"u": "U0TTOMAS",
+"x": "Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:\n```\ncity         zoom&lt;=14   zoom&lt;=16\nLisbon       18 MB      44 MB\nTokyo (23 wards) 31 MB  88 MB\nMexico City  27 MB      79 MB\n```"
+},
+{
+"c": 2,
+"p": "1794248690.654069",
+"t": "1794250146.109890",
+"u": "U01DDD",
+"x": "That works. We'd cap at zoom 16 and let people pick the area."
+},
+{
+"c": 2,
+"p": "1794248690.654069",
+"re": [
+[
+"+1",
+2
+]
+],
+"t": "1794251598.473563",
+"u": "U0TTOMAS",
+"x": "Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable."
+},
+{
+"c": 2,
+"p": "1794433009.010237",
+"t": "1794433694.765465",
+"u": "U01SELF",
+"x": "Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days."
+},
+{
+"c": 2,
+"p": "1794433009.010237",
+"t": "1794434705.320347",
+"u": "U0TROSA",
+"x": "That's a common one. We can do 90 days for trips, it's in clause 4b already."
+},
+{
+"c": 2,
+"p": "1794433009.010237",
+"t": "1794434906.671492",
+"u": "U01SELF",
+"x": "Great, that answers it."
+},
+{
+"c": 2,
+"p": "1795021540.591372",
+"t": "1795021943.135429",
+"u": "U0TTOMAS",
+"x": "10 requests per minute per key, and the weekly diff is one file per region. You won't get near it."
+},
+{
+"c": 2,
+"p": "1795021540.591372",
+"t": "1795022570.411775",
+"u": "U01AAA",
+"x": "Perfect, thanks."
+},
+{
+"c": 2,
+"p": "1796602909.314447",
+"t": "1796602994.116002",
+"u": "U01SELF",
+"x": "That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here."
+},
+{
+"c": 3,
+"re": [
+[
+"potted_plant",
+2
+],
+[
+"seedling",
+1
+]
+],
+"t": "1789054260.297836",
+"u": "U01JJJ",
+"x": "Good morning everyone :sunrise: Quick reminder that the all-hands is at 11. Agenda: Q3 numbers, Driftwood 2.0, and the new office plants (Noor insisted)."
+},
+{
+"c": 3,
+"t": "1789054326.882517",
+"u": "U01NNN",
+"x": "The plants are non-negotiable :potted_plant:"
+},
+{
+"c": 3,
+"r": 2,
+"re": [
+[
+"+1",
+4
+]
+],
+"t": "1789430784.717590",
+"u": "U01NNN",
+"x": "Expense tool switches over on Monday. Old reports need to be in by Friday. How-to: <https://intranet.example.com/expenses|Expenses, the new way>"
+},
+{
+"c": 3,
+"r": 3,
+"re": [
+[
+"heart",
+12
+],
+[
+"wave",
+1
+]
+],
+"t": "1790206508.812959",
+"u": "U01JJJ",
+"x": "Today is Omar's last day. Five years, the notes sync, the export job, and every single office playlist. Thank you Omar, and good luck in the new role :heart:"
+},
+{
+"c": 3,
+"s": "bot_message",
+"t": "1790794901.865081",
+"u": "B0POLLY",
+"x": "This week's lunch pairs are out :fork_and_knife: Check your DMs."
+},
+{
+"c": 3,
+"s": "bot_message",
+"t": "1791399723.191718",
+"u": "B0POLLY",
+"x": "This week's lunch pairs are out :fork_and_knife: Check your DMs."
+},
+{
+"c": 3,
+"r": 2,
+"re": [
+[
+"wave",
+13
+]
+],
+"t": "1792425761.719045",
+"u": "U01JJJ",
+"x": "Please welcome <@U01KKK>, who joins us as a frontend engineer and will start on shared trips. Kai was building travel booking tools before this, so expect strong opinions about date pickers :wink:"
+},
+{
+"c": 3,
+"s": "bot_message",
+"t": "1792609546.055326",
+"u": "B0POLLY",
+"x": "This week's lunch pairs are out :fork_and_knife: Check your DMs."
+},
+{
+"c": 3,
+"t": "1793480498.942059",
+"u": "U01AAA",
+"x": "<!here> Some people may be unable to save trips right now. We're on it in <#C0INCSYNC|inc-sync-outage>. Support has a ready answer if customers ask."
+},
+{
+"c": 3,
+"t": "1794508607.761741",
+"u": "U01NNN",
+"x": "Office closed next Monday for the public holiday. On call as usual: <!subteam^S0ONCALL|@oncall>."
+},
+{
+"c": 3,
+"re": [
+[
+"rocket",
+14
+]
+],
+"t": "1795829787.017550",
+"u": "U01JJJ",
+"x": "<!channel> Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in <#C0MOCK1|product-launch>."
+},
+{
+"c": 3,
+"re": [
+[
+"tada",
+14
+]
+],
+"t": "1795897500.984750",
+"u": "U01FFF",
+"x": "Shared trips is live! Blog post: <https://blog.example.org/introducing-shared-trips|Introducing shared trips>. Please share it with friends who plan trips together."
+},
+{
+"c": 3,
+"r": 3,
+"t": "1796317581.494034",
+"u": "U01NNN",
+"x": "Team dinner to celebrate the launch is on Friday at 7. Vegetarian and vegan options confirmed. Reply in thread if you have other needs."
+},
+{
+"c": 3,
+"p": "1789430784.717590",
+"t": "1789430891.895262",
+"u": "U01GGG",
+"x": "Does the new tool take photos of receipts?"
+},
+{
+"c": 3,
+"p": "1789430784.717590",
+"t": "1789431182.264683",
+"u": "U01NNN",
+"x": "Yes, from the phone app. Takes about ten seconds."
+},
+{
+"c": 3,
+"p": "1790206508.812959",
+"t": "1790207332.846354",
+"u": "U01CCC",
+"x": "The playlist is going to get so much worse."
+},
+{
+"c": 3,
+"p": "1790206508.812959",
+"t": "1790208014.268808",
+"u": "U01III",
+"x": "Danke für alles, Omar!"
+},
+{
+"c": 3,
+"p": "1790206508.812959",
+"t": "1790209294.331489",
+"u": "U01HHH",
+"x": "お疲れさまでした！ Thank you for all the help with the data exports."
+},
+{
+"c": 3,
+"p": "1792425761.719045",
+"t": "1792426495.546878",
+"u": "U01KKK",
+"x": "Thanks Jo! Strong opinions confirmed."
+},
+{
+"c": 3,
+"p": "1792425761.719045",
+"t": "1792427841.433625",
+"u": "U01BBB",
+"x": "Welcome Kai! Coffee this week?"
+},
+{
+"c": 3,
+"p": "1796317581.494034",
+"t": "1796317982.687227",
+"u": "U01LLL",
+"x": "Gluten free please :pray:"
+},
+{
+"c": 3,
+"p": "1796317581.494034",
+"t": "1796318342.201468",
+"u": "U01NNN",
+"x": "Noted!"
+},
+{
+"c": 3,
+"p": "1796317581.494034",
+"t": "1796318721.086654",
+"u": "U01MMM",
+"x": "I'll join remotely for the toast, it'll be 9pm here."
+},
+{
+"c": 4,
+"s": "bot_message",
+"t": "1793478298.594202",
+"u": "B0PAGER",
+"x": "[FIRING] Sync error rate above 2% for 5 minutes"
+},
+{
+"c": 4,
+"t": "1793478351.368991",
+"u": "U01III",
+"x": "Ack. Looking. <!subteam^S0ONCALL|@oncall>"
+},
+{
+"c": 4,
+"t": "1793478515.806518",
+"u": "U01III",
+"x": "Errors are all from shared trips. Worker queue depth is climbing fast."
+},
+{
+"c": 4,
+"r": 3,
+"t": "1793478650.466680",
+"u": "U01CCC",
+"x": "Joining. Looks like one trip is producing thousands of change events per second."
+},
+{
+"c": 4,
+"s": "channel_name",
+"t": "1793481504.461629",
+"u": "U01III",
+"x": "<@U01III> has renamed the channel from \"inc-sync-errors\" to \"inc-sync-outage\""
+},
+{
+"c": 4,
+"t": "1793481554.262936",
+"u": "U01III",
+"x": "Queue depth falling after pausing the trip. Errors down to 1.1%."
+},
+{
+"c": 4,
+"t": "1793481838.679113",
+"u": "U01AAA",
+"x": "Pausing the beta invite flow too until we understand it. Posted in <#C0MOCK1|product-launch>."
+},
+{
+"c": 4,
+"r": 2,
+"t": "1793482540.373637",
+"u": "U01GGG",
+"x": "Support has 6 tickets about \"my trip won't save\". Can I say anything yet?"
+},
+{
+"c": 4,
+"s": "bot_message",
+"t": "1793485561.455027",
+"u": "B0PAGER",
+"x": "[RESOLVED] Sync error rate above 2% for 5 minutes"
+},
+{
+"c": 4,
+"t": "1793485873.832300",
+"u": "U01CCC",
+"x": "Deploying the retry helper to the worker now. It was only on the API until today."
+},
+{
+"c": 4,
+"r": 2,
+"t": "1793487376.882352",
+"u": "U01CCC",
+"x": "Deployed. Unpausing the big trip in staging first."
+},
+{
+"c": 4,
+"s": "thread_broadcast",
+"t": "1793489105.406466",
+"u": "U01CCC",
+"x": "Unpausing in production. Watching."
+},
+{
+"c": 4,
+"t": "1793553268.965485",
+"u": "U01III",
+"x": "Overnight: no alerts, error rate 0.06%. I'm calling this resolved."
+},
+{
+"c": 4,
+"r": 1,
+"s": "channel_topic",
+"t": "1793553523.449510",
+"u": "U01III",
+"x": "<@U01III> set the channel topic: RESOLVED. Postmortem linked in the last message."
+},
+{
+"c": 4,
+"t": "1793556357.701256",
+"u": "U01AAA",
+"x": "Beta resumes this afternoon."
+},
+{
+"c": 4,
+"f": [
+[
+"postmortem-sync-fanout.pdf",
+"conversations/inc-sync-outage_C0INCSYNC/attachments/F00034YNC_postmortem-sync-fanout.pdf",
+778,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01III/F00034YNC/"
+]
+],
+"re": [
+[
+"pray",
+4
+],
+[
+"heart",
+1
+]
+],
+"t": "1793645173.945978",
+"u": "U01III",
+"x": "Postmortem: <https://docs.example.com/postmortem-sync-fanout|Sync fan-out storm, day 52>"
+},
+{
+"c": 4,
+"p": "1793478650.466680",
+"t": "1793480014.571356",
+"u": "U01CCC",
+"x": "Trip has 40 members. Each change fans out to every member, and failures retry without backoff."
+},
+{
+"c": 4,
+"p": "1793478650.466680",
+"t": "1793481029.635889",
+"u": "U01III",
+"x": "So we're retrying the storm into a bigger storm. Can we pause that trip?"
+},
+{
+"c": 4,
+"p": "1793478650.466680",
+"t": "1793481133.519257",
+"u": "U01CCC",
+"x": "Yes, there's a per-trip kill switch from the beta. Flipping it."
+},
+{
+"c": 4,
+"p": "1793482540.373637",
+"t": "1793483692.372167",
+"u": "U01III",
+"x": "\"We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed.\" True for all six."
+},
+{
+"c": 4,
+"p": "1793482540.373637",
+"t": "1793483779.388185",
+"u": "U01GGG",
+"x": "Thanks, sending that."
+},
+{
+"c": 4,
+"p": "1793487376.882352",
+"t": "1793488607.964242",
+"u": "U01EEE",
+"x": "Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds."
+},
+{
+"c": 4,
+"p": "1793553523.449510",
+"t": "1793554540.887602",
+"u": "U01JJJ",
+"x": "Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters."
+},
+{
+"c": 5,
+"s": "channel_purpose",
+"t": "1789056496.390525",
+"u": "U01SELF",
+"x": "<@U01SELF> set the channel description: Everything about getting Driftwood 2.0 (shared trips) out the door."
+},
+{
+"c": 5,
+"f": [
+[
+"driftwood-2-one-pager.pdf",
+"conversations/product-launch_C0MOCK1/attachments/F00001CK1_driftwood-2-one-pager.pdf",
+776,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01SELF/F00001CK1/"
+]
+],
+"r": 4,
+"re": [
+[
+"raised_hands",
+3
+],
+[
+"tada",
+1
+]
+],
+"t": "1789056851.908733",
+"u": "U01SELF",
+"x": "Welcome to <#C0MOCK1|product-launch> :wave: This is the home for Driftwood 2.0. The short version: people can plan a trip *together*, see one shared itinerary, and split costs without a spreadsheet.\nKickoff is Thursday at 10. Agenda and the one-pager: <https://docs.example.com/driftwood-2-one-pager|Driftwood 2.0 one-pager>"
+},
+{
+"c": 5,
+"t": "1789063082.157040",
+"u": "U01AAA",
+"x": "Engineering estimate is in the doc. Rough shape:\n• sync service changes: 3 weeks\n• invites and permissions: 2 weeks\n• cost splitting: 2 weeks\n• mobile polish: ongoing\nThat gets us to a beta around day 50 if nothing explodes."
+},
+{
+"c": 5,
+"f": [
+[
+"kickoff-recording.mov",
+null,
+325058560,
+"video/quicktime",
+"https://fernwood-labs.example.com/files/U01SELF/F00002CK1/"
+]
+],
+"r": 4,
+"re": [
+[
+"+1",
+4
+],
+[
+"pray",
+1
+]
+],
+"t": "1789322618.841542",
+"u": "U01SELF",
+"x": "Kickoff notes, decisions in *bold*:\n1. *Launch target is the week of day 80.* Beta about four weeks before.\n2. *Cost splitting ships as \"even split\" only.* Custom splits come later.\n3. Offline maps stay out of 2.0. <@U01DDD> will spike it anyway so we know the cost.\n4. Name: Fay and Max to bring three options next week.\nRecording:"
+},
+{
+"c": 5,
+"f": [
+[
+"naming-options.pdf",
+"conversations/product-launch_C0MOCK1/attachments/F00003CK1_naming-options.pdf",
+762,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01FFF/F00003CK1/"
+]
+],
+"r": 4,
+"t": "1789766639.054363",
+"u": "U01FFF",
+"x": "Naming options, ranked by our gut:\n1. *Trip Crew*\n2. *Shared trips* (plain, safe)\n3. *Plan Together*\nFull write-up with the reasoning:"
+},
+{
+"c": 5,
+"t": "1790273840.715756",
+"u": "U01AAA",
+"x": "Status: sync service branch is up. Conflict handling works for itinerary items; costs are next. <@U01CCC> is pairing with me on the merge rules."
+},
+{
+"c": 5,
+"r": 4,
+"t": "1790274108.229685",
+"u": "U01CCC",
+"x": "The hard case is two people editing the same stop offline. Right now last write wins, which is fine for notes and terrible for times."
+},
+{
+"c": 5,
+"f": [
+[
+"shared-trips-test-plan.pdf",
+"conversations/product-launch_C0MOCK1/attachments/F00004CK1_shared-trips-test-plan.pdf",
+778,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01EEE/F00004CK1/"
+]
+],
+"r": 3,
+"t": "1790898542.972107",
+"u": "U01EEE",
+"x": "Test plan for shared trips is ready for review. Biggest risks I see: offline edits, invite links forwarded to the wrong person, and currency rounding in splits."
+},
+{
+"c": 5,
+"r": 3,
+"t": "1791477319.352957",
+"u": "U01SELF",
+"x": "Two weeks to beta. Where we are:\n• Itinerary sync: done\n• Invites: in review\n• Cost splitting: in progress, needs design sign-off\n• Conflict notes: designed, not built\nAnything blocked? <!subteam^S0LAUNCH|@launch-crew>"
+},
+{
+"c": 5,
+"s": "channel_join",
+"t": "1792429744.244075",
+"u": "U01KKK",
+"x": "<@U01KKK> has joined the channel"
+},
+{
+"c": 5,
+"r": 2,
+"t": "1792429942.820887",
+"u": "U01KKK",
+"x": "Hi all, first day :wave: Excited to be here. Picking up the invite email template today."
+},
+{
+"c": 5,
+"r": 2,
+"t": "1792793866.092706",
+"u": "U01SELF",
+"x": "Beta plan:\n• 200 people from the waitlist, invites go out day 50\n• Feedback form in the app, plus a #beta-feedback label in support\n• Daily check of sync errors and crash rate\n&gt; We stop the beta if sync errors go above 0.5% of trips for a day.\n<@U01HHH> can you set up the dashboard?"
+},
+{
+"c": 5,
+"re": [
+[
+"rocket",
+6
+],
+[
+"tada",
+2
+]
+],
+"t": "1793288771.524966",
+"u": "U01SELF",
+"x": "Beta invites are going out now :rocket:"
+},
+{
+"c": 5,
+"r": 4,
+"t": "1793299581.340895",
+"u": "U01GGG",
+"x": "First beta feedback is in. People love the shared itinerary. Two people already asked about custom splits."
+},
+{
+"c": 5,
+"s": "thread_broadcast",
+"t": "1793301515.745133",
+"u": "U01EEE",
+"x": "Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch."
+},
+{
+"c": 5,
+"re": [
+[
+"eyes",
+3
+]
+],
+"t": "1793479489.476297",
+"u": "U01AAA",
+"x": "Heads up: we have a sync incident in progress, details in <#C0INCSYNC|inc-sync-outage>. Beta is paused until it's resolved."
+},
+{
+"c": 5,
+"t": "1793585782.897642",
+"u": "U01AAA",
+"x": "Sync incident resolved, beta resumed. Postmortem to follow."
+},
+{
+"c": 5,
+"f": [
+[
+"split-summary-v4.png",
+"conversations/product-launch_C0MOCK1/attachments/F00007CK1_split-summary-v4.png",
+2542,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00007CK1/"
+],
+[
+"settle-up-v4.png",
+"conversations/product-launch_C0MOCK1/attachments/F00008CK1_settle-up-v4.png",
+2347,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00008CK1/"
+]
+],
+"r": 3,
+"t": "1793991959.202338",
+"u": "U01BBB",
+"x": "Final cost-splitting screens for sign-off. Changes since last week: bigger totals, \"who owes who\" in plain words, and the settle-up button moved to the bottom."
+},
+{
+"c": 5,
+"r": 4,
+"re": [
+[
+"bug",
+3
+],
+[
+"muscle",
+1
+]
+],
+"t": "1794417780.801041",
+"u": "U01EEE",
+"x": "Bug bash results: 31 bugs filed, 4 launch blockers, 3 already fixed. Spreadsheet: <https://sheets.example.com/bug-bash-shared-trips|Bug bash, shared trips>"
+},
+{
+"c": 5,
+"f": [
+[
+"launch-comms-plan.pdf",
+"conversations/product-launch_C0MOCK1/attachments/F00009CK1_launch-comms-plan.pdf",
+768,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01FFF/F00009CK1/"
+]
+],
+"r": 4,
+"t": "1795039437.635439",
+"u": "U01FFF",
+"x": "Launch comms draft: blog post, email to everyone, and a short video. Max's copy is in, screenshots needed from <@U01BBB>."
+},
+{
+"c": 5,
+"f": [
+[
+"launch-run-sheet.txt",
+"conversations/product-launch_C0MOCK1/attachments/F00011CK1_launch-run-sheet.txt",
+162,
+"text/plain",
+"https://fernwood-labs.example.com/files/U01SELF/F00011CK1/"
+]
+],
+"r": 2,
+"t": "1795545203.642060",
+"u": "U01SELF",
+"x": "Launch day run sheet, also in the snippet below. Go or no-go call at 08:00 on launch day."
+},
+{
+"c": 5,
+"re": [
+[
+"rocket",
+10
+]
+],
+"t": "1795881947.443360",
+"u": "U01SELF",
+"x": "*Go.* Flag to 10% now. <!subteam^S0LAUNCH|@launch-crew>"
+},
+{
+"c": 5,
+"t": "1795887630.390446",
+"u": "U01HHH",
+"x": "10% looks healthy. Sync errors 0.08% of trips, crash rate flat."
+},
+{
+"c": 5,
+"d": "2026-12-09T15:59:50.692Z",
+"t": "1795889140.427993",
+"u": "U01SELF",
+"x": "Flag to 50%."
+},
+{
+"c": 5,
+"r": 3,
+"re": [
+[
+"tada",
+13
+],
+[
+"confetti_ball",
+1
+]
+],
+"t": "1795896337.917446",
+"u": "U01SELF",
+"x": "Flag to 100% :tada: Shared trips is live for everyone."
+},
+{
+"c": 5,
+"s": "thread_broadcast",
+"t": "1795898856.723280",
+"u": "U01GGG",
+"x": "Support queue is calm so far. Three \"how do I invite\" questions, all answered by the help article."
+},
+{
+"c": 5,
+"f": [
+[
+"launch-48h.png",
+"conversations/product-launch_C0MOCK1/attachments/F00012CK1_launch-48h.png",
+3708,
+"image/png",
+"https://fernwood-labs.example.com/files/U01HHH/F00012CK1/"
+],
+[
+"shared-trips-week1.sql",
+"conversations/product-launch_C0MOCK1/attachments/F00013CK1_shared-trips-week1.sql",
+184,
+"text/plain",
+"https://fernwood-labs.example.com/files/U01HHH/F00013CK1/"
+]
+],
+"r": 3,
+"t": "1796059215.779218",
+"u": "U01HHH",
+"x": "First 48 hours: 18% of active planners created a shared trip, and shared trips have twice as many itinerary items on average. Details:"
+},
+{
+"c": 5,
+"r": 5,
+"t": "1796429042.554484",
+"u": "U01SELF",
+"x": "Retro on Thursday. Add notes before then: what went well, what didn't, what we'd change. <https://board.example.com/shared-trips-retro|Retro board>"
+},
+{
+"c": 5,
+"e": 1,
+"f": [
+[
+"shared-trips-retro.pdf",
+"conversations/product-launch_C0MOCK1/attachments/F00014CK1_shared-trips-retro.pdf",
+770,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01SELF/F00014CK1/"
+]
+],
+"re": [
+[
+"heart",
+10
+]
+],
+"t": "1796672524.092078",
+"u": "U01SELF",
+"v": 1,
+"x": "Retro summary:\nNext up is custom splits, then offline maps. Thanks everyone, this was a good one. (Update: numbers corrected after a recount.)"
+},
+{
+"c": 5,
+"p": "1789056851.908733",
+"t": "1789057972.082476",
+"u": "U01JJJ",
+"x": "Excited about this one. Shared trips is the most requested thing in every support queue we have."
+},
+{
+"c": 5,
+"p": "1789056851.908733",
+"t": "1789058794.073212",
+"u": "U01GGG",
+"x": "Can confirm. \"Can my partner edit the trip too?\" is our number one ticket tag :sweat_smile:"
+},
+{
+"c": 5,
+"p": "1789056851.908733",
+"t": "1789059606.338370",
+"u": "U01FFF",
+"x": "Do we have a working name for marketing yet, or is it just \"shared trips\"?"
+},
+{
+"c": 5,
+"p": "1789056851.908733",
+"t": "1789060686.990751",
+"u": "U01SELF",
+"x": "\"Shared trips\" for now. Naming is on the kickoff agenda."
+},
+{
+"c": 5,
+"p": "1789322618.841542",
+"t": "1789324107.484048",
+"u": "U01DDD",
+"x": "Spike sounds good. I'll timebox it to three days."
+},
+{
+"c": 5,
+"p": "1789322618.841542",
+"t": "1789325601.196759",
+"u": "U01MMM",
+"x": "Happy to take the naming. Any words we definitely *don't* want?"
+},
+{
+"c": 5,
+"p": "1789322618.841542",
+"t": "1789325916.487865",
+"u": "U01SELF",
+"x": "Anything that sounds like a social network. It's for planning, not posting."
+},
+{
+"c": 5,
+"p": "1789322618.841542",
+"t": "1789326598.107545",
+"u": "U01FFF",
+"x": ":100:"
+},
+{
+"c": 5,
+"p": "1789766639.054363",
+"t": "1789767396.149317",
+"u": "U01JJJ",
+"x": "Plain wins for me. \"Shared trips\" says what it does."
+},
+{
+"c": 5,
+"p": "1789766639.054363",
+"t": "1789768134.436711",
+"u": "U01BBB",
+"x": "Agree. \"Trip Crew\" is fun but it reads like a feature for big groups only."
+},
+{
+"c": 5,
+"p": "1789766639.054363",
+"t": "1789768993.200012",
+"u": "U01MMM",
+"x": "Fair. I'll write the copy around \"shared trips\" and keep Trip Crew for the campaign line."
+},
+{
+"c": 5,
+"p": "1789766639.054363",
+"re": [
+[
+"white_check_mark",
+3
+]
+],
+"t": "1789769852.083349",
+"u": "U01SELF",
+"x": "Decision: the feature is *Shared trips*. Thanks both."
+},
+{
+"c": 5,
+"p": "1790274108.229685",
+"t": "1790274572.870332",
+"u": "U01BBB",
+"x": "What does the person see when we drop their change?"
+},
+{
+"c": 5,
+"p": "1790274108.229685",
+"t": "1790275127.288288",
+"u": "U01CCC",
+"x": "Today, nothing. That's the bit I don't like."
+},
+{
+"c": 5,
+"p": "1790274108.229685",
+"t": "1790275826.407049",
+"u": "U01BBB",
+"x": "Let's show a small \"Your change to *Dinner* was replaced by Ari's\" note. I'll mock it."
+},
+{
+"c": 5,
+"p": "1790274108.229685",
+"t": "1790276670.975854",
+"u": "U01SELF",
+"x": "+1, silent data loss is the thing that would actually hurt trust."
+},
+{
+"c": 5,
+"p": "1790898542.972107",
+"t": "1790899425.828641",
+"u": "U01HHH",
+"x": "For rounding, which currency has the worst case? JPY has no minor unit, which trips up a lot of splitters."
+},
+{
+"c": 5,
+"p": "1790898542.972107",
+"t": "1790899518.678401",
+"u": "U01EEE",
+"x": "Good one. Adding JPY and KWD (three decimals) to the matrix."
+},
+{
+"c": 5,
+"p": "1790898542.972107",
+"t": "1790899976.023761",
+"u": "U01CCC",
+"x": "We store minor units as integers so it *should* be fine, but \"should\" is doing a lot of work there."
+},
+{
+"c": 5,
+"p": "1791477319.352957",
+"t": "1791478169.729096",
+"u": "U01KKK",
+"x": "Not blocked, but I start Monday and would love a starter ticket in this area."
+},
+{
+"c": 5,
+"e": 1,
+"p": "1791477319.352957",
+"t": "1791478552.053995",
+"u": "U01AAA",
+"x": "<@U01KKK> welcome in advance! The invite email template is a nice first one."
+},
+{
+"c": 5,
+"p": "1791477319.352957",
+"t": "1791479091.942391",
+"u": "U01DDD",
+"x": "Offline maps spike result: doable, about 5 weeks. Confirms we leave it out of 2.0."
+},
+{
+"c": 5,
+"p": "1792429942.820887",
+"t": "1792431467.621834",
+"u": "U01SELF",
+"x": "Welcome Kai! The template copy is in Max's doc, ping him with questions."
+},
+{
+"c": 5,
+"p": "1792429942.820887",
+"t": "1792432632.070278",
+"u": "U01MMM",
+"x": "Doc is here: <https://docs.example.com/invite-copy-v3|Invite copy v3>. Comments welcome."
+},
+{
+"c": 5,
+"p": "1792793866.092706",
+"t": "1792794111.937253",
+"u": "U01HHH",
+"x": "Yes. I'll have a first version by Thursday."
+},
+{
+"c": 5,
+"f": [
+[
+"beta-dashboard.png",
+"conversations/product-launch_C0MOCK1/attachments/F00005CK1_beta-dashboard.png",
+3606,
+"image/png",
+"https://fernwood-labs.example.com/files/U01HHH/F00005CK1/"
+]
+],
+"p": "1792793866.092706",
+"re": [
+[
+"chart_with_upwards_trend",
+2
+],
+[
+"heart",
+1
+]
+],
+"t": "1792794281.531750",
+"u": "U01HHH",
+"x": "Dashboard is live: <https://analytics.example.com/d/shared-trips-beta|Shared trips beta>"
+},
+{
+"c": 5,
+"p": "1793299581.340895",
+"t": "1793300812.191604",
+"u": "U01SELF",
+"x": "Expected. Logging them, not changing scope."
+},
+{
+"c": 5,
+"f": [
+[
+"jpy-rounding-bug.png",
+"conversations/product-launch_C0MOCK1/attachments/F00006CK1_jpy-rounding-bug.png",
+2259,
+"image/png",
+"https://fernwood-labs.example.com/files/U01GGG/F00006CK1/"
+]
+],
+"p": "1793299581.340895",
+"t": "1793301006.424405",
+"u": "U01GGG",
+"x": "One bug report: a beta tester in Japan sees costs rounded to two decimals."
+},
+{
+"c": 5,
+"p": "1793299581.340895",
+"t": "1793301607.700222",
+"u": "U01CCC",
+"x": "My fault, the formatter ignores the currency's minor unit. Fix is small."
+},
+{
+"c": 5,
+"p": "1793991959.202338",
+"t": "1793992237.261950",
+"u": "U01SELF",
+"x": "Signed off. The plain-words summary is so much better than the table."
+},
+{
+"c": 5,
+"p": "1793991959.202338",
+"t": "1793993046.488007",
+"u": "U01JJJ",
+"x": "Agree. Ship it."
+},
+{
+"c": 5,
+"p": "1793991959.202338",
+"t": "1793993608.635885",
+"u": "U01DDD",
+"x": "Mobile build has these by Wednesday."
+},
+{
+"c": 5,
+"p": "1794417780.801041",
+"t": "1794418886.202472",
+"u": "U01SELF",
+"x": "Which one is the scariest?"
+},
+{
+"c": 5,
+"p": "1794417780.801041",
+"t": "1794419154.338868",
+"u": "U01EEE",
+"x": "Invites: forwarding a link lets the second person join even after the first used it. Security-ish."
+},
+{
+"c": 5,
+"p": "1794417780.801041",
+"t": "1794419935.707534",
+"u": "U01AAA",
+"x": "On it today. Links become single use, with a \"request access\" fallback."
+},
+{
+"c": 5,
+"p": "1794417780.801041",
+"re": [
+[
+"white_check_mark",
+2
+]
+],
+"t": "1794420030.893894",
+"u": "U01EEE",
+"x": "Verified fixed on staging."
+},
+{
+"c": 5,
+"p": "1795039437.635439",
+"t": "1795040649.085008",
+"u": "U01BBB",
+"x": "Screenshots by Friday."
+},
+{
+"c": 5,
+"f": [
+[
+"blog-hero-draft.png",
+"conversations/product-launch_C0MOCK1/attachments/F00010CK1_blog-hero-draft.png",
+2916,
+"image/png",
+"https://fernwood-labs.example.com/files/U01FFF/F00010CK1/"
+]
+],
+"p": "1795039437.635439",
+"t": "1795041946.291815",
+"u": "U01FFF",
+"x": "Here's the hero image I'm thinking for the blog."
+},
+{
+"c": 5,
+"p": "1795039437.635439",
+"t": "1795042387.333439",
+"u": "U01LLL",
+"x": "Love it. Could the trip card use the real app font? It reads a bit generic at the moment."
+},
+{
+"c": 5,
+"p": "1795039437.635439",
+"t": "1795043549.618194",
+"u": "U01FFF",
+"x": "Good catch, fixing."
+},
+{
+"c": 5,
+"p": "1795545203.642060",
+"t": "1795546442.253088",
+"u": "U01AAA",
+"x": "Rollback plan: flag off. Data written by shared trips stays readable by old clients, we tested that."
+},
+{
+"c": 5,
+"p": "1795545203.642060",
+"t": "1795547257.811959",
+"u": "U01III",
+"x": "I'm on call that day. <!subteam^S0ONCALL|@oncall> pages go to me first, then Cam."
+},
+{
+"c": 5,
+"p": "1795896337.917446",
+"t": "1795897083.494951",
+"u": "U01JJJ",
+"x": "Proud of this team. Thank you all."
+},
+{
+"c": 5,
+"p": "1795896337.917446",
+"t": "1795897584.973435",
+"u": "U01FFF",
+"x": "Blog post and email are out: <https://blog.example.org/introducing-shared-trips|Introducing shared trips>"
+},
+{
+"c": 5,
+"p": "1796059215.779218",
+"t": "1796059367.109027",
+"u": "U01SELF",
+"x": "That's well above the 10% we hoped for."
+},
+{
+"c": 5,
+"p": "1796059215.779218",
+"t": "1796059690.193774",
+"u": "U01JJJ",
+"x": "Can we break it down by plan? Curious whether free users share more."
+},
+{
+"c": 5,
+"p": "1796059215.779218",
+"t": "1796060550.827780",
+"u": "U01HHH",
+"x": "Free users share slightly more, 19% against 16%. The SQL is in the snippet if anyone wants to rerun it."
+},
+{
+"c": 5,
+"p": "1796429042.554484",
+"t": "1796429706.815756",
+"u": "U01AAA",
+"x": "Went well: the beta caught the rounding bug and the invite bug. Didn't: the sync incident, we should load-test before inviting people."
+},
+{
+"c": 5,
+"p": "1796429042.554484",
+"t": "1796430127.264971",
+"u": "U01BBB",
+"x": "Went well: conflict notes. Nobody complained about lost edits, which was my biggest worry."
+},
+{
+"c": 5,
+"p": "1796429042.554484",
+"t": "1796430643.673653",
+"u": "U01EEE",
+"x": "Didn't: the bug bash was too late. Two weeks earlier would have been calmer."
+},
+{
+"c": 5,
+"p": "1796429042.554484",
+"t": "1796430800.906027",
+"u": "U01GGG",
+"x": "Went well: the help article was ready on day one. Support was quiet."
+},
+{
+"c": 5,
+"t": "1796829025.093868",
+"u": "U01GGG",
+"x": "Support update: 40 tickets about shared trips this week, 31 of them asking for custom splits. Adding them to the request tracker."
+},
+{
+"c": 5,
+"t": "1796829275.846976",
+"u": "U01HHH",
+"x": "Week two numbers are in: 21% of active planners have now created a shared trip."
+},
+{
+"c": 5,
+"t": "1796829572.915571",
+"u": "U01SELF",
+"x": "Custom splits scoping on Tuesday with <@U01BBB> and <@U01AAA>. Bring your favourite support tickets."
+},
+{
+"c": 5,
+"t": "1796829787.532481",
+"u": "U01FFF",
+"x": "The launch video passed 10,000 views :tada:"
+},
+{
+"c": 5,
+"t": "1796830016.038758",
+"u": "U01EEE",
+"x": "Regression run on the 2.9.2 build is clean, nothing new."
+},
+{
+"c": 5,
+"t": "1796830249.361158",
+"u": "U01DDD",
+"x": "Android widget for upcoming trips is in review. Screenshots in <#C0MOCK2|design-crit> later today."
+},
+{
+"c": 5,
+"t": "1796830444.998626",
+"u": "U01KKK",
+"x": "Small fix shipped: the invite email now shows the trip's dates in the right time zone."
+},
+{
+"c": 5,
+"t": "1796830769.797997",
+"u": "U01AAA",
+"x": "Reminder: no deploys on Friday afternoon this week, half the team is out."
+},
+{
+"c": 5,
+"t": "1796830955.705185",
+"u": "U01JJJ",
+"x": "Thanks again everyone. Board was very happy with the launch numbers."
+},
+{
+"c": 5,
+"t": "1796831226.406590",
+"u": "U01CCC",
+"x": "Sync error rate still under 0.05%. Quiet week, the best kind."
+},
+{
+"c": 5,
+"t": "1796831453.945961",
+"u": "U01BBB",
+"x": "Custom splits sketches coming Monday. Early, please be brutal."
+},
+{
+"c": 5,
+"t": "1796831722.528311",
+"u": "U01MMM",
+"x": "Help article for shared trips is now in Portuguese and Spanish too."
+},
+{
+"c": 5,
+"p": "1796429042.554484",
+"t": "1796831977.829532",
+"u": "U01GGG",
+"x": "Late reply on an older thread: one more customer asked about this today."
+},
+{
+"c": 6,
+"s": "group_purpose",
+"t": "1789147160.747370",
+"u": "U01BBB",
+"x": "<@U01BBB> set the group description: Design reviews."
+},
+{
+"c": 6,
+"s": "group_topic",
+"t": "1789147474.333170",
+"u": "U01BBB",
+"x": "<@U01BBB> set the group topic: Post work in progress early. Kind, specific, actionable."
+},
+{
+"c": 6,
+"f": [
+[
+"itinerary-sketch-1.png",
+"conversations/design-crit_C0MOCK2/attachments/F00015CK2_itinerary-sketch-1.png",
+2363,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00015CK2/"
+],
+[
+"itinerary-sketch-2.png",
+"conversations/design-crit_C0MOCK2/attachments/F00016CK2_itinerary-sketch-2.png",
+2534,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00016CK2/"
+]
+],
+"r": 3,
+"t": "1789147831.932132",
+"u": "U01BBB",
+"x": "Kicking this channel off with the first rough shared-itinerary sketches. Very early, please be brutal about the structure, not the pixels."
+},
+{
+"c": 6,
+"f": [
+[
+"avatars-a.png",
+"conversations/design-crit_C0MOCK2/attachments/F00017CK2_avatars-a.png",
+1768,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00017CK2/"
+],
+[
+"avatars-b.png",
+"conversations/design-crit_C0MOCK2/attachments/F00018CK2_avatars-b.png",
+1618,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00018CK2/"
+],
+[
+"avatars-c.png",
+"conversations/design-crit_C0MOCK2/attachments/F00019CK2_avatars-c.png",
+1550,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00019CK2/"
+]
+],
+"r": 3,
+"re": [
+[
+"b",
+3
+]
+],
+"t": "1789944130.717160",
+"u": "U01LLL",
+"x": "Avatars on itinerary stops, three options. I prefer B: initials in the person's colour, small, top right."
+},
+{
+"c": 6,
+"f": [
+[
+"conflict-note-v1.png",
+"conversations/design-crit_C0MOCK2/attachments/F00020CK2_conflict-note-v1.png",
+2357,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00020CK2/"
+]
+],
+"r": 4,
+"t": "1790446106.475335",
+"u": "U01BBB",
+"x": "Conflict note, first pass. Shows when someone else's edit replaced yours."
+},
+{
+"c": 6,
+"e": 1,
+"r": 1,
+"t": "1791149635.543903",
+"u": "U01LLL",
+"x": "Colour check for the trip colours. All pass 3:1 against white for the avatar ring. Spreadsheet: <https://sheets.example.com/trip-colours|Trip colours contrast>"
+},
+{
+"c": 6,
+"f": [
+[
+"split-sentences.png",
+"conversations/design-crit_C0MOCK2/attachments/F00021CK2_split-sentences.png",
+2358,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00021CK2/"
+]
+],
+"r": 4,
+"t": "1792083206.072954",
+"u": "U01BBB",
+"x": "Cost splitting, round 2. The table is gone; \"who owes who\" is now sentences:\n&gt; Ari owes Bea €42.10\n&gt; Sam owes Bea €18.00\nIs that clearer or just longer?"
+},
+{
+"c": 6,
+"f": [
+[
+"invite-email-light.png",
+"conversations/design-crit_C0MOCK2/attachments/F00023CK2_invite-email-light.png",
+4200,
+"image/png",
+"https://fernwood-labs.example.com/files/U01KKK/F00023CK2/"
+],
+[
+"invite-email-dark.png",
+"conversations/design-crit_C0MOCK2/attachments/F00024CK2_invite-email-dark.png",
+4351,
+"image/png",
+"https://fernwood-labs.example.com/files/U01KKK/F00024CK2/"
+]
+],
+"r": 3,
+"t": "1793056377.818069",
+"u": "U01KKK",
+"x": "Invite email, rendered in light and dark mail clients. The button looks thin in dark mode, would love eyes on it."
+},
+{
+"c": 6,
+"f": [
+[
+"split-summary-v4.png",
+"conversations/design-crit_C0MOCK2/attachments/F00025CK2_split-summary-v4.png",
+2633,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00025CK2/"
+],
+[
+"settle-up-v4.png",
+"conversations/design-crit_C0MOCK2/attachments/F00026CK2_settle-up-v4.png",
+2355,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00026CK2/"
+]
+],
+"r": 2,
+"t": "1793990504.587229",
+"u": "U01BBB",
+"x": "Final split screens before I post them in <#C0MOCK1|product-launch> for sign-off. Last chance for nitpicks."
+},
+{
+"c": 6,
+"f": [
+[
+"hero-blog.png",
+"conversations/design-crit_C0MOCK2/attachments/F00027CK2_hero-blog.png",
+3123,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00027CK2/"
+],
+[
+"hero-email.png",
+"conversations/design-crit_C0MOCK2/attachments/F00028CK2_hero-email.png",
+1672,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00028CK2/"
+],
+[
+"hero-social.png",
+"conversations/design-crit_C0MOCK2/attachments/F00029CK2_hero-social.png",
+3235,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00029CK2/"
+]
+],
+"r": 2,
+"t": "1795123346.890546",
+"u": "U01LLL",
+"x": "Blog hero, three crops for different places: blog, email, social."
+},
+{
+"c": 6,
+"f": [
+[
+"F00030CK2",
+null,
+0,
+"",
+""
+]
+],
+"r": 1,
+"t": "1796511750.417200",
+"u": "U01BBB",
+"x": "Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise."
+},
+{
+"c": 6,
+"p": "1789147831.932132",
+"t": "1789148505.655171",
+"u": "U01LLL",
+"x": "Sketch 2 is clearer. In sketch 1 I can't tell whose stop is whose."
+},
+{
+"c": 6,
+"p": "1789147831.932132",
+"t": "1789149346.499049",
+"u": "U01AAA",
+"x": "From the engineering side, sketch 2 also maps better to how we store days."
+},
+{
+"c": 6,
+"p": "1789147831.932132",
+"t": "1789149520.884547",
+"u": "U01BBB",
+"x": "Sketch 2 it is. Thanks!"
+},
+{
+"c": 6,
+"p": "1789944130.717160",
+"t": "1789945482.991432",
+"u": "U01SELF",
+"x": "B. A is too loud with six people on a trip."
+},
+{
+"c": 6,
+"p": "1789944130.717160",
+"t": "1789946402.563347",
+"u": "U01DDD",
+"x": "B also scales down nicely on small phones."
+},
+{
+"c": 6,
+"p": "1789944130.717160",
+"t": "1789947200.887498",
+"u": "U01LLL",
+"x": "Danke! Going with B."
+},
+{
+"c": 6,
+"p": "1790446106.475335",
+"t": "1790446235.113403",
+"u": "U01SELF",
+"x": "Love that it names the person. Can it link to what they changed?"
+},
+{
+"c": 6,
+"p": "1790446106.475335",
+"t": "1790447351.998733",
+"u": "U01BBB",
+"x": "Yes, \"See change\" opens the stop with the other version above it."
+},
+{
+"c": 6,
+"p": "1790446106.475335",
+"t": "1790447647.073003",
+"u": "U01AAA",
+"x": "Note we only keep the last version, not a full history. So \"See change\" can show one step back, no more."
+},
+{
+"c": 6,
+"p": "1790446106.475335",
+"t": "1790448357.353275",
+"u": "U01BBB",
+"x": "Good to know, I'll make sure the copy doesn't promise history."
+},
+{
+"c": 6,
+"p": "1791149635.543903",
+"t": "1791150569.126934",
+"u": "U01BBB",
+"x": ":heart: thank you for doing the boring bit properly."
+},
+{
+"c": 6,
+"p": "1792083206.072954",
+"t": "1792083533.418355",
+"u": "U01KKK",
+"x": "(lurking, first week) Much clearer. I'd scan for my own name, and sentences make that easy."
+},
+{
+"c": 6,
+"p": "1792083206.072954",
+"t": "1792084580.540351",
+"u": "U01SELF",
+"x": "Clearer. It also reads well out loud, which matters for the screen reader."
+},
+{
+"c": 6,
+"p": "1792083206.072954",
+"t": "1792085139.947721",
+"u": "U01LLL",
+"x": "Maybe bold the amounts? My eye goes to the names first and then hunts for the number."
+},
+{
+"c": 6,
+"f": [
+[
+"split-sentences-v3.png",
+"conversations/design-crit_C0MOCK2/attachments/F00022CK2_split-sentences-v3.png",
+2356,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00022CK2/"
+]
+],
+"p": "1792083206.072954",
+"re": [
+[
+"fire",
+3
+]
+],
+"t": "1792086600.134694",
+"u": "U01BBB",
+"x": "Bolded, see v3."
+},
+{
+"c": 6,
+"p": "1793056377.818069",
+"t": "1793056730.146703",
+"u": "U01BBB",
+"x": "Thicken the border and use the accent colour on the text in dark mode. Otherwise it disappears."
+},
+{
+"c": 6,
+"p": "1793056377.818069",
+"t": "1793058184.487949",
+"u": "U01KKK",
+"x": "Fixed :raised_hands:"
+},
+{
+"c": 6,
+"p": "1793056377.818069",
+"t": "1793059192.386334",
+"u": "U01LLL",
+"x": "Nice work for week two!"
+},
+{
+"c": 6,
+"p": "1793990504.587229",
+"t": "1793990859.325959",
+"u": "U01DDD",
+"x": "Settle-up at the bottom is much better for thumbs."
+},
+{
+"c": 6,
+"p": "1793990504.587229",
+"t": "1793992200.703617",
+"u": "U01LLL",
+"x": "Ship it."
+},
+{
+"c": 6,
+"p": "1795123346.890546",
+"t": "1795124558.678134",
+"u": "U01BBB",
+"x": "The social crop cuts the trip card's title. Shift it up a bit?"
+},
+{
+"c": 6,
+"p": "1795123346.890546",
+"re": [
+[
+"white_check_mark",
+1
+]
+],
+"t": "1795125942.030176",
+"u": "U01LLL",
+"x": "Done in v2. I'll hand off to Fay."
+},
+{
+"c": 6,
+"p": "1796511750.417200",
+"t": "1796512958.110624",
+"u": "U01SELF",
+"x": "No worries."
+},
+{
+"c": 7,
+"r": 1,
+"t": "1789149770.518919",
+"u": "U01EEE",
+"x": "1.9.4 regression run done. One flaky test on Android, nothing real."
+},
+{
+"c": 7,
+"r": 1,
+"re": [
+[
+"tada",
+2
+]
+],
+"t": "1789514794.940365",
+"u": "U01OOO",
+"x": "Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7."
+},
+{
+"c": 7,
+"re": [
+[
+"+1",
+4
+]
+],
+"t": "1789923898.131946",
+"u": "U01AAA",
+"x": "Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to <#C0ENGBE|eng-backend>."
+},
+{
+"c": 7,
+"t": "1790285762.263180",
+"u": "U01DDD",
+"x": "1.9.5 is in the stores. Release notes: <https://help.example.com/release-notes/1-9-5|Driftwood 1.9.5>"
+},
+{
+"c": 7,
+"t": "1790611550.445882",
+"u": "U01AAA",
+"x": "Archiving now. Thanks everyone who worked on 1.x :wave:"
+},
+{
+"c": 7,
+"s": "channel_archive",
+"t": "1790611824.336083",
+"u": "U01AAA",
+"x": "<@U01AAA> archived the channel"
+},
+{
+"c": 7,
+"p": "1789149770.518919",
+"t": "1789150367.735398",
+"u": "U01DDD",
+"x": "The flaky one is the date picker test again. I'll quarantine it."
+},
+{
+"c": 7,
+"p": "1789514794.940365",
+"t": "1789515565.092242",
+"u": "U01GGG",
+"x": "Three customers asked for exactly this last month. Thank you!"
+},
+{
+"c": 8,
+"r": 2,
+"re": [
+[
+"joy",
+5
+]
+],
+"t": "1789157624.409327",
+"u": "U01FFF",
+"x": "Who left the sourdough starter in the office fridge? It has achieved sentience :bread:"
+},
+{
+"c": 8,
+"r": 2,
+"t": "1789487949.382312",
+"u": "U01LLL",
+"x": "Guten Morgen aus Berlin! Es regnet seit drei Tagen. Wie ist das Wetter bei euch? :umbrella_with_rain_drops:"
+},
+{
+"c": 8,
+"f": [
+[
+"tokyo-desk.png",
+"conversations/random_C0RANDOM/attachments/F00035DOM_tokyo-desk.png",
+3000,
+"image/png",
+"https://fernwood-labs.example.com/files/U01HHH/F00035DOM/"
+]
+],
+"re": [
+[
+"heart_eyes",
+3
+]
+],
+"t": "1789872164.560630",
+"u": "U01HHH",
+"x": "東京は今日とても暑かったです :hot_face: Anyway, here's my desk view this week."
+},
+{
+"c": 8,
+"r": 3,
+"t": "1790532914.991622",
+"u": "U01AAA",
+"x": "Hot take: the best travel snack is a clementine. Portable, no packaging, smells great."
+},
+{
+"c": 8,
+"re": [
+[
+"joy",
+3
+],
+[
+"heart",
+2
+]
+],
+"t": "1791325387.540389",
+"u": "U01GGG",
+"x": "Customer of the week award goes to the person who planned a 14-stop road trip through Portugal and wrote us a thank you note in the feedback form. \"Driftwood saved my marriage\" is now on a sticky note on my monitor."
+},
+{
+"c": 8,
+"r": 2,
+"t": "1792343134.732564",
+"u": "U01MMM",
+"x": "Olá pessoal! Quick question from São Paulo: does anyone have a favourite podcast about writing? Looking for something for the long drives."
+},
+{
+"c": 8,
+"re": [
+[
+"sleeping",
+3
+],
+[
+"joy",
+1
+]
+],
+"t": "1793753335.028864",
+"u": "U01DDD",
+"x": "Me after the incident week, a documentary: <https://video.example.org/watch/sleepy-cat|this video>"
+},
+{
+"c": 8,
+"r": 2,
+"s": "tombstone",
+"t": "1794015195.715119",
+"u": "USLACKBOT",
+"x": "This message was deleted."
+},
+{
+"c": 8,
+"r": 4,
+"t": "1794688412.621932",
+"u": "U01KKK",
+"x": "Board game night Thursday? I'll bring Wingspan. :bird:"
+},
+{
+"c": 8,
+"f": [
+[
+"gerald-pancakes.png",
+"conversations/random_C0RANDOM/attachments/F00036DOM_gerald-pancakes.png",
+2998,
+"image/png",
+"https://fernwood-labs.example.com/files/U01NNN/F00036DOM/"
+]
+],
+"r": 2,
+"re": [
+[
+"pancakes",
+5
+],
+[
+"bread",
+1
+]
+],
+"t": "1795399604.920231",
+"u": "U01NNN",
+"x": "Gerald update: he made 2 loaves and a batch of pancakes this week."
+},
+{
+"c": 8,
+"r": 2,
+"t": "1796595561.177238",
+"u": "U01CCC",
+"x": "Random fact of the day: the longest place name in New Zealand has 85 letters. I'm not typing it."
+},
+{
+"c": 8,
+"p": "1789157624.409327",
+"t": "1789158820.006937",
+"u": "U01NNN",
+"x": "That's mine. His name is Gerald and he's doing great."
+},
+{
+"c": 8,
+"p": "1789157624.409327",
+"t": "1789160257.380176",
+"u": "U01GGG",
+"x": "Gerald deserves a channel."
+},
+{
+"c": 8,
+"p": "1789487949.382312",
+"t": "1789489373.372851",
+"u": "U01DDD",
+"x": "Also raining in London, obviously."
+},
+{
+"c": 8,
+"p": "1789487949.382312",
+"t": "1789490637.632519",
+"u": "U01SELF",
+"x": "Sunny and 31° here, sorry :sunglasses:"
+},
+{
+"c": 8,
+"p": "1790532914.991622",
+"t": "1790534311.323685",
+"u": "U01CCC",
+"x": "Counterpoint: it smells great to *you*. The person next to you on the plane has opinions."
+},
+{
+"c": 8,
+"p": "1790532914.991622",
+"t": "1790534799.792419",
+"u": "U01EEE",
+"x": "Pretzels. Final answer."
+},
+{
+"c": 8,
+"p": "1790532914.991622",
+"t": "1790535868.932531",
+"u": "U01BBB",
+"x": "Dried mango, and I won't be taking questions."
+},
+{
+"c": 8,
+"p": "1792343134.732564",
+"t": "1792343377.437788",
+"u": "U01FFF",
+"x": "\"The Copy Desk\" is good, short episodes."
+},
+{
+"c": 8,
+"p": "1792343134.732564",
+"t": "1792343502.098489",
+"u": "U01MMM",
+"x": "Obrigado!"
+},
+{
+"c": 8,
+"p": "1794015195.715119",
+"t": "1794015786.866110",
+"u": "U01EEE",
+"x": "Me!!"
+},
+{
+"c": 8,
+"p": "1794015195.715119",
+"t": "1794016429.324694",
+"u": "U01KKK",
+"x": "Gone to Eli. Deleting the post so nobody else asks :slightly_smiling_face:"
+},
+{
+"c": 8,
+"p": "1794688412.621932",
+"t": "1794688598.155857",
+"u": "U01BBB",
+"x": "In!"
+},
+{
+"c": 8,
+"p": "1794688412.621932",
+"t": "1794688910.705093",
+"u": "U01EEE",
+"x": "In, but I'm warning you, I'm competitive about birds."
+},
+{
+"c": 8,
+"p": "1794688412.621932",
+"t": "1794689206.089816",
+"u": "U01III",
+"x": "Remote people can join online, right? I can play from Berlin."
+},
+{
+"c": 8,
+"p": "1794688412.621932",
+"t": "1794690098.554392",
+"u": "U01KKK",
+"x": "Yes, I'll set up a call."
+},
+{
+"c": 8,
+"p": "1795399604.920231",
+"t": "1795400928.673086",
+"u": "U01FFF",
+"x": "Gerald is the most productive member of this company."
+},
+{
+"c": 8,
+"p": "1795399604.920231",
+"t": "1795401796.499198",
+"u": "U01JJJ",
+"x": "I'm going to pretend I didn't read that."
+},
+{
+"c": 8,
+"p": "1796595561.177238",
+"t": "1796596804.133765",
+"u": "U01HHH",
+"x": "長い！"
+},
+{
+"c": 8,
+"p": "1796595561.177238",
+"t": "1796597580.933290",
+"u": "U01LLL",
+"x": "Ha, German compound words feel personally attacked."
+},
+{
+"c": 9,
+"r": 3,
+"s": "bot_message",
+"t": "1792516279.431832",
+"u": "B0REVIEW",
+"x": "*Kai Mensah* opened a pull request: <https://git.example.com/driftwood/web/pull/941|Invite email template for shared trips>"
+},
+{
+"c": 9,
+"r": 3,
+"s": "bot_message",
+"t": "1793054034.161429",
+"u": "B0REVIEW",
+"x": "*Cam Nguyen* opened a pull request: <https://git.example.com/driftwood/sync/pull/1203|Per-field merge for itinerary items>"
+},
+{
+"c": 9,
+"s": "bot_message",
+"t": "1793478443.614516",
+"u": "B0HOOK",
+"x": ":large_orange_circle: *Degraded performance*: some trips are not saving. We're investigating."
+},
+{
+"c": 9,
+"s": "bot_message",
+"t": "1793481075.801929",
+"u": "B0HOOK",
+"x": ":large_green_circle: *Monitoring*: a fix is in place and saving works again. We're watching closely."
+},
+{
+"c": 9,
+"s": "bot_message",
+"t": "1793553621.042089",
+"u": "B0HOOK",
+"x": ":white_check_mark: *Resolved*: trip saving has been working normally since yesterday afternoon."
+},
+{
+"c": 9,
+"r": 4,
+"s": "bot_message",
+"t": "1794510343.511954",
+"u": "B0REVIEW",
+"x": "*Ari Lee* opened a pull request: <https://git.example.com/driftwood/api/pull/377|Single-use invite links with request-access fallback>"
+},
+{
+"c": 9,
+"s": "bot_message",
+"t": "1795881453.232186",
+"u": "B0HOOK",
+"x": ":large_blue_circle: *Scheduled*: new features rolling out today between 08:00 and 12:00. No downtime expected."
+},
+{
+"c": 9,
+"p": "1792516279.431832",
+"t": "1792516795.328359",
+"u": "U01AAA",
+"x": ":eyes: taking this one."
+},
+{
+"c": 9,
+"p": "1792516279.431832",
+"t": "1792517255.553590",
+"u": "U01AAA",
+"x": "Approved with two small comments about the plain-text version of the email."
+},
+{
+"c": 9,
+"p": "1792516279.431832",
+"t": "1792518341.489300",
+"u": "U01KKK",
+"x": "Fixed both, merging. Thanks!"
+},
+{
+"c": 9,
+"p": "1793054034.161429",
+"t": "1793054429.143723",
+"u": "U01III",
+"x": ":eyes: I'll do the retry and config parts."
+},
+{
+"c": 9,
+"p": "1793054034.161429",
+"t": "1793055847.590489",
+"u": "U01AAA",
+"x": "I'll take the merge rules."
+},
+{
+"c": 9,
+"p": "1793054034.161429",
+"t": "1793056082.797035",
+"u": "U01CCC",
+"x": "Thanks both. The tests in `merge_rules_test.go` are the best place to start."
+},
+{
+"c": 9,
+"p": "1794510343.511954",
+"t": "1794510975.478807",
+"u": "U01CCC",
+"x": ":eyes:"
+},
+{
+"c": 9,
+"p": "1794510343.511954",
+"t": "1794512454.039191",
+"u": "U01CCC",
+"x": "Looks right. One question: what happens to links already sent before this ships?"
+},
+{
+"c": 9,
+"p": "1794510343.511954",
+"t": "1794513380.013353",
+"u": "U01AAA",
+"x": "They keep working once, then become single use. Covered in the migration test."
+},
+{
+"c": 9,
+"p": "1794510343.511954",
+"t": "1794514084.092304",
+"u": "U01CCC",
+"x": "Approved."
+},
+{
+"c": 10,
+"f": [
+[
+"F00041ORT",
+null,
+0,
+"",
+""
+]
+],
+"r": 1,
+"t": "1789147042.040340",
+"u": "U01GGG",
+"x": "Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files."
+},
+{
+"c": 10,
+"re": [
+[
+"pushpin",
+2
+],
+[
+"+1::skin-tone-4",
+2
+]
+],
+"t": "1789231341.774246",
+"u": "U01GGG",
+"x": "How we answer, until shared trips launches:\n1. Thank them, and say what we'll do next.\n2. Link the help article when one exists, don't paste it.\n3. Feature requests go in the tracker with the ticket number.\n4. Anything about money or data loss: ping me, don't guess.\nPinning this."
+},
+{
+"c": 10,
+"r": 2,
+"t": "1790975390.624309",
+"u": "U01NNN",
+"x": "Customer from Amman wrote in Arabic, my translation below:\n&gt; شكراً، التطبيق رائع لكن لا أستطيع دعوة أخي إلى الرحلة.\n\"Thanks, the app is great, but I can't invite my brother to the trip.\"\nThey're on 1.9 which has no invites. Told them shared trips is coming."
+},
+{
+"c": 10,
+"r": 1,
+"re": [
+[
+"bar_chart",
+2
+]
+],
+"t": "1792088613.279215",
+"u": "U01GGG",
+"x": "Family plans are our biggest group in the waitlist survey: 👩‍👩‍👧‍👦 41%, friends 33%, couples 19%, work trips 7%. Most named destinations: 🇵🇹 🇯🇵 🇮🇹 🇲🇽"
+},
+{
+"c": 10,
+"t": "1793481497.401517",
+"u": "U01GGG",
+"x": "Forwarding so everyone answering tickets sees it:"
+},
+{
+"c": 10,
+"r": 3,
+"s": "me_message",
+"t": "1793481565.644846",
+"u": "U01GGG",
+"x": "is refreshing the status page every 30 seconds"
+},
+{
+"c": 10,
+"r": 230,
+"re": [
+[
+"rocket",
+4
+]
+],
+"t": "1795898646.873856",
+"u": "U01GGG",
+"x": "We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them."
+},
+{
+"c": 10,
+"f": [
+[
+"launch-week-tickets.csv",
+"conversations/support_C0SUPPORT/attachments/F00042ORT_launch-week-tickets.csv",
+115,
+"text/plain",
+"https://fernwood-labs.example.com/files/U01HHH/F00042ORT/"
+],
+[
+"launch-week-tickets.png",
+"conversations/support_C0SUPPORT/attachments/F00043ORT_launch-week-tickets.png",
+2610,
+"image/png",
+"https://fernwood-labs.example.com/files/U01HHH/F00043ORT/"
+]
+],
+"r": 2,
+"t": "1796258670.890414",
+"u": "U01HHH",
+"x": "Launch week in numbers. Day-by-day counts in the CSV, chart in the image."
+},
+{
+"c": 10,
+"r": 2,
+"t": "1796663305.247868",
+"u": "U01CCC",
+"x": "The JPY rounding fix from the beta: did anyone in Japan write in after launch?"
+},
+{
+"c": 10,
+"p": "1789147042.040340",
+"t": "1789148161.900990",
+"u": "U01NNN",
+"x": "Still opens for me. For now."
+},
+{
+"c": 10,
+"p": "1790975390.624309",
+"t": "1790975685.936020",
+"u": "U01GGG",
+"x": "Thank you Noor :pray: Tagging it as \"shared trips, waiting\"."
+},
+{
+"c": 10,
+"p": "1790975390.624309",
+"t": "1790976751.129919",
+"u": "U01MMM",
+"x": "Nice, we should do the Arabic help article early then. Right-to-left layout too."
+},
+{
+"c": 10,
+"p": "1792088613.279215",
+"t": "1792089623.015186",
+"u": "U01HHH",
+"x": "Matches the app data. Families also have the most stops per trip."
+},
+{
+"c": 10,
+"p": "1793481565.644846",
+"t": "1793482212.314061",
+"u": "U01EEE",
+"x": "Same. Macro for \"my trip won't save\" is drafted, posting it in a second."
+},
+{
+"c": 10,
+"e": 1,
+"p": "1793481565.644846",
+"t": "1793483059.717635",
+"u": "U01EEE",
+"x": "\"Sorry about this. We've found the problem and a fix is on the way. Your changes are kept on your phone and will sync once it's fixed.\""
+},
+{
+"c": 10,
+"p": "1793481565.644846",
+"t": "1793483312.921285",
+"u": "U01GGG",
+"x": "Perfect, using it."
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795899646.464756",
+"u": "U01GGG",
+"x": "#4100 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795901659.125080",
+"u": "U01NNN",
+"x": "#4101 export a shared trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795902440.696620",
+"u": "U01EEE",
+"x": "#4102 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795904458.298672",
+"u": "U01GGG",
+"x": "#4103 export a shared trip: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795906182.364094",
+"u": "U01NNN",
+"x": "#4104 custom splits request: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795906924.433340",
+"u": "U01EEE",
+"x": "#4105 custom splits request: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795907808.995710",
+"u": "U01GGG",
+"x": "#4106 duplicate stop after offline edit: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795909327.209434",
+"u": "U01NNN",
+"x": "#4107 custom splits request: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795910754.499500",
+"u": "U01EEE",
+"x": "#4108 duplicate stop after offline edit: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795913018.063837",
+"u": "U01GGG",
+"x": "#4109 who can see my costs: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795914562.235607",
+"u": "U01NNN",
+"x": "#4110 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795915867.002153",
+"u": "U01EEE",
+"x": "#4111 how do I invite someone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795917274.116440",
+"u": "U01GGG",
+"x": "#4112 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795918341.356681",
+"u": "U01NNN",
+"x": "#4113 can a guest edit the itinerary: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795919549.963275",
+"u": "U01EEE",
+"x": "#4114 split shows wrong currency: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795920827.375382",
+"u": "U01GGG",
+"x": "#4115 remove someone from a trip: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795921855.399526",
+"u": "U01NNN",
+"x": "#4116 who can see my costs: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795923658.835337",
+"u": "U01EEE",
+"x": "#4117 custom splits request: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795924780.357885",
+"u": "U01GGG",
+"x": "#4118 export a shared trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795926364.069380",
+"u": "U01NNN",
+"x": "#4119 split shows wrong currency: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795928140.821703",
+"u": "U01EEE",
+"x": "#4120 remove someone from a trip: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795930392.308360",
+"u": "U01GGG",
+"x": "#4121 trip won't sync on old phone: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795930937.344489",
+"u": "U01NNN",
+"x": "#4122 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795932354.239383",
+"u": "U01EEE",
+"x": "#4123 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795933030.346506",
+"u": "U01GGG",
+"x": "#4124 remove someone from a trip: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795933527.290723",
+"u": "U01NNN",
+"x": "#4125 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795935571.231838",
+"u": "U01EEE",
+"x": "#4126 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795936514.455085",
+"u": "U01GGG",
+"x": "#4127 export a shared trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795937535.873624",
+"u": "U01NNN",
+"x": "#4128 how do I invite someone: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795939811.573828",
+"u": "U01EEE",
+"x": "#4129 split shows wrong currency: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795941314.263209",
+"u": "U01GGG",
+"x": "#4130 remove someone from a trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795942247.660562",
+"u": "U01NNN",
+"x": "#4131 trip won't sync on old phone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795944551.479718",
+"u": "U01EEE",
+"x": "#4132 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795946173.275608",
+"u": "U01GGG",
+"x": "#4133 invite link expired: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795947221.016425",
+"u": "U01NNN",
+"x": "#4134 trip won't sync on old phone: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795947809.736952",
+"u": "U01EEE",
+"x": "#4135 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795948795.385274",
+"u": "U01GGG",
+"x": "#4136 export a shared trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795949242.088683",
+"u": "U01NNN",
+"x": "#4137 invite link expired: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795950068.331800",
+"u": "U01EEE",
+"x": "#4138 custom splits request: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795951534.974675",
+"u": "U01GGG",
+"x": "#4139 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795952920.154622",
+"u": "U01NNN",
+"x": "#4140 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795954154.520409",
+"u": "U01EEE",
+"x": "#4141 duplicate stop after offline edit: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795955668.175908",
+"u": "U01GGG",
+"x": "#4142 who can see my costs: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795957655.537345",
+"u": "U01NNN",
+"x": "#4143 trip won't sync on old phone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795959831.517586",
+"u": "U01EEE",
+"x": "#4144 custom splits request: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795961818.876078",
+"u": "U01GGG",
+"x": "#4145 duplicate stop after offline edit: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795962673.604396",
+"u": "U01NNN",
+"x": "#4146 remove someone from a trip: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795964248.233857",
+"u": "U01EEE",
+"x": "#4147 trip won't sync on old phone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795965372.126526",
+"u": "U01GGG",
+"x": "#4148 duplicate stop after offline edit: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795967819.067348",
+"u": "U01NNN",
+"x": "#4149 how do I invite someone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795970093.210581",
+"u": "U01EEE",
+"x": "#4150 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795971912.607533",
+"u": "U01GGG",
+"x": "#4151 who can see my costs: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795973103.365906",
+"u": "U01NNN",
+"x": "#4152 who can see my costs: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795975061.699464",
+"u": "U01EEE",
+"x": "#4153 duplicate stop after offline edit: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795975759.213946",
+"u": "U01GGG",
+"x": "#4154 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795976806.041839",
+"u": "U01NNN",
+"x": "#4155 export a shared trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795978751.069346",
+"u": "U01EEE",
+"x": "#4156 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795980310.457387",
+"u": "U01GGG",
+"x": "#4157 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795981529.652396",
+"u": "U01NNN",
+"x": "#4158 export a shared trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795983696.404861",
+"u": "U01EEE",
+"x": "#4159 who can see my costs: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795984789.269562",
+"u": "U01GGG",
+"x": "#4160 split shows wrong currency: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795986551.154443",
+"u": "U01NNN",
+"x": "#4161 remove someone from a trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795987671.714504",
+"u": "U01EEE",
+"x": "#4162 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795988971.209275",
+"u": "U01GGG",
+"x": "#4163 can a guest edit the itinerary: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795989506.332289",
+"u": "U01NNN",
+"x": "#4164 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795991065.626456",
+"u": "U01EEE",
+"x": "#4165 who can see my costs: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795991659.753858",
+"u": "U01GGG",
+"x": "#4166 how do I invite someone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795993686.351906",
+"u": "U01NNN",
+"x": "#4167 duplicate stop after offline edit: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795994654.256271",
+"u": "U01EEE",
+"x": "#4168 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795996327.830878",
+"u": "U01GGG",
+"x": "#4169 can a guest edit the itinerary: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1795997957.665952",
+"u": "U01NNN",
+"x": "#4170 remove someone from a trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796000104.014228",
+"u": "U01EEE",
+"x": "#4171 how do I invite someone: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796000653.076563",
+"u": "U01GGG",
+"x": "#4172 how do I invite someone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796002317.015809",
+"u": "U01NNN",
+"x": "#4173 duplicate stop after offline edit: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796004093.032707",
+"u": "U01EEE",
+"x": "#4174 trip won't sync on old phone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796006331.662869",
+"u": "U01GGG",
+"x": "#4175 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796006900.721464",
+"u": "U01NNN",
+"x": "#4176 duplicate stop after offline edit: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796007518.718843",
+"u": "U01EEE",
+"x": "#4177 who can see my costs: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796008635.882696",
+"u": "U01GGG",
+"x": "#4178 custom splits request: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796010741.132439",
+"u": "U01NNN",
+"x": "#4179 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796011999.609235",
+"u": "U01EEE",
+"x": "#4180 who can see my costs: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796012859.568851",
+"u": "U01GGG",
+"x": "#4181 can a guest edit the itinerary: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796015046.114831",
+"u": "U01NNN",
+"x": "#4182 custom splits request: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796015712.677426",
+"u": "U01EEE",
+"x": "#4183 can a guest edit the itinerary: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796017240.237894",
+"u": "U01GGG",
+"x": "#4184 split shows wrong currency: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796017710.933376",
+"u": "U01NNN",
+"x": "#4185 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796019116.888288",
+"u": "U01EEE",
+"x": "#4186 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796021110.399359",
+"u": "U01GGG",
+"x": "#4187 custom splits request: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796022666.039029",
+"u": "U01NNN",
+"x": "#4188 who can see my costs: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796024730.073663",
+"u": "U01EEE",
+"x": "#4189 custom splits request: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796026708.817637",
+"u": "U01GGG",
+"x": "#4190 duplicate stop after offline edit: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796028195.809938",
+"u": "U01NNN",
+"x": "#4191 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796029839.853015",
+"u": "U01EEE",
+"x": "#4192 custom splits request: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796031466.595410",
+"u": "U01GGG",
+"x": "#4193 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796033553.857717",
+"u": "U01NNN",
+"x": "#4194 how do I invite someone: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796035828.498318",
+"u": "U01EEE",
+"x": "#4195 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796036428.704503",
+"u": "U01GGG",
+"x": "#4196 trip won't sync on old phone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796038166.067303",
+"u": "U01NNN",
+"x": "#4197 split shows wrong currency: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796039152.838423",
+"u": "U01EEE",
+"x": "#4198 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796040574.605817",
+"u": "U01GGG",
+"x": "#4199 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796041563.233166",
+"u": "U01NNN",
+"x": "#4200 trip won't sync on old phone: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796043428.912833",
+"u": "U01EEE",
+"x": "#4201 custom splits request: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796044177.483765",
+"u": "U01GGG",
+"x": "#4202 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796044651.703552",
+"u": "U01NNN",
+"x": "#4203 custom splits request: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796046088.060218",
+"u": "U01EEE",
+"x": "#4204 export a shared trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796047971.600083",
+"u": "U01GGG",
+"x": "#4205 duplicate stop after offline edit: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796049182.281519",
+"u": "U01NNN",
+"x": "#4206 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796049795.606262",
+"u": "U01EEE",
+"x": "#4207 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796050751.881748",
+"u": "U01GGG",
+"x": "#4208 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796052761.459710",
+"u": "U01NNN",
+"x": "#4209 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796053951.243492",
+"u": "U01EEE",
+"x": "#4210 custom splits request: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796056343.118436",
+"u": "U01GGG",
+"x": "#4211 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796057787.991696",
+"u": "U01NNN",
+"x": "#4212 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796059158.810551",
+"u": "U01EEE",
+"x": "#4213 remove someone from a trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796060353.367705",
+"u": "U01GGG",
+"x": "#4214 remove someone from a trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796062424.226706",
+"u": "U01NNN",
+"x": "#4215 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796063700.536880",
+"u": "U01EEE",
+"x": "#4216 export a shared trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796065163.860634",
+"u": "U01GGG",
+"x": "#4217 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796066516.507702",
+"u": "U01NNN",
+"x": "#4218 remove someone from a trip: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796067514.214359",
+"u": "U01EEE",
+"x": "#4219 split shows wrong currency: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796068988.339376",
+"u": "U01GGG",
+"x": "#4220 duplicate stop after offline edit: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796069630.482680",
+"u": "U01NNN",
+"x": "#4221 remove someone from a trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796070877.549805",
+"u": "U01EEE",
+"x": "#4222 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796071606.290364",
+"u": "U01GGG",
+"x": "#4223 trip won't sync on old phone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796072388.054641",
+"u": "U01NNN",
+"x": "#4224 trip won't sync on old phone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796073313.306087",
+"u": "U01EEE",
+"x": "#4225 invite link expired: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796074867.735819",
+"u": "U01GGG",
+"x": "#4226 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796076476.633136",
+"u": "U01NNN",
+"x": "#4227 export a shared trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796078636.983059",
+"u": "U01EEE",
+"x": "#4228 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796080345.183011",
+"u": "U01GGG",
+"x": "#4229 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796081851.208640",
+"u": "U01NNN",
+"x": "#4230 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796083632.638790",
+"u": "U01EEE",
+"x": "#4231 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796084347.901486",
+"u": "U01GGG",
+"x": "#4232 custom splits request: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796086331.249315",
+"u": "U01NNN",
+"x": "#4233 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796087831.001037",
+"u": "U01EEE",
+"x": "#4234 split shows wrong currency: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796089000.413093",
+"u": "U01GGG",
+"x": "#4235 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796090558.458664",
+"u": "U01NNN",
+"x": "#4236 can a guest edit the itinerary: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796091329.760898",
+"u": "U01EEE",
+"x": "#4237 invite link expired: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796091780.740333",
+"u": "U01GGG",
+"x": "#4238 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796092777.094413",
+"u": "U01NNN",
+"x": "#4239 duplicate stop after offline edit: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796093869.421296",
+"u": "U01EEE",
+"x": "#4240 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796094767.245506",
+"u": "U01GGG",
+"x": "#4241 custom splits request: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796097082.909237",
+"u": "U01NNN",
+"x": "#4242 how do I invite someone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796098305.277889",
+"u": "U01EEE",
+"x": "#4243 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796099797.210887",
+"u": "U01GGG",
+"x": "#4244 split shows wrong currency: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796100941.554878",
+"u": "U01NNN",
+"x": "#4245 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796102862.902841",
+"u": "U01EEE",
+"x": "#4246 duplicate stop after offline edit: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796103480.719716",
+"u": "U01GGG",
+"x": "#4247 export a shared trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796104676.889335",
+"u": "U01NNN",
+"x": "#4248 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796106364.007104",
+"u": "U01EEE",
+"x": "#4249 remove someone from a trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796107467.982943",
+"u": "U01GGG",
+"x": "#4250 can a guest edit the itinerary: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796108812.150391",
+"u": "U01NNN",
+"x": "#4251 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796110331.236878",
+"u": "U01EEE",
+"x": "#4252 custom splits request: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796111854.086974",
+"u": "U01GGG",
+"x": "#4253 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796113337.249909",
+"u": "U01NNN",
+"x": "#4254 remove someone from a trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796114161.670971",
+"u": "U01EEE",
+"x": "#4255 invite link expired: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796115737.985527",
+"u": "U01GGG",
+"x": "#4256 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796116887.252398",
+"u": "U01NNN",
+"x": "#4257 how do I invite someone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796118375.499973",
+"u": "U01EEE",
+"x": "#4258 custom splits request: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796120373.587902",
+"u": "U01GGG",
+"x": "#4259 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796122638.784925",
+"u": "U01NNN",
+"x": "#4260 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796123410.808450",
+"u": "U01EEE",
+"x": "#4261 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796124426.704211",
+"u": "U01GGG",
+"x": "#4262 split shows wrong currency: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796125442.274785",
+"u": "U01NNN",
+"x": "#4263 duplicate stop after offline edit: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796127821.870849",
+"u": "U01EEE",
+"x": "#4264 split shows wrong currency: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796130055.617961",
+"u": "U01GGG",
+"x": "#4265 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796131396.838064",
+"u": "U01NNN",
+"x": "#4266 invite link expired: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796132927.565257",
+"u": "U01EEE",
+"x": "#4267 trip won't sync on old phone: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796134553.831635",
+"u": "U01GGG",
+"x": "#4268 who can see my costs: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796136567.666715",
+"u": "U01NNN",
+"x": "#4269 how do I invite someone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796138331.040150",
+"u": "U01EEE",
+"x": "#4270 invite link expired: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796140588.489093",
+"u": "U01GGG",
+"x": "#4271 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796142961.814814",
+"u": "U01NNN",
+"x": "#4272 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796145397.170786",
+"u": "U01EEE",
+"x": "#4273 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796147298.630521",
+"u": "U01GGG",
+"x": "#4274 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796149307.793715",
+"u": "U01NNN",
+"x": "#4275 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796150949.702833",
+"u": "U01EEE",
+"x": "#4276 split shows wrong currency: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796152073.987347",
+"u": "U01GGG",
+"x": "#4277 can a guest edit the itinerary: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796153163.058734",
+"u": "U01NNN",
+"x": "#4278 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796154004.011892",
+"u": "U01EEE",
+"x": "#4279 trip won't sync on old phone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796155848.527556",
+"u": "U01GGG",
+"x": "#4280 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796157495.743710",
+"u": "U01NNN",
+"x": "#4281 remove someone from a trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796159346.600842",
+"u": "U01EEE",
+"x": "#4282 invite link expired: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796161277.004273",
+"u": "U01GGG",
+"x": "#4283 duplicate stop after offline edit: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796163240.590609",
+"u": "U01NNN",
+"x": "#4284 how do I invite someone: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796165560.985798",
+"u": "U01EEE",
+"x": "#4285 remove someone from a trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796166074.788213",
+"u": "U01GGG",
+"x": "#4286 duplicate stop after offline edit: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796167477.383193",
+"u": "U01NNN",
+"x": "#4287 can a guest edit the itinerary: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796168946.560038",
+"u": "U01EEE",
+"x": "#4288 duplicate stop after offline edit: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796170374.492131",
+"u": "U01GGG",
+"x": "#4289 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796172546.661866",
+"u": "U01NNN",
+"x": "#4290 can a guest edit the itinerary: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796173885.099723",
+"u": "U01EEE",
+"x": "#4291 export a shared trip: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796174797.167248",
+"u": "U01GGG",
+"x": "#4292 remove someone from a trip: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796176476.593446",
+"u": "U01NNN",
+"x": "#4293 custom splits request: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796178844.403826",
+"u": "U01EEE",
+"x": "#4294 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796179389.042113",
+"u": "U01GGG",
+"x": "#4295 split shows wrong currency: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796180412.059995",
+"u": "U01NNN",
+"x": "#4296 export a shared trip: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796182381.975733",
+"u": "U01EEE",
+"x": "#4297 how do I invite someone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796183920.405643",
+"u": "U01GGG",
+"x": "#4298 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796185943.019586",
+"u": "U01NNN",
+"x": "#4299 how do I invite someone: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796187396.095619",
+"u": "U01EEE",
+"x": "#4300 trip won't sync on old phone: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796188326.448037",
+"u": "U01GGG",
+"x": "#4301 duplicate stop after offline edit: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796189192.285963",
+"u": "U01NNN",
+"x": "#4302 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796189712.411083",
+"u": "U01EEE",
+"x": "#4303 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796192105.310036",
+"u": "U01GGG",
+"x": "#4304 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796193251.536757",
+"u": "U01NNN",
+"x": "#4305 remove someone from a trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796195147.155638",
+"u": "U01EEE",
+"x": "#4306 split shows wrong currency: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796195619.421299",
+"u": "U01GGG",
+"x": "#4307 how do I invite someone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796196192.753615",
+"u": "U01NNN",
+"x": "#4308 export a shared trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796197721.842643",
+"u": "U01EEE",
+"x": "#4309 can a guest edit the itinerary: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796199541.844006",
+"u": "U01GGG",
+"x": "#4310 trip won't sync on old phone: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796201155.816462",
+"u": "U01NNN",
+"x": "#4311 remove someone from a trip: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796202690.366108",
+"u": "U01EEE",
+"x": "#4312 trip won't sync on old phone: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796203460.939038",
+"u": "U01GGG",
+"x": "#4313 how do I invite someone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796204658.230770",
+"u": "U01NNN",
+"x": "#4314 trip won't sync on old phone: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796206067.268358",
+"u": "U01EEE",
+"x": "#4315 duplicate stop after offline edit: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796207915.796818",
+"u": "U01GGG",
+"x": "#4316 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796208588.072509",
+"u": "U01NNN",
+"x": "#4317 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796210166.697335",
+"u": "U01EEE",
+"x": "#4318 export a shared trip: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796212220.801647",
+"u": "U01GGG",
+"x": "#4319 export a shared trip: answered, customer happy :slightly_smiling_face:"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796214374.503917",
+"u": "U01NNN",
+"x": "#4320 how do I invite someone: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796216718.836388",
+"u": "U01EEE",
+"x": "#4321 can a guest edit the itinerary: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796217993.962679",
+"u": "U01GGG",
+"x": "#4322 invite link expired: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796219304.771201",
+"u": "U01NNN",
+"x": "#4323 remove someone from a trip: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796221094.135658",
+"u": "U01EEE",
+"x": "#4324 invite link expired: closed, no reply"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796222635.424656",
+"u": "U01GGG",
+"x": "#4325 who can see my costs: answered with the help article"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796223454.204919",
+"u": "U01NNN",
+"x": "#4326 trip won't sync on old phone: answered"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796224513.436393",
+"u": "U01EEE",
+"x": "#4327 custom splits request: fixed by updating the app"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796225541.413216",
+"u": "U01GGG",
+"x": "#4328 who can see my costs: bug filed"
+},
+{
+"c": 10,
+"p": "1795898646.873856",
+"t": "1796227194.671941",
+"u": "U01NNN",
+"x": "#4329 can a guest edit the itinerary: logged as a feature request"
+},
+{
+"c": 10,
+"p": "1796258670.890414",
+"t": "1796259480.538694",
+"u": "U01GGG",
+"x": "Custom splits keeps climbing. That's the next thing people want, very clearly."
+},
+{
+"c": 10,
+"p": "1796258670.890414",
+"t": "1796260089.543233",
+"u": "U01SELF",
+"x": "Agreed. It's next on the roadmap, kickoff next week."
+},
+{
+"c": 10,
+"p": "1796663305.247868",
+"t": "1796663501.511935",
+"u": "U01GGG",
+"x": "Zero tickets about it. Hana's friend in Osaka tested it for us too :jp:"
+},
+{
+"c": 10,
+"p": "1796663305.247868",
+"t": "1796664290.245312",
+"u": "U01HHH",
+"x": "問題なし！ (No problems!)"
+},
+{
+"c": 11,
+"t": "1789247137.312469",
+"u": "U01SELF",
+"x": "Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get."
+},
+{
+"c": 11,
+"t": "1789247472.761696",
+"u": "U01OOO",
+"x": "Of course. Thursday after standup?"
+},
+{
+"c": 11,
+"t": "1789247598.059289",
+"u": "U01SELF",
+"x": "Perfect."
+},
+{
+"c": 11,
+"f": [
+[
+"export-format.pdf",
+"conversations/dm-with-omar_D0FORMER/attachments/F00038MER_export-format.pdf",
+760,
+"application/pdf",
+"https://fernwood-labs.example.com/files/U01OOO/F00038MER/"
+]
+],
+"t": "1789755813.420869",
+"u": "U01OOO",
+"x": "Here's the export format doc I mentioned. It's a bit dated but the shapes are right."
+},
+{
+"c": 11,
+"t": "1789756189.914095",
+"u": "U01SELF",
+"x": "Thanks! This is great."
+},
+{
+"c": 11,
+"t": "1790210061.445764",
+"u": "U01SELF",
+"x": "Thank you for everything, Omar. Keep in touch!"
+},
+{
+"c": 11,
+"t": "1790210146.271883",
+"u": "U01OOO",
+"x": "Will do. Good luck with shared trips, I'll be watching the launch :wave:"
+},
+{
+"c": 12,
+"t": "1789082682.888772",
+"u": "U01BBB",
+"x": "Hey! Got a sec to talk about the shared trips scope before kickoff?"
+},
+{
+"c": 12,
+"t": "1789082983.066056",
+"u": "U01SELF",
+"x": "Sure, call in 5?"
+},
+{
+"c": 12,
+"t": "1789083226.221744",
+"u": "U01BBB",
+"x": "👍"
+},
+{
+"c": 12,
+"t": "1789085592.895978",
+"u": "U01BBB",
+"x": "Thanks, that helped. So to confirm: even split only for 2.0, custom splits later."
+},
+{
+"c": 12,
+"t": "1789085670.208276",
+"u": "U01SELF",
+"x": "Yes. I'd rather ship even split well than custom splits badly."
+},
+{
+"c": 12,
+"t": "1790355840.488863",
+"u": "U01SELF",
+"x": "Saw the conflict note sketch. Love the direction. One question: what if three people edit the same stop?"
+},
+{
+"c": 12,
+"t": "1790355923.738446",
+"u": "U01BBB",
+"x": "Then you see the last person's name and \"and 1 other\". I'll add that state."
+},
+{
+"c": 12,
+"t": "1790355992.480572",
+"u": "U01SELF",
+"x": "Perfect."
+},
+{
+"c": 12,
+"t": "1791247831.870806",
+"u": "U01BBB",
+"x": "Unrelated: I'm out Thursday afternoon for a dentist appointment. Lena can cover the crit."
+},
+{
+"c": 12,
+"t": "1791247978.111933",
+"u": "U01SELF",
+"x": "No problem, hope it goes OK."
+},
+{
+"c": 12,
+"t": "1792175473.018167",
+"u": "U01BBB",
+"x": "Do you have five minutes to look at the split sentences before I post them? I want to make sure the wording matches what support will say."
+},
+{
+"c": 12,
+"t": "1792175689.899447",
+"u": "U01SELF",
+"x": "Looking now."
+},
+{
+"c": 12,
+"t": "1792176139.270318",
+"u": "U01SELF",
+"x": "Two small things: \"owes\" might sound harsh for small amounts. And \"settle up\" vs \"pay back\", support uses \"settle up\" everywhere."
+},
+{
+"c": 12,
+"e": 1,
+"t": "1792176327.223419",
+"u": "U01BBB",
+"x": "Good, keeping \"owes\" (it's the clearest) and switching to \"settle up\"."
+},
+{
+"c": 12,
+"t": "1793420158.818319",
+"u": "U01BBB",
+"x": "Late one, sorry. The JPY bug: should the conflict note also show amounts in the trip's currency, or the person's own?"
+},
+{
+"c": 12,
+"t": "1793420209.674112",
+"u": "U01SELF",
+"x": "Trip's currency. Converting would just add another place to be wrong."
+},
+{
+"c": 12,
+"t": "1793420517.751286",
+"u": "U01BBB",
+"x": "Agreed, thanks. Going to bed now :sleeping:"
+},
+{
+"c": 12,
+"t": "1794175574.330343",
+"u": "U01SELF",
+"x": "Can I share your split screens with Jo's board update? They're the clearest explanation of the feature."
+},
+{
+"c": 12,
+"f": [
+[
+"split-summary-v4-board.png",
+"conversations/dm-with-bea_D0MOCKIM/attachments/F00037KIM_split-summary-v4-board.png",
+2254,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00037KIM/"
+]
+],
+"t": "1794175860.332696",
+"u": "U01BBB",
+"x": "Of course. Use v4, the earlier ones have the old button."
+},
+{
+"c": 12,
+"t": "1794176132.786968",
+"u": "U01SELF",
+"x": "Thanks!"
+},
+{
+"c": 12,
+"t": "1795972652.609879",
+"u": "U01BBB",
+"x": "We did it! :tada:"
+},
+{
+"c": 12,
+"t": "1795973030.368802",
+"u": "U01SELF",
+"x": "We did! Thank you for everything on this one. The conflict notes in particular, nobody complained about lost edits."
+},
+{
+"c": 12,
+"t": "1795973157.416291",
+"u": "U01BBB",
+"x": "That was the thing I lost sleep over. Glad it held up."
+},
+{
+"c": 12,
+"t": "1796754818.138383",
+"u": "U01SELF",
+"x": "Custom splits kickoff next week. Want to do a quick scoping chat first, like last time?"
+},
+{
+"c": 12,
+"t": "1796754960.016210",
+"u": "U01BBB",
+"x": "Yes! Tuesday morning?"
+},
+{
+"c": 13,
+"t": "1789051896.472161",
+"u": "U01SELF",
+"x": "To do this week:\n• one-pager for shared trips\n• kickoff agenda\n• ask Omar about the export job before he leaves\n• ~book dentist~ done"
+},
+{
+"c": 13,
+"t": "1789621873.422483",
+"u": "U01SELF",
+"x": "Query for counting trips with more than one member. Remember: `members &gt; 1 &amp;&amp; status &lt;&gt; 'deleted'`\n```\nselect count(*) from trips\nwhere member_count &gt; 1 and status &lt;&gt; 'deleted' and created_at &gt;= now() - interval '7 days';\n```"
+},
+{
+"c": 13,
+"t": "1789622064.787144",
+"u": "U01SELF",
+"x": "jq to pull shared trips out of the API dump:\n```\njq '.items[] | select(.members | length &gt; 1) | {id, name, members: (.members | length)}' &lt; trips.json &gt; shared.json\n```"
+},
+{
+"c": 13,
+"e": 1,
+"t": "1791817700.112864",
+"u": "U01SELF",
+"x": "Questions for the beta survey (draft, don't share yet):\n1. How did you plan trips with others before?\n2. What's the first thing you did in a shared trip?\n3. What almost made you give up?\n4. Would you pay for custom splits?"
+},
+{
+"c": 13,
+"t": "1795678993.310335",
+"u": "U01SELF",
+"x": "Launch day reminders for future me: breathe, read the run sheet, eat lunch."
+},
+{
+"c": 13,
+"t": "1796745737.258125",
+"u": "U01SELF",
+"x": "Custom splits: start by reading the 230 launch week tickets in <#C0SUPPORT|support>, not by sketching."
+},
+{
+"c": 14,
+"t": "1789056408.622568",
+"u": "USLACKBOT",
+"x": "Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too."
+},
+{
+"c": 14,
+"t": "1789344178.125385",
+"u": "USLACKBOT",
+"x": "Reminder: send kickoff notes to <#C0MOCK1|product-launch>."
+},
+{
+"c": 14,
+"t": "1789344324.681036",
+"u": "U01SELF",
+"x": "Done!"
+},
+{
+"c": 14,
+"t": "1791129747.878959",
+"u": "USLACKBOT",
+"x": "Reminder: expense report due Friday."
+},
+{
+"c": 14,
+"t": "1793235983.804965",
+"u": "USLACKBOT",
+"x": "Reminder: check the beta invite list one last time."
+},
+{
+"c": 14,
+"t": "1795842361.892015",
+"u": "USLACKBOT",
+"x": "Reminder: go to bed, launch is tomorrow :sleeping:"
+},
+{
+"c": 14,
+"t": "1795842604.352554",
+"u": "U01SELF",
+"x": "Fair."
+},
+{
+"c": 15,
+"t": "1791575116.180692",
+"u": "U01SELF",
+"x": "Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?"
+},
+{
+"c": 15,
+"t": "1791575514.017195",
+"u": "U01AAA",
+"x": "Yes! Stickers? Everyone loves stickers."
+},
+{
+"c": 15,
+"t": "1791575553.770501",
+"u": "U01BBB",
+"x": "I can design one. Driftwood logo with a little \"shared\" banner?"
+},
+{
+"c": 15,
+"t": "1791575621.700508",
+"u": "U01SELF",
+"x": "Love it."
+},
+{
+"c": 15,
+"f": [
+[
+"launch-sticker-draft.png",
+"conversations/group-dm-ari-bea-sam_G0MOCKMP/attachments/F00039KMP_launch-sticker-draft.png",
+1955,
+"image/png",
+"https://fernwood-labs.example.com/files/U01BBB/F00039KMP/"
+]
+],
+"re": [
+[
+"heart_eyes",
+2
+]
+],
+"t": "1792880468.880227",
+"u": "U01BBB",
+"x": "Sticker draft :point_down:"
+},
+{
+"c": 15,
+"t": "1792880831.630176",
+"u": "U01AAA",
+"x": "That's adorable."
+},
+{
+"c": 15,
+"t": "1792880986.059064",
+"u": "U01SELF",
+"x": "Perfect. How many should we order? 50?"
+},
+{
+"c": 15,
+"t": "1792881265.719167",
+"u": "U01AAA",
+"x": "100. People will want them for laptops and water bottles."
+},
+{
+"c": 15,
+"t": "1792881322.672019",
+"u": "U01SELF",
+"x": "100 it is. Ordering now."
+},
+{
+"c": 15,
+"t": "1793486137.019660",
+"u": "U01AAA",
+"x": "Ugh, incident day. Sorry I went quiet here."
+},
+{
+"c": 15,
+"t": "1793486392.141833",
+"u": "U01BBB",
+"x": "No worries! Take care of the fire first."
+},
+{
+"c": 15,
+"f": [
+[
+"stickers-arrived.png",
+"conversations/group-dm-ari-bea-sam_G0MOCKMP/attachments/F00040KMP_stickers-arrived.png",
+3110,
+"image/png",
+"https://fernwood-labs.example.com/files/U01SELF/F00040KMP/"
+]
+],
+"t": "1795198289.676299",
+"u": "U01SELF",
+"x": "Stickers arrived!"
+},
+{
+"c": 15,
+"t": "1795198405.409195",
+"u": "U01BBB",
+"x": "They look great :star-struck:"
+},
+{
+"c": 15,
+"t": "1795198658.636828",
+"u": "U01AAA",
+"x": "Where do we hide them until launch day?"
+},
+{
+"c": 15,
+"t": "1795198869.248301",
+"u": "U01SELF",
+"x": "My desk drawer. Don't tell anyone."
+},
+{
+"c": 15,
+"re": [
+[
+"joy",
+2
+]
+],
+"t": "1795907080.792340",
+"u": "U01SELF",
+"x": "Stickers handed out. Jo put one on their laptop immediately :joy:"
+},
+{
+"c": 15,
+"t": "1795907224.712740",
+"u": "U01AAA",
+"x": "Best $80 we've ever spent."
+},
+{
+"c": 15,
+"t": "1795907453.853731",
+"u": "U01BBB",
+"x": "Making a second design for the custom splits launch, obviously."
+},
+{
+"c": 16,
+"t": "1794852351.002995",
+"u": "U01FFF",
+"x": "Launch copy review! Max has the blog post and email in English, Portuguese and Spanish. <@U01LLL> for the image side."
+},
+{
+"c": 16,
+"r": 3,
+"t": "1794852538.777426",
+"u": "U01MMM",
+"x": "Here's the hero line in all three:\n• EN: *Plan it together.*\n• PT: *Planejem juntos.*\n• ES: *Planéenlo juntos.*\nThe Spanish one is the tricky one, \"Planéenlo\" reads a bit formal. Open to ideas."
+},
+{
+"c": 16,
+"f": [
+[
+"blog-hero-final.png",
+"conversations/group-dm-fay-lena-max-contractor-sam_G0MPCOPY/attachments/F00045OPY_blog-hero-final.png",
+3265,
+"image/png",
+"https://fernwood-labs.example.com/files/U01LLL/F00045OPY/"
+]
+],
+"re": [
+[
+"heart_eyes",
+3
+]
+],
+"t": "1794957927.375001",
+"u": "U01LLL",
+"x": "Final hero with the real app font this time :art:"
+},
+{
+"c": 16,
+"t": "1794958134.519500",
+"u": "U01FFF",
+"x": "Perfect. Exporting for the blog and the email now."
+},
+{
+"c": 16,
+"t": "1794958495.104799",
+"u": "U01MMM",
+"x": "Obrigado, Lena! 🙌🏽"
+},
+{
+"c": 16,
+"p": "1794852538.777426",
+"t": "1794853529.411199",
+"u": "U01LLL",
+"x": "From the design side all three fit the hero, Spanish is longest at 17 characters."
+},
+{
+"c": 16,
+"p": "1794852538.777426",
+"t": "1794854753.008880",
+"u": "U01SELF",
+"x": "Spanish-speaking support folks preferred \"Planifiquen juntos\" in the survey, for what it's worth."
+},
+{
+"c": 16,
+"p": "1794852538.777426",
+"re": [
+[
+"white_check_mark",
+1
+]
+],
+"t": "1794855101.091703",
+"u": "U01MMM",
+"x": "Ooh, that's better. Switching."
+}
+],
+"names": {
+"B0DEPLOY": "Deploy Bot",
+"B0HOOK": "Status page",
+"B0PAGER": "Pager Alerts",
+"B0POLLY": "Lunch Roulette",
+"B0REVIEW": "Code Review",
+"U01AAA": "Ari",
+"U01BBB": "Bea",
+"U01CCC": "Cam Nguyen",
+"U01DDD": "Dee P",
+"U01EEE": "Eli",
+"U01FFF": "Fay",
+"U01GGG": "Gus",
+"U01HHH": "Hana",
+"U01III": "Ivan",
+"U01JJJ": "Jo",
+"U01KKK": "Kai",
+"U01LLL": "Lena",
+"U01MMM": "Max (contractor)",
+"U01NNN": "Noor",
+"U01OOO": "Omar",
+"U01SELF": "Sam",
+"U0TROSA": "Rosa (Tidewater)",
+"U0TTOMAS": "Tomás",
+"USLACKBOT": "Slackbot"
+}
+}

@@ -1,0 +1,29 @@
+# Group DM between Ari, Bea and Sam: planning the launch dinner and a surprise.
+
+= day 30 12:40
+sam: Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?
+ari: Yes! Stickers? Everyone loves stickers.
+bea: I can design one. Driftwood logo with a little "shared" banner?
+sam: Love it.
+
+= day 45 15:15
+bea: Sticker draft :point_down: {{image: launch-sticker-draft.png 400x400}} {{react: heart_eyes=ari,sam}}
+ari: That's adorable.
+sam: Perfect. How many should we order? 50?
+ari: 100. People will want them for laptops and water bottles.
+sam: 100 it is. Ordering now.
+
+= day 52 15:30
+ari: Ugh, incident day. Sorry I went quiet here.
+bea: No worries! Take care of the fire first.
+
+= day 72 10:05
+sam: Stickers arrived! {{image: stickers-arrived.png 640x480}}
+bea: They look great :star-struck:
+ari: Where do we hide them until launch day?
+sam: My desk drawer. Don't tell anyone.
+
+= day 80 15:00
+sam: Stickers handed out. Jo put one on their laptop immediately :joy: {{react: joy=ari,bea}}
+ari: Best $80 we've ever spent.
+bea: Making a second design for the custom splits launch, obviously.

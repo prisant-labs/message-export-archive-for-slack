@@ -1,0 +1,32 @@
+# Sam's notes to self (a DM with yourself). Code with characters Slack escapes, a checklist, and an edit.
+
+= day 1 07:50
+sam: To do this week:
+  - one-pager for shared trips
+  - kickoff agenda
+  - ask Omar about the export job before he leaves
+  - ~book dentist~ done
+
+= day 7 22:10
+sam: Query for counting trips with more than one member. Remember: `members > 1 && status <> 'deleted'`
+  ```
+  select count(*) from trips
+  where member_count > 1 and status <> 'deleted' and created_at >= now() - interval '7 days';
+  ```
++3 sam: jq to pull shared trips out of the API dump:
+  ```
+  jq '.items[] | select(.members | length > 1) | {id, name, members: (.members | length)}' < trips.json > shared.json
+  ```
+
+= day 33 08:05
+sam: Questions for the beta survey (draft, don't share yet):
+  1. How did you plan trips with others before?
+  2. What's the first thing you did in a shared trip?
+  3. What almost made you give up?
+  4. Would you pay for custom splits? {{edited}}
+
+= day 77 23:40
+sam: Launch day reminders for future me: breathe, read the run sheet, eat lunch. {{pinned}}
+
+= day 90 08:00
+sam: Custom splits: start by reading the 230 launch week tickets in #support, not by sketching.

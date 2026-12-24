@@ -1,0 +1,497 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "dec6b3ee-9bd7-49d8-b589-768ed737df59",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:41.536Z",
+  "finished_at": "2026-12-09T15:59:42.444Z",
+  "duration_ms": 908,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/G0MPCOPY",
+  "target": {
+   "kind": "conversation",
+   "channel": "G0MPCOPY",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 5,
+   "thread_parents": 1,
+   "replies": 3,
+   "rechecked_threads": 0,
+   "files_seen": 1,
+   "files_downloaded": 1,
+   "api_calls": 4,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "G0MPCOPY",
+  "created": 1794844800,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "mpdm-fay--lena--max--sam-1",
+  "name_normalized": "mpdm-fay--lena--max--sam-1",
+  "is_channel": false,
+  "is_group": false,
+  "is_mpim": true,
+  "is_private": true,
+  "is_general": false,
+  "creator": "U01FFF",
+  "num_members": 4,
+  "topic": {
+   "value": "",
+   "creator": "U01FFF",
+   "last_set": 1794844800
+  },
+  "purpose": {
+   "value": "",
+   "creator": "U01FFF",
+   "last_set": 1794844800
+  }
+ },
+ "directory": {
+  "users": {
+   "U01FFF": {
+    "name": "fay",
+    "real_name": "Fay Morgan",
+    "display_name": "Fay",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.565Z"
+   },
+   "U01LLL": {
+    "name": "lena",
+    "real_name": "Lena Fischer",
+    "display_name": "Lena",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.657Z"
+   },
+   "U01MMM": {
+    "name": "max",
+    "real_name": "Max Duarte",
+    "display_name": "Max (contractor)",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.737Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "G0MPCOPY": {
+    "name": "mpdm-fay--lena--max--sam-1",
+    "label": "Group DM: Fay, Lena, Max (contractor), Sam",
+    "type": "mpim",
+    "members": [
+     "U01FFF",
+     "U01LLL",
+     "U01MMM",
+     "U01SELF"
+    ],
+    "looked_up_at": "2026-12-09T15:59:42.444Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1794852351.002995",
+   "user": "U01FFF",
+   "team": "T0MOCK",
+   "text": "Launch copy review! Max has the blog post and email in English, Portuguese and Spanish. <@U01LLL> for the image side.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b56702",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Launch copy review! Max has the blog post and email in English, Portuguese and Spanish. "
+        },
+        {
+         "type": "user",
+         "user_id": "U01LLL"
+        },
+        {
+         "type": "text",
+         "text": " for the image side."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794852538.777426",
+   "user": "U01MMM",
+   "team": "T0MOCK",
+   "text": "Here's the hero line in all three:\n• EN: *Plan it together.*\n• PT: *Planejem juntos.*\n• ES: *Planéenlo juntos.*\nThe Spanish one is the tricky one, \"Planéenlo\" reads a bit formal. Open to ideas.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b83178",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Here's the hero line in all three:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "bullet",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "EN: "
+          },
+          {
+           "type": "text",
+           "text": "Plan it together.",
+           "style": {
+            "bold": true
+           }
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "PT: "
+          },
+          {
+           "type": "text",
+           "text": "Planejem juntos.",
+           "style": {
+            "bold": true
+           }
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "ES: "
+          },
+          {
+           "type": "text",
+           "text": "Planéenlo juntos.",
+           "style": {
+            "bold": true
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "The Spanish one is the tricky one, \"Planéenlo\" reads a bit formal. Open to ideas."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1794852538.777426",
+   "reply_count": 3,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01LLL",
+    "U01MMM",
+    "U01SELF"
+   ],
+   "latest_reply": "1794855101.091703",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1794957927.375001",
+   "user": "U01LLL",
+   "team": "T0MOCK",
+   "text": "Final hero with the real app font this time :art:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b68080",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Final hero with the real app font this time "
+        },
+        {
+         "type": "emoji",
+         "name": "art"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00045OPY",
+     "created": 1794957927,
+     "timestamp": 1794957927,
+     "user": "U01LLL",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": false,
+     "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00045OPY/",
+     "editable": false,
+     "name": "blog-hero-final.png",
+     "title": "Blog hero final",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 800,
+     "original_h": 450,
+     "thumb_360": "http://localhost:8767/files/F00045OPY/blog-hero-final.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 202,
+     "size": 3265,
+     "url_private": "http://localhost:8767/files/F00045OPY/blog-hero-final.png",
+     "url_private_download": "http://localhost:8767/files/F00045OPY/blog-hero-final.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "heart_eyes",
+     "users": [
+      "U01FFF",
+      "U01MMM",
+      "U01SELF"
+     ],
+     "count": 3
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794958134.519500",
+   "user": "U01FFF",
+   "team": "T0MOCK",
+   "text": "Perfect. Exporting for the blog and the email now.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b90889",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Perfect. Exporting for the blog and the email now."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1794958495.104799",
+   "user": "U01MMM",
+   "team": "T0MOCK",
+   "text": "Obrigado, Lena! 🙌🏽",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b69650",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Obrigado, Lena! 🙌🏽"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {
+  "1794852538.777426": [
+   {
+    "type": "message",
+    "ts": "1794853529.411199",
+    "user": "U01LLL",
+    "team": "T0MOCK",
+    "thread_ts": "1794852538.777426",
+    "parent_user_id": "U01MMM",
+    "text": "From the design side all three fit the hero, Spanish is longest at 17 characters.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b66431",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "From the design side all three fit the hero, Spanish is longest at 17 characters."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794854753.008880",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1794852538.777426",
+    "parent_user_id": "U01MMM",
+    "text": "Spanish-speaking support folks preferred \"Planifiquen juntos\" in the survey, for what it's worth.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b55964",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Spanish-speaking support folks preferred \"Planifiquen juntos\" in the survey, for what it's worth."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1794855101.091703",
+    "user": "U01MMM",
+    "team": "T0MOCK",
+    "thread_ts": "1794852538.777426",
+    "parent_user_id": "U01MMM",
+    "text": "Ooh, that's better. Switching.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b00259",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Ooh, that's better. Switching."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "reactions": [
+     {
+      "name": "white_check_mark",
+      "users": [
+       "U01FFF"
+      ],
+      "count": 1
+     }
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "file_id": "F00045OPY",
+   "message_ts": "1794957927.375001",
+   "name": "blog-hero-final.png",
+   "mimetype": "image/png",
+   "size": 3265,
+   "user": "U01LLL",
+   "permalink": "https://fernwood-labs.example.com/files/U01LLL/F00045OPY/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_group-dm-fay-lena-max-sam_G0MPCOPY_dec6b3ee.zip",
+   "zip_entry": "F00045OPY_blog-hero-final.png"
+  }
+ ]
+}

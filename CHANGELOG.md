@@ -1,0 +1,143 @@
+# Changelog
+
+Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
+
+## v1.5.2 - attachments come from Slack only
+
+- **Fix: saving attachments never sends a request to another site.** A file Slack only links to, such as a Google Drive document, was requested from the site that holds it. The Slack token was not sent. Such files are now listed as `linked_only`, with the link kept in the message.
+- An attachment address that redirects is not followed. The file is recorded as failed, with the reason.
+- The panel says how many attachments could not be downloaded. Before, only the capture file did.
+- `merge.py` only changes its version number.
+- Tests: new `tests/test_attachments.mjs` (10 checks). The version before this fix fails eight of them. Tested on the mock only, not yet on real Slack.
+
+## Docs - the risks in plain view, names and decisions
+
+- **Decided:** the name stays, the repository will be `message-export-archive-for-slack`, the license is MIT, and a store page starts unlisted. Today's panel stays. A full-page experience (P2.15) is new on the backlog, and the getting-started flow moves up, with [notes](docs/plans/getting-started.md) to work from.
+- New page `docs/RISKS.md`: how the tool reads Slack, and every known risk, in short and in detail. The README now opens with the method and the main risks.
+- **Correction:** the docs said requests go to Slack only. When attachments are saved, a file Slack only links to is requested from the site that holds it, without the Slack token. Fixed in 1.5.2.
+- New: `docs/store-listing.md` (draft store page and consent screen, not submitted).
+- Specs updated for sharing, file formats and a simpler install. Search now has a full spec, and is not prioritized.
+
+## v1.5.1 - the session token goes to Slack only
+
+- **Fix: the session token goes to Slack only.** The panel could send it to any address typed in **API address override**, and to an address the Slack page had already called if it was shaped like an API address. It now accepts only `https` addresses on `slack.com` or its subdomains, or the Slack page's own origin, and checks again before every call. No real leak was seen.
+- Calls that carry the token never follow a redirect.
+- Settings refuses any other override and says why; the other settings are still saved. An override stored earlier that is not a Slack address is ignored.
+- `merge.py` only changes its version number.
+- Tests: extension check 17, in six parts (38; 29 with `PROMPT=1`).
+
+## v1.5.0 - a new name, and files for AI assistants
+
+- **New name: Message Export & Archive for Slack**, or Message Archive for short (panel, merge page, viewer, notifications). It was called Slack backup.
+- **New file names.** Captures are `chatexport_*.json`, zips `chatexport-files_*.zip` and `chatexport-batch_*.zip`, saved in `Downloads/chat-export`. The panel is `extension/panel.js`, and the merge page opens with `Merge chat exports.command`. Formats inside the files start `chat-export-`.
+- **Older files still work.** `merge.py`, the merge page and automatic merging read captures, zips and batch files with the old names, and existing archives carry on as they are. The panel imports older watch lists.
+- **If you used an earlier version:** turn automatic merging off before replacing the files, then on again, and set the save folder on the merge page to `Downloads/chat-export`. In the browser, reload the extension from the same folder to keep its watch list, or press **Restore from your last merge**.
+- **Two files for AI assistants.** `--markdown` (the merge page's **Write readable transcripts**, and automatic merging) also writes `archive/all-conversations.md`, every message on a line of its own with date, conversation and author, and `archive/recent-conversations.md`, the last 30 days. Both start with a table of conversations and the line each starts at. They include direct messages.
+- **Fix: replies in transcripts show their date.** `conversation.md` gave replies a time only, so a reply posted days later looked like the same day.
+- Docs: corrected test counts, what has been confirmed on a real workspace, and rows missing from the interactive guide. CONTRIBUTING explains where the name lives.
+- New folder `docs/plans/`: specs and approaches for sharing from the viewer, file formats, less access, a simpler install, and search and saved items. The backlog starts with the order of work.
+- **Two copies can run side by side.** Messages between the panel and the extension carry a tag of their own, so a copy under another name (Slack backup, for example) loaded in the same browser no longer stores this panel's data as its own.
+- Tests: 9 new merge checks (48), and extension check 16, which loads a second copy beside this one (32; 23 with `PROMPT=1`).
+
+## v1.4.1 - updates catch first replies
+
+- **Fix: a first reply on an older message is no longer missed.** An update used to read only messages newer than the last save, and to re-check only threads it had already saved. A message saved before anyone replied was in neither group, so its first reply was never fetched. Updates now also read the days before the last save again (14 by default) and fetch every thread there that is new or has newer replies.
+- The same reading catches **edits and deletions** on messages from those days. The archive keeps the earlier text and flags the deleted message, as before.
+- The days are counted back from the **last save**, not from today, so a long gap between updates misses nothing in between.
+- The new-message counts, the estimate and the chart leave out messages that were only read again; Previous captures shows them as **read again**. Their files are not downloaded a second time.
+- The setting is now called **Re-check the N days before the last save**. 0 turns it off. If the messages-per-run limit is reached during the reading again, the run still counts as complete and the file says how far back it got.
+- Capture files gain `range.since` (the last save) and `counts.reread_messages`; `range.oldest` is where reading started. `format_version` stays 1.
+- An update does not reach back past the date a conversation was first saved from, when this browser's history shows it.
+- Still missed: replies, edits and deletions on messages older than that, in threads with no recent activity. Raise the number of days for one run, or save the whole conversation again.
+- Tests: extension check 15, in seven parts (31; 22 with `PROMPT=1`), written first and seen to fail on 1.4.0. `PORT=...` runs several at once.
+- One file per update (1.3.0) is confirmed on a real workspace, merged automatically.
+
+## Docs - file saving guide
+
+- `docs/file-saving-guide.html`: an interactive guide to how a browser extension can save files, with the approaches compared, the limits (several measured in Chrome 159), store and Slack rules, checks to run and decisions to make. Backlog P0.4 and the new P2.8 link to it.
+
+## v1.4.0 - readable folders, open the viewer from the panel
+
+- **Readable folder names.** Each conversation's folder in `archive/conversations/` starts with its name: `product-launch_C0MOCK1` instead of `C0MOCK1`. The ID at the end is the only part looked up, so a renamed channel keeps one folder, which takes the new name. The first merge with this version renames existing folders by itself; nothing else in the archive changes, and a rename that is interrupted or refused is finished by a later merge.
+- **Open viewer** in the panel's title bar opens `archive/viewer.html` in a new tab. `merge.py` writes its address into the extension's copy of the restore file. The Slack page is never told the address. If the browser keeps the extension from opening local files, the panel says which setting to turn on and opens it.
+- **Links in `conversation.md` work.** They now start from the file's own folder, so they open in a markdown viewer and survive a renamed folder, and they handle spaces and brackets in file names. A file Slack would not hand over shows its name instead of an empty link.
+- Docs: how to point an AI assistant at the archive.
+- Tests: 9 new merge checks (39); extension check 14, in five parts (24; 22 with `PROMPT=1`). Opening a local file from an extension was also checked in headless Edge 159.
+- `.gitignore` now covers batch files (`slackbackup-batch_*.zip`).
+- Docs: the extension, updating a watch list and automatic merging are now confirmed on a real workspace (v1.2.4).
+
+## v1.3.0 - one file and live progress for updates
+
+- **One file per update.** **Update all since last save**, and **Save new messages** on a card, now save one zip (`slackbackup-batch_...zip`) holding every conversation's capture and attachments zip, so a browser that asks where to save asks once. Setting to turn it off.
+- **Progress per conversation.** A card shows each one waiting, working (with its step and a bar), collected, saved, partial, failed or cancelled, with new messages, files and time. Never-saved conversations are asked about before the run starts, not halfway.
+- **Safe by order:** nothing is recorded as saved until the one file has finished downloading. If that fails, **Save the file again** or **Discard**. Closing the tab first warns, and loses only the run: the next update collects it again.
+- `merge.py`, automatic merging and the merge page read batch files; a damaged or incomplete one is kept. Versions before 1.3.0 ignore them.
+- Fix: a test merge run from `/tmp` no longer overwrites the restore file in `extension/`.
+- Tests: 7 new merge checks (30); extension checks 12 and 13 (19; 17 with `PROMPT=1`). Not yet tried on real Slack.
+
+## v1.2.4 - says when the extension needs reloading
+
+- After an update the browser runs the new panel (read from disk on every click) with the old background until the extension is reloaded, so restoring and later additions could silently not work. The panel now compares the two versions and shows "Reload the extension to finish updating", with both versions and the address to open.
+- Tests: check 11. 15 checks; 14 with `PROMPT=1`.
+
+## v1.2.3 - docked beside the page, restore says why
+
+- **Docking:** narrowing the page body was not enough on a page that sizes parts of itself to the window (`width:100vw`): those still ran under the panel. While docked with Slack made narrower, any large part of the page still crossing into the panel's strip is capped at its container's width, checked again every 1.5 s; floating or closing the panel removes it. The mock page has such a part, and check 10 covers it.
+- **Restore says why:** with an empty watch list and no restore offered, the "Back up the list" card says why (no file, the browser could not read it, no answer within 10 seconds).
+- Tests: 14 checks; 13 with `PROMPT=1`.
+
+## v1.2.1 - Watch list never blank
+
+- The Watch list tab no longer waits for the extension to say whether a restore file exists: the list draws at once and the restore offer appears when the answer comes (5 s limit, checked again each time the tab is opened). Before, a missing answer left the tab blank for up to 20 seconds.
+- A tab that fails to draw says so, with the error, instead of going blank.
+- The bridge takes over from a copy an older version of the extension left in the tab, and panel and bridge use a new message format (2), so an old bridge cannot answer instead of it, or save a file twice.
+- Tests: check 9, the list draws when the restore check never answers. 13 checks; 12 with `PROMPT=1`.
+
+## v1.2.0 - one-click restore
+
+- **Restore from your last merge.** When the watch list is empty, the Watch list tab offers to restore every archived conversation and where each left off, in one click, with no file picker. Same rules as Import JSON: adds what is missing, only moves a since-last-save point forward.
+- `merge.py` writes a copy of `archive/restore-watchlist.json` into `extension/` after every merge (not for test archives under `tests/` or the temp folder), because the extension cannot read `archive/`. The service worker reads it from disk each time, so a new merge shows without reloading the extension. `.gitignore` leaves the copy out.
+- Tests: `tests/test_extension.mjs` loads a temporary copy of the extension and adds check 8 (no offer without the file, the offer once it is written, one click restores): 12 checks, 11 with `PROMPT=1`.
+
+## v1.1.0 - the extension
+
+The capture panel runs only as an unpacked browser extension (`extension/`, Load unpacked). The DevTools Snippet and the bookmark are retired, with `make-bookmarklet.py`.
+
+- Why: the snippet and the bookmark kept the watch list, history and since-last-save points in the page's own storage for app.slack.com, which the browser erases whenever it clears site data (for example on close). A browser set to do that lost a whole watch list.
+- Storage: the panel keeps everything in the extension's own storage (`chrome.storage.local`), reached through a bridge content script. The first time it opens inside the extension it moves anything left in the page storage across.
+- Saving: files go through the browser's downloads into a `slack-backup` folder inside the downloads folder, with no Save dialog unless the browser is set to ask. A download that does not finish (a cancelled Save dialog, a disk error) now stops the save with "... was not saved" and records no since-last-save point; before, a cancelled dialog went unnoticed and the next update skipped those messages.
+- Early tabs: a Slack tab opened before the extension was loaded gets the storage bridge when the toolbar button is clicked, instead of quietly falling back to page storage.
+- **Import JSON restores where each conversation left off**: `lastLatestTs` and the newest reply per thread, only ever moving a point forward.
+- `merge.py` 1.1.0 writes `archive/restore-watchlist.json` after every merge: every archived conversation with its label, attachment choice and where it left off. Importing it rebuilds a lost watch list without saving whole histories again.
+- Tests: `tests/test_extension.mjs` loads the extension into a throwaway headless Chrome against the mock (9 checks; `PROMPT=1` runs it as a browser that asks where to save, 8 checks). The merge test checks the restore file (23 checks).
+- Tested on the mock only. Which folder a browser's Save dialog opens in, when it asks, is untested.
+
+Also in this version (test workspace and fixes):
+
+- `BACKLOG.md`: what is planned, in priority order (before publishing, real-workspace confirmation, easier install, bigger ideas). The README is rewritten as the project's front page and links to it.
+- Test workspace: the mock now serves Fernwood Labs, a fictional company with 16 people, 3 bots and 10 conversations of every kind. The workspace contains threads, broadcasts, reactions, mentions, code, lists, other languages, link previews, bot alerts, Slack's notices, edits, a deleted message with replies, and real pictures, PDFs and snippets. The conversations are plain text files in `tests/workspace/`.
+- `tests/test_merge.py`: a merge test against frozen captures made by the real snippet (three rounds: full saves, since last save after edits and a late thread reply, a full save that flags a deletion), compared with `tests/expected/`. `tests/make_captures.mjs` makes the captures again.
+- Fixed: the viewer drew bot messages as a tall empty box (the App label shared a class name with the page layout).
+- Fixed: transcripts showed user-group mentions as "@subteam" instead of the group's name.
+- Test workspace, larger: 17 conversations and about 1,000 messages. New: a channel shared with another company (people with their own team), an archived channel, a DM with yourself, a DM with Slackbot, a second group DM with a guest, app messages with Block Kit layout (header, context, buttons), an incoming webhook with its own name and icon, forwarded messages, `/me` actions, pins, right-to-left text, a thread of 230 replies (two pages), a CSV, a file hidden by the plan limit and a Google Drive file. The merge test has 22 checks (was 16).
+- Known gaps the test workspace shows, not fixed yet: link previews and bot attachment details (alert titles, fields) appear in neither the viewer nor the transcripts.
+
+## v1.0.0
+
+First public release.
+
+- Capture panel for app.slack.com, run as a DevTools Snippet or a bookmark: save a conversation (channel, DM, group DM) or one thread, by date range, since the last save or everything; estimate first; pacing with random variation, Slack's slow-down signals honoured; per-run and per-day limits shared across tabs; cancel and resume with checkpoints.
+- **Find a conversation** over the conversations you are in, for group DMs and DMs whose address has no ID; paste a message or thread link.
+- Attachments: details only, images or all files, saved as one zip per capture with `README.txt` and `manifest.json` inside.
+- Watch list as collapsible cards with per-item save, open in Slack, remove with Undo, and **Update all since last save** with a plain explanation of what it will do.
+- Conversations tab: everything saved or scanned from this browser, with filters, **+ Watch**, and opening a conversation in Slack without reloading the page.
+- History tab with run cards, file paths and commands to copy, and a 14-day chart of Slack calls.
+- Panel floating or docked on the right (Slack made narrower, or on top of Slack), with a draggable width.
+- `merge.py`: one archive, no duplicates, edits kept as versions, possibly deleted messages flagged, names and run history, optional markdown, `--move`.
+- Offline viewer with two pages behind a left nav: Insights (filters, activity, heatmap, people, threads, coverage) and Messages, a full-height chat-style reader with a Details rail (facts, messages by month, people, biggest threads, latest files): conversations grouped by kind, a header with counts and month jump, messages grouped by person, emoji, file cards, reaction chips, thread bars, quiet Slack notices and picture previews.
+- `merge.py` reads subfolders of the save folder, keeps a capture until its zip has arrived, adds late attachments on the next merge, and lets one merge at a time write to the archive.
+- `auto_merge.py` (macOS): a background job that merges new captures once their download finishes and shows a notification; **Automatic merging on or off.command** turns it on and off.
+- `merge_ui.py`: a local merge page (127.0.0.1 only, random key) that lists waiting captures (subfolders included), merges with or without deleting merged files, shows what each capture added and opens the viewer; `Merge Slack backups.command` opens it on macOS with a double-click.
+- `make-bookmarklet.py`, and a mock Slack for testing.
+
+Tested on the mock only: docking with Slack made narrower, opening a conversation in the same tab, the bookmark.
