@@ -67,7 +67,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 | Authentication information | Yes. The Slack session token is used in memory to ask Slack for messages. It is not stored |
 | Personal communications | Yes. The messages the person chooses to save |
 | Names and other personal details | Yes. Names of people in those messages |
-| Privacy policy | Not written. Required, even though everything stays on the computer |
+| Privacy policy | [Drafted](PRIVACY.md). Required, even though everything stays on the computer. It needs a public address before submitting |
 
 | Permission | Why |
 |---|---|

@@ -2,6 +2,11 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
+## Unreleased
+
+- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
+- New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
+
 ## v1.5.3 - your files are safe
 
 This version is about never losing a file and never claiming one that is not there. After updating, reload the extension, and run a merge once so that `viewer.html` is rebuilt. Tested with made-up data only, on Windows, not yet on real Slack.
