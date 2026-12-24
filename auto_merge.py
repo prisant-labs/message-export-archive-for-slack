@@ -179,7 +179,7 @@ def run_once(quiet_when_idle=True):
     new_msgs = sum(int(m.group(1)) for ln in merged for m in [re.search(r"new (\d+)", ln)] if m)
     kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in out.splitlines() if ln.strip().startswith("kept ")]
     late = [ln for ln in out.splitlines() if ln.startswith("  ~ ")]
-    convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+\.json$", r"\1", ln.split()[1]) for ln in merged})
+    convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
         summary = "The merge stopped with an error. See _local/auto-merge.log."

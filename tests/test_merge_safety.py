@@ -501,6 +501,11 @@ class Safety(unittest.TestCase):
         self.assertEqual(sorted(r["moved"]), sorted(["chatexport_a_aaaaaaaa.json", loose()["downloaded_as"]]))
         self.assertTrue((sub / "notes.txt").exists() and (self.tmp / "secret.txt").exists())
 
+    def test_a_name_with_a_space_is_reported(self):
+        self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual([(x["file"], x["new"]) for x in r["rows"]], [("chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json", 1)])
+
     def test_two_merges_cannot_write_to_one_archive(self):
         self.archive.mkdir()
         with merge.archive_lock(self.archive):

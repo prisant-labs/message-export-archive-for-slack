@@ -26,7 +26,7 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 **Tests**
 
 - New: the viewer has a test in a real browser (102 checks). It puts hostile values into one field at a time.
-- New: a merge safety test (25 tests). It stops and kills a merge at many points, and damages captures one value at a time.
+- New: a merge safety test (26 tests). It stops and kills a merge at many points, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
 - The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes, with the same 38 checks.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.

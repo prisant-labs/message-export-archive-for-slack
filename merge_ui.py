@@ -45,7 +45,7 @@ SETTINGS = HERE / "_local" / "merge-ui.json"
 IDLE_STOP_S = 30 * 60
 MERGE_LOCK = threading.Lock()
 LAST_SEEN = [time.time()]
-LINE_RE = re.compile(r"^\s+\+ (?P<file>\S+)\s+\[(?P<status>[^\]]+)\]\s+new (?P<new>\d+), edited (?P<edited>\d+), unchanged (?P<same>\d+)"
+LINE_RE = re.compile(r"^\s+\+ (?P<file>.+?)  \[(?P<status>[^\]]+)\]\s+new (?P<new>\d+), edited (?P<edited>\d+), unchanged (?P<same>\d+)"
                      r"(?:, flagged not seen (?P<not_seen>\d+))?(?:, files (?P<files>\d+))?(?:, files not here yet (?P<missing>\d+))?")
 
 
