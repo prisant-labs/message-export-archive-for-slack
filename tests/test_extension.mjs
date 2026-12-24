@@ -34,6 +34,9 @@
 //  19. a save counts only once the extension confirms the file: when it reports an error, never answers or loses
 //      track, nothing is recorded, no ordinary download is started, and what was collected can be saved again
 //      (PROMPT=1: the same with a cancelled Save dialog)
+//  20. a capture never claims an attachment that is not there: what a reloaded tab lost is downloaded again by
+//      Resume, or listed as not downloaded with the reason, and the panel says how many. This is checked for every
+//      way to write a capture, against the files on disk
 // The checks run in four parts side by side, each with its own browser and mock, on PORT and the next three
 // ports. PART=save, update, reread or panel runs one part.
 // The extension is loaded from a temporary copy, so the test never touches a real restore file.
@@ -112,6 +115,44 @@ try {
   };
   const press = (act) => evalIn(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) [data-act=${act}]'); if (b) b.click(); return !!b; })()`);
   // Starts a save of the open conversation, everything with all files
+  const saveDir = path.join(downloads, 'chat-export');
+  const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
+  const loose = () => readdirSync(downloads).filter((f) => f !== 'chat-export');
+  const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
+  const setSetting = (over) => evalIn(swSid, `chrome.storage.local.get('kv:settings').then((r) => chrome.storage.local.set({ 'kv:settings': { ...r['kv:settings'], ...${JSON.stringify(over)} } })).then(() => true)`);
+  // From now on, downloads whose name starts like this fail as they would on a full disk. '' lets all through again.
+  const refuse = (start) => evalIn(swSid, `(() => { self.realDownload = self.realDownload || chrome.downloads.download.bind(chrome.downloads);
+    chrome.downloads.download = (o) => (${JSON.stringify(start)} && o.filename.startsWith('chat-export/${start}') ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
+  // Saves a conversation while those downloads fail, then reloads the tab. Returns what was in the folder before.
+  const failThenReload = async (conv, what) => {
+    await openOn(conv); const had = inDir();
+    await refuse(what); await startSave(); const r = await ended();
+    await openOn(conv); await refuse('');
+    if (!r.offer || point(await store(), conv)) throw new Error(`the failed save of ${conv} was recorded or not kept`);
+    return had;
+  };
+  // Reads each capture file written since `had` and compares what it claims with the files that are there: every claimed
+  // attachment is in its zip (or is a file), the counts agree, and each of the others says why it is not there.
+  const claims = (had) => JSON.parse(execFileSync(PYTHON, ['-c', `import json,os,sys,zipfile
+d = sys.argv[1]; out = []
+for n in sys.argv[2:]:
+    c = json.load(open(os.path.join(d, n), encoding='utf-8')); wrong = []; zips = {}; got = 0
+    for f in c['files']:
+        name = f['downloaded_as']; p = os.path.join(d, name or '-')
+        if f['status'] != 'downloaded':
+            if name or f.get('zip_entry'): wrong.append(f['file_id'] + ' has a place but was ' + f['status'])
+            continue
+        got += 1
+        if f.get('zip_entry'):
+            if name not in zips: zips[name] = zipfile.ZipFile(p).namelist() if name and os.path.exists(p) else []
+            if f['zip_entry'] not in zips[name]: wrong.append(f['file_id'] + ' is not in ' + str(name))
+        elif not name or not os.path.exists(p): wrong.append(f['file_id'] + ' is not on disk')
+    n1, n2 = c['capture']['counts']['files_downloaded'], c['capture']['counts']['files_seen']
+    if (n1, n2) != (got, len(c['files'])): wrong.append('counts say %s of %s, the list says %s of %s' % (n1, n2, got, len(c['files'])))
+    out.append({'name': n, 'status': c['capture']['status'], 'id': c['capture']['id'], 'wrong': wrong, 'got': got, 'seen': len(c['files']), 'zips': list(zips),
+                'why': sorted({f['status'] for f in c['files'] if f['status'].startswith('failed')}), 'missing': sum(f['status'].startswith('failed') for f in c['files'])})
+print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /^chatexport_.*\.json$/.test(f))], { encoding: 'utf8' }));
+  const tell = (list, r) => `${list.map((c) => `${c.status}, ${c.got} of ${c.seen} files, ${c.missing} failed${c.wrong.length ? ', WRONG: ' + c.wrong.slice(0, 2).join('; ') + ` (${c.wrong.length})` : ''}`).join(' / ') || 'no capture'}; "${r.said.slice(0, 170)}"`;
   const startSave = () => evalIn(page, `(() => { ${ROOT} window.confirm = () => true; // yes to replacing an unfinished one
     const set = (q, f) => { const e = root().querySelector(q); f(e); e.dispatchEvent(new Event('change', { bubbles: true })); };
     set('input[name=range][value=all]', (e) => { e.checked = true; }); set('[data-in=attachments]', (e) => { e.value = 'all'; });
@@ -251,16 +292,23 @@ try {
     }
     check('17e. Settings takes real Slack addresses, and blank', !taken.length, taken.join(', '));
     await setSettings(goodSettings);
-    await send('Page.reload', {}, page);
-    await sleep(2000);
-    await open();
+    if (!PROMPT) { // 20, in part; the rest is in the other parts
+      let had = await failThenReload('C0RANDOM', 'chatexport-files_');
+      await evalIn(page, `(() => { const real = window.fetch; let n = 0; window.fetch = (u, o) => (/\\/files\\//.test(String(u)) && !n++ ? Promise.resolve(new Response('', { status: 500 })) : real(u, o)); return true; })()`);
+      await press('resume'); let r = await ended(); let c = claims(had);
+      check('20c. one that cannot be downloaded again is listed with the reason, and the panel says so', c.length === 1 && !c[0].wrong.length && c[0].got === 1 && c[0].missing === 1 && /HTTP 500/.test(c[0].why.join())
+        && /1 attachment was not downloaded/.test(r.said), tell(c, r));
+
+      had = await failThenReload('G0MPCOPY', 'chatexport_');
+      await evalIn(page, `(() => { const real = window.fetch; window.__files = 0; window.fetch = (u, o) => { if (/\\/files\\//.test(String(u))) window.__files++; return real(u, o); }; return true; })()`);
+      await press('resume'); r = await ended(); c = claims(had);
+      const again = await evalIn(page, 'window.__files');
+      check('20d. a zip that was saved before the capture file failed still counts, and is not downloaded again', c.length === 1 && !c[0].wrong.length && c[0].got === 1 && again === 0 && inDir().filter((f) => !had.includes(f)).length === 2, tell(c, r));
+    }
   }
 
   if (PART === 'update' || PART === 'reread') {
     // 12 and 13. A watch-list update: one row per conversation, one file, nothing recorded until it is saved.
-    const saveDir = path.join(downloads, 'chat-export');
-    const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
-    const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
     const updateAll = () => evalIn(page, `(async () => { ${ROOT} window.confirm = () => true;
       root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
       root().querySelector('[data-act=update-all]').click();
@@ -301,6 +349,15 @@ try {
         const hist = (s['kv:history'] || []).slice(0, 2);
         check('13b. Save the file again writes one file and only then moves both starting points', added.length === 1 && /^chatexport-batch_.*\.zip$/.test(added[0]) && fin.every((x) => x.s === 'saved')
           && point(s, 'C0MOCK1') !== point(preStore, 'C0MOCK1') && hist.length === 2 && hist.every((h) => h.batch === added[0]), added.join(', '));
+        const inBatch = JSON.parse(execFileSync(PYTHON, ['-c', `import io,json,sys,zipfile
+z = zipfile.ZipFile(sys.argv[1]); names = z.namelist(); claimed = there = 0
+for n in names:
+    if n.startswith('chatexport_'):
+        for f in json.loads(z.read(n))['files']:
+            if f['downloaded_as']:
+                claimed += 1; there += f['downloaded_as'] in names and f['zip_entry'] in zipfile.ZipFile(io.BytesIO(z.read(f['downloaded_as']))).namelist()
+print(json.dumps([claimed, there]))`, path.join(saveDir, added[0])], { encoding: 'utf8' }));
+        check('20j. a batch file saved again holds every attachment its captures claim', inBatch[0] > 0 && inBatch[0] === inBatch[1], `${inBatch[1]} of ${inBatch[0]}`);
         const out = execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', saveDir, '--archive', path.join(profile, 'archive'), '--move', '--no-viewer'], { encoding: 'utf8' });
         const merged = (c) => Number((out.split('\n').filter((l) => l.startsWith('  + ') && l.includes(`_${c}_`)).pop() || '').match(/new (\d+)/)?.[1] ?? -1);
         const told = (i) => Number((fin[i].t.match(/([\d,]+) new message/) || [0, '0'])[1].replace(/,/g, ''));
@@ -332,7 +389,6 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         }
 
       // 19. A save counts only once the extension confirms it.
-      const loose = () => readdirSync(downloads).filter((f) => f !== 'chat-export');
       const savedRuns = (st, c) => (st['kv:history'] || []).filter((h) => h.channel === c && h.file).length;
       const kept = (st, c, had, r) => !point(st, c) && !savedRuns(st, c) && !!st['kv:checkpoint'] && st['kv:checkpoint'].job.channel === c && r.offer && inDir().join() === had.join() && !loose().length;
       if (PROMPT) {
@@ -384,6 +440,9 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         const part = inDir().filter((f) => !had.includes(f) && /\.json$/.test(f));
         check('19e. a partial save that is not confirmed is kept too, and resuming saves it under a new ID', kept6 && /did not confirm/.test(r6.said) && !!lostName && part.length === 1 && !part[0].includes(lostName)
           && r7.offer && !point(s, 'C0RANDOM') && savedRuns(s, 'C0RANDOM') === 1, `${r6.said.slice(0, 110)}; then ${part.join(', ')}`);
+        const c7 = claims(had);
+        check('20h. a partial save at a limit lists the attachments it did not reach, and the panel says how many', c7.length === 1 && c7[0].status === 'partial' && !c7[0].wrong.length && c7[0].got === 0 && c7[0].missing === 2
+          && /2 attachments were not downloaded/.test(r7.said), tell(c7, r7));
 
         // Exports follow the same rule.
         await evalIn(page, `(() => { ${ROOT} root().querySelector('[data-tab=watch]').click(); return true; })()`); await sleep(800);
@@ -395,6 +454,16 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         const x2 = ((await store())['kv:exports'] || []).length;
         check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, e1.slice(0, 80));
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(settingsWas)} }).then(() => true)`);
+
+        // Attachments saved one by one instead of in a zip: one is refused, then the capture file fails and the tab is reloaded.
+        await setSetting({ zipAttachments: false });
+        await openOn('G0MOCKMP'); had = inDir();
+        await evalIn(swSid, `(() => { let n = 0; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') || (o.filename.includes('chatexport-file_') && !n++) ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
+        await startSave(); await ended(); await openOn('G0MOCKMP'); await refuse('');
+        await press('resume'); const r11 = await ended(); const c11 = claims(had);
+        check('20i. without a zip: only the attachments that reached the disk are claimed', c11.length === 1 && !c11[0].wrong.length && c11[0].got === 1 && c11[0].missing === 1 && /not saved \(interrupted/.test(c11[0].why.join())
+          && /1 attachment was not downloaded/.test(r11.said), tell(c11, r11));
+        await setSetting({ zipAttachments: true });
 
         // The whole extension goes silent during a run, storage too. The panel still says so and still has the messages.
         await openOn('D0SLACKBOT'); had = inDir();
@@ -460,12 +529,57 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       check('15f. the message limit reached while reading again: still complete, nothing flagged as deleted that was not read, the starting point stays',
         lim.cap.capture.status === 'complete' && lim.cap.messages.length === 5 && lim.cap.capture.range.oldest === lim.cap.messages[0].ts
           && !/flagged not seen [1-9]/.test(lim.line) && point(await store(), 'C0MOCK1') === atStart, `${lim.cap.capture.status}, ${lim.cap.messages.length} messages;${lim.line.replace(/.*\]/, '')}`);
+
+      // 20. A save whose zip could not be written, then a reloaded tab: the downloaded attachments are gone with it.
+      await setSetting({ recheckDays: 14, pageSize: 200, maxMessages: 10000 });
+      await evalIn(swSid, `chrome.storage.local.remove(['kv:conv:C0MOCK2', 'kv:threads:C0MOCK2']).then(() => true)`);
+      let had = await failThenReload('C0MOCK2', 'chatexport-files_');
+      await press('resume'); let r = await ended(); let c = claims(had);
+      check('20a. Resume after a reload downloads the lost attachments again', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].status === 'complete' && !!point(await store(), 'C0MOCK2'), tell(c, r));
+
+      had = await failThenReload('G0MOCKMP', 'chatexport-files_');
+      await press('save-collected'); r = await ended(); c = claims(had);
+      check('20b. Save what was collected after a reload lists them as not downloaded, and the panel says how many', c.length === 1 && !c[0].wrong.length && c[0].got === 0 && c[0].missing === 2
+        && /lost/.test(c[0].why.join()) && /2 attachments were not downloaded/.test(r.said) && !point(await store(), 'G0MOCKMP'), tell(c, r));
       if (process.env.SHOT) { const { data } = await send('Page.captureScreenshot', { format: 'png' }, page); writeFileSync(process.env.SHOT, Buffer.from(data, 'base64')); }
     }
   }
 
   if (PART === 'panel') {
     setup = false;
+    if (!PROMPT) {
+      // 20, continued. Stopping in the middle of the attachments: every file is listed, whether or not its turn came.
+      const cancelAt = async (n) => {
+        await startSave();
+        await until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) { c.click(); return null; }
+          const m = root().querySelector('.body:not(.hidden)').textContent.match(/(\\d+) \\/ \\d+ files/); if (!m || Number(m[1]) < ${n}) return null;
+          root().querySelector('.body:not(.hidden) [data-act=cancel]').click(); return true; })()`, 'the attachments to start');
+        await until(page, `(() => { ${ROOT} return !window.__chatExport.isRunning() && !!root().querySelector('.body:not(.hidden) [data-act=save-collected]'); })()`, 'the run to stop');
+      };
+      await openOn('C0MOCK2'); let had = inDir();
+      await cancelAt(4); await press('save-collected'); let r = await ended('Cancelled.'); let c = claims(had);
+      check('20e. Cancel, then Save what was collected: every attachment is listed, and the panel says how many are missing', c.length === 1 && !c[0].wrong.length && c[0].seen === 16 && c[0].got > 0
+        && c[0].got + c[0].missing === 15 && r.said.includes(`${c[0].missing} attachments were not downloaded`), tell(c, r));
+
+      // The zip of what was collected is saved, its capture file is not, and then the run goes on: the rest needs a zip of its own.
+      await openOn('C0MOCK2'); had = inDir();
+      await cancelAt(4); await refuse('chatexport_'); await press('save-collected'); await ended('Cancelled.'); await refuse('');
+      await press('resume'); r = await ended('was not saved'); c = claims(had);
+      check('20f. resuming after half of a save adds the rest in a second zip', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].zips.length === 2 && c[0].status === 'complete', tell(c, r));
+
+      // The tab is reloaded while what was collected is being saved. The files may be there, so the run goes on under a new ID.
+      await openOn('D0FORMER'); had = inDir();
+      await refuse('chatexport_'); await startSave(); await ended(); await refuse('');
+      await evalIn(swSid, `(() => { chrome.downloads.download = (o) => self.realDownload(o).then((id) => (o.filename.startsWith('chat-export/chatexport_') ? new Promise(() => {}) : id)); return true; })()`);
+      await press('save-collected');
+      for (let k = 0; k < 40 && !claims(had).length; k++) await sleep(250);
+      await openOn('D0FORMER'); await refuse('');
+      await press('resume'); r = await ended(); c = claims(had);
+      check('20g. a tab reloaded during that save: resuming writes a capture with another ID, so merging reads both', c.length === 2 && c.every((x) => !x.wrong.length) && c[0].id !== c[1].id && c.some((x) => x.status === 'complete' && x.got === 1), tell(c, r));
+
+      await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+      await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
+    }
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;

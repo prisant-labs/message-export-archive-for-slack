@@ -102,7 +102,7 @@ try {
   }
   check('g. only the two files on Slack were asked for', asked.filter((u) => files.some((f) => u === (f.url_private_download || f.url_private))).length === 2, `${asked.length} file requests in all`);
   check('h. a redirect is refused, and the capture says why', /^failed: .*redirect/.test(st.FMOVED), st.FMOVED);
-  check('i. the panel says how many could not be downloaded', /1 attachment could not be downloaded/.test(said), said.trim().slice(-90));
+  check('i. the panel says how many were not downloaded', /1 attachment was not downloaded/.test(said), said.trim().slice(-90));
   check('j. the linked file keeps its link in the message', cap.messages.some((m) => (m.files || []).some((f) => f.id === 'FEXTMODE' && f.url_private === `${OTHER}/mode`)));
 } catch (e) {
   console.log('FAILED:', e.message); results.push(false);
