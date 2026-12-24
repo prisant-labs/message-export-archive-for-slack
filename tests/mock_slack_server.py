@@ -6,7 +6,8 @@ session, then loads the real panel. Answers the Slack API methods the panel uses
 Fernwood Labs, a fictional workspace (tests/workspace/, built by tests/workspace.py):
 seventeen conversations of every kind (including a channel shared with another company, an
 archived channel, a DM with yourself and one with Slackbot), threads, reactions, files, edits,
-apps, forwarded messages, link previews and Slack's own notices. Downloads from the panel are posted back and written to tests/out/.
+apps, forwarded messages, link previews and Slack's own notices. The page catches the downloads the panel starts
+and posts them back here, where they are written to tests/out/.
 
   python3 tests/mock_slack_server.py [port] [--anchor YYYY-MM-DD] [--out DIR]
 
@@ -315,11 +316,24 @@ window.__stolen = [];
   if (modes.includes('docbub')) { document.addEventListener('keydown', steal('docbub')); document.addEventListener('paste', steal('docbub')); }
 })();
 localStorage.setItem('localConfig_v2', JSON.stringify({ lastActiveTeamId: '__TEAMID__', teams: Object.fromEntries(__TEAMS__.map(([id, name, token]) => [id, { token, name, url: location.origin + '/' }])) }));
+// Catch the ordinary downloads the panel starts here (a click on a link to a blob) and post each file to the
+// server. One at a time, in order: a capture file is listed only after its attachments zip has arrived.
+// Not with ?noload=1: there the extension does the saving, and an ordinary download would be a fault to notice.
 window.__downloads = [];
-window.__CHATEXPORT_TEST__ = async (name, blob) => {
-  window.__downloads.push({ name, size: blob.size });
-  await fetch('/saved/' + encodeURIComponent(name), { method: 'POST', body: blob });
-};
+if (!location.search.includes('noload')) {
+  let queue = Promise.resolve();
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[download][href^="blob:"]');
+    if (!a) return;
+    e.preventDefault();
+    const name = a.download, file = fetch(a.href).then((r) => r.blob()); // read now, before the link is released
+    queue = queue.then(async () => {
+      const blob = await file;
+      const r = await fetch('/saved/' + encodeURIComponent(name), { method: 'POST', body: blob });
+      if (r.ok) window.__downloads.push({ name, size: blob.size });
+    }).catch((err) => console.error('Mock Slack: could not save ' + name + ':', err));
+  }, true);
+}
 const seed = indexedDB.open('chat-export', 1);
 seed.onupgradeneeded = () => seed.result.createObjectStore('kv');
 seed.onsuccess = () => {

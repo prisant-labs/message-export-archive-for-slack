@@ -30,6 +30,10 @@
 //  16. another copy of the tool under other names, loaded beside this one, never answers this panel or
 //      stores its data (OTHER_EXT=<folder> runs only this check, against the extension in that folder)
 //  17. the session token is sent to Slack addresses only, whatever the override setting or the page's own calls say
+//  18. the panel has no test hook: a function the page defines under its old name never receives a saved file
+//  19. a save counts only once the extension confirms the file: when it reports an error, never answers or loses
+//      track, nothing is recorded, no ordinary download is started, and what was collected can be saved again
+//      (PROMPT=1: the same with a cancelled Save dialog)
 // The checks run in four parts side by side, each with its own browser and mock, on PORT and the next three
 // ports. PART=save, update, reread or panel runs one part.
 // The extension is loaded from a temporary copy, so the test never touches a real restore file.
@@ -94,13 +98,29 @@ try {
   const swSid = await attachWorker(send, extId, page);
   await send('Page.enable', {}, page);
   await sleep(2000);
-  const store = () => evalIn(swSid, 'chrome.storage.local.get(null)');
+  const store = (sid = swSid) => evalIn(sid, 'chrome.storage.local.get(null)');
   // The toolbar button's own call (a headless browser has no toolbar to click)
   const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
     return self.openPanel(t.id); }).then(() => 'ok')`);
 
-  // The mock page saves through its own test hook; remove it so files go through the extension.
-  const open = async () => { await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click(); await until(page, ready, 'the panel to connect'); };
+  // Until 1.5.2 a function of this name in the page received every saved file in place of the browser (check 18).
+  const trap = `(() => { window.__taken = []; window.__CHATEXPORT_TEST__ = async (name) => { window.__taken.push(name); }; return true; })()`;
+  const open = async () => { await evalIn(page, trap); await click(); await until(page, ready, 'the panel to connect'); };
+  const openOn = async (conv) => {
+    await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/${conv}?noload=1` }, page); await sleep(1200);
+    await click(conv); await until(page, ready, `the panel on ${conv}`);
+  };
+  const press = (act) => evalIn(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) [data-act=${act}]'); if (b) b.click(); return !!b; })()`);
+  // Starts a save of the open conversation, everything with all files
+  const startSave = () => evalIn(page, `(() => { ${ROOT} window.confirm = () => true; // yes to replacing an unfinished one
+    const set = (q, f) => { const e = root().querySelector(q); f(e); e.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('input[name=range][value=all]', (e) => { e.checked = true; }); set('[data-in=attachments]', (e) => { e.value = 'all'; });
+    root().querySelector('[data-act=start]').click(); return true; })()`);
+  // Waits for a run to end, pressing Continue on the way. Returns what the panel says, and whether it offers to resume.
+  // old: words of an earlier message, which may stay on screen for a moment
+  const ended = async (old = '') => { await sleep(400); return until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) { c.click(); return null; }
+    const b = [...root().querySelectorAll('.body:not(.hidden) .banner')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()); if (window.__chatExport.isRunning() || !b.length || (${JSON.stringify(old)} && b.join().includes(${JSON.stringify(old)}))) return null;
+    return { said: b.join(' | '), offer: !!root().querySelector('.body:not(.hidden) [data-act=resume]') }; })()`, 'the save to end', 60000); };
   await open();
   const v = await evalIn(page, 'window.__chatExport.version');
   check('1. toolbar button opens the panel and it connects', true, `v${v}`);
@@ -122,7 +142,6 @@ try {
     const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
     const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
     await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
-    await evalIn(both, 'delete window.__CHATEXPORT_TEST__; true');
     await click('C0ENGBE');
     await until(both, ready, 'the panel to connect beside another copy');
     await evalIn(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
@@ -158,6 +177,8 @@ try {
       check('3. cancelled Save dialog: panel says the file was not saved', /was not saved/.test(said) && !files.length, said);
       check('4. cancelled Save dialog: no since-last-save point recorded', !s['kv:conv:C0MOCK2']);
     }
+    const taken = await evalIn(page, 'window.__taken');
+    check('18. nothing in the page can receive saved files in place of the browser', !taken.length, taken.length ? `the page took ${taken.join(', ')}` : '');
 
     const restore = { format: 'chat-export-watchlist', format_version: 1, items: [
       { channel: 'C0MOCK1', label: '#product-launch', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
@@ -309,6 +330,92 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         const old = new Set(c1.messages.filter((m) => Number(m.ts) < since).map((m) => m.ts));
         check('15d. files on messages read again are not downloaded again', old.size > 5 && c1.capture.counts.reread_messages === old.size && !c1.files.some((f) => old.has(f.message_ts)), `${old.size} read again`);
         }
+
+      // 19. A save counts only once the extension confirms it.
+      const loose = () => readdirSync(downloads).filter((f) => f !== 'chat-export');
+      const savedRuns = (st, c) => (st['kv:history'] || []).filter((h) => h.channel === c && h.file).length;
+      const kept = (st, c, had, r) => !point(st, c) && !savedRuns(st, c) && !!st['kv:checkpoint'] && st['kv:checkpoint'].job.channel === c && r.offer && inDir().join() === had.join() && !loose().length;
+      if (PROMPT) {
+        await openOn('G0MOCKMP');
+        const had = inDir();
+        await startSave(); const r1 = await ended(); const s1 = await store();
+        await press('save-collected'); const r2 = await ended(); const s2 = await store();
+        check('19a. a cancelled Save dialog keeps what was collected, to resume or save again', /was not saved/.test(r1.said) && kept(s1, 'G0MOCKMP', had, r1), r1.said.slice(0, 120));
+        check('19d. so does cancelling the dialog of Save what was collected', /was not saved/.test(r2.said) && kept(s2, 'G0MOCKMP', had, r2), r2.said.slice(0, 120));
+      } else {
+        // The background answers with an error that is not about a download it started.
+        await openOn('G0MOCKMP');
+        let had = inDir();
+        await evalIn(swSid, `(() => { self.realDownload = chrome.downloads.download.bind(chrome.downloads); chrome.downloads.download = () => Promise.reject(new Error('something went wrong')); return true; })()`);
+        await startSave(); const r1 = await ended(); s = await store();
+        check('19a. the extension answers with an error: nothing recorded, no ordinary download, and it can be tried again',
+          /did not confirm/.test(r1.said) && /something went wrong/.test(r1.said) && kept(s, 'G0MOCKMP', had, r1), `${r1.said.slice(0, 160)}${loose().length ? '; loose: ' + loose().join(', ') : ''}`);
+        await evalIn(swSid, '(() => { chrome.downloads.download = self.realDownload; return true; })()');
+        if (r1.offer) await press('resume'); else await startSave();
+        const r2 = await ended('did not confirm'); s = await store();
+        check('19b. Resume then saves it, and only then is it recorded', /Saved \d+ messages/.test(r2.said) && !r2.offer && !!point(s, 'G0MOCKMP') && savedRuns(s, 'G0MOCKMP') === 1 && !s['kv:checkpoint']
+          && inDir().filter((f) => !had.includes(f)).length === 2, inDir().filter((f) => !had.includes(f)).join(', '));
+
+        // The request to save gets no answer at all. The page drops it, and the long wait is cut short. 'soon' drops
+        // every request, from the first messages of the next run on, as when the extension is reloaded during it.
+        const silence = (on) => evalIn(page, `(() => { if (!window.__post) { window.__post = window.postMessage.bind(window); window.__timer = window.setTimeout.bind(window);
+          window.postMessage = (m, o) => { if (window.__silent === 'soon' && m && m.key === 'checkpoint' && m.value && m.value.messages.length) window.__silent = 'all';
+            if (!(m && m.chatExportBridge === 'req2' && (window.__silent === 'all' || (window.__silent === true && m.op === 'download')))) window.__post(m, o); };
+          window.setTimeout = (f, ms, ...a) => window.__timer(f, window.__silent && ms >= 20000 ? 600 : ms, ...a); }
+          window.__silent = ${JSON.stringify(on)}; return true; })()`);
+        await openOn('D0FORMER'); had = inDir();
+        await silence(true); await startSave(); const r3 = await ended(); s = await store();
+        check('19c. the extension never answers: the same, and the panel says so', /did not confirm/.test(r3.said) && /did not answer/.test(r3.said) && kept(s, 'D0FORMER', had, r3), `${r3.said.slice(0, 160)}${loose().length ? '; loose: ' + loose().join(', ') : ''}`);
+        await press('save-collected'); const r4 = await ended(); s = await store();
+        const idKept = (s['kv:checkpoint'] || {}).captureId;
+        await silence(false); await press('save-collected'); const r5 = await ended('did not confirm'); s = await store();
+        const got = inDir().filter((f) => !had.includes(f) && /\.json$/.test(f));
+        check('19d. Save what was collected without an answer keeps it too; the next try saves it', /did not confirm/.test(r4.said) && r4.offer && /Saved what was collected/.test(r5.said) && !r5.offer
+          && got.length === 1 && !!idKept && got[0].includes(idKept.slice(0, 8)) && savedRuns(s, 'D0FORMER') === 1 && !s['kv:checkpoint'], `${r4.said.slice(0, 90)} / ${r5.said.slice(0, 60)}`);
+
+        // A partial save at a limit that is not confirmed. The file may exist all the same, so what is saved later has another ID.
+        const settingsWas = s['kv:settings'];
+        await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify({ ...settingsWas, maxThreads: 3 })} }).then(() => true)`);
+        await openOn('C0RANDOM'); had = inDir();
+        await silence(true); await startSave(); const r6 = await ended(); s = await store();
+        const lostName = (r6.said.match(/chatexport_\S+_([0-9a-f]{8})\.json/) || [])[1];
+        const kept6 = kept(s, 'C0RANDOM', had, r6);
+        await silence(false); await press('resume'); const r7 = await ended('did not confirm'); s = await store();
+        const part = inDir().filter((f) => !had.includes(f) && /\.json$/.test(f));
+        check('19e. a partial save that is not confirmed is kept too, and resuming saves it under a new ID', kept6 && /did not confirm/.test(r6.said) && !!lostName && part.length === 1 && !part[0].includes(lostName)
+          && r7.offer && !point(s, 'C0RANDOM') && savedRuns(s, 'C0RANDOM') === 1, `${r6.said.slice(0, 110)}; then ${part.join(', ')}`);
+
+        // Exports follow the same rule.
+        await evalIn(page, `(() => { ${ROOT} root().querySelector('[data-tab=watch]').click(); return true; })()`); await sleep(800);
+        await press('flash-x'); await sleep(300);
+        await silence(true); await press('w-export'); await sleep(2500);
+        const e1 = await evalIn(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; })()`);
+        const x1 = ((await store())['kv:exports'] || []).length;
+        await silence(false); await press('w-export'); await sleep(1500);
+        const x2 = ((await store())['kv:exports'] || []).length;
+        check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, e1.slice(0, 80));
+        await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(settingsWas)} }).then(() => true)`);
+
+        // The whole extension goes silent during a run, storage too. The panel still says so and still has the messages.
+        await openOn('D0SLACKBOT'); had = inDir();
+        await silence('soon'); await startSave(); const r9 = await ended();
+        await silence(false); await press('resume'); const r10 = await ended('stopped answering'); s = await store();
+        check('19g. an extension that goes silent during a run: the panel says so, and Resume works once it answers', /stopped answering/.test(r9.said) && r9.offer && /Saved \d+ messages/.test(r10.said)
+          && !!point(s, 'D0SLACKBOT') && inDir().length === had.length + 1, `${r9.said.slice(0, 120)} / ${r10.said.slice(0, 50)}`);
+
+        // The browser stops the background worker while a download runs, as it does when a Save dialog waits. The bridge asks again.
+        await openOn('D0SELFDM'); had = inDir();
+        await evalIn(swSid, `(() => { chrome.downloads.download = (o) => self.realDownload(o).then(() => new Promise(() => {})); return true; })()`); // starts it, and never says how it ended
+        await startSave();
+        for (let k = 0; k < 40 && inDir().length === had.length; k++) await sleep(250);
+        const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
+        await send('Target.closeTarget', { targetId: sw.targetId });
+        const r8 = await ended();
+        const newSid = await attachWorker(send, extId, page); s = await store(newSid);
+        const fresh = await evalIn(newSid, '!self.realDownload');
+        check('19h. a background worker that was stopped during a download is asked again, and the save counts', fresh && /Saved \d+ messages/.test(r8.said) && !!point(s, 'D0SELFDM')
+          && inDir().filter((f) => !had.includes(f)).length === 1 && !loose().length, r8.said.slice(0, 120));
+      }
     } else {
       // Start from an update that is saved and merged, which the update part checks.
       await updateAll();
@@ -316,7 +423,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
       setup = false;
       // A conversation first saved from a date: the update reads back to that date, not past it.
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/D0MOCKIM?noload=1` }, page); await sleep(1500);
-      await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
+      await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
       const day = new Date(Date.now() - 8 * 86400000); const fromDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
       const saveDm = async (range) => {
         const had = inDir();
@@ -362,7 +469,6 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
-    await evalIn(old, 'delete window.__CHATEXPORT_TEST__; true');
     await click('C0MOCK1');
     await until(old, ready, 'the panel in the earlier tab to connect');
     const oldWatch = await evalIn(old, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
@@ -407,7 +513,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     // Listen in on everything the extension tells the page.
     await evalIn(page, `(() => { window.__heard = ''; window.addEventListener('message', (e) => { window.__heard += JSON.stringify(e.data); }); return true; })()`);
     const opened = await pressViewer();
-    const tab = (await tabs()).find((t) => t.url.startsWith('file:'));
+    let tab; // on a busy computer the page can take a moment to load
+    for (let k = 0; k < 40 && !(tab && tab.title === 'The viewer'); k++) { tab = (await tabs()).find((t) => t.url.startsWith('file:')); await sleep(250); }
     check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused, tab ? tab.url.split('/').slice(-2).join('/') : 'no tab');
     const ask = `new Promise((r) => { window.postMessage({ chatExportBridge: 'req2', id: 'test', op: 'restore' }, location.origin); setTimeout(r, 1500, true); })`;
     await evalIn(page, ask); // the one answer read from the same file
