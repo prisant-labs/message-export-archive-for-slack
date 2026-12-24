@@ -122,12 +122,26 @@ const EXERCISE = `(async () => {
   return { bad: [...bad], listed, options, csp: window.__csp, text: document.body.textContent };
 })()`;
 
+// Now and then the browser opens a blank tab that never answers. Nothing of the viewer is in it yet, so take another.
+const blankTab = async () => {
+  for (let attempt = 1; ; attempt++) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    try {
+      const sid = (await send('Target.attachToTarget', { targetId, flatten: true }, undefined, 5000)).sessionId;
+      await send('Runtime.enable', {}, sid, 5000);
+      return { targetId, sid };
+    } catch (e) {
+      send('Target.closeTarget', { targetId }).catch(() => {});
+      if (attempt === 3) throw e;
+      console.log(`note: a blank tab did not answer, opening another (${attempt})`);
+    }
+  }
+};
 const open = async (url) => {
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const { targetId, sid } = await blankTab();
   const log = { errors: [], exceptions: [] };
   events.set(sid, log);
-  for (const d of ['Runtime', 'Log', 'Page']) await send(`${d}.enable`, {}, sid);
+  for (const d of ['Log', 'Page']) await send(`${d}.enable`, {}, sid);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SCAN }, sid);
   const loaded = new Promise((r) => loads.set(sid, r));
   await send('Page.navigate', { url }, sid);
