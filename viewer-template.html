@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Nothing on this page may reach a network. merge.py puts the hash of the script in place of 'unsafe-inline'. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Message Archive for Slack</title>
@@ -296,11 +298,13 @@ td.files a{white-space:nowrap}
 </div>
 <div class="tip" id="tip"></div>
 
+<script type="application/json" id="data">/*__CHAT_EXPORT_DATA__*/null</script>
 <script>
-const DATA = /*__CHAT_EXPORT_DATA__*/null;
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  let DATA = null;
+  try { DATA = JSON.parse($('data').textContent); } catch (e) { /* the template itself holds no data */ }
   if (!DATA) { document.body.innerHTML = '<p style="padding:30px">No data. Build this page with <code>python3 merge.py</code>.</p>'; return; }
 
   // ------------------------------------------------------------ prep
@@ -310,11 +314,34 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
   const fmtDT = (d) => `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
-  const convs = DATA.conversations;
-  const names = DATA.names || {};
+
+  // Everything in the data came from files that other people may have made. Each field is given the type the
+  // page expects here, and text is still escaped where it goes on the page.
+  const END = 4102444800000; // the year 2100: a later or negative time is not a real one, and would stall a chart
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const str = (v) => (typeof v === 'string' ? v.replace(/\p{Surrogate}/gu, '\ufffd') : typeof v === 'number' ? String(v) : '');
+  const num = (v) => ((typeof v === 'number' || typeof v === 'string') && Number(v) > 0 && Number(v) < 1e15 ? Number(v) : 0);
+  const secs = (v) => { const n = parseFloat(str(v)); return n > 0 && n * 1000 < END ? n : 0; };
+  const stamp = (v) => (secs(v) ? str(v) : '');
+  const msOf = (v) => { const ms = Date.parse(str(v)); return ms > 0 && ms < END ? ms : null; };
+  const date = (v) => (msOf(v) ? str(v) : '');
+  // A saved file may only be a path inside the archive: no scheme, no leading slash, no "..".
+  const inside = (v) => { const p = str(v); return /^([\/\\]|[a-z][a-z0-9+.-]*:)|[\x00-\x1f]|(^|[\/\\])\.\.($|[\/\\])/i.test(p) ? '' : p; };
+  // A file's address in Slack: '' when there is none, null when it is something other than a web address.
+  const webLink = (v) => (!v ? '' : /^https?:/i.test(str(v)) ? str(v) : null);
+
+  const convs = arr(DATA.conversations).map(obj).map((c) => ({ id: str(c.id), label: str(c.label), type: ['channel', 'private', 'im', 'mpim'].includes(c.type) ? c.type : '' }));
+  const names = Object.create(null);
+  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(v);
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
-  const msgs = DATA.messages.map((m) => ({ ...m, ms: parseFloat(m.t) * 1000, lower: (m.x || '').toLowerCase() }));
+  const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
+    c: m.c, t: str(m.t), p: str(m.p), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
+    f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
+    re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
+    ms: secs(m.t) * 1000, lower: str(m.x).toLowerCase(),
+  }));
   msgs.sort((a, b) => a.ms - b.ms);
   const byKey = new Map(msgs.map((m) => [`${m.c}:${m.t}`, m]));
   const repliesOf = new Map();
@@ -392,8 +419,19 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
   });
 
   // ------------------------------------------------------------ header
-  const runs = DATA.runs || [];
-  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(DATA.generated_at)))}<br>merge.py ${esc(DATA.tool_version)}`;
+  const runs = arr(DATA.runs).map(obj).map((r) => {
+    const t = obj(r.target), g = r.range ? obj(r.range) : null, k = obj(r.counts);
+    return {
+      status: str(r.status), partial_reason: str(r.partial_reason), label: str(r.label), file: str(r.file),
+      started_at: date(r.started_at), finished_at: date(r.finished_at), duration_ms: num(r.duration_ms),
+      target: { kind: str(t.kind), channel: str(t.channel) },
+      range: g && { mode: str(g.mode), oldest: stamp(g.oldest), latest: stamp(g.latest), since: stamp(g.since) },
+      counts: Object.fromEntries(['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((n) => [n, num(k[n])])),
+      msg_min_ts: secs(r.msg_min_ts), msg_max_ts: secs(r.msg_max_ts),
+      raw_path: inside(r.raw_path), attachments_dir: inside(r.attachments_dir), markdown: inside(r.markdown), messages_json: inside(r.messages_json),
+    };
+  });
+  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}`;
 
   const tiles = (list) => {
     const tops = list.filter((m) => !m.p);
@@ -558,13 +596,13 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
     let lo = Infinity, hi = -Infinity;
     const spans = runs.map((r) => {
       const c = convIds.get(r.target && r.target.channel);
-      const fin = Date.parse(r.finished_at);
+      const fin = msOf(r.finished_at);
       let a = r.range && r.range.oldest ? parseFloat(r.range.oldest) * 1000 : (r.msg_min_ts ? r.msg_min_ts * 1000 : null);
-      let b = r.range && r.range.latest ? parseFloat(r.range.latest) * 1000 : Date.parse(r.started_at);
+      let b = r.range && r.range.latest ? parseFloat(r.range.latest) * 1000 : msOf(r.started_at);
       if (r.target && r.target.kind === 'thread') { a = r.msg_min_ts ? r.msg_min_ts * 1000 : null; b = r.msg_max_ts ? r.msg_max_ts * 1000 : null; }
       if (r.status !== 'complete' && r.msg_min_ts && r.range && r.range.mode !== 'since_last') a = Math.max(a || 0, r.msg_min_ts * 1000);
       if (a != null) lo = Math.min(lo, a); if (b != null) hi = Math.max(hi, b);
-      lo = Math.min(lo, fin); hi = Math.max(hi, fin);
+      if (fin != null) { lo = Math.min(lo, fin); hi = Math.max(hi, fin); }
       return { r, c, a, b, fin };
     }).filter((s) => s.c != null && F.convs.has(s.c));
     if (!isFinite(lo)) { lo = minMs; hi = maxMs; }
@@ -588,7 +626,7 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
         svg += `<rect x="${xa.toFixed(1)}" y="${y0 + 9}" width="${(xb - xa).toFixed(1)}" height="${rh - 18}" rx="3" fill="${colourOf[ci]}" opacity="${s.r.status === 'complete' ? 0.85 : 0.45}"
           data-tip="${esc(`<b>${esc(s.r.label || convs[ci].label)}</b><br>Captured ${esc(fmtDate(new Date(s.a)))} to ${esc(fmtDate(new Date(s.b)))}<br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}`)}"/>`;
       });
-      spans.filter((s) => s.c === ci).forEach((s) => {
+      spans.filter((s) => s.c === ci && s.fin != null).forEach((s) => {
         const cx = x(s.fin), cy = y0 + rh / 2;
         const c = s.r.counts || {};
         const t = `<b>Capture ${esc(fmtDT(new Date(s.fin)))}</b><br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}<br>${esc(s.r.target.kind)}, ${esc(s.r.range ? s.r.range.mode : '')}<br>${fmtNum((c.messages || 0) - (c.reread_messages || 0))} messages, ${fmtNum(c.replies)} replies, ${fmtNum(c.files_downloaded)} files<br>${fmtNum(c.api_calls)} API calls, ${Math.round((s.r.duration_ms || 0) / 1000)}s`;
@@ -606,10 +644,10 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
       const icon = r.status === 'complete' ? '&#10003;' : r.status === 'partial' ? '&#9888;' : '&#10005;';
       return `<tr><td>${esc(fmtDT(new Date(r.finished_at)))}</td><td>${esc(r.label || '')}</td><td>${esc(what)}</td><td><span class="st ${esc(r.status)}">${icon} ${esc(r.status)}</span>${r.partial_reason ? `<div class="muted">${esc(r.partial_reason)}</div>` : ''}</td>
         <td class="num">${fmtNum((c.messages || 0) - (c.reread_messages || 0))}</td><td class="num">${fmtNum(c.replies)}</td><td class="num">${fmtNum(c.files_downloaded)}</td><td class="num">${fmtNum(c.api_calls)}</td><td class="num">${Math.round((r.duration_ms || 0) / 1000)}s</td><td class="files">${[
-          r.raw_path ? `<a href="${encodeURI(r.raw_path)}" title="${esc(r.file || '')}">capture</a>` : '',
-          r.attachments_dir && c.files_downloaded ? `<a href="${encodeURI(r.attachments_dir)}">attachments</a>` : '',
-          r.markdown ? `<a href="${encodeURI(r.markdown)}">transcript</a>` : '',
-          r.messages_json ? `<a href="${encodeURI(r.messages_json)}">merged messages</a>` : '',
+          r.raw_path ? `<a href="${esc(fileUrl(r.raw_path))}" title="${esc(r.file)}">capture</a>` : '',
+          r.attachments_dir && c.files_downloaded ? `<a href="${esc(fileUrl(r.attachments_dir))}">attachments</a>` : '',
+          r.markdown ? `<a href="${esc(fileUrl(r.markdown))}">transcript</a>` : '',
+          r.messages_json ? `<a href="${esc(fileUrl(r.messages_json))}">merged messages</a>` : '',
         ].filter(Boolean).join(' &middot; ')}</td></tr>`;
     }).join('')}</table>`;
   };
@@ -652,7 +690,7 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
         if (kind === 'date') parts.push(esc(p[1] || ''));
         else parts.push(`<span class="mention loud">@${esc((p[1] || kind).replace(/^@/, ''))}</span>`);
       }
-      else { const [url, label] = inner.split('|'); const safe = /^(https?:|mailto:)/i.test(url) ? url : '#'; parts.push(`<a href="${esc(safe)}" target="_blank" rel="noopener">${esc(label || url)}</a>`); }
+      else { const [url, label] = inner.split('|'); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
       last = re.lastIndex;
     }
     parts.push(fmt(raw.slice(last)));
@@ -703,7 +741,7 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
   const spanDays = (lo, hi) => { const a = new Date(lo), b = new Date(hi), y = a.getFullYear() !== b.getFullYear() || b.getFullYear() !== new Date().getFullYear();
     const f = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: y ? 'numeric' : undefined }); return f(a) === f(b) ? f(a) : `${f(a)} to ${f(b)}`; };
   const fmtMonth = (d) => d.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
-  const msgId = (m) => `m-${m.c}-${String(m.t).replace('.', '_')}`;
+  const msgId = (m) => `m-${m.c}-${String(m.t).replace(/\W/g, '_')}`; // safe in an attribute as it is
   const plural = (n, one, many) => `${fmtNum(n)} ${n === 1 ? one : (many || one + 's')}`;
 
   // Slack's own notices (joins, renames, topic changes) read as one quiet line, not as messages
@@ -743,10 +781,11 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
     for (const [name, local, size, mime, link] of (m.f || [])) {
       if (local && isImage(mime, local)) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
       else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
       else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
-    const reacts = m.re ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
+    const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
     const text = String(m.x || '').replace(/^\s*\n|\s+$/g, '').replace(/\n{3,}/g, '\n\n');
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
     const extra = o.after || '';
@@ -771,11 +810,11 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
     const who = [...new Set(reps.map((r) => r.u))];
     const last = reps[reps.length - 1];
     const ofSlack = p.r && p.r > reps.length ? ` of ${fmtNum(p.r)}` : '';
-    const bar = `<button type="button" class="tbar" data-thread="${key}" aria-expanded="${open}"><span class="tav">${who.slice(0, 4).map((u) => avatar(u, 'xs')).join('')}</span><b>${fmtNum(reps.length)}${ofSlack} repl${reps.length === 1 && !ofSlack ? 'y' : 'ies'}</b><span class="tmeta">${plural(who.length, 'person', 'people')} · last reply ${esc(fmtShortDay(new Date(last.ms)))}</span><span class="caret">${open ? 'Hide' : 'Show'}</span></button>`;
-    return { bar, box: `<div class="thread" data-for="${key}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
+    const bar = `<button type="button" class="tbar" data-thread="${esc(key)}" aria-expanded="${open}"><span class="tav">${who.slice(0, 4).map((u) => avatar(u, 'xs')).join('')}</span><b>${fmtNum(reps.length)}${ofSlack} repl${reps.length === 1 && !ofSlack ? 'y' : 'ies'}</b><span class="tmeta">${plural(who.length, 'person', 'people')} · last reply ${esc(fmtShortDay(new Date(last.ms)))}</span><span class="caret">${open ? 'Hide' : 'Show'}</span></button>`;
+    return { bar, box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
   };
   const setThread = (btn, open) => {
-    const box = $('transcript').querySelector(`[data-for="${btn.dataset.thread}"]`);
+    const box = $('transcript').querySelector(`[data-for="${CSS.escape(btn.dataset.thread)}"]`);
     if (!box) return;
     box.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
@@ -816,10 +855,10 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
       h += `<div class="rsec"><h4>People</h4>${ppl.slice(0, 8).map(([u, n]) => `<button type="button" class="rrow${F.person === u ? ' on' : ''}" data-person="${esc(u)}" title="${F.person === u ? 'Show everyone again' : 'Show only this person\'s messages'}">${avatar(u, 'sm')}<span class="rt"><b>${esc(nameOf(u))}</b><small>${plural(n, 'message')}</small><span class="pbar"><i style="width:${Math.round(n / top * 100)}%"></i></span></span></button>`).join('')}${ppl.length > 8 ? `<div class="rmore">and ${ppl.length - 8} more</div>` : ''}</div>`;
     }
     const big = tops.filter((p) => !p.orphan && hasReplies(p)).map((p) => [p, repliesOf.get(`${p.c}:${p.t}`)]).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
-    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${p.c}:${p.t}">${avatar(p.u, 'sm')}<span class="rt"><b>${esc(plainText(p.x).slice(0, 90) || 'Message with no text')}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
+    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(`${p.c}:${p.t}`)}">${avatar(p.u, 'sm')}<span class="rt"><b>${esc(plainText(p.x).slice(0, 90) || 'Message with no text')}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
     const fl = [];
     for (let i = inConv.length - 1; i >= 0 && fl.length < 6; i--) for (const f of (inConv[i].f || [])) if (fl.length < 6) fl.push([inConv[i], f]);
-    if (fl.length) h += `<div class="rsec"><h4>Latest files</h4>${fl.map(([m, f]) => `<button type="button" class="rrow" data-open="${m.p ? `${m.c}:${m.p}` : `${m.c}:${m.t}`}" data-target="${msgId(m)}"><span class="fic">${fileIcon(f[0], f[3])}</span><span class="rt"><b>${esc(f[0])}</b><small>${esc(nameOf(m.u))} · ${esc(fmtShortDay(new Date(m.ms)))}</small></span></button>`).join('')}${nFiles > fl.length ? `<div class="rmore">${fmtNum(nFiles - fl.length)} more in this conversation</div>` : ''}</div>`;
+    if (fl.length) h += `<div class="rsec"><h4>Latest files</h4>${fl.map(([m, f]) => `<button type="button" class="rrow" data-open="${esc(`${m.c}:${m.p || m.t}`)}" data-target="${msgId(m)}"><span class="fic">${fileIcon(f[0], f[3])}</span><span class="rt"><b>${esc(f[0])}</b><small>${esc(nameOf(m.u))} · ${esc(fmtShortDay(new Date(m.ms)))}</small></span></button>`).join('')}${nFiles > fl.length ? `<div class="rmore">${fmtNum(nFiles - fl.length)} more in this conversation</div>` : ''}</div>`;
     rail.innerHTML = h;
     wireTips(rail);
     rail.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { hideTip(); pendingMonth = b.dataset.m; renderReader(filtered()); }));
@@ -953,7 +992,7 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
   const lbShow = () => {
     const b = lbList[lbAt]; if (!b) return;
     $('lb-img').src = b.dataset.img; $('lb-img').alt = b.dataset.name;
-    $('lb-cap').innerHTML = `${esc(b.dataset.name)}<br>${esc(b.dataset.who)}, ${esc(b.dataset.when)} &middot; ${lbAt + 1} of ${lbList.length} &middot; <a href="${b.dataset.img}" target="_blank">Open full size</a>`;
+    $('lb-cap').innerHTML = `${esc(b.dataset.name)}<br>${esc(b.dataset.who)}, ${esc(b.dataset.when)} &middot; ${lbAt + 1} of ${lbList.length} &middot; <a href="${esc(b.dataset.img)}" target="_blank">Open full size</a>`;
     $('lb-prev').style.visibility = lbAt > 0 ? '' : 'hidden';
     $('lb-next').style.visibility = lbAt < lbList.length - 1 ? '' : 'hidden';
   };
@@ -975,15 +1014,15 @@ const DATA = /*__CHAT_EXPORT_DATA__*/null;
   });
 
   const openThread = (key, targetId) => {
-    const [c, t] = key.split(':');
+    const at = key.indexOf(':'), c = key.slice(0, at), t = key.slice(at + 1);
     F.open = Number(c);
     F.convs.add(F.open);
     focusKey = key;
     showPage('messages');
     renderReader(filtered());
-    const btn = $('transcript').querySelector(`[data-thread="${key}"]`);
+    const btn = $('transcript').querySelector(`[data-thread="${CSS.escape(key)}"]`);
     if (btn) setThread(btn, true);
-    const el = document.getElementById(targetId || `m-${c}-${t.replace('.', '_')}`);
+    const el = document.getElementById(targetId || msgId({ c, t }));
     if (el) { setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2000); }, 50); }
   };
 

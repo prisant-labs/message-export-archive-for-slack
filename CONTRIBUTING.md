@@ -91,6 +91,14 @@ The frozen captures were made by the real panel driving the mock in a headless C
 node tests/make_captures.mjs
 ```
 
+### The viewer test
+
+```bash
+node tests/test_viewer.mjs
+```
+
+It merges the test workspace, uses every part of the viewer, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page (102 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
+
 ### The extension test
 
 ```bash
@@ -144,7 +152,7 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 
