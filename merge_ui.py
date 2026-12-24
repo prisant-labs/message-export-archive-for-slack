@@ -52,8 +52,10 @@ def load_settings():
     s = {"inbox": str(Path.home() / "Downloads"), "archive": str(HERE / "archive"), "markdown": True, "move": True}
     try:
         saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        if not isinstance(saved, dict) or not all(isinstance(saved.get(k, ""), str) for k in ("inbox", "archive")):
-            raise ValueError("it does not name the folders")
+        if not isinstance(saved, dict) or not all(isinstance(saved.get(k), str) and saved[k].strip() for k in ("inbox", "archive")):
+            raise ValueError("it does not name both folders")
+        if not all(isinstance(saved.get(k, s[k]), bool) for k in ("markdown", "move")):
+            raise ValueError("its options are not in the expected form")
         s.update({k: saved[k] for k in s if k in saved})
     except FileNotFoundError:
         pass
@@ -133,9 +135,9 @@ def scan(inbox, archive):
             except (OSError, ValueError, RecursionError) as e:
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": f"not valid JSON ({e})"})
                 continue
-            if not isinstance(data, dict) or data.get("format") not in merge.CAPTURE_FORMATS:
+            if not merge.is_capture(data):
                 continue
-            if data.get("format_version") not in merge.SUPPORTED_VERSIONS:
+            if not merge.readable_version(data):
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": "made by a newer version of the tool"})
                 continue
             if merge.capture_problem(data):
@@ -185,7 +187,7 @@ def run_merge(inbox, archive, markdown, move):
         m = LINE_RE.match(line)
         if m:
             rows.append({k: (int(v) if v and v.isdigit() else v) for k, v in m.groupdict().items()})
-    kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in log.splitlines() if ln.strip().startswith("kept ")]
+    kept = [ln.strip()[5:] for ln in log.splitlines() if ln.strip().startswith("kept ")]  # "name: why it stayed"
     return {"ok": code in (0, None), "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept}
 
 
@@ -193,12 +195,14 @@ def merge_request(settings, asked):
     """Merge with exactly the folders and ticks the page showed when Merge was pressed."""
     if not all(isinstance(asked.get(k), str) and asked[k].strip() for k in ("inbox", "archive")) or not all(isinstance(asked.get(k), bool) for k in ("markdown", "move")):
         return {"ok": False, "log": "The page did not say which folders and options to use. Reload it and try again.", "rows": []}
-    settings.update({k: asked[k].strip() for k in ("inbox", "archive")}, markdown=asked["markdown"], move=asked["move"])
+    # a copy of its own: another tab can change the shared settings while this one is still busy
+    chosen = {"inbox": asked["inbox"].strip(), "archive": asked["archive"].strip(), "markdown": asked["markdown"], "move": asked["move"]}
     settings.pop("problem", None)
-    save_settings(settings)
-    if not resolve(settings["inbox"]).is_dir():
-        return {"ok": False, "log": f"The save folder {settings['inbox']} does not exist.", "rows": []}
-    return run_merge(settings["inbox"], settings["archive"], settings["markdown"], settings["move"])
+    settings.update(chosen)
+    save_settings(chosen)
+    if not resolve(chosen["inbox"]).is_dir():
+        return {"ok": False, "log": f"The save folder {chosen['inbox']} does not exist.", "rows": []}
+    return run_merge(chosen["inbox"], chosen["archive"], chosen["markdown"], chosen["move"])
 
 
 def move_up(inbox, rel):
@@ -474,7 +478,7 @@ function render(d){
   const convs = new Set(waiting.map((c) => c.channel)).size;
   let h = '<h2>Waiting to merge</h2>' + (s.problem ? `<div class="note bad">${esc(s.problem)}</div>` : '');
   if (!d.inbox_exists) h += `<div class="note bad">The save folder ${esc(d.inbox)} does not exist. Check the path above.</div>`;
-  else if (!waiting.length) h += `<p class="summary">Nothing waiting: every capture in the save folder is already in the archive.</p>`;
+  else if (!waiting.length) h += `<p class="summary">Nothing waiting: every capture ${d.skipped.length ? 'that could be read' : 'in the save folder'} is already in the archive.${d.skipped.length ? ` <b>${nf(d.skipped.length)} file${d.skipped.length === 1 ? '' : 's'} could not be read</b> and ${d.skipped.length === 1 ? 'is' : 'are'} not in it; see below.` : ''}</p>`;
   else h += `<p class="summary"><b>${nf(waiting.length)}</b> capture${waiting.length === 1 ? '' : 's'} from <b>${nf(convs)}</b> conversation${convs === 1 ? '' : 's'}.</p>` + table(waiting, false);
   if (done.length) h += `<details><summary>Already merged, still in the save folder (${nf(done.length)})</summary><p class="muted small">The archive has their messages. Merging with "Delete files ... once they are merged" removes each one once the archive also holds every attachment it names; a capture whose zip is missing stays until the zip arrives.</p>${table(done, false)}</details>`;
   if (d.orphan_zips.length) h += `<details><summary>Zips without their capture file (${d.orphan_zips.length})</summary><p class="muted small">Merging needs a zip's capture file next to it. If the capture was merged and deleted, the archive already has these files and the zip can be deleted; if the capture is somewhere else, move it into the save folder.</p><ul>${d.orphan_zips.map((z) => `<li class="file">${esc(z)}</li>`).join('')}</ul></details>`;
@@ -513,7 +517,7 @@ $('merge').addEventListener('click', async () => {
     const conv = {}; (last ? last.captures : []).forEach((c) => { conv[c.file] = c.conversation; });
     const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div></td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
     const nothingNew = r.rows.filter((x) => !x.new && !x.edited).length;
-    $('result').innerHTML = (r.ok ? `<div class="note ok">Done. ${r.rows.length ? `${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : 'Nothing new to merge; the viewer was rebuilt.'}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} capture${r.kept.length === 1 ? ' was' : 's were'} kept because ${r.kept.length === 1 ? 'its zip has' : 'their zips have'} not arrived yet; merging again adds the files.` : ''}</div>` : `<div class="note bad">The merge stopped with an error. The details are below.</div>`)
+    $('result').innerHTML = (r.ok ? `<div class="note ok">Done. ${r.rows.length ? `${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : 'Nothing new to merge; the viewer was rebuilt.'}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} file${r.kept.length === 1 ? '' : 's'} stayed in the save folder:<ul>${r.kept.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}</div>` : `<div class="note bad">The merge stopped with an error. The details are below.</div>`)
       + (rows ? `<table><tr><th>Conversation and file</th><th class="num">New</th><th class="num">Edited</th><th class="num">Already had</th><th class="num">Files</th></tr>${rows}</table>` : '')
       + `<details><summary>Full merge output</summary><pre>${esc(r.log)}</pre></details>`;
   } catch (e) { $('result').innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }

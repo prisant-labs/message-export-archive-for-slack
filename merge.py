@@ -56,13 +56,24 @@ def load_json(path, default):
         return default
 
 
-def write_json(path, data):
+def write_text(path, text):
+    """Write a text file so that it is always whole: the old one stays until the new one is complete.
+    Half a character (Slack can cut an emoji in two) becomes a question mark instead of stopping the merge."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8", errors="replace") as f:
+        f.write(text)
     os.replace(tmp, path)
+
+
+def write_json(path, data):
+    text = json.dumps(data, ensure_ascii=False, indent=1)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:  # half a character: JSON can still hold it, written as a code
+        text = json.dumps(data, indent=1)
+    write_text(path, text)
 
 
 def ts_float(ts):
@@ -167,7 +178,7 @@ def archive_lock(archive, wait_s=600):
     else:
         import fcntl
         take = lambda f: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    with open(Path(archive) / ".merge.lock", "w") as f:  # closing the file lets the next merge in
+    with open(Path(archive) / ".merge.lock", "a") as f:  # closing the file lets the next merge in
         deadline = time.time() + wait_s
         while True:
             try:
@@ -197,12 +208,13 @@ def same_bytes(a, b):
         return False
 
 
-def cut_short(part, whole):
-    """True when `part` is only the beginning of `whole`: a copy that was stopped half way."""
+def cut_short(part, size, fw):
+    """True when `part` is only the beginning of the file open as `fw`, which holds `size` bytes: a copy that
+    was stopped half way. Replacing it loses nothing, because the whole file starts with the same bytes."""
     left = part.stat().st_size
-    if left >= whole.stat().st_size:
+    if left >= size:
         return False
-    with open(part, "rb") as fp, open(whole, "rb") as fw:
+    with open(part, "rb") as fp:
         while left:
             x = fp.read(min(left, 1 << 20))
             if not x or x != fw.read(len(x)):
@@ -215,7 +227,7 @@ def cut_short(part, whole):
 def whole_file(dest):
     """Write a file under a temporary name, and give it its real name only once it is all there."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(dest.name + ".part")
+    tmp = dest.with_name(f"~{dest.name}.part")  # nothing in an archive has a name that starts with ~
     with open(tmp, "wb") as f:
         yield f, tmp
         f.flush()
@@ -226,8 +238,10 @@ def whole_file(dest):
 def put_file(src, dest):
     """Copy a file into the archive. A file of that name already there is replaced only when it is
     the beginning of this one, left by a copy that was stopped."""
-    if dest.exists() and not cut_short(dest, src):
-        return
+    if dest.exists():
+        with open(src, "rb") as fin:
+            if not cut_short(dest, src.stat().st_size, fin):
+                return
     with whole_file(dest) as (fout, tmp), open(src, "rb") as fin:
         shutil.copyfileobj(fin, fout)
         fout.flush()
@@ -239,10 +253,26 @@ def put_file(src, dest):
 
 def put_entry(z, entry, dest):
     """The same for a file inside a zip. Reading it to the end checks it against the zip's checksum."""
-    if dest.exists() and dest.stat().st_size >= z.getinfo(entry).file_size:
-        return
+    names_in(z)
+    if dest.exists():
+        with z.open(entry) as fin:
+            if not cut_short(dest, z.getinfo(entry).file_size, fin):
+                return
     with whole_file(dest) as (fout, _), z.open(entry) as fin:
         shutil.copyfileobj(fin, fout)
+
+
+# What reading a zip can raise: a damaged one, one that needs a password, one packed in an unknown way
+ZIP_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError)
+
+
+def names_in(z):
+    """The names in a zip. One that holds a name twice (or twice but for capitals, which many disks treat as
+    the same) is refused: only one of the two could be read, and the other would be lost with the zip."""
+    names = z.namelist()
+    if len({n.casefold() for n in names}) != len(names):
+        raise zipfile.BadZipFile("it holds two files with the same name")
+    return names
 
 
 def entry_is(z, entry, path):
@@ -266,7 +296,7 @@ def entry_is(z, entry, path):
 ID = re.compile(r"[A-Z0-9]{2,40}")
 CAPTURE_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 WHEN = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)")
-TS = re.compile(r"\d{1,12}(\.\d{1,9})?")
+TS = re.compile(r"\d{1,10}(\.\d{1,9})?")  # ten digits reach the year 2286
 
 
 def capture_problem(data):
@@ -274,6 +304,8 @@ def capture_problem(data):
     text = lambda pattern, v: isinstance(v, str) and pattern.fullmatch(v)
     maybe = lambda kind, v: v is None or isinstance(v, kind)
     dicts = lambda v: v is None or (isinstance(v, list) and all(isinstance(x, dict) for x in v))
+    words = lambda d, *keys: all(maybe(str, d.get(k)) for k in keys)
+    number = lambda v: v is None or (isinstance(v, (int, float)) and abs(v) < 1e15)
     cap = data.get("capture")
     if not isinstance(cap, dict) or not isinstance(cap.get("target"), dict):
         return "it does not say what was saved"
@@ -283,25 +315,41 @@ def capture_problem(data):
         return "it has no usable ID of its own"
     if not text(WHEN, cap.get("finished_at")) or not (cap.get("started_at") is None or text(WHEN, cap["started_at"])):
         return "it does not say when it was saved"
-    if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options")):
+    if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options", "workspace", "captured_by")) \
+            or not words(cap, "status", "partial_reason") or not words(cap["target"], "kind", "thread_ts") or not words(cap.get("range") or {}, "mode") \
+            or not all(number(v) or isinstance(v, str) and len(v) < 40 for v in ((cap.get("range") or {}).get(k) for k in ("oldest", "latest", "since"))) \
+            or not all(number((cap.get("counts") or {}).get(k)) for k in ("messages", "reread_messages", "replies", "files_downloaded")) or not number(cap.get("duration_ms")):
         return "its details are not in the expected form"
     for part in ("directory", "conversation", "threads"):
         if not maybe(dict, data.get(part)):
             return f"its {part} is not in the expected form"
     for group in ("users", "bots", "conversations"):
         people = (data.get("directory") or {}).get(group)
-        if not maybe(dict, people) or not all(isinstance(x, dict) for x in (people or {}).values()):
+        if not maybe(dict, people) or not all(isinstance(x, dict) and words(x, "name", "real_name", "display_name", "label", "type") for x in (people or {}).values()):
             return "its list of names is not in the expected form"
     if not dicts(data.get("messages")) or not dicts(data.get("files")) or not all(isinstance(r, list) and dicts(r) for r in (data.get("threads") or {}).values()):
         return "its messages are not in the expected form"
     for msg in [*(data.get("messages") or []), *(r for rs in (data.get("threads") or {}).values() for r in rs)]:
         if not text(TS, msg.get("ts")) or not all(maybe(str, msg.get(k)) for k in ("text", "user", "username", "bot_id", "subtype", "thread_ts")) \
-                or not all(dicts(msg.get(k)) for k in ("files", "reactions", "attachments", "blocks")) or not maybe(dict, msg.get("bot_profile")):
+                or not all(dicts(msg.get(k)) for k in ("files", "reactions", "attachments", "blocks")) or not maybe(dict, msg.get("bot_profile")) \
+                or not words(msg.get("bot_profile") or {}, "name") or not number(msg.get("reply_count")) \
+                or not all(words(f, "id", "name", "title", "mimetype", "permalink") and number(f.get("size")) for f in msg.get("files") or []) \
+                or not all(words(r, "name") and number(r.get("count")) for r in msg.get("reactions") or []):
             return "a message in it is not in the expected form"
     if not all(text(ID, f.get("file_id")) and maybe(str, f.get("downloaded_as")) and maybe(str, f.get("zip_entry")) and maybe(str, f.get("name"))
                for f in data.get("files") or []):
         return "a file in it is not in the expected form"
     return None
+
+
+def is_capture(data):
+    """True for a file the panel wrote, of a kind and version this merge.py reads."""
+    return isinstance(data, dict) and isinstance(data.get("format"), str) and data["format"] in CAPTURE_FORMATS
+
+
+def readable_version(data):
+    v = data.get("format_version")
+    return isinstance(v, int) and v in SUPPORTED_VERSIONS
 
 
 def own_file(name, cap, f):
@@ -342,10 +390,10 @@ def find_captures(inbox, skip=None):
         except (ValueError, RecursionError, OSError) as e:
             print(f"  skip {p.name}: not valid JSON ({e})")
             continue
-        if not isinstance(data, dict) or data.get("format") not in CAPTURE_FORMATS:
+        if not is_capture(data):
             continue
-        if data.get("format_version") not in SUPPORTED_VERSIONS:
-            print(f"  skip {p.name}: format_version {data.get('format_version')} is newer than this merge.py understands")
+        if not readable_version(data):
+            print(f"  skip {p.name}: format_version {str(data.get('format_version'))[:20]} is newer than this merge.py understands")
             continue
         if capture_problem(data):
             print(f"  skip {p.name}: {capture_problem(data)}")
@@ -380,7 +428,7 @@ def find_batches(inbox, skip=None):
                         print(f"  skip {name} in {p.name}: not valid JSON ({e})")
                         unreadable += 1
                         continue
-                    if not isinstance(data, dict) or data.get("format") not in CAPTURE_FORMATS or data.get("format_version") not in SUPPORTED_VERSIONS:
+                    if not is_capture(data) or not readable_version(data):
                         print(f"  skip {name} in {p.name}: not a capture this merge.py understands")
                         unreadable += 1
                         continue
@@ -389,7 +437,7 @@ def find_batches(inbox, skip=None):
                         unreadable += 1
                         continue
                     caps.append((name, data))
-        except (zipfile.BadZipFile, OSError) as e:
+        except ZIP_ERRORS as e:
             print(f"  skip {p.name}: the batch file could not be read ({e})")
             unreadable += 1
         if not caps and not unreadable:
@@ -403,7 +451,7 @@ def find_batches(inbox, skip=None):
 def batch_entries(z):
     """The captures and attachments zips in a batch file. Anything else, and any name with a folder in
     it, is left alone, so a batch file can never write outside the folder it is opened in."""
-    return [n for n in z.namelist() if re.fullmatch(r"(?:chatexport|slackbackup)(_[^/\\:]+\.json|-file[^/\\:]+)", n)]
+    return [n for n in names_in(z) if re.fullmatch(r"(?:chatexport|slackbackup)(_[^/\\:]+\.json|-file[^/\\:]+)", n)]
 
 
 def holds_everything(archive, data):
@@ -412,19 +460,38 @@ def holds_everything(archive, data):
     return all(name and dest.exists() for _, name, dest in downloads_of(data, conv_dir))
 
 
+def saved_copies(archive, cap, name, history):
+    """Where the archive may keep its unchanged copy of a capture: under this name, or the one it came with."""
+    first = next((h.get("raw_path") for h in history if h.get("id") == cap["id"]), None)
+    return [p for p in {raw_file(archive, cap, name), archive / (first or "raw")} if p.is_file()]
+
+
+def is_new(path, data, archive, state, history):
+    """True when a capture still has to be merged: its ID has not been seen, or the capture merged under
+    that ID was a different one. Merging a capture again changes nothing, so when in doubt it is merged."""
+    if data["capture"]["id"] not in state["imported"]:
+        return True
+    copies = saved_copies(archive, data["capture"], path.name, history)
+    return bool(copies) and not any(same_bytes(path, p) for p in copies)
+
+
 def open_batches(batches, archive, state, tmp):
     """Unpack the batch files that still hold something for the archive, each into its own temporary
     folder, so their captures merge exactly like loose files. Returns them as find_captures does."""
     found = []
     for i, (p, caps, _) in enumerate(batches):
-        if all(d["capture"]["id"] in state["imported"] and holds_everything(archive, d) for _, d in caps):
-            continue
         folder = Path(tmp) / str(i)
-        folder.mkdir()
-        with zipfile.ZipFile(p) as z:
-            for name in batch_entries(z):
-                with z.open(name) as fin, open(folder / name, "wb") as fout:
-                    shutil.copyfileobj(fin, fout)
+        try:
+            with zipfile.ZipFile(p) as z:
+                if all(d["capture"]["id"] in state["imported"] and holds_everything(archive, d) and entry_is(z, n, raw_file(archive, d["capture"], n)) for n, d in caps):
+                    continue
+                folder.mkdir()
+                for name in batch_entries(z):
+                    with z.open(name) as fin, open(folder / name, "wb") as fout:
+                        shutil.copyfileobj(fin, fout)
+        except ZIP_ERRORS as e:
+            print(f"  skip {p.name}: the batch file could not be read ({e})")
+            continue
         found += find_captures(folder)
     return found
 
@@ -590,7 +657,7 @@ def attach_files(data, conv, conv_dir, folder, archive):
                         put_entry(z, f["zip_entry"], dest)
                 else:
                     put_file(src, dest)
-            except (KeyError, zipfile.BadZipFile, OSError) as e:
+            except (KeyError, *ZIP_ERRORS) as e:
                 print(f"  could not copy {f.get('zip_entry') or 'the file'} from {name}: {e}")
         if name and dest.exists():
             held += 1
@@ -608,9 +675,14 @@ def zip_is_held(path, entries):
     (name in the zip, place in the archive) pairs its capture lists."""
     try:
         with zipfile.ZipFile(path) as z:
-            return set(z.namelist()) <= {e for e, _ in entries} | {"README.txt", "manifest.json"} and all(entry_is(z, e, dest) for e, dest in entries)
-    except (zipfile.BadZipFile, OSError):
+            return set(names_in(z)) <= {e for e, _ in entries} | {"README.txt", "manifest.json"} and all(entry_is(z, e, dest) for e, dest in entries)
+    except ZIP_ERRORS:
         return False
+
+
+def is_a_copy(src, dest):
+    """True when `dest` holds the same bytes as `src` and is a file of its own, not a link to `src`."""
+    return same_bytes(src, dest) and not os.path.samefile(src, dest)
 
 
 def tidy(path, data, archive):
@@ -625,7 +697,7 @@ def tidy(path, data, archive):
         elif not (folder / name).exists():
             if not dest.exists():
                 stay[path.name] = "an attachment is not next to it yet; merging again adds it"
-        elif same_bytes(folder / name, dest):
+        elif is_a_copy(folder / name, dest):
             (folder / name).unlink()
         else:
             stay[name] = "the archive does not hold the same file"
@@ -640,17 +712,39 @@ def tidy(path, data, archive):
     if not stay:
         raw = raw_file(archive, data["capture"], path.name)
         put_file(path, raw)  # repairs a copy an older version left half written
-        if same_bytes(path, raw):
+        if is_a_copy(path, raw):
             path.unlink()
         else:
             stay[path.name] = "the archive does not hold the same capture"
     return stay
 
 
+def clear_inbox(captures, batches, archive, state, history, tmp):
+    for p, d in captures:
+        if Path(tmp) in p.parents or not p.exists():
+            continue  # it is inside a batch file, below
+        if is_new(p, d, archive, state, history):
+            print(f"    kept {p.name}: it was not merged")
+            continue
+        for name, why in tidy(p, d, archive).items():
+            print(f"    kept {name}: {why}")
+    for p, caps, unreadable in batches:
+        if not caps or unreadable:
+            continue  # it said why when it was read
+        try:
+            why = why_batch_stays(p, caps, archive, state, tmp)
+        except ZIP_ERRORS as e:
+            why = f"it could not be read ({e})"
+        if why:
+            print(f"    kept {p.name}: {why}")
+        else:
+            p.unlink()
+
+
 def why_batch_stays(path, caps, archive, state, tmp):
     """Why a batch file cannot go yet, or None when the archive holds the same bytes as everything in it."""
     with zipfile.ZipFile(path) as z:
-        other = sorted(set(z.namelist()) - {"batch.json"} - {n for n, _ in caps})
+        other = sorted(set(names_in(z)) - {"batch.json"} - {n for n, _ in caps})
         zips = {}
         for name, data in caps:
             cap = data["capture"]
@@ -761,8 +855,7 @@ def write_markdown(archive, directory, existing_only=False):
             lines += [fmt(rec, False), ""]
             for rep in sorted(replies.get(rec["msg"]["ts"], []), key=lambda r: ts_float(r["msg"]["ts"])):
                 lines += [fmt(rep, True), ""]
-        with open(conv_path.parent / "conversation.md", "w", encoding="utf-8") as f:
-            f.write("\n".join(lines))
+        write_text(conv_path.parent / "conversation.md", "\n".join(lines))
 
 
 # ---------------------------------------------------------------- files for AI assistants
@@ -880,9 +973,7 @@ def write_llm_files(archive, directory, history):
         out = head + [""]
         for s in sections:
             out += [f"## {s['label']}", ""] + s["lines"] + [""]
-        tmp = archive / (name + ".tmp")
-        tmp.write_text("\n".join(out), encoding="utf-8")
-        os.replace(tmp, archive / name)
+        write_text(archive / name, "\n".join(out))
 
 
 # ---------------------------------------------------------------- restore file
@@ -1013,9 +1104,7 @@ def write_viewer(archive, directory, history):
         print("  viewer skipped: data placeholder missing from the template")
         return None
     out = archive / "viewer.html"
-    tmp = out.with_suffix(".html.tmp")
-    tmp.write_text(tpl.replace(PLACEHOLDER, payload), encoding="utf-8")
-    os.replace(tmp, out)
+    write_text(out, tpl.replace(PLACEHOLDER, payload))
     return out
 
 
@@ -1054,7 +1143,7 @@ def run_in(args, archive, inbox, tmp):
     batches = find_batches(inbox, skip=archive)
     captures = find_captures(inbox, skip=archive) + open_batches(batches, archive, state, tmp)
     captures.sort(key=lambda x: x[1]["capture"]["finished_at"])
-    new = [(p, d) for p, d in captures if d["capture"]["id"] not in state["imported"]]
+    new = [(p, d) for p, d in captures if is_new(p, d, archive, state, history)]
     print(f"Inbox {inbox}: {len(captures)} capture files, {len(new)} new.")
     for p, caps, _ in batches:
         if caps:
@@ -1094,21 +1183,6 @@ def run_in(args, archive, inbox, tmp):
             write_json(conv_path, conv)
             print(f"  ~ {p.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
 
-    if args.move:
-        # everything is written by now, so what the archive holds can leave the save folder
-        for p, d in captures:
-            if d["capture"]["id"] in state["imported"] and p.exists() and Path(tmp) not in p.parents:
-                for name, why in tidy(p, d, archive).items():
-                    print(f"    kept {name}: {why}")
-        for p, caps, unreadable in batches:
-            if not caps or unreadable:
-                continue  # it said why when it was read
-            why = why_batch_stays(p, caps, archive, state, tmp)
-            if why:
-                print(f"    kept {p.name}: {why}")
-            else:
-                p.unlink()
-
     renamed = name_folders(archive) if (archive / "conversations").exists() else 0
     if args.markdown:
         write_markdown(archive, directory)
@@ -1129,6 +1203,9 @@ def run_in(args, archive, inbox, tmp):
     if (archive / "conversations").exists():
         write_restore(archive, history)  # after the viewer, whose address it carries
         print("  restore file written (restore-watchlist.json)")
+    if args.move:
+        # last of all: everything is written by now, so what the archive holds can leave the save folder
+        clear_inbox(captures, batches, archive, state, history, tmp)
     convs = len(conv_files(archive))
     print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
     return 0

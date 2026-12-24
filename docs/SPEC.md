@@ -189,7 +189,7 @@ Rules:
 
 1. Finds `chatexport_*.json` (format `chat-export-capture`) in the inbox and its subfolders up to three levels down, skipping hidden folders and the archive folder; anything else is ignored. Files from before v1.5.0 (`slackbackup_*`, format `slack-backup-capture`, and their zips and batch files) are read the same way.
 2. Checks each capture before writing anything: IDs, dates, message times and the type of each part. One that fails is skipped and named with the reason, and the rest still merge.
-3. Imports each capture once (by capture ID), oldest first, copying the file unchanged into `archive/raw/<YYYY-MM>/`.
+3. Imports each capture once, oldest first (a second, different capture with the same ID is merged too), copying the file unchanged into `archive/raw/<YYYY-MM>/`.
 4. Merges messages per conversation into `archive/conversations/<name>_<id>/messages.json`, keyed by `ts` (top-level and replies together, linked by `thread_ts`):
    - The folder is `<slug>_<id>`: the slug is the conversation's label in lower case, letters and digits of any script with hyphens between, cut between words at 40 characters (the ID alone when there is no label). A folder is always found by the ID after the last underscore. Each merge renames folders whose label has changed, and archives from before v1.4.0, then points `local_files` in `messages.json` at the new name. If it stops half way or a rename is refused, everything still resolves and the next merge finishes it. Two folders with one ID are reported and the most recently written one is used.
    - New message: added, with the capture that first saw it.
@@ -202,9 +202,9 @@ Rules:
 9. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (newest top-level message), `lastSavedAt` and `threads` (thread `ts` to newest reply `ts`). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
 10. Writes `archive/viewer.html` unless `--no-viewer`; `--open` opens it.
 
-**Copying.** Every file goes into the archive as `<name>.part`, is checked, and is then renamed. A copied file is compared with the original; a file from a zip is checked against the zip's checksum. A file with its real name is therefore always whole. If the archive already holds a shorter file that matches the start of the original, it is taken for an interrupted copy and replaced.
+**Copying.** Every file goes into the archive as `~<name>.part`, is checked, and is then renamed. A copied file is compared with the original; a file from a zip is checked against the zip's checksum. A file with its real name is therefore always whole. If the archive already holds a shorter file that matches the start of the original, it is taken for an interrupted copy and replaced, which loses nothing. Any other file already there is left as it is, and the new one stays in the save folder. A zip that holds the same name twice is not used.
 
-**Deleting.** With `--move`, files are deleted last, after everything else is written. A file is deleted only when the archive holds the same bytes, compared at that moment. A zip is deleted only when every entry in it is in the archive. Anything else stays, and the merge prints `kept <file>: <reason>`. This covers captures merged on an earlier run that are still in the inbox.
+**Deleting.** With `--move`, files are deleted last, after the transcripts, the viewer and the restore file are written. A file is deleted only when the archive holds the same bytes, compared at that moment. A zip is deleted only when every entry in it is in the archive. Anything else stays, and the merge prints `kept <file>: <reason>`. This covers captures merged on an earlier run that are still in the inbox.
 
 **Whose files.** A capture's attachments and zip are read, copied or deleted only when their names carry that capture's ID, as the panel writes them. Any other name in a capture is left alone and reported.
 

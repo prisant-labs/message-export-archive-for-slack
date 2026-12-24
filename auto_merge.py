@@ -61,14 +61,14 @@ def settings():
     try:
         text = SETTINGS.read_text(encoding="utf-8")
     except FileNotFoundError:
-        text = "{}"  # nothing chosen yet
+        text = json.dumps(s)  # nothing chosen yet
     except (OSError, UnicodeDecodeError) as e:
         raise ValueError(f"the settings file {SETTINGS} could not be read ({e})")
     try:
         saved = json.loads(text)
     except ValueError as e:
         raise ValueError(f"the settings file {SETTINGS} is damaged ({e})")
-    if not isinstance(saved, dict) or not all(isinstance(saved.get(k, "x"), str) and saved.get(k, "x").strip() for k in s):
+    if not isinstance(saved, dict) or not all(isinstance(saved.get(k), str) and saved[k].strip() for k in s):
         raise ValueError(f"the settings file {SETTINGS} does not name the folders")
     s.update(saved)
     return Path(s["inbox"]).expanduser().resolve(), Path(s["archive"]).expanduser().resolve()
@@ -188,6 +188,8 @@ def run_once(quiet_when_idle=True):
                    + (f" ({', '.join(convs[:3])}{'...' if len(convs) > 3 else ''})" if convs else "") + ".")
     elif late:
         summary = f"Attachments that arrived late were added for {len(late)} capture{'s' if len(late) != 1 else ''}."
+    elif kept or "  skip " in out:
+        summary = "Nothing new was merged."
     else:
         summary = "Tidied the save folder: merged files removed."
     if kept:
