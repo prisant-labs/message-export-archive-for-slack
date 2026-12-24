@@ -15,7 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PYTHON, attachWorker, closeBrowser, startBrowser } from './browser_tools.mjs';
 
-const HOST_ID = 'chat-export-host', PANEL = '__chatExport', HOOK = '__CHATEXPORT_TEST__', FOLDER = 'chat-export', PREFIX = 'chatexport';
+const HOST_ID = 'chat-export-host', PANEL = '__chatExport', FOLDER = 'chat-export', PREFIX = 'chatexport';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8775';
@@ -77,7 +77,7 @@ try {
     file('FMOVED', `${ORIGIN}/files/t-moved`),
   ];
   // The first page of messages comes back with one message that carries the six files
-  await evalIn(page, `(() => { delete window.${HOOK}; window.__asked = []; let done = false; const real = window.fetch;
+  await evalIn(page, `(() => { window.__asked = []; let done = false; const real = window.fetch;
     window.fetch = async (u, o) => { const url = String(u); if (!/\\/api\\//.test(url)) window.__asked.push(url);
       const r = await real(u, o); if (done || !/conversations\\.history/.test(url)) return r;
       const j = await r.json(); if (j.messages && j.messages.length) { done = true; j.messages.forEach((m) => { delete m.files; }); j.messages[0].files = ${JSON.stringify(files)}; }

@@ -1006,7 +1006,6 @@
   };
 
   const saveDownload = async (name, blob) => {
-    if (typeof window.__CHATEXPORT_TEST__ === 'function') return window.__CHATEXPORT_TEST__(name, blob);
     if (BRIDGE) {
       // Saved by the extension into <downloads>/chat-export/, with no Save dialog
       try { await BRIDGE.call('download', { name, blob }); return; } catch (e) {

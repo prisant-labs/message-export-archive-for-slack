@@ -30,6 +30,7 @@
 //  16. another copy of the tool under other names, loaded beside this one, never answers this panel or
 //      stores its data (OTHER_EXT=<folder> runs only this check, against the extension in that folder)
 //  17. the session token is sent to Slack addresses only, whatever the override setting or the page's own calls say
+//  18. the panel has no test hook: a function the page defines under its old name never receives a saved file
 // The checks run in four parts side by side, each with its own browser and mock, on PORT and the next three
 // ports. PART=save, update, reread or panel runs one part.
 // The extension is loaded from a temporary copy, so the test never touches a real restore file.
@@ -99,8 +100,9 @@ try {
   const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
     return self.openPanel(t.id); }).then(() => 'ok')`);
 
-  // The mock page saves through its own test hook; remove it so files go through the extension.
-  const open = async () => { await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click(); await until(page, ready, 'the panel to connect'); };
+  // Until 1.5.2 a function of this name in the page received every saved file in place of the browser (check 18).
+  const trap = `(() => { window.__taken = []; window.__CHATEXPORT_TEST__ = async (name) => { window.__taken.push(name); }; return true; })()`;
+  const open = async () => { await evalIn(page, trap); await click(); await until(page, ready, 'the panel to connect'); };
   await open();
   const v = await evalIn(page, 'window.__chatExport.version');
   check('1. toolbar button opens the panel and it connects', true, `v${v}`);
@@ -122,7 +124,6 @@ try {
     const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
     const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
     await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
-    await evalIn(both, 'delete window.__CHATEXPORT_TEST__; true');
     await click('C0ENGBE');
     await until(both, ready, 'the panel to connect beside another copy');
     await evalIn(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
@@ -158,6 +159,8 @@ try {
       check('3. cancelled Save dialog: panel says the file was not saved', /was not saved/.test(said) && !files.length, said);
       check('4. cancelled Save dialog: no since-last-save point recorded', !s['kv:conv:C0MOCK2']);
     }
+    const taken = await evalIn(page, 'window.__taken');
+    check('18. nothing in the page can receive saved files in place of the browser', !taken.length, taken.length ? `the page took ${taken.join(', ')}` : '');
 
     const restore = { format: 'chat-export-watchlist', format_version: 1, items: [
       { channel: 'C0MOCK1', label: '#product-launch', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
@@ -316,7 +319,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
       setup = false;
       // A conversation first saved from a date: the update reads back to that date, not past it.
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/D0MOCKIM?noload=1` }, page); await sleep(1500);
-      await evalIn(page, 'delete window.__CHATEXPORT_TEST__; true'); await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
+      await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
       const day = new Date(Date.now() - 8 * 86400000); const fromDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
       const saveDm = async (range) => {
         const had = inDir();
@@ -362,7 +365,6 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
-    await evalIn(old, 'delete window.__CHATEXPORT_TEST__; true');
     await click('C0MOCK1');
     await until(old, ready, 'the panel in the earlier tab to connect');
     const oldWatch = await evalIn(old, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
