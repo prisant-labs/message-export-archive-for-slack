@@ -4,6 +4,19 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 
 ## Unreleased
 
+**Merging**
+
+- **Fix: a merge that is interrupted can no longer lose a file.** Files are copied into the archive under a temporary name, compared with the original, and only then given their real name. Originals leave the save folder last, each only when the archive holds the same bytes. Before, a merge stopped at the wrong moment could leave half a file in the archive and delete the whole one on the next run. A half copy left by an older version is repaired if the original is still there.
+- **Fix: one bad capture file no longer stops the others.** A capture is checked before anything is written. One that is damaged, or that names a place outside the archive, is skipped and named with the reason.
+- **Fix: only files a capture saved itself are read, moved or deleted.** A capture that named another file in the save folder could have had that file taken into the archive and deleted.
+- **Fix: automatic merging stops when its settings cannot be read,** and says so. Before, it fell back to all of Downloads. The merge page shows the same problem and turns deleting off until you tick it.
+- **Fix: the merge page merges with the folders and ticks on the screen,** not the ones saved earlier.
+- **Fix: an old temporary download no longer blocks automatic merging.** One that has not changed for 10 minutes is ignored.
+- Two merges at once are now prevented on Windows too.
+- When a file stays in the save folder, the merge says which one and why.
+
+**Tests**
+
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
 - The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes, with the same 38 checks.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.

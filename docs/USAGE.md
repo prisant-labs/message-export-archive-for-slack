@@ -157,7 +157,7 @@ The routine:
 python3 merge.py --inbox ~/Downloads/chat-export --move --markdown --open
 ```
 
-With `--move`, each capture and zip is deleted from the folder once the archive has everything in it, so the folder only ever holds what is not yet merged. Without `--move`, keep the files; merging again skips captures already imported.
+With `--move`, each capture and zip is deleted from the folder once the archive has everything in it, so the folder only ever holds what is not yet merged. Each file is compared with its copy in the archive before it is deleted. If a merge is interrupted, run it again: nothing is lost. Without `--move`, keep the files; merging again skips captures already imported.
 
 Questions that come up:
 
@@ -345,6 +345,9 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 
 | What you see | What to do |
 |---|---|
+| The merge says **skip ...** and a reason | That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with **From / to** dates. |
+| The merge says **kept ...** and a reason | The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished. |
+| Automatic merging says **Nothing was merged** and mentions settings | Its settings file could not be read. Open the merge page, check both folders, and merge once. |
 | Slack looks wrong with the panel docked | Settings > Panel > Position: **Docked on the right, on top of Slack**, or float it with **⇱**. Reloading the Slack tab undoes the docking completely. |
 | Clicking a name in Conversations does not switch Slack | The panel offers **Open in a new tab**; or use **↗**. Slack may not follow address changes made from outside. |
 | Typing or pasting into the panel ends up in Slack's message box | Press **Paste** next to the link box, or use **Find a conversation**, and report it as an issue. |

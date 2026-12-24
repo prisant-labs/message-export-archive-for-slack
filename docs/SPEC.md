@@ -188,26 +188,31 @@ Rules:
 `python3 merge.py [--inbox ~/Downloads] [--archive ./archive] [--move] [--markdown] [--no-viewer] [--open]`
 
 1. Finds `chatexport_*.json` (format `chat-export-capture`) in the inbox and its subfolders up to three levels down, skipping hidden folders and the archive folder; anything else is ignored. Files from before v1.5.0 (`slackbackup_*`, format `slack-backup-capture`, and their zips and batch files) are read the same way.
-2. Imports each capture once (by capture ID), oldest first, copying the file unchanged into `archive/raw/<YYYY-MM>/`.
-3. Merges messages per conversation into `archive/conversations/<name>_<id>/messages.json`, keyed by `ts` (top-level and replies together, linked by `thread_ts`):
+2. Checks each capture before writing anything: IDs, dates, message times and the type of each part. One that fails is skipped and named with the reason, and the rest still merge.
+3. Imports each capture once (by capture ID), oldest first, copying the file unchanged into `archive/raw/<YYYY-MM>/`.
+4. Merges messages per conversation into `archive/conversations/<name>_<id>/messages.json`, keyed by `ts` (top-level and replies together, linked by `thread_ts`):
    - The folder is `<slug>_<id>`: the slug is the conversation's label in lower case, letters and digits of any script with hyphens between, cut between words at 40 characters (the ID alone when there is no label). A folder is always found by the ID after the last underscore. Each merge renames folders whose label has changed, and archives from before v1.4.0, then points `local_files` in `messages.json` at the new name. If it stops half way or a rename is refused, everything still resolves and the next merge finishes it. Two folders with one ID are reported and the most recently written one is used.
    - New message: added, with the capture that first saw it.
    - Seen again: newest copy kept. If the text or `edited` stamp changed, the previous copy goes into the record's `versions`.
    - **Not seen**: a complete conversation capture with a date range that no longer returns a message it covers marks it `not_seen_in` that capture (possibly deleted). It is never removed.
-4. Copies downloaded attachments into `archive/conversations/<name>_<id>/attachments/` (extracting them from the capture's zip when `zip_entry` is set; the zip's `README.txt` and `manifest.json` are left out) and links them from the message record. With `--move`, each capture, attachment and zip is deleted from the inbox once the archive has every file it holds. Attachments are looked for next to their capture file. A capture whose attachments are not all there yet is merged anyway and, with `--move`, kept in the inbox; each later merge adds the attachments that have arrived (for captures merged earlier too) and then deletes the capture and zip.
-5. Writes `archive/directory.json`: current names for every person and conversation, plus every name seen with first and last capture dates.
-6. Writes `archive/history.json`: every imported capture's run record.
-7. With `--markdown`, writes `archive/conversations/<name>_<id>/conversation.md`, threads nested. A reply posted on a later day than its parent shows its own date. Attachment links start from that folder (`attachments/...`). Also writes the two files for AI assistants (below).
-8. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (newest top-level message), `lastSavedAt` and `threads` (thread `ts` to newest reply `ts`). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
-9. Writes `archive/viewer.html` unless `--no-viewer`; `--open` opens it.
+5. Copies downloaded attachments into `archive/conversations/<name>_<id>/attachments/` (extracting them from the capture's zip when `zip_entry` is set; the zip's `README.txt` and `manifest.json` are left out) and links them from the message record. With `--move`, each capture, attachment and zip is deleted from the inbox once the archive has every file it holds. Attachments are looked for next to their capture file. A capture whose attachments are not all there yet is merged anyway and, with `--move`, kept in the inbox; each later merge adds the attachments that have arrived (for captures merged earlier too) and then deletes the capture and zip.
+6. Writes `archive/directory.json`: current names for every person and conversation, plus every name seen with first and last capture dates.
+7. Writes `archive/history.json`: every imported capture's run record.
+8. With `--markdown`, writes `archive/conversations/<name>_<id>/conversation.md`, threads nested. A reply posted on a later day than its parent shows its own date. Attachment links start from that folder (`attachments/...`). Also writes the two files for AI assistants (below).
+9. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (newest top-level message), `lastSavedAt` and `threads` (thread `ts` to newest reply `ts`). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
+10. Writes `archive/viewer.html` unless `--no-viewer`; `--open` opens it.
 
-With `--move`, a capture merged on an earlier run that is still in the inbox is deleted together with its zip and loose attachment files, once the archive holds every file they carry.
+**Copying.** Every file goes into the archive as `<name>.part`, is checked, and is then renamed. A copied file is compared with the original; a file from a zip is checked against the zip's checksum. A file with its real name is therefore always whole. If the archive already holds a shorter file that matches the start of the original, it is taken for an interrupted copy and replaced.
+
+**Deleting.** With `--move`, files are deleted last, after everything else is written. A file is deleted only when the archive holds the same bytes, compared at that moment. A zip is deleted only when every entry in it is in the archive. Anything else stays, and the merge prints `kept <file>: <reason>`. This covers captures merged on an earlier run that are still in the inbox.
+
+**Whose files.** A capture's attachments and zip are read, copied or deleted only when their names carry that capture's ID, as the panel writes them. Any other name in a capture is left alone and reported.
 
 Batch files (`chatexport-batch_*.zip`, v1.3.0) are unpacked into a temporary folder and their captures merged exactly like loose files. Only entries named like the tool's own files, with no folder in the name, are read. With `--move` a batch file is deleted once the archive has every capture and attachment in it; one that cannot be read, or lacks something, is kept.
 
 Re-running is safe: already-imported captures are skipped; the viewer is rebuilt.
 
-One merge at a time: while it writes, `merge.py` holds a lock on `archive/.merge.lock`; a second merge waits up to 10 minutes, then stops with a message. There is no lock on Windows.
+One merge at a time: while it writes, `merge.py` holds a lock on `archive/.merge.lock`; a second merge waits up to 10 minutes, then stops with a message. The lock works on macOS, Linux and Windows.
 
 ## Files for AI assistants (v1.5.0)
 
@@ -229,14 +234,15 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 ## Automatic merging (`auto_merge.py`, macOS)
 
 - `--install` writes a LaunchAgent (`~/Library/LaunchAgents/local.chat-export.auto-merge.plist`) that runs `auto_merge.py` when the save folder changes (`WatchPaths`), every 30 minutes, and once at login; `--uninstall` removes it; `--toggle` flips it; `--status` says whether it is on and shows the last result. The folders are the merge page's, from `_local/merge-ui.json`.
-- Each run: if no capture is waiting and none merged earlier is left in the save folder, it exits silently. Otherwise it waits until there are no temporary download files (`.crdownload`, `.download`, `.part`) and no capture or zip changed in the last 30 seconds (up to 10 minutes, then leaves it to the next run), then runs `merge.py --move --markdown` in-process.
+- Each run: if no capture is waiting and none merged earlier is left in the save folder, it exits silently. Otherwise it waits until there are no temporary download files (`.crdownload`, `.download`, `.part`) changed in the last 10 minutes, and no capture or zip changed in the last 30 seconds (up to 10 minutes, then leaves it to the next run), then runs `merge.py --move --markdown` in-process.
+- If `_local/merge-ui.json` is damaged, or a folder in it is empty or not text, it merges nothing, shows a notification and ends with exit code 1. With no such file it uses the usual folders.
 - It appends the merge output to `_local/auto-merge.log`, writes the result to `_local/auto-merge-last.json`, and shows a notification when something was merged, kept, added late, or failed. Tidying alone is silent.
 
 ## Merge page (`merge_ui.py`)
 
 - Serves one page on `127.0.0.1` (any free port, or `--port`). The page's address carries a random key; every action is a POST that must carry it, and requests whose `Host` is not `127.0.0.1` or `localhost` are refused, so other sites and other users' pages cannot drive it.
 - Reads the save folder and up to three levels of subfolders for capture files, and the archive's `state.json` to tell which are already merged. Lists top-level zips that no capture names; captures in subfolders are merged in place.
-- **Merge** runs `merge.py` in the same process with `--inbox`, `--archive`, and optionally `--markdown` and `--move`, and returns its per-capture lines and the names of files `--move` deleted.
+- **Merge** runs `merge.py` in the same process with `--inbox`, `--archive`, and optionally `--markdown` and `--move`, and returns its per-capture lines and the names of files `--move` deleted. It uses the folders and ticks shown on the page when the button is pressed. If the remembered settings are damaged, the page says so and deleting is off until it is ticked.
 - Remembers the two folders and both ticks (deleting merged files is on by default) in `_local/merge-ui.json` next to the script. Stops on **Stop**, on Ctrl+C or closing its terminal, or after 30 minutes with no request from the page (the open page pings once a minute).
 
 ## Viewer (`archive/viewer.html`)

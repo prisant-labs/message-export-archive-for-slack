@@ -66,6 +66,14 @@ Separate tests cover batch files, folder names (old archives, renamed channels, 
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also covers damaged captures, captures that name files they did not save, damaged settings, and two merges at once (16 tests, about 15 seconds):
+
+```bash
+python3 tests/test_merge_safety.py
+```
+
+Run it after any change to `merge.py`, `merge_ui.py` or `auto_merge.py`.
+
 When a change to the output is intended, rewrite the expected files and review the diff before committing:
 
 ```bash
@@ -106,7 +114,7 @@ There is no build step: the files in `extension/` are what runs.
 | What happens when the toolbar button is pressed, saving files, opening the viewer | `extension/background.js` |
 | Messages between the panel and the extension's storage | `extension/bridge.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
-| Merge rules, folder names, transcripts, files for AI assistants | `merge.py` |
+| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else |
 | The viewer | `viewer-template.html`, filled in by `merge.py` |
 
 `extension/panel.js` is one file, split by comment headings. Search for the heading. In order:
@@ -131,7 +139,7 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 
