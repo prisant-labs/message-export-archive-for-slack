@@ -587,6 +587,35 @@ def build(anchor=None):
     return ws
 
 
+def build_partner(ws):
+    """The partner company's own workspace, Tidewater Maps, as Tomas sees it. It has one conversation of its own and
+    the channel shared with Fernwood Labs. Slack gives a shared channel the same ID on both sides, so this is
+    the case where two workspaces are easiest to mix up."""
+    other = Workspace()
+    other.team = next(iter(ws.external_teams.values()))
+    other.me = next(uid for uid, u in ws.users.items() if u["name"] == "tomas")
+    rosa = next(uid for uid, u in ws.users.items() if u["name"] == "rosa")
+    other.anchor, other.users, other.files, other.usergroups = ws.anchor, ws.users, ws.files, {}
+    shared = next(cid for cid, c in ws.conversations.items() if other.team["id"] in c.get("shared_team_ids", []))
+    own = "C0TIDEHQ"
+    end = datetime.combine(ws.anchor, datetime.min.time()).timestamp()
+    hist, reps = {}, {}
+    for i in range(24):
+        ts = f"{end - (70 - 3 * i) * 86400 + 36000 + i * 97:.6f}"
+        hist[ts] = {"type": "message", "ts": ts, "user": rosa if i % 2 else other.me, "team": other.team["id"], "text": f"Harbour chart {i + 1} of 24 is checked and filed."}
+        if i % 8 == 3:
+            r = {"type": "message", "ts": f"{float(ts) + 600:.6f}", "thread_ts": ts, "parent_user_id": hist[ts]["user"], "user": other.me, "text": f"Thanks, chart {i + 1} looks right."}
+            reps[ts] = [r]
+            hist[ts].update(thread_ts=ts, reply_count=1, reply_users=[other.me], reply_users_count=1, latest_reply=r["ts"])
+    info = {"id": own, "name": "harbour-office", "is_channel": True, "is_group": False, "is_im": False, "is_mpim": False, "is_private": False,
+            "is_archived": False, "is_member": True, "context_team_id": other.team["id"], "_members": [other.me, rosa]}
+    other.conversations = {own: info, shared: ws.conversations[shared]}
+    other.history = {own: hist, shared: ws.history[shared]}
+    other.replies = {own: reps, shared: ws.replies[shared]}
+    other.order = [own, shared]
+    return other
+
+
 def generate_deploys(ws, cid, n, day_ts, unique_ts, rng, days, bot):
     """Routine deploy notices on working days, enough to need several pages."""
     services = ["api", "sync", "web", "ios", "android", "worker"]

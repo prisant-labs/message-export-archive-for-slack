@@ -39,6 +39,11 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 | `POST /mock/advance` | In #product-launch: adds 12 messages, edits the newest older message (a since-last-save sees it), deletes an older one (an update sees that when it is from the 14 days before the last save) and adds a late reply to an older thread (the thread re-check finds it) |
 | `POST /mock/late?channel=&before=` | On messages already saved, 3 or more days before `before` (default now): a first reply on one, an edit to another, and a third deleted. A small channel gets one added message with a first reply |
 | `POST /mock/ratelimit` | The next API call answers 429 once |
+| `?as=bea` | The same workspace, signed in as someone else |
+| `/client/T0TIDE/C0TIDEHQ`, `?teams=both` | A second workspace, Tidewater Maps, alone or beside the first. The channel the two companies share has the same ID in both, as on Slack |
+| `POST /mock/fault` | Chosen API calls fail, or say there is more without saying how to get it. The body is described in `fault_for()` in the mock |
+| `POST /mock/post` | Adds a message, a file or a reply at any time in the past |
+| `GET /mock/calls`, `GET /mock/truth?channel=` | Which API calls were made, and what a conversation really holds, so a test can compare |
 
 The page also has a pane pinned to the right edge, like Slack's thread pane, for docking tests.
 

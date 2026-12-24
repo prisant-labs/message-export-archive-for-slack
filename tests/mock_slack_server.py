@@ -18,6 +18,13 @@ Extra endpoints:
   POST /mock/late      a first reply, an edit and a deletion on messages already saved, nothing new otherwise
                        to the newest thread in #product-launch (for since-last-save and merge tests)
   POST /mock/ratelimit next API call answers 429 once
+  POST /mock/fault     makes chosen API calls go wrong; see fault_for()
+  POST /mock/post      adds a message or reply at a chosen time; see post()
+  GET  /mock/calls     every API call since the last time this was asked, without the token
+  GET  /mock/truth     what a conversation really holds: {messages: [ts], replies: {parent: [ts]}}
+
+Accounts: the page opens as Sam in Fernwood Labs. ?as=bea opens it as Bea. /client/T0TIDE/C0TIDEHQ opens Tidewater
+Maps, the partner company, as Tomas. ?teams=both signs the page in to both workspaces, as Slack does.
 """
 import argparse
 import json
@@ -44,9 +51,11 @@ ARGS = ap.parse_args() if __name__ == "__main__" else ap.parse_args([])
 PORT = ARGS.port
 OUT = Path(ARGS.out).resolve() if ARGS.out else Path(__file__).resolve().parent / "out"
 TOKEN = "xoxc-mock-0000-not-a-real-token"
+TOKENS = {"sam": TOKEN, "bea": "xoxc-mock-1111-not-a-real-token", "tomas": "xoxc-mock-2222-not-a-real-token"}
 
 WS = None
-STATE = {"ratelimit": False, "calls": 0, "advanced": 0}
+PARTNER = None  # Tidewater Maps
+STATE = {"ratelimit": False, "calls": 0, "advanced": 0, "faults": [], "log": []}
 LOCK = threading.Lock()
 SLACKBOT = {"id": "USLACKBOT", "team_id": "T0MOCK", "name": "slackbot", "deleted": False, "real_name": "Slackbot", "is_bot": False,
             "profile": {"real_name": "Slackbot", "display_name": "Slackbot"}}
@@ -68,9 +77,50 @@ NEW_MESSAGES = [
 
 
 def load(anchor=None):
-    global WS
+    global WS, PARTNER
     WS = workspace.build(anchor)
+    PARTNER = workspace.build_partner(WS)
     return WS
+
+
+def account(token):
+    """(workspace, user ID) a token belongs to, or None."""
+    who = next((h for h, t in TOKENS.items() if t == token), None)
+    if who is None:
+        return None
+    return (PARTNER if who == "tomas" else WS), next(uid for uid, u in WS.users.items() if u["name"] == who)
+
+
+def fault_for(method, p):
+    """The fault to use for this call, if a test asked for one with POST /mock/fault and a JSON body:
+      {"method": "conversations.replies", "match": {"ts": "..."}, "kind": "error", "code": "fatal_error", "times": 2}
+    kind: error (answers ok: false with `code`), no_cursor (says there is more, without saying how to get it) or
+    same_cursor (gives the same place to carry on from every time). times: how often (default 1, -1 for always).
+    An empty body removes every fault."""
+    for f in STATE["faults"]:
+        if f["method"] == method and f.get("times", 1) and all(p.get(k) == v for k, v in f.get("match", {}).items()):
+            f["times"] = f.get("times", 1) - 1
+            return f
+    return None
+
+
+def post(channel, ts, text, thread_ts=None, user="gus", file=None):
+    """Add a message, or a reply when thread_ts is given, at any time in the past."""
+    c = WS.history[channel]
+    m = {"type": "message", "ts": ts, "user": ctx().users[user], "team": "T0MOCK", "text": text}
+    if file:
+        fid = f"F0POST{len(WS.files):03d}"
+        WS.files[fid] = ("text/plain", file.encode())
+        m["files"] = [{"id": fid, "name": f"{fid.lower()}.txt", "title": "note", "mimetype": "text/plain", "size": len(file.encode()), "user": m["user"], "mode": "hosted",
+                       "is_external": False, "permalink": f"https://fernwood-labs.example.com/files/{fid}", "url_private": f"/files/{fid}/note.txt", "url_private_download": f"/files/{fid}/note.txt"}]
+    if thread_ts:
+        reps = WS.replies.setdefault(channel, {}).setdefault(thread_ts, [])
+        reps.append(dict(m, thread_ts=thread_ts))
+        reps.sort(key=lambda r: float(r["ts"]))
+        c[thread_ts].update(thread_ts=thread_ts, reply_count=len(reps), latest_reply=reps[-1]["ts"], reply_users=sorted({r["user"] for r in reps}))
+    else:
+        c[ts] = m
+    return {"ok": True, "ts": ts}
 
 
 def ctx():
@@ -158,11 +208,22 @@ def public_conv(c):
 def api(method, p, host="localhost"):
     if method == "api.test":
         return {"ok": True}
-    if p.get("token") != TOKEN:
+    who = account(p.get("token"))
+    if not who:
         return {"ok": False, "error": "invalid_auth"}
+    fault = fault_for(method, p)
+    if fault and fault["kind"] == "error":
+        return {"ok": False, "error": fault.get("code", "fatal_error")}
+    out = answer(method, p, host, *who)
+    if fault and out.get("ok"):
+        out["has_more"] = True
+        out["response_metadata"] = {"next_cursor": "" if fault["kind"] == "no_cursor" else p.get("cursor") or "0"}
+    return out
+
+
+def answer(method, p, host, WS, me_id):
     if method == "auth.test":
-        me = WS.users[WS.me]
-        return {"ok": True, "user": me["name"], "user_id": WS.me, "team": WS.team["name"], "team_id": WS.team["id"], "url": f"http://localhost:{PORT}/"}
+        return {"ok": True, "user": WS.users[me_id]["name"], "user_id": me_id, "team": WS.team["name"], "team_id": WS.team["id"], "url": f"http://localhost:{PORT}/"}
     if method == "conversations.info":
         c = WS.conversations.get(p.get("channel"))
         return {"ok": True, "channel": public_conv(c)} if c else {"ok": False, "error": "channel_not_found"}
@@ -201,14 +262,14 @@ def api(method, p, host="localhost"):
         for cid in WS.order:
             c = WS.conversations[cid]
             kind = "im" if c.get("is_im") else "mpim" if c.get("is_mpim") else "private_channel" if c.get("is_private") else "public_channel"
-            if kind in types and WS.me in c["_members"] and not (p.get("exclude_archived") == "true" and c.get("is_archived")):
+            if kind in types and me_id in c["_members"] and not (p.get("exclude_archived") == "true" and c.get("is_archived")):
                 want.append(public_conv(c))
         chunk, more, cur = page(want, p)
         return {"ok": True, "channels": chunk, "response_metadata": {"next_cursor": cur}}
     return {"ok": False, "error": "unknown_method"}
 
 
-def label(cid):
+def label(cid, WS):
     c = WS.conversations[cid]
     if c.get("is_im"):
         if c["user"] == WS.me:
@@ -224,7 +285,7 @@ def label(cid):
 PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8"><title>Mock Slack</title>
 <style>body{font:14px sans-serif;margin:0;background:#3f0e40;color:#fff;height:100vh}main{padding:30px;padding-right:170px}a{color:#fff}li{margin:3px 0}</style></head>
 <body><main><h2>Mock Slack (test page): __TEAM__</h2><p>A fictional workspace for testing. Path: <code id="p"></code></p>
-<p>Conversations:</p><ul>__LINKS__<li><a href="/client/T0MOCK/dms">DMs list (no ID in the address)</a></li></ul>
+<p>Conversations:</p><ul>__LINKS__<li><a href="/client/__TEAMID__/dms">DMs list (no ID in the address)</a></li></ul>
 <p>Message box (like Slack's composer; typing or pasting outside a text box lands here):</p>
 <div id="composer" contenteditable="true" style="background:#fff;color:#000;min-height:40px;border-radius:6px;padding:6px;width:600px"></div></main>
 <div id="fixedright" style="position:fixed;right:0;top:0;width:140px;height:100vh;background:#e01e5a;padding:8px;box-sizing:border-box">fixed right pane (like Slack's thread pane)</div>
@@ -253,7 +314,7 @@ window.__stolen = [];
   if (modes.includes('doccap')) { document.addEventListener('keydown', steal('doccap'), true); document.addEventListener('paste', steal('doccap'), true); }
   if (modes.includes('docbub')) { document.addEventListener('keydown', steal('docbub')); document.addEventListener('paste', steal('docbub')); }
 })();
-localStorage.setItem('localConfig_v2', JSON.stringify({ lastActiveTeamId: 'T0MOCK', teams: { T0MOCK: { token: '__TOKEN__', name: '__TEAM__', url: location.origin + '/' } } }));
+localStorage.setItem('localConfig_v2', JSON.stringify({ lastActiveTeamId: '__TEAMID__', teams: Object.fromEntries(__TEAMS__.map(([id, name, token]) => [id, { token, name, url: location.origin + '/' }])) }));
 window.__downloads = [];
 window.__CHATEXPORT_TEST__ = async (name, blob) => {
   window.__downloads.push({ name, size: blob.size });
@@ -272,9 +333,14 @@ seed.onsuccess = () => {
 </script></body></html>"""
 
 
-def page_html():
-    links = "".join(f'<li><a href="/client/T0MOCK/{cid}">{label(cid)}</a> <code>{cid}</code></li>' for cid in WS.order)
-    return PAGE.replace("__TOKEN__", TOKEN).replace("__TEAM__", WS.team["name"]).replace("__LINKS__", links)
+def page_html(path="/", query=None):
+    query = query or {}
+    here = PARTNER if path.startswith(f"/client/{PARTNER.team['id']}") else WS
+    both = query.get("teams") == "both"
+    teams = [(w.team["id"], w.team["name"], TOKENS["tomas"] if w is PARTNER else TOKENS.get(query.get("as", "sam"), TOKEN)) for w in (WS, PARTNER) if both or w is here]
+    links = "".join(f'<li><a href="/client/{w.team["id"]}/{cid}">{label(cid, w)}</a> <code>{cid}</code>{" in " + w.team["name"] if both else ""}</li>'
+                    for w in ([WS, PARTNER] if both else [here]) for cid in w.order)
+    return (PAGE.replace("__TEAMS__", json.dumps(teams)).replace("__TEAMID__", here.team["id"]).replace("__TEAM__", here.team["name"]).replace("__LINKS__", links))
 
 
 class H(BaseHTTPRequestHandler):
@@ -298,7 +364,16 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path.startswith("/client/") or path == "/":
-            return self.send(200, page_html(), "text/html; charset=utf-8")
+            return self.send(200, page_html(path, {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}), "text/html; charset=utf-8")
+        if path == "/mock/calls":
+            with LOCK:
+                done, STATE["log"] = STATE["log"], []
+            return self.send(200, done)
+        if path == "/mock/truth":
+            cid = parse_qs(urlparse(self.path).query)["channel"][0]
+            w = WS if cid in WS.history else PARTNER
+            with LOCK:
+                return self.send(200, {"messages": sorted(w.history[cid], key=float), "replies": {k: [r["ts"] for r in v] for k, v in w.replies.get(cid, {}).items() if v}})
         if path == "/panel.js":
             return self.send(200, (ROOT / "extension" / "panel.js").read_bytes(), "text/javascript")
         if path.startswith("/files/"):
@@ -331,6 +406,13 @@ class H(BaseHTTPRequestHandler):
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             with LOCK:
                 return self.send(200, late(q.get("channel", "C0MOCK1"), float(q.get("before") or 0)))
+        if path == "/mock/fault":
+            with LOCK:
+                STATE["faults"] = STATE["faults"] + [json.loads(body)] if body.strip() not in (b"", b"{}") else []
+            return self.send(200, {"ok": True})
+        if path == "/mock/post":
+            with LOCK:
+                return self.send(200, post(**json.loads(body)))
         if path == "/mock/ratelimit":
             STATE["ratelimit"] = True
             return self.send(200, {"ok": True})
@@ -343,6 +425,7 @@ class H(BaseHTTPRequestHandler):
                 params[part.get_param("name", header="content-disposition")] = part.get_content().strip() if isinstance(part.get_content(), str) else part.get_content()
             with LOCK:
                 STATE["calls"] += 1
+                STATE["log"].append({"method": method, **{k: v for k, v in params.items() if k != "token"}})
                 if STATE["ratelimit"] and method != "auth.test":
                     STATE["ratelimit"] = False
                     return self.send(429, {"ok": False, "error": "ratelimited"}, headers={"Retry-After": "2"})
