@@ -29,3 +29,5 @@ jobs:
           python-version: "3.12"
       - name: Merge test
         run: python tests/test_merge.py
+      - name: Merge safety test
+        run: python tests/test_merge_safety.py

@@ -49,16 +49,28 @@ LOG = LOCAL / "auto-merge.log"
 LAST = LOCAL / "auto-merge-last.json"
 EVERY_S = 1800       # also run every 30 minutes
 QUIET_S = 30         # nothing in the save folder may change for this long before merging
+STALE_S = 600        # a temporary file unchanged for this long is not a download in progress
 MAX_WAIT_S = 600     # give up waiting for downloads after 10 minutes; the next run tries again
 TEMP_SUFFIXES = (".crdownload", ".download", ".part", ".partial", ".tmp")
 
 
 def settings():
+    """The folders to use. Raises ValueError when the settings file is there but cannot be used: guessing would
+    merge from, and tidy up, a folder nobody chose."""
     s = {"inbox": str(Path.home() / "Downloads"), "archive": str(HERE / "archive")}
     try:
-        s.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        pass
+        text = SETTINGS.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = "{}"  # nothing chosen yet
+    except (OSError, UnicodeDecodeError) as e:
+        raise ValueError(f"the settings file {SETTINGS} could not be read ({e})")
+    try:
+        saved = json.loads(text)
+    except ValueError as e:
+        raise ValueError(f"the settings file {SETTINGS} is damaged ({e})")
+    if not isinstance(saved, dict) or not all(isinstance(saved.get(k, "x"), str) and saved.get(k, "x").strip() for k in s):
+        raise ValueError(f"the settings file {SETTINGS} does not name the folders")
+    s.update(saved)
     return Path(s["inbox"]).expanduser().resolve(), Path(s["archive"]).expanduser().resolve()
 
 
@@ -96,7 +108,9 @@ def settled(inbox, archive):
             continue
         name = p.name.lower()
         if name.endswith(TEMP_SUFFIXES) or name.startswith(".com.google.chrome"):
-            return False
+            if now - p.stat().st_mtime < STALE_S:
+                return False
+            continue
         if name.startswith(("chatexport", "slackbackup")) and now - p.stat().st_mtime < QUIET_S:
             return False
     return True
@@ -126,7 +140,14 @@ def work_waiting(inbox, archive):
 
 
 def run_once(quiet_when_idle=True):
-    inbox, archive = settings()
+    try:
+        inbox, archive = settings()
+    except ValueError as e:
+        summary = f"Nothing was merged: {e}. Open the merge page and choose the folders again."
+        log(summary)
+        notify("Message Archive", summary)
+        print(summary)
+        return 1
     if not inbox.is_dir():
         log(f"save folder not found: {inbox}")
         return 1
@@ -170,7 +191,7 @@ def run_once(quiet_when_idle=True):
     else:
         summary = "Tidied the save folder: merged files removed."
     if kept:
-        summary += f" {len(kept)} kept until {'its zip arrives' if len(kept) == 1 else 'their zips arrive'}."
+        summary += f" {len(kept)} file{'s' if len(kept) != 1 else ''} stayed in the save folder; the log says why."
 
     log(summary)
     for ln in out.strip().splitlines():
@@ -255,6 +276,12 @@ def main(argv=None):
     g.add_argument("--toggle", action="store_true", help="turn it on if off, off if on")
     g.add_argument("--from-job", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    if a.install or a.status or (a.toggle and not PLIST.exists()):
+        try:
+            settings()
+        except ValueError as e:
+            print(f"Stopped: {e}. Open the merge page and choose the folders again.")
+            return 1
     if a.install:
         return install()
     if a.uninstall:

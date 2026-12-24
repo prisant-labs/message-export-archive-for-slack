@@ -51,15 +51,20 @@ LINE_RE = re.compile(r"^\s+\+ (?P<file>\S+)\s+\[(?P<status>[^\]]+)\]\s+new (?P<n
 def load_settings():
     s = {"inbox": str(Path.home() / "Downloads"), "archive": str(HERE / "archive"), "markdown": True, "move": True}
     try:
-        s.update(json.loads(SETTINGS.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
+        saved = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        if not isinstance(saved, dict) or not all(isinstance(saved.get(k, ""), str) for k in ("inbox", "archive")):
+            raise ValueError("it does not name the folders")
+        s.update({k: saved[k] for k in s if k in saved})
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:
+        s.update(move=False, problem=f"The saved settings could not be read ({e}). Check both folders before merging. Deleting is off until you tick it.")
     return s
 
 
 def save_settings(s):
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    SETTINGS.write_text(json.dumps(s, indent=2), encoding="utf-8")
+    merge.write_json(SETTINGS, {k: v for k, v in s.items() if k != "problem"})
 
 
 def resolve(p):
@@ -125,13 +130,16 @@ def scan(inbox, archive):
                 continue
             try:
                 data = json.loads(p.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as e:
+            except (OSError, ValueError, RecursionError) as e:
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": f"not valid JSON ({e})"})
                 continue
             if not isinstance(data, dict) or data.get("format") not in merge.CAPTURE_FORMATS:
                 continue
             if data.get("format_version") not in merge.SUPPORTED_VERSIONS:
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": "made by a newer version of the tool"})
+                continue
+            if merge.capture_problem(data):
+                out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": merge.capture_problem(data)})
                 continue
             out["captures"].append(describe(p, data, inbox, imported))
         for p, caps, unreadable in merge.find_batches(inbox, skip=archive):
@@ -181,13 +189,31 @@ def run_merge(inbox, archive, markdown, move):
     return {"ok": code in (0, None), "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept}
 
 
+def merge_request(settings, asked):
+    """Merge with exactly the folders and ticks the page showed when Merge was pressed."""
+    if not all(isinstance(asked.get(k), str) and asked[k].strip() for k in ("inbox", "archive")) or not all(isinstance(asked.get(k), bool) for k in ("markdown", "move")):
+        return {"ok": False, "log": "The page did not say which folders and options to use. Reload it and try again.", "rows": []}
+    settings.update({k: asked[k].strip() for k in ("inbox", "archive")}, markdown=asked["markdown"], move=asked["move"])
+    settings.pop("problem", None)
+    save_settings(settings)
+    if not resolve(settings["inbox"]).is_dir():
+        return {"ok": False, "log": f"The save folder {settings['inbox']} does not exist.", "rows": []}
+    return run_merge(settings["inbox"], settings["archive"], settings["markdown"], settings["move"])
+
+
 def move_up(inbox, rel):
     inbox = resolve(inbox)
     src = (inbox / rel).resolve()
     if inbox not in src.parents or src.parent == inbox or not src.name.startswith(tuple(f"{x}_" for x in merge.PREFIXES)) or not src.is_file():
         return {"ok": False, "error": "That file is not a capture in a subfolder of the save folder."}
-    data = json.loads(src.read_text(encoding="utf-8"))
-    names = [src.name] + sorted({f.get("downloaded_as") for f in data.get("files") or [] if f.get("downloaded_as")})
+    try:
+        data = json.loads(src.read_text(encoding="utf-8"))
+        problem = "it is not a capture" if not isinstance(data, dict) else merge.capture_problem(data)
+    except (OSError, ValueError, RecursionError) as e:
+        problem = e
+    if problem:
+        return {"ok": False, "error": f"That file cannot be used: {problem}."}
+    names = [src.name] + sorted({name for _, name, _ in merge.downloads_of(data, inbox) if name})
     moves = [(src.parent / n, inbox / n) for n in names if (src.parent / n).exists()]
     clash = [d.name for _, d in moves if d.exists()]
     if clash:
@@ -259,14 +285,14 @@ class Handler(BaseHTTPRequestHandler):
             for k in ("inbox", "archive"):
                 if body.get(k):
                     s[k] = str(body[k]).strip()
-            save_settings(s)
+            for k in ("markdown", "move"):
+                if isinstance(body.get(k), bool):
+                    s[k] = body[k]
+            if not s.get("problem"):  # damaged settings are replaced by a choice, not by a guess
+                save_settings(s)
             return self.send(200, {"settings": s, **scan(s["inbox"], s["archive"])})
         if path == "/api/merge":
-            s["markdown"], s["move"] = bool(body.get("markdown")), bool(body.get("move"))
-            save_settings(s)
-            if not resolve(s["inbox"]).is_dir():
-                return self.send(200, {"ok": False, "log": f"The save folder {s['inbox']} does not exist.", "rows": []})
-            return self.send(200, run_merge(s["inbox"], s["archive"], s["markdown"], s["move"]))
+            return self.send(200, merge_request(s, body))
         if path == "/api/move-up":
             return self.send(200, move_up(s["inbox"], str(body.get("file") or "")))
         if path == "/api/open":
@@ -305,7 +331,8 @@ def main(argv=None):
         settings["inbox"] = args.inbox
     if args.archive:
         settings["archive"] = args.archive
-    save_settings(settings)
+    if not settings.get("problem"):
+        save_settings(settings)
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.key = secrets.token_urlsafe(24)
@@ -420,7 +447,8 @@ const api = async (path, body) => {
   return r.json();
 };
 const RANGE = {since_last:'since last save', dates:'date range', all:'everything'};
-let last = null;
+let last = null, drawn = false;
+const onScreen = () => ({inbox: $('inbox').value, archive: $('archive').value, ...(drawn ? {markdown: $('markdown').checked, move: $('move').checked} : {})});
 
 function capRow(c, withMove){
   const when = c.first ? (c.first === c.last ? c.first : `${esc(c.first)} to ${esc(c.last)}`) : '<span class="muted">no messages</span>';
@@ -441,10 +469,10 @@ function render(d){
   const s = d.settings;
   if (document.activeElement !== $('inbox')) $('inbox').value = s.inbox;
   if (document.activeElement !== $('archive')) $('archive').value = s.archive;
-  $('markdown').checked = !!s.markdown; $('move').checked = !!s.move;
+  if (!drawn) { drawn = true; $('markdown').checked = !!s.markdown; $('move').checked = !!s.move; }
   const waiting = d.captures.filter((c) => !c.imported), done = d.captures.filter((c) => c.imported);
   const convs = new Set(waiting.map((c) => c.channel)).size;
-  let h = '<h2>Waiting to merge</h2>';
+  let h = '<h2>Waiting to merge</h2>' + (s.problem ? `<div class="note bad">${esc(s.problem)}</div>` : '');
   if (!d.inbox_exists) h += `<div class="note bad">The save folder ${esc(d.inbox)} does not exist. Check the path above.</div>`;
   else if (!waiting.length) h += `<p class="summary">Nothing waiting: every capture in the save folder is already in the archive.</p>`;
   else h += `<p class="summary"><b>${nf(waiting.length)}</b> capture${waiting.length === 1 ? '' : 's'} from <b>${nf(convs)}</b> conversation${convs === 1 ? '' : 's'}.</p>` + table(waiting, false);
@@ -467,7 +495,7 @@ function render(d){
 }
 
 async function refresh(){
-  try { render(await api('/api/status', {inbox: $('inbox').value, archive: $('archive').value})); }
+  try { render(await api('/api/status', onScreen())); }
   catch (e) { $('waiting').innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
 }
 async function openIt(what){
@@ -477,12 +505,11 @@ async function openIt(what){
 
 $('refresh').addEventListener('click', refresh);
 $('open-inbox').addEventListener('click', () => openIt('inbox'));
-['inbox','archive'].forEach((id) => $(id).addEventListener('change', refresh));
+['inbox','archive','markdown','move'].forEach((id) => $(id).addEventListener('change', refresh));
 $('merge').addEventListener('click', async () => {
   const btn = $('merge'); btn.disabled = true; $('merge-state').textContent = 'Merging...'; $('result').innerHTML = '';
   try {
-    await api('/api/status', {inbox: $('inbox').value, archive: $('archive').value});
-    const r = await api('/api/merge', {markdown: $('markdown').checked, move: $('move').checked});
+    const r = await api('/api/merge', onScreen());
     const conv = {}; (last ? last.captures : []).forEach((c) => { conv[c.file] = c.conversation; });
     const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div></td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
     const nothingNew = r.rows.filter((x) => !x.new && !x.edited).length;

@@ -20,3 +20,6 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Working copies made by coding agents
+.claude/worktrees/
