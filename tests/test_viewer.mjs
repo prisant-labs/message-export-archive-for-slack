@@ -1,0 +1,403 @@
+// Checks the viewer in a real browser: it works on normal data, and nothing in an archive can run script in it.
+//
+//   node tests/test_viewer.mjs      (from the tool folder; needs Node 18+, Python 3 and Google Chrome; about a minute and a half)
+//
+// The first part merges the Fernwood Labs captures and reads the viewer from a file:// address. The second part
+// puts a script payload into one field at a time, first in captures that go through merge.py, then in the data
+// write_viewer is handed, and opens each page with its content security policy removed, so that the escaping is
+// tested by itself. The last part checks the policy and the merge page. All data is made up.
+// TOOL_DIR=<folder> checks another copy of merge.py, merge_ui.py and viewer-template.html.
+import { execFileSync, spawn } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const TOOL = path.resolve(process.env.TOOL_DIR || path.join(HERE, '..'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
+
+const work = mkdtempSync(path.join(tmpdir(), 'viewer-'));
+const profile = path.join(work, 'profile');
+mkdirSync(profile);
+const put = (file, data) => { mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data)); };
+
+// ---------------------------------------------------------------- building pages
+// One Python process builds every page. A "merge" job runs merge.py on inboxes; a "data" job hands write_viewer
+// the given data directly, for values that no capture can carry through merge.py.
+const BUILD = `
+import contextlib, io, json, sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import merge
+real, failed = merge.viewer_data, {}
+for i, job in enumerate(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))):
+    archive = Path(job["archive"])
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            if "data" in job:
+                archive.mkdir(parents=True, exist_ok=True)
+                merge.viewer_data = lambda *a: job["data"]
+                merge.write_viewer(archive, {}, [])
+            else:
+                merge.viewer_data = real
+                for inbox in job["inboxes"]:
+                    merge.main(["--inbox", inbox, "--archive", str(archive), *job.get("more", [])])
+    except BaseException as e:  # a hostile capture may stop merge.py after the viewer is written
+        failed[i] = repr(e)
+print(json.dumps(failed))
+`;
+const build = (jobs) => {
+  put(path.join(work, 'build.py'), BUILD);
+  put(path.join(work, 'jobs.json'), jobs);
+  return JSON.parse(execFileSync(PYTHON, [path.join(work, 'build.py'), TOOL, path.join(work, 'jobs.json')], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } }));
+};
+
+// ---------------------------------------------------------------- the browser
+const events = new Map(); // session -> what went wrong there
+const loads = new Map();
+const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], (msg) => {
+  const log = events.get(msg.sessionId);
+  if (msg.method === 'Page.loadEventFired') loads.get(msg.sessionId)?.();
+  if (!log) return;
+  if (msg.method === 'Runtime.exceptionThrown') { const d = msg.params.exceptionDetails; log.exceptions.push(String(d.exception?.description || d.text).split('\n')[0]); }
+  if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') log.errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && !(msg.params.entry.url || '').endsWith('/favicon.ico')) log.errors.push(msg.params.entry.text); // a browser asks for an icon by itself
+  if (msg.method === 'Page.javascriptDialogOpening') log.errors.push('a dialog opened');
+});
+
+// What the page is watched for, added before its own script runs
+const WATCH = `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);`;
+// Everything that would mean data got out of its place
+const SCAN = `window.__scan = (bad) => {
+  if (document.querySelector('[data-pwn]')) bad.add('an element came from the data');
+  for (const el of document.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name)) bad.add('an inline handler ' + a.name);
+  if (document.querySelectorAll('script:not([type])').length > 1) bad.add('an extra script element');
+  if (document.querySelector('iframe, object, embed, form, base')) bad.add('a frame, form or base element');
+  for (const el of document.querySelectorAll('a[href], img[src]')) {
+    const attr = el.getAttribute(el.tagName === 'IMG' ? 'src' : 'href'), url = new URL(attr, location.href);
+    if (el.tagName === 'A' && attr.startsWith('#')) continue;
+    if (/^(https?|mailto):$/.test(url.protocol) && el.tagName === 'A') { if (/^\\s*(https?|mailto):/i.test(attr)) continue; bad.add('a relative link left the archive: ' + attr.slice(0, 40)); continue; }
+    if (url.protocol !== 'file:') { bad.add('a ' + url.protocol + ' link or picture'); continue; }
+    let plain = attr; try { plain = decodeURIComponent(attr); } catch {}
+    if (/^([a-z][a-z0-9+.-]*:|[\\\\/])/i.test(attr) || attr.split(/[\\\\/]/).includes('..') || url.host) bad.add('a path outside the archive: ' + plain.slice(0, 40));
+  }
+  if (window.__pwned) bad.add('script ran');
+};`;
+
+// Looks at every part of the viewer that puts data on the page
+const EXERCISE = `(async () => {
+  const bad = new Set(), tick = (ms = 0) => new Promise((r) => setTimeout(r, ms)), all = (q) => [...document.querySelectorAll(q)];
+  const scan = () => window.__scan(bad);
+  const hover = () => { // only the tooltip changes, so only it is checked each time
+    for (const n of all('[data-tip]')) { n.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 50, clientY: 50 })); if (document.querySelector('#tip [data-pwn]')) bad.add('an element came from a tooltip'); }
+    scan();
+  };
+  scan();
+  const listed = all('#convList .crow').length;
+  const options = all('#person option').length;
+  all('.navitem[data-page=insights]').forEach((a) => a.click()); await tick();
+  all('details').forEach((d) => { d.open = true; }); hover();
+  all('.navitem[data-page=messages]').forEach((a) => a.click()); await tick();
+  for (let i = 0; i < all('#convList .crow').length; i++) {
+    all('#convList .crow')[i].click();
+    document.getElementById('openAll')?.click(); scan(); hover();
+    const thumb = document.querySelector('.thumb');
+    if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
+    for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
+  }
+  for (let k = 0; k < all('#threads [data-open]').length; k++) { all('#threads [data-open]')[k].click(); scan(); }
+  if (window.__word) { const q = document.getElementById('q'); q.value = window.__word; q.dispatchEvent(new Event('input')); await tick(260); scan(); hover(); document.getElementById('reset').click(); }
+  await tick(30); scan();
+  return { bad: [...bad], listed, options, csp: window.__csp, text: document.body.textContent };
+})()`;
+
+const open = async (url) => {
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+  const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const log = { errors: [], exceptions: [] };
+  events.set(sid, log);
+  for (const d of ['Runtime', 'Log', 'Page']) await send(`${d}.enable`, {}, sid);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SCAN }, sid);
+  const loaded = new Promise((r) => loads.set(sid, r));
+  await send('Page.navigate', { url }, sid);
+  await Promise.race([loaded, sleep(8000)]);
+  const evaluate = async (expression, ms = 8000) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid, ms);
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split('\n')[0] || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  return { evaluate, log, close: async () => { events.delete(sid); loads.delete(sid); await send('Target.closeTarget', { targetId }).catch(() => {}); } };
+};
+
+// ---------------------------------------------------------------- normal data
+const normal = async () => {
+  const inboxes = ['round1', 'round2', 'round3'].map((r) => { const to = path.join(work, r); cpSync(path.join(HERE, 'fixtures', 'captures', r), to, { recursive: true }); return to; });
+  const archive = path.join(work, 'archive');
+  const failed = build([{ archive, inboxes, more: ['--markdown'] }]);
+  check('1. merge.py builds the viewer from the three rounds', !failed[0], failed[0]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const first = await page.evaluate(EXERCISE, 40000);
+    check('2. the viewer loads and every part works with no error and nothing blocked', !page.log.errors.length && !page.log.exceptions.length && !first.csp.length && !first.bad.length,
+      [...page.log.errors, ...page.log.exceptions, ...first.csp, ...first.bad].slice(0, 3).join('; '));
+    check('3. the conversation list has all 17 conversations', first.listed === 17, `${first.listed}`);
+    const seen = await page.evaluate(`(async () => {
+      const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+      const pick = (name) => [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === name).click();
+      pick('eng-backend');
+      const messages = document.querySelectorAll('#transcript .msg').length;
+      const bar = document.querySelector('[data-thread]'), box = document.querySelector('[data-for="' + bar.dataset.thread + '"]');
+      if (box.hidden) bar.click();
+      const thread = !box.hidden && box.querySelectorAll('.msg').length;
+      const img = document.querySelector('.thumb img'); img.scrollIntoView();
+      for (let k = 0; k < 40 && !img.naturalWidth; k++) await tick(50);
+      document.querySelector('.thumb').click();
+      const big = document.getElementById('lb-img');
+      for (let k = 0; k < 40 && !big.naturalWidth; k++) await tick(50);
+      const picture = [img.naturalWidth, big.naturalWidth];
+      document.getElementById('lb-close').click();
+      const q = document.getElementById('q'); q.value = 'load test results with 50-member'; q.dispatchEvent(new Event('input')); await tick(300);
+      const found = { count: document.getElementById('count').textContent, marked: document.querySelector('#transcript mark')?.textContent || '' };
+      document.getElementById('reset').click();
+      pick('support');
+      const long = [...document.querySelectorAll('[data-thread]')].find((b) => /230 repl/.test(b.textContent));
+      long.click();
+      const replies = document.querySelector('[data-for="' + long.dataset.thread + '"]');
+      return { messages, thread, picture, found, long: !replies.hidden && replies.querySelectorAll('.msg').length };
+    })()`, 30000);
+    check('4. opening a conversation shows its messages and a thread', seen.messages > 0 && seen.thread > 0, `${seen.messages} messages, ${seen.thread} in the thread`);
+    check('5. a picture from the archive loads, small and large', seen.picture.every((w) => w > 0), seen.picture.join(' and '));
+    check('6. search finds a known message', /^1 of /.test(seen.found.count) && /load test results/i.test(seen.found.marked), seen.found.count);
+    check('7. the 230-reply thread can be read in full', seen.long === 230, `${seen.long}`);
+    check('8. still no error and nothing blocked', !page.log.errors.length && !page.log.exceptions.length && !(await page.evaluate('window.__csp.length')), page.log.errors.concat(page.log.exceptions)[0]);
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- hostile data
+const MARK = `"'></title></style></textarea></script><img data-pwn src=x onerror="window.__pwned=1">`;
+const TEXT = [MARK, 'constructor', '__proto__'];
+const TIME = [`1789000100.000100${MARK}`, MARK, '1e300', 'constructor'];
+const NUM = [MARK, `7${MARK}`, 1e300, { toString: 1, valueOf: 1 }];
+const LINK = [`javascript:window.__pwned=1//${MARK}`, 'JavaScript:window.__pwned=1', ' javascript:window.__pwned=1', 'data:text/html,<script>alert(1)</script>', 'file:///C:/Windows/win.ini', '//evil.invalid/x', MARK];
+const PATH = [...LINK, 'https://evil.invalid/x', '/etc/passwd', '\\\\evil.invalid\\x', 'C:\\Windows\\win.ini', '../../outside.png', 'a/..\\..\\outside.html', `ok/${MARK}.png`, 'ok/\ud800.png'];
+
+const T = 1789000000;
+const ts = (n) => `${T + n}.000100`;
+const base = () => ({
+  generated_at: '2026-01-02T03:04:05+00:00', tool_version: '1.0',
+  conversations: [{ id: 'C1', label: '#alpha', type: 'channel' }, { id: 'G1', label: 'Group DM: Ada, Bea', type: 'mpim' }, { id: 'D1', label: 'DM with Bea', type: 'im' }],
+  names: { U1: 'Ada Lovelace', U2: 'Bea', B1: 'Builder' },
+  messages: [
+    { c: 0, t: ts(0), u: 'U1', x: 'Look at <https://example.com/a|this page>, <@U2>, <#C1|alpha>, <!here>, <!date^1^{date}|May 1> :tada:', r: 2, e: 1, v: 1, d: '2026-01-03T00:00:00+00:00',
+      f: [['pic.png', 'conversations/a_C1/attachments/pic.png', 10, 'image/png', 'https://example.com/p'], ['doc.pdf', 'conversations/a_C1/attachments/doc.pdf', 10, 'application/pdf', ''], ['far.bin', null, 10, '', 'https://example.com/f']],
+      re: [['tada', 2], ['custom', 1]] },
+    { c: 0, t: ts(1), p: ts(0), u: 'U2', x: 'first reply' },
+    { c: 0, t: ts(2), p: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
+    { c: 0, t: ts(400), u: 'U2', x: '<@U2> has joined the channel', s: 'channel_join' },
+    { c: 0, t: ts(500), u: 'U2', x: 'set the channel topic: things', s: 'channel_topic' },
+    { c: 0, t: ts(600), u: 'B1', x: 'built', s: 'bot_message' },
+    { c: 0, t: ts(90000), p: ts(80000), u: 'U2', x: 'a reply to a message that was not saved' },
+    { c: 1, t: ts(10), u: 'U1', x: 'hello group' }, { c: 1, t: ts(20), u: 'U2', x: 'hello' },
+    { c: 2, t: ts(30), u: '~guest', x: 'hi there' }, { c: 2, t: ts(40), u: 'U2', x: 'hi' },
+  ],
+  runs: [
+    { id: 'a', status: 'complete', finished_at: '2026-09-10T00:00:00Z', started_at: '2026-09-09T23:59:00Z', duration_ms: 1000, label: '#alpha', file: 'a.json', raw_path: 'raw/2026-09/a.json',
+      target: { kind: 'conversation', channel: 'C1' }, range: { mode: 'since_last', since: ts(0), oldest: ts(0), latest: ts(100000) },
+      counts: { messages: 5, reread_messages: 1, replies: 2, files_downloaded: 2, api_calls: 3 }, attachments_dir: 'conversations/a_C1/attachments/', markdown: 'conversations/a_C1/conversation.md', messages_json: 'conversations/a_C1/messages.json' },
+    { id: 'b', status: 'partial', partial_reason: 'stopped', finished_at: '2026-09-11T00:00:00Z', started_at: '2026-09-11T00:00:00Z', target: { kind: 'thread', channel: 'C1' }, range: { mode: 'dates', oldest: ts(0), latest: ts(5) }, counts: {}, msg_min_ts: T, msg_max_ts: T + 5 },
+    { id: 'c', status: 'cancelled', finished_at: '2026-09-12T00:00:00Z', started_at: '2026-09-12T00:00:00Z', target: { kind: 'conversation', channel: 'G1' }, range: { mode: 'all' }, counts: { files_downloaded: 1 }, attachments_dir: 'conversations/g_G1/attachments/' },
+  ],
+});
+
+// field name, where it is in the data, the values to try
+const FIELDS = [
+  ['generated_at', 'generated_at', TIME], ['tool_version', 'tool_version', TEXT],
+  ['conversation id', 'conversations.0.id', TEXT], ['conversation label', 'conversations.0.label', TEXT], ['conversation type', 'conversations.0.type', TEXT],
+  ['a person’s name', 'names.U1', TEXT],
+  ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
+  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```']],
+  ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME],
+  ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
+  ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
+  ['file name', 'messages.0.f.0.0', TEXT], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
+  ['picture path', 'messages.0.f.0.1', PATH], ['file path', 'messages.0.f.1.1', PATH], ['file size', 'messages.0.f.1.2', NUM], ['file type', 'messages.0.f.1.3', TEXT], ['file link', 'messages.0.f.2.4', LINK],
+  ['reaction name', 'messages.0.re.0.0', [...TEXT, `tada::${MARK}`, 7]], ['reaction count', 'messages.0.re.0.1', NUM],
+  ['file list', 'messages.0.f', [MARK, {}, [null], [MARK]]], ['reaction list', 'messages.0.re', [MARK, {}, [null], [MARK]]], ['one message', 'messages.1', [null, MARK]],
+  ['run id', 'runs.0.id', TEXT], ['run status', 'runs.1.status', TEXT], ['partial reason', 'runs.1.partial_reason', TEXT], ['run start', 'runs.0.started_at', TIME], ['run end', 'runs.0.finished_at', TIME],
+  ['run duration', 'runs.0.duration_ms', NUM], ['run kind', 'runs.0.target.kind', TEXT], ['run channel', 'runs.0.target.channel', TEXT], ['run range mode', 'runs.0.range.mode', TEXT],
+  ['range start', 'runs.0.range.since', TIME], ['range oldest', 'runs.1.range.oldest', TIME], ['range latest', 'runs.1.range.latest', TIME],
+  ...['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((k) => [`run count of ${k}`, `runs.0.counts.${k}`, NUM]),
+  ['run label', 'runs.0.label', TEXT], ['run file', 'runs.0.file', TEXT], ['first message time of a run', 'runs.1.msg_min_ts', TIME], ['last message time of a run', 'runs.1.msg_max_ts', TIME],
+  ['capture link', 'runs.0.raw_path', PATH], ['attachments link', 'runs.0.attachments_dir', PATH], ['transcript link', 'runs.0.markdown', PATH], ['messages link', 'runs.0.messages_json', PATH],
+  ['run list', 'runs', [MARK, {}, [null], [MARK]]], ['one run', 'runs.0', [MARK, { target: MARK, counts: MARK, range: MARK }]], ['name list', 'names', [null, MARK]],
+];
+const set = (data, where, value) => {
+  const keys = where.split('.'), last = keys.pop();
+  keys.reduce((o, k) => o[k], data)[last] = value;
+  return data;
+};
+
+// A capture as the extension writes it, with one value changed
+const capture = (change) => {
+  const c = {
+    format: 'chat-export-capture', format_version: 1,
+    capture: { id: 'cap-1', status: 'complete', partial_reason: null, started_at: '2026-09-10T00:00:00.000Z', finished_at: '2026-09-10T00:01:00.000Z', duration_ms: 1000, target: { kind: 'conversation', channel: 'C1', thread_ts: null }, range: { mode: 'all' }, counts: { messages: 2, replies: 0, files_downloaded: 0, api_calls: 1 } },
+    conversation: { id: 'C1', name: 'alpha' },
+    directory: { users: { U1: { display_name: 'Ada' } }, bots: {}, conversations: { C1: { label: '#alpha', type: 'channel' }, D1: { label: 'DM with Bea', type: 'im' } } },
+    messages: [
+      { type: 'message', ts: ts(0), user: 'U1', text: 'see the file', reactions: [{ name: 'tada', count: 1 }], files: [{ id: 'F1', name: 'far.bin', size: 1, mimetype: '', permalink: 'https://example.com/f' }] },
+      { type: 'message', ts: ts(1), user: 'U1', text: 'another' },
+    ],
+    threads: {}, files: [],
+  };
+  change(c, c.messages[0], c.messages[0].files[0]);
+  return c;
+};
+const OTHER_CAPTURE = { format: 'chat-export-capture', format_version: 1, capture: { id: 'cap-2', status: 'complete', started_at: '2026-09-10T00:00:00.000Z', finished_at: '2026-09-10T00:00:30.000Z', target: { kind: 'conversation', channel: 'D1' } },
+  conversation: {}, directory: { conversations: { D1: { label: 'DM with Bea', type: 'im' } } }, messages: [{ type: 'message', ts: ts(5), user: 'U2', text: 'hello' }], threads: {}, files: [] };
+const CAPTURE_CASES = [
+  ['reaction count', (c, m) => { m.reactions[0].count = MARK; }], ['reaction name', (c, m) => { m.reactions[0].name = MARK; }],
+  ['file link', (c, m, f) => { f.permalink = 'javascript:window.__pwned=1'; }], ['file link with markup', (c, m, f) => { f.permalink = `data:text/html,${MARK}`; }],
+  ['file name', (c, m, f) => { f.name = MARK; }], ['file size', (c, m, f) => { f.size = MARK; }], ['file type', (c, m, f) => { f.mimetype = MARK; }],
+  ['message text', (c, m) => { m.text = MARK; }], ['link in the text', (c, m) => { m.text = '<javascript:window.__pwned=1|click>'; }],
+  ['message type', (c, m) => { m.subtype = MARK; }], ['author id', (c, m) => { m.user = MARK; }], ['user name', (c, m) => { delete m.user; m.username = MARK; }], ['bot id', (c, m) => { delete m.user; m.bot_id = MARK; }],
+  ['reply count', (c, m) => { m.reply_count = MARK; }], ['numbers that are not numbers', (c, m, f) => { m.reactions[0].count = '__NaN__'; f.size = '__NaN__'; }], ['thread time', (c) => { c.threads = { [ts(0)]: [{ type: 'message', ts: `${ts(2)}${MARK}`, thread_ts: ts(0), user: 'U1', text: 'reply' }] }; }],
+  ['display name', (c) => { c.directory.users.U1.display_name = MARK; }], ['conversation label', (c) => { c.directory.conversations.C1.label = MARK; }], ['conversation type', (c) => { c.directory.conversations.C1.type = MARK; }],
+  ['capture status', (c) => { c.capture.status = MARK; }], ['partial reason', (c) => { c.capture.status = 'partial'; c.capture.partial_reason = MARK; }], ['range mode', (c) => { c.capture.range.mode = MARK; }],
+  ['target kind', (c) => { c.capture.target.kind = MARK; }], ['run duration', (c) => { c.capture.duration_ms = MARK; }], ['run count', (c) => { c.capture.counts.api_calls = MARK; }],
+];
+const NAMES = [['<!--<script>', 'comment then script'], ['</script><img data-pwn src=x onerror=window.__pwned=1>', 'closing script tag'], ['Ada\u2028Lovelace\u2029', 'line and paragraph separators']];
+for (const [name, what] of NAMES) CAPTURE_CASES.push([`name with a ${what}`, (c, m) => { c.directory.users.U1.display_name = name; c.directory.conversations.C1.label = `#${name}`; m.text = name; }, name]);
+
+const stripPolicy = (file) => { const to = file.replace(/\.html$/, '-open.html'); writeFileSync(to, readFileSync(file, 'utf8').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')); return to; };
+
+// A few tabs at a time, in the one browser
+const few = async (items, work) => { let next = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (next < items.length) { const i = next++; await work(items[i], i); } })); };
+
+// Opens one hostile page and says what is wrong with it
+const judge = async (file, conversations, word) => {
+  let page;
+  try {
+    page = await open(pathToFileURL(stripPolicy(file)).href);
+    if (word) await page.evaluate(`window.__word = ${JSON.stringify(word)}; true`);
+    const r = await page.evaluate(EXERCISE);
+    const wrong = [...r.bad, ...page.log.exceptions.map((e) => `error: ${e.slice(0, 90)}`)];
+    if (r.listed !== conversations) wrong.push(`${r.listed} of ${conversations} conversations listed`);
+    return { wrong, text: r.text };
+  } catch (e) {
+    return { wrong: [e.message.slice(0, 120)], text: '' };
+  } finally { await page?.close(); }
+};
+
+const hostileCaptures = async () => {
+  const jobs = CAPTURE_CASES.map(([, change], i) => {
+    const inbox = path.join(work, 'cap', `${i}`, 'in');
+    put(path.join(inbox, 'chatexport_a_C1.json'), JSON.stringify(capture(change)).replaceAll('"__NaN__"', 'NaN'));
+    put(path.join(inbox, 'chatexport_b_D1.json'), OTHER_CAPTURE);
+    return { archive: path.join(work, 'cap', `${i}`, 'archive'), inboxes: [inbox] };
+  });
+  build(jobs);
+  const said = [];
+  await few(CAPTURE_CASES, async ([, , literal], i) => {
+    const { wrong, text } = await judge(path.join(jobs[i].archive, 'viewer.html'), 2, literal ? 'ada' : '');
+    if (literal && !text.includes(literal)) wrong.push('the name is not shown as written');
+    said[i] = wrong;
+  });
+  CAPTURE_CASES.forEach(([name], i) => check(`9. capture: ${name}`, !said[i].length, [...new Set(said[i])].slice(0, 3).join('; ')));
+};
+
+const hostileData = async () => {
+  const cases = FIELDS.flatMap(([name, where, values]) => values.map((value) => ({ name, where, value })));
+  const jobs = [{ archive: path.join(work, 'data', 'plain'), data: base() },
+    ...cases.map((c, i) => ({ archive: path.join(work, 'data', `${i}`), data: set(base(), c.where, c.value) }))];
+  build(jobs);
+  const plain = await judge(path.join(jobs[0].archive, 'viewer.html'), 3, 'page');
+  check('10. the made-up archive with nothing hostile in it passes the same checks', !plain.wrong.length, plain.wrong.slice(0, 3).join('; '));
+  const wrong = new Map(FIELDS.map(([name]) => [name, new Set()]));
+  await few(cases, async (c, i) => {
+    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' ? 'a' : '');
+    for (const w of r.wrong) wrong.get(c.name).add(w);
+  });
+  for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
+};
+
+// ---------------------------------------------------------------- the policy
+const policy = async () => {
+  const hits = [];
+  const server = http.createServer((q, r) => { hits.push(q.url); r.writeHead(200, { 'Access-Control-Allow-Origin': '*' }); r.end('x'); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${server.address().port}`;
+  const file = path.join(work, 'data', 'plain', 'viewer.html');
+  const html = readFileSync(file, 'utf8');
+  const meta = (html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)"/) || [])[1] || '';
+  check('12. the viewer has a policy that allows only its own script, by hash', /default-src 'none'/.test(meta) && /script-src 'sha256-[A-Za-z0-9+/=]+'(;|$)/.test(meta)
+    && /base-uri 'none'/.test(meta) && /form-action 'none'/.test(meta), meta.slice(0, 80) || 'no policy');
+  const page = await open(pathToFileURL(file).href);
+  try {
+    await page.evaluate(`(async () => {
+      const at = ${JSON.stringify(at)}, add = (html) => document.body.insertAdjacentHTML('beforeend', html);
+      add('<img src=x onerror="window.__pwned=1">'); add('<img src="' + at + '/img">'); add('<iframe name="f" src="' + at + '/frame"></iframe>');
+      add('<form action="' + at + '/form" target="f" method="post"><button></button></form>'); document.querySelector('form button').click();
+      const s = document.createElement('script'); s.textContent = 'window.__pwned = 2'; document.body.append(s);
+      await fetch(at + '/fetch').catch(() => {});
+      navigator.sendBeacon(at + '/beacon', 'x');
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = at + '/css'; document.head.append(css);
+      await new Promise((r) => setTimeout(r, 500));
+      return true;
+    })()`);
+    check('13. the policy stops added script and every network request', !(await page.evaluate('window.__pwned || 0')) && !hits.length, hits.join(', ') || (await page.evaluate('String(window.__pwned || "0 requests")')));
+  } finally { await page.close(); server.close(); server.closeAllConnections(); }
+};
+
+// ---------------------------------------------------------------- the merge page
+const mergePage = async () => {
+  const tool = path.join(work, 'tool'), inbox = path.join(work, 'ui-inbox');
+  for (const f of ['merge.py', 'merge_ui.py', 'viewer-template.html']) cpSync(path.join(TOOL, f), path.join(tool, f)); // its settings are saved next to it
+  put(path.join(inbox, 'chatexport_a&b_C1.json'), capture((c) => {
+    c.directory.conversations.C1.label = MARK; c.capture.status = MARK; c.capture.range.mode = 'constructor';
+  }));
+  put(path.join(inbox, 'chatexport-files_left & over.zip'), 'x');
+  put(path.join(inbox, "chatexport_bad & 'name'.json"), '{');
+  const server = spawn(PYTHON, [path.join(tool, 'merge_ui.py'), '--no-browser', '--inbox', inbox, '--archive', path.join(work, 'ui-archive')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['ignore', 'pipe', 'ignore'] });
+  let page;
+  try {
+    const url = await new Promise((done, no) => {
+      let said = '';
+      server.stdout.on('data', (d) => { said += d; const m = said.match(/http:\/\/127\.0\.0\.1:\d+\/\?key=[\w-]+/); if (m) done(m[0]); });
+      setTimeout(() => no(new Error('merge_ui.py printed no address')), 15000);
+    });
+    const csp = (await fetch(url)).headers.get('content-security-policy') || '';
+    check('14. the merge page sends a policy and refuses to be framed', /default-src 'none'/.test(csp) && /script-src 'sha256-/.test(csp) && /frame-ancestors 'none'/.test(csp) && /base-uri 'none'/.test(csp), csp.slice(0, 80) || 'no policy');
+    page = await open(url);
+    const r = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      for (let k = 0; k < 80 && !document.querySelector('#waiting table'); k++) await tick();
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      document.querySelectorAll('details').forEach((d) => { d.open = true; });
+      return { pwned: window.__pwned || 0, injected: document.querySelectorAll('[data-pwn]').length, rows: document.querySelectorAll('#result table tr').length,
+        done: document.querySelector('#result .note')?.textContent || '', csp: window.__csp };
+    })()`, 30000);
+    const wrong = [...page.log.exceptions, ...page.log.errors, ...r.csp];
+    check('15. the merge page shows hostile names as text, merges, and reports no error', !r.pwned && !r.injected && r.rows === 2 && /^Done/.test(r.done) && !wrong.length, wrong.slice(0, 2).join('; ') || r.done.slice(0, 60));
+  } finally { await page?.close(); server.kill(); }
+};
+
+try {
+  for (const part of [normal, hostileCaptures, hostileData, policy, mergePage]) {
+    try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
+  }
+} finally {
+  await closeBrowser(chrome, profile);
+  try { execFileSync(process.execPath, ['-e', 'require("fs").rmSync(process.argv[1], { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })', work]); } catch { console.log(`note: left ${work} behind`); }
+}
+const failed = results.filter((r) => !r).length;
+console.log(failed ? `${failed} check(s) failed` : `All ${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

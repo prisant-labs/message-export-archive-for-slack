@@ -828,15 +828,29 @@ def write_viewer(archive, directory, history):
     if not TEMPLATE.exists():
         print(f"  viewer skipped: {TEMPLATE.name} not found next to merge.py")
         return None
+    import base64
+    import hashlib
     data = viewer_data(archive, directory, history)
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    dump = lambda d: json.dumps(d, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    try:
+        payload = dump(data)
+    except ValueError:  # a capture can hold NaN or Infinity, which the page cannot read
+        payload = dump(json.loads(json.dumps(data), parse_constant=lambda _: None))
+    # The data sits in a script element, so it must not hold a "<": "</script>" would end the element, and
+    # "<!--<script>" would swallow the rest of the page. The page reads \u003c back as "<".
+    payload = re.sub(r"[<\u2028\u2029\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), payload)
     tpl = TEMPLATE.read_text(encoding="utf-8")
     if PLACEHOLDER not in tpl:
         print("  viewer skipped: data placeholder missing from the template")
         return None
     out = archive / "viewer.html"
     tmp = out.with_suffix(".html.tmp")
-    tmp.write_text(tpl.replace(PLACEHOLDER, payload), encoding="utf-8")
+    page = tpl.replace(PLACEHOLDER, payload)
+    # the page's content security policy allows this one script and no other
+    script = page.rpartition("<script>")[2].partition("</script>")[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+    page = page.replace("script-src 'unsafe-inline'", f"script-src 'sha256-{digest}'", 1)
+    tmp.write_text(page, encoding="utf-8")
     os.replace(tmp, out)
     return out
 

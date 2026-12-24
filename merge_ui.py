@@ -17,7 +17,9 @@ Python 3 standard library only. Folders you choose are remembered in
 _local/merge-ui.json next to this script.
 """
 import argparse
+import base64
 import contextlib
+import hashlib
 import html
 import io
 import json
@@ -224,6 +226,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        # the page may run its own script and talk to this server, and nothing else; no site may frame it
+        script = data.partition(b"<script>")[2].partition(b"</script>")[0] if ctype == "text/html" else b""
+        allow = f"; script-src 'sha256-{base64.b64encode(hashlib.sha256(script).digest()).decode()}'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:" if script else ""
+        self.send_header("Content-Security-Policy", f"default-src 'none'{allow}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -412,8 +418,8 @@ pre{background:var(--code); padding:10px; border-radius:7px; font-size:12px; whi
 (function(){
 const KEY = '__KEY__';
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nf = (n) => Number(n || 0).toLocaleString();
+const esc = (s) => String(s == null ? '' : typeof s === 'object' ? JSON.stringify(s) : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (n) => Number(typeof n === 'object' ? 0 : n || 0).toLocaleString();
 const api = async (path, body) => {
   const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json','X-Key':KEY}, body: JSON.stringify(body || {})});
   if (!r.ok) throw new Error('The page server answered ' + r.status);
@@ -423,7 +429,7 @@ const RANGE = {since_last:'since last save', dates:'date range', all:'everything
 let last = null;
 
 function capRow(c, withMove){
-  const when = c.first ? (c.first === c.last ? c.first : `${esc(c.first)} to ${esc(c.last)}`) : '<span class="muted">no messages</span>';
+  const when = c.first ? (c.first === c.last ? esc(c.first) : `${esc(c.first)} to ${esc(c.last)}`) : '<span class="muted">no messages</span>';
   const zip = c.zips.length ? c.zips.map((z) => z.present ? '<span class="pill ok">zip</span>' : '<span class="pill bad" title="The capture names a zip that is not next to it, so its files cannot be merged">zip missing</span>').join(' ') : '';
   const st = c.status === 'complete' ? '' : ` <span class="pill warn">${esc(c.status)}</span>`;
   const kind = c.kind === 'thread' ? ' <span class="pill">thread</span>' : '';
