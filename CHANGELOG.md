@@ -15,6 +15,7 @@ This version is about never losing a file and never claiming one that is not the
 
 - **Fix: a save counts only once the extension confirms its file.** When the extension answered with an error, or not at all, the panel started an ordinary download and recorded the save as done. If that download failed, the next update skipped those messages. Now nothing is recorded, and what was collected is kept to resume or save again. The same goes for a partial save at a limit, **Save what was collected**, attachments and exports.
 - **Fix: a Save dialog left open for a while no longer confuses the save.** The browser can stop the extension's background worker during a download. The panel now asks again how the download ended.
+- **Fix: a capture never names an attachment that is not there.** When a save failed and the tab was then reloaded, **Resume** could write a complete capture that named a zip nobody had. Resume now downloads the lost files again. A capture saved part way lists every file it did not get, with the reason, and the panel says how many.
 - An export is listed under **Exports** only once it is saved.
 - When the extension goes silent during a run, the panel says so and keeps what it collected.
 - The panel no longer looks for a test function in the page. Any script on the page could have defined it and received every saved file.
@@ -40,7 +41,7 @@ This version is about never losing a file and never claiming one that is not the
 
 **Tests**
 
-- New: extension checks 18 and 19, for the test function and for saves that are not confirmed (47; 32 with `PROMPT=1`).
+- New: extension checks 18 to 20, for the test function, saves that are not confirmed, and lost attachments (57; 32 with `PROMPT=1`).
 - New: the viewer has a test in a real browser (102 checks). It puts hostile values into one field at a time.
 - New: a merge safety test (26 tests). It stops and kills a merge at many points, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.

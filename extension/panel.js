@@ -571,7 +571,7 @@
     users: {},
     files: [],
     filesDone: [],
-    counts: { messages: 0, thread_parents: 0, replies: 0, rechecked_threads: 0, files_seen: 0, files_downloaded: 0, api_calls: 0, rate_limit_waits: 0 },
+    counts: { messages: 0, thread_parents: 0, replies: 0, rechecked_threads: 0, api_calls: 0, rate_limit_waits: 0 },
     errors: [],
     skipThreads: false,
   });
@@ -595,6 +595,25 @@
 
   // Known threads whose last saved reply is from this time on are checked for new replies
   const recheckFrom = (since) => Math.min(Date.now() / 1000, since || Infinity) - Number(settings.recheckDays) * 86400;
+
+  const fileRecord = (f, message_ts) => ({
+    file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0,
+    user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null,
+  });
+  // The status of a file that is listed without being requested, or '' for one to download
+  const notWanted = (f, job) => {
+    if (f.mode === 'tombstone' || f.mode === 'hidden_by_limit') return `unavailable: ${f.mode}`;
+    if (!wantFile(f, job.attachments)) return job.attachments === 'images' ? 'skipped_type' : 'details_only';
+    if (isLinkedOnly(f)) return 'linked_only';
+    return (f.size || 0) > settings.maxFileMB * 1048576 ? 'skipped_size' : '';
+  };
+  // Is an attachment recorded as downloaded really there? One saved on its own is recorded only once it is on
+  // disk. One for a zip is there while this tab holds its bytes, or once that zip was saved. A reload loses the bytes.
+  const isThere = (st, r) => {
+    if (!r.zip_entry) return true;
+    const held = r.downloaded_as === zipNameFor(st) && zipStore.get(r.downloaded_as);
+    return !!(held && held.has(r.zip_entry)) || ((st.savedZips || {})[r.downloaded_as] || []).includes(r.zip_entry);
+  };
 
   // hooks = { phase(name), progress(done,total,label), log(text), confirm(estimate) -> 'continue'|'skip_threads'|'cancel' }
   const runCapture = async (st, ctx, hooks) => {
@@ -775,19 +794,17 @@
       await checkpoint(st, ctx);
     }
 
-    // 6. Attachments
-    if (st.phase === 'files') {
+    // 6. Attachments. Also for a run that got as far as saving: a reload since then may have lost some.
+    if (st.phase === 'files' || st.phase === 'save') {
+      st.phase = 'files';
       const files = fileList(st);
       st.files = st.files || [];
       const curZip = zipNameFor(st);
-      const held = zipStore.get(curZip);
-      const lost = st.files.filter((r) => r.zip_entry && r.downloaded_as === curZip && !(held && held.has(r.zip_entry)));
-      if (lost.length) {
-        // These were fetched into a zip that was never saved (the tab reloaded): fetch them again.
-        const lostIds = new Set(lost.map((r) => r.file_id));
-        st.files = st.files.filter((r) => !lostIds.has(r.file_id));
-        st.filesDone = st.filesDone.filter((id) => !lostIds.has(id));
-        st.counts.files_downloaded = Math.max(0, st.counts.files_downloaded - lost.length);
+      const lost = new Set(st.files.filter((r) => r.status === 'downloaded' && !isThere(st, r)).map((r) => r.file_id));
+      if (lost.size) {
+        log(`${lost.size} attachment${lost.size === 1 ? ' was' : 's were'} lost before being saved (the tab was reloaded); downloading again`);
+        st.files = st.files.filter((r) => !lost.has(r.file_id));
+        st.filesDone = st.filesDone.filter((id) => !lost.has(id));
       }
       const doneIds = new Set(st.filesDone);
       let runBytes = st.files.filter((x) => x.status === 'downloaded').reduce((a, x) => a + (x.size || 0), 0);
@@ -796,11 +813,9 @@
       for (const { f, message_ts } of files) {
         i++;
         if (doneIds.has(f.id)) continue;
-        const rec = { file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0, user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null };
-        if (f.mode === 'tombstone' || f.mode === 'hidden_by_limit') rec.status = `unavailable: ${f.mode}`;
-        else if (!wantFile(f, job.attachments)) rec.status = job.attachments === 'images' ? 'skipped_type' : 'details_only';
-        else if (isLinkedOnly(f)) rec.status = 'linked_only';
-        else if ((f.size || 0) > settings.maxFileMB * 1048576) rec.status = 'skipped_size';
+        const rec = fileRecord(f, message_ts);
+        const why = notWanted(f, job);
+        if (why) rec.status = why;
         else if (runBytes + (f.size || 0) > settings.maxRunMB * 1048576) rec.status = 'skipped_size';
         else {
           const url = f.url_private_download || f.url_private;
@@ -827,7 +842,6 @@
               rec.downloaded_as = name;
             }
             runBytes += blob.size;
-            st.counts.files_downloaded++;
           } catch (e) {
             if (e.kind === 'cancel' || e.unsure) throw e; // the extension does not answer: stop, so Resume can fetch this one again
             rec.status = `failed: ${e.kind === 'save' ? `not saved (${e.why})` : scrub(e.message)}`;
@@ -862,9 +876,23 @@
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   };
 
-  const filesFailed = (st) => {
-    const n = (st.files || []).filter((r) => /^failed/.test(r.status)).length;
-    return n ? ` ${n} attachment${n === 1 ? '' : 's'} could not be downloaded; the capture file says why.` : '';
+  // What the panel says about attachments that were wanted and are not in a capture
+  const filesMissing = (built) => {
+    const n = built.capture.files.filter((r) => /^failed/.test(r.status)).length;
+    return n ? ` ${n} attachment${n === 1 ? ' was' : 's were'} not downloaded; the capture file says why.` : '';
+  };
+
+  // Every file in the capture, with what is true now: a run that was stopped, or a tab that was reloaded, may not
+  // have what was asked for, and then the capture says so instead of naming a zip that does not have it.
+  const filesNow = (st) => {
+    const recs = new Map((st.files || []).map((r) => [r.file_id, r]));
+    return fileList(st).map(({ f, message_ts }) => {
+      const r = recs.get(f.id);
+      if (r && (r.status !== 'downloaded' || isThere(st, r))) return r;
+      const why = r ? 'failed: downloaded, but lost before it was saved (the tab was reloaded)'
+        : notWanted(f, st.job) || 'failed: not downloaded, the capture was saved before its turn';
+      return { ...fileRecord(f, message_ts), status: why };
+    });
   };
 
   // Build the capture file from state
@@ -874,10 +902,7 @@
     const msgs = st.messages.slice().sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
     const threads = {};
     for (const [ts, list] of Object.entries(st.threads)) threads[ts] = list.slice().sort((a, b) => tsNum(a.ts) - tsNum(b.ts));
-    const files = st.files && st.files.length ? st.files : fileList(st).map(({ f, message_ts }) => ({
-      file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0,
-      user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null,
-    }));
+    const files = filesNow(st);
     const counts = {
       messages: msgs.length,
       reread_messages: msgs.filter((m) => isReread(st, m)).length,
@@ -1042,16 +1067,22 @@
   // The files one capture saves: its attachments zip (if any), then the capture file itself.
   const captureFiles = (st, built) => {
     const zipName = zipNameFor(st);
-    const entries = zipStore.get(zipName);
+    const claimed = new Set(built.capture.files.filter((f) => f.downloaded_as === zipName).map((f) => f.zip_entry));
+    const entries = [...(zipStore.get(zipName) || [])].filter(([entry]) => claimed.has(entry));
     const out = [];
-    if (entries && entries.size) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries.entries()])]);
+    if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries])]);
     out.push([built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })]);
     return out;
   };
-  const saveCaptureDownloads = async (st, built) => {
+  // Once the zip is on disk the run remembers what it holds, so it still counts if the capture file then fails.
+  // checkpointed: write that into the unfinished run too, for after a reload.
+  const saveCaptureDownloads = async (st, built, checkpointed) => {
     for (const [name, blob] of captureFiles(st, built)) {
       await saveDownload(name, blob);
-      if (name !== built.name) zipStore.delete(name);
+      if (name === built.name) continue;
+      st.savedZips = { ...st.savedZips, [name]: built.capture.files.filter((f) => f.downloaded_as === name).map((f) => f.zip_entry) };
+      zipStore.delete(name);
+      if (checkpointed) await DB.set('checkpoint', st);
     }
   };
 
@@ -1088,8 +1119,14 @@
     } catch (e) { flash(scrub(e.message), 'err'); }
   };
 
-  // A new ID for a capture whose save was not confirmed, before more is added to it or it is saved in another
-  // form. The file may exist after all, and merge.py reads each ID once: a fuller file with the same ID would be ignored.
+  // merge.py reads each capture ID once, so a fuller file under an ID already used would be ignored. Before a run
+  // that can still grow is saved, its unfinished copy gets a new ID, for when the tab closes during that save.
+  const setAside = async (st) => {
+    const next = { ...st, captureId: uuid(), zipName: null };
+    await DB.set('checkpoint', next);
+    return next;
+  };
+  // The same for the run in this tab when its save was not confirmed: the file may exist after all.
   const renewId = (st) => {
     const was = zipNameFor(st);
     const held = zipStore.get(was);
@@ -1979,14 +2016,14 @@
         item.fresh = await countNew(st, built.capture);
         item.files = built.counts.files_downloaded;
         item.ms = built.capture.capture.duration_ms;
-        item.note = reason || filesFailed(st).trim();
+        item.note = [reason, filesMissing(built).trim()].filter(Boolean).join('. ');
       }
       if (opts.batch && opts.batch.one) {
         const files = captureFiles(st, built);
         zipStore.delete(zipNameFor(st)); // the built zip now holds its blobs
         opts.batch.held.push({ st, built, status, reason, files, item });
       } else {
-        await saveCaptureDownloads(st, built);
+        await saveCaptureDownloads(st, built, status === 'complete' || !!st.partialReason);
         await recordSaved(st, built, status, reason);
       }
       if (item) item.state = status === 'partial' ? 'partial' : opts.batch.one ? 'held' : 'saved';
@@ -2016,7 +2053,7 @@
       await DB.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesFailed(st)}`, st.partialReason || filesFailed(st) ? 'info' : 'ok');
+      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2024,13 +2061,13 @@
         log(`Stopped: ${e.reason}`);
         progress.phase = 'Stopped at a limit';
         try {
+          // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
+          const cp = st.phase === 'lookup' ? null : await setAside(st);
           const built = await buildCapture(st, ctx, 'partial', e.reason);
           await keep(built, 'partial', e.reason);
-          // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
-          const cp = await DB.get('checkpoint');
-          if (cp) { cp.resumedFrom = cp.captureId; cp.captureId = uuid(); await DB.set('checkpoint', cp); }
-          resumeOffer = cp || null;
-          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}). Resume later from this panel; merge.py removes the overlap.`, 'info');
+          if (cp) { cp.resumedFrom = st.captureId; await DB.set('checkpoint', cp); }
+          resumeOffer = cp;
+          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}).${filesMissing(built)} Resume later from this panel; merge.py removes the overlap.`, 'info');
         } catch (e2) { // the partial file was not saved, or not confirmed: keep the run, to resume or save again
           e = e2;
           renewId(st);
@@ -2045,8 +2082,7 @@
         afterCancel = st;
       } else if (e.kind !== 'limit') {
         outcome = 'failed';
-        const msg = e.kind === 'api' ? friendlyApiError(e) : /^the extension did not answer/.test(e.message)
-          ? 'The extension stopped answering, so this run stopped too. What was collected is still in this tab: press the extension\'s toolbar button, then Resume.' : scrub(e.message);
+        const msg = e.kind === 'api' ? friendlyApiError(e) : stopText(e);
         if (item) Object.assign(item, { state: 'failed', note: msg });
         log(`Error: ${msg}`);
         progress.phase = 'Failed';
@@ -2071,6 +2107,9 @@
     }
     return outcome;
   };
+
+  const stopText = (e) => (/^the extension did not answer/.test(e.message)
+    ? 'The extension stopped answering, so this stopped too. What was collected is still in this tab: press the extension\'s toolbar button, then try again.' : scrub(e.message));
 
   const friendlyApiError = (e) => {
     const map = {
@@ -2102,18 +2141,19 @@
     render(true);
     let said;
     try {
+      await setAside(st);
       const built = await buildCapture(st, ctx, status, reason);
       await saveCaptureDownloads(st, built);
       await recordSaved(st, built, status, reason);
       await DB.del('checkpoint');
       progress.phase = 'Done';
-      said = [`Saved what was collected to ${built.name}.`, 'ok'];
+      said = [`Saved what was collected to ${built.name}.${filesMissing(built)}`, filesMissing(built) ? 'info' : 'ok'];
     } catch (e) {
       progress.phase = 'Failed';
       renewId(st); // it can still be resumed and grow
       await DB.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
       resumeOffer = st;
-      said = [scrub(e.message), 'err'];
+      said = [stopText(e), 'err'];
     } finally { running = null; }
     flash(...said);
   };
@@ -2720,7 +2760,7 @@
         if (h.batch) rows.push(`<div class="file"><span>${esc(h.batch)}</span><i class="tag">one file, holds:</i><button class="btn sm" data-copy="${i}:batch">Copy path</button></div>`);
         if (h.file) rows.push(`<div class="file"><span>${esc(h.file)}</span><i class="tag">capture</i>${copy('capture')}</div>`);
         if (att) {
-          att.slice(0, 8).forEach((a, k) => rows.push(`<div class="file"><span>${esc(a)}</span>${/\.zip$/.test(a) ? `<i class="tag">${nf(c.files_downloaded)} attachments</i>` : ''}${copy(`att:${k}`)}</div>`));
+          att.slice(0, 8).forEach((a, k) => rows.push(`<div class="file"><span>${esc(a)}</span>${/\.zip$/.test(a) ? `<i class="tag">${att.length === 1 ? `${nf(c.files_downloaded)} ` : ''}attachments</i>` : ''}${copy(`att:${k}`)}</div>`));
           if (att.length > 8) rows.push(`<div class="muted">and ${nf(att.length - 8)} more attachment files (Copy all paths includes them)</div>`);
         } else if (nAtt) {
           rows.push(`<div class="file"><span>chatexport-file_${esc(String(h.id || '').slice(0, 8))}_*</span><i class="tag">${nf(nAtt)} attachments</i></div>`);
