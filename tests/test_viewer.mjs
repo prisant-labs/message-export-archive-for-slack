@@ -189,8 +189,8 @@ const MARK = `"'></title></style></textarea></script><img data-pwn src=x onerror
 const TEXT = [MARK, 'constructor', '__proto__'];
 const TIME = [`1789000100.000100${MARK}`, MARK, '1e300', 'constructor'];
 const NUM = [MARK, `7${MARK}`, 1e300, { toString: 1, valueOf: 1 }];
-const LINK = [`javascript:window.__pwned=1//${MARK}`, 'JavaScript:window.__pwned=1', ' javascript:window.__pwned=1', 'data:text/html,<script>alert(1)</script>', 'file:///C:/Windows/win.ini', '//evil.invalid/x', MARK];
-const PATH = [...LINK, 'https://evil.invalid/x', '/etc/passwd', '\\\\evil.invalid\\x', 'C:\\Windows\\win.ini', '../../outside.png', 'a/..\\..\\outside.html', `ok/${MARK}.png`, 'ok/\ud800.png'];
+const LINK = [`javascript:window.__pwned=1//${MARK}`, 'JavaScript:window.__pwned=1', ' javascript:window.__pwned=1', 'data:text/html,<script>alert(1)</script>', 'file:///C:/Windows/win.ini', '//127.0.0.1/x', MARK];
+const PATH = [...LINK, 'https://127.0.0.1/x', '/etc/passwd', '\\\\127.0.0.1\\x', 'C:\\Windows\\win.ini', '../../outside.png', 'a/..\\..\\outside.html', `ok/${MARK}.png`, 'ok/\ud800.png'];
 
 const T = 1789000000;
 const ts = (n) => `${T + n}.000100`;
@@ -291,7 +291,7 @@ const judge = async (file, conversations, word) => {
   try {
     page = await open(pathToFileURL(stripPolicy(file)).href);
     if (word) await page.evaluate(`window.__word = ${JSON.stringify(word)}; true`);
-    const r = await page.evaluate(EXERCISE);
+    const r = await page.evaluate(EXERCISE, 20000);
     const wrong = [...r.bad, ...page.log.exceptions.map((e) => `error: ${e.slice(0, 90)}`)];
     if (r.listed !== conversations) wrong.push(`${r.listed} of ${conversations} conversations listed`);
     return { wrong, text: r.text };
