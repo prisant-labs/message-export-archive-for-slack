@@ -1,5 +1,5 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.5.2)
+ * Message Export & Archive for Slack - capture panel (v1.5.3)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
@@ -21,7 +21,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.5.2';
+  const TOOL_VERSION = '1.5.3';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the
@@ -73,6 +73,8 @@
 
   class CancelError extends Error { constructor() { super('Cancelled'); this.kind = 'cancel'; } }
   class LimitError extends Error { constructor(reason) { super(reason); this.kind = 'limit'; this.reason = reason; } }
+  // A file that is not known to be on disk. unsure: the extension did not say, so it may be there after all.
+  class SaveError extends Error { constructor(text, why, unsure) { super(text); this.kind = 'save'; this.why = why; this.unsure = unsure; } }
   class ApiError extends Error { constructor(method, code) { super(`${method}: ${code}`); this.kind = 'api'; this.code = code; this.method = method; } }
 
   // ------------------------------------------------------------------
@@ -827,8 +829,8 @@
             runBytes += blob.size;
             st.counts.files_downloaded++;
           } catch (e) {
-            if (e.kind === 'cancel') throw e;
-            rec.status = `failed: ${scrub(e.message)}`;
+            if (e.kind === 'cancel' || e.unsure) throw e; // the extension does not answer: stop, so Resume can fetch this one again
+            rec.status = `failed: ${e.kind === 'save' ? `not saved (${e.why})` : scrub(e.message)}`;
           }
         }
         st.files.push(rec);
@@ -1054,16 +1056,20 @@
   };
 
   const saveDownload = async (name, blob) => {
-    if (typeof window.__CHATEXPORT_TEST__ === 'function') return window.__CHATEXPORT_TEST__(name, blob);
     if (BRIDGE) {
-      // Saved by the extension into <downloads>/chat-export/, with no Save dialog
-      try { await BRIDGE.call('download', { name, blob }); return; } catch (e) {
-        // The browser started the download and it did not finish (a Save dialog cancelled, a disk
-        // error): stop here, so the since-last-save point does not move past messages never saved.
-        if (/^download /.test(e.message)) throw new Error(`${name} was not saved (${e.message.replace(/^download /, '')}). Nothing was recorded; save again.`);
-        console.warn(`Message Archive: the extension could not save ${name} (${e.message}); using an ordinary download.`);
+      // Saved by the extension into <downloads>/chat-export/, with no Save dialog. It answers once the file is
+      // written. Anything else stops the save here, so nothing is recorded for messages that may not be on disk.
+      try {
+        await BRIDGE.call('get', { key: 'settings' }); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
+        await BRIDGE.call('download', { name, blob });
+        return;
+      } catch (e) {
+        const why = scrub(e.message).replace(/^download /, '');
+        if (/^download /.test(e.message)) throw new SaveError(`${name} was not saved (${why}). Nothing was recorded; save again.`, why, false);
+        throw new SaveError(`The extension did not confirm that ${name} was saved (${why}). Nothing was recorded; save again. If the extension was just updated or reloaded, press its toolbar button first.`, why, true);
       }
     }
+    // Outside the extension (the mock page, development): an ordinary download, with no way to know how it ended.
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.style.display = 'none';
@@ -1071,6 +1077,27 @@
     // Keep the file available for an hour: a browser that asks where to save each download may not
     // get to this one for a while, and once the link is released the download can no longer complete.
     setTimeout(() => URL.revokeObjectURL(url), 3600000);
+  };
+
+  // An export (watch list or history): listed only once it is saved
+  const saveExport = async (kind, name, data) => {
+    try {
+      await saveDownload(name, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+      await recordExport(kind, name);
+      render(true);
+    } catch (e) { flash(scrub(e.message), 'err'); }
+  };
+
+  // A new ID for a capture whose save was not confirmed, before more is added to it or it is saved in another
+  // form. The file may exist after all, and merge.py reads each ID once: a fuller file with the same ID would be ignored.
+  const renewId = (st) => {
+    const was = zipNameFor(st);
+    const held = zipStore.get(was);
+    st.captureId = uuid(); st.zipName = null;
+    if (!held) return;
+    const now = zipNameFor(st);
+    zipStore.delete(was); zipStore.set(now, held);
+    for (const r of st.files) if (r.downloaded_as === was && held.has(r.zip_entry)) r.downloaded_as = now;
   };
 
   // After a save: history, per-conversation state, known threads, watch list
@@ -1807,10 +1834,9 @@
   const bindBanners = (pane) => {
     const x = $('[data-act=flash-x]', pane); if (x) x.addEventListener('click', () => { flashMsg = null; render(); });
     const fa = $('[data-act=flash-act]', pane); if (fa) fa.addEventListener('click', () => { const a = flashMsg && flashMsg.act; flashMsg = null; render(); if (a) a.fn(); });
-    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => { const st = resumeOffer; resumeOffer = null; execute(st, { resumed: true }); });
+    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => { const st = resumeOffer; resumeOffer = null; flashMsg = null; execute(st, { resumed: true }); });
     $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', async () => {
-      const st = resumeOffer || afterCancel; resumeOffer = null; afterCancel = null;
-      await saveCollected(st, 'cancelled', 'Saved after cancel or interruption');
+      await saveCollected(resumeOffer || afterCancel, 'cancelled', 'Saved after cancel or interruption');
     }));
     const k = $('[data-act=keep]', pane); if (k) k.addEventListener('click', async () => { resumeOffer = afterCancel; afterCancel = null; flash('Kept. Resume it from this panel any time.', 'ok'); });
     $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', async () => {
@@ -1991,42 +2017,56 @@
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
       if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesFailed(st)}`, st.partialReason || filesFailed(st) ? 'info' : 'ok');
-    } catch (e) {
+    } catch (stop) {
+      let e = stop;
+      if (e.kind === 'limit') {
+        outcome = 'partial';
+        log(`Stopped: ${e.reason}`);
+        progress.phase = 'Stopped at a limit';
+        try {
+          const built = await buildCapture(st, ctx, 'partial', e.reason);
+          await keep(built, 'partial', e.reason);
+          // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
+          const cp = await DB.get('checkpoint');
+          if (cp) { cp.resumedFrom = cp.captureId; cp.captureId = uuid(); await DB.set('checkpoint', cp); }
+          resumeOffer = cp || null;
+          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}). Resume later from this panel; merge.py removes the overlap.`, 'info');
+        } catch (e2) { // the partial file was not saved, or not confirmed: keep the run, to resume or save again
+          e = e2;
+          renewId(st);
+          await DB.set('checkpoint', st).catch(() => {});
+        }
+      }
       if (e.kind === 'cancel') {
         outcome = 'cancelled';
         if (item) Object.assign(item, { state: 'cancelled', note: 'Cancelled before it finished; nothing from it is in the file.' });
         log('Cancelled');
         progress.phase = 'Cancelled';
         afterCancel = st;
-      } else if (e.kind === 'limit') {
-        outcome = 'partial';
-        log(`Stopped: ${e.reason}`);
-        progress.phase = 'Stopped at a limit';
-        const built = await buildCapture(st, ctx, 'partial', e.reason);
-        await keep(built, 'partial', e.reason);
-        // The resumed run gets its own capture ID so each file stands alone; merge.py removes the overlap
-        const cp = await DB.get('checkpoint');
-        if (cp) { cp.resumedFrom = cp.captureId; cp.captureId = uuid(); await DB.set('checkpoint', cp); }
-        resumeOffer = cp || null;
-        if (!item) flash(`${e.reason}. Saved a partial file (${built.name}). Resume later from this panel; merge.py removes the overlap.`, 'info');
-      } else {
+      } else if (e.kind !== 'limit') {
         outcome = 'failed';
-        const msg = e.kind === 'api' ? friendlyApiError(e) : scrub(e.message);
+        const msg = e.kind === 'api' ? friendlyApiError(e) : /^the extension did not answer/.test(e.message)
+          ? 'The extension stopped answering, so this run stopped too. What was collected is still in this tab: press the extension\'s toolbar button, then Resume.' : scrub(e.message);
         if (item) Object.assign(item, { state: 'failed', note: msg });
         log(`Error: ${msg}`);
         progress.phase = 'Failed';
-        const hist = (await DB.get('history')) || [];
-        hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
-        await DB.set('history', hist.slice(0, 500));
-        resumeOffer = st.messages.length ? await DB.get('checkpoint') : null;
-        if (!resumeOffer) await DB.del('checkpoint');
+        // The extension's storage may be what failed: then this tab still holds what was collected, so offer that
+        resumeOffer = st.messages.length || Object.keys(st.threads).length ? st : null;
+        try {
+          const cp = await DB.get('checkpoint');
+          if (!resumeOffer) await DB.del('checkpoint');
+          else if (cp && cp.captureId === st.captureId) resumeOffer = cp;
+          const hist = (await DB.get('history')) || [];
+          hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
+          await DB.set('history', hist.slice(0, 500));
+        } catch (e2) { log(`The failed run could not be added to the history: ${scrub(e2.message)}`); }
         if (!item) flash(msg, 'err');
       }
     } finally {
       running = null;
       estimateResolver = null; lastEstimate = null;
       Lock.release();
-      await refreshBudget();
+      await refreshBudget().catch(() => {});
       render();
     }
     return outcome;
@@ -2054,13 +2094,28 @@
   };
 
   const saveCollected = async (st, status, reason) => {
-    if (!st) return;
+    if (!st || running) return;
+    resumeOffer = null; afterCancel = null; flashMsg = null;
     const ctx = makeCtx();
-    const built = await buildCapture(st, ctx, status, reason);
-    await saveCaptureDownloads(st, built);
-    await recordSaved(st, built, status, reason);
-    await DB.del('checkpoint');
-    flash(`Saved what was collected to ${built.name}.`, 'ok');
+    running = { st, ctx }; // no other run may start and take the place of the unfinished one
+    progress = { phase: 'Saving what was collected', done: 0, total: null, unit: '', log: [] };
+    render(true);
+    let said;
+    try {
+      const built = await buildCapture(st, ctx, status, reason);
+      await saveCaptureDownloads(st, built);
+      await recordSaved(st, built, status, reason);
+      await DB.del('checkpoint');
+      progress.phase = 'Done';
+      said = [`Saved what was collected to ${built.name}.`, 'ok'];
+    } catch (e) {
+      progress.phase = 'Failed';
+      renewId(st); // it can still be resumed and grow
+      await DB.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
+      resumeOffer = st;
+      said = [scrub(e.message), 'err'];
+    } finally { running = null; }
+    flash(...said);
   };
 
   // ---------------- Watch list ----------------
@@ -2493,8 +2548,7 @@
     $('[data-act=w-export]', pane).addEventListener('click', async () => {
       const list = (await DB.get('watch')) || [];
       const wname = `chatexport-watchlist_${stamp()}.json`;
-      await recordExport('Watch list', wname);
-      await saveDownload(wname, new Blob([JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: nowIso(), items: list.map((w) => ({ ...w, accounts: [Owner.id] })) }, null, 1)], { type: 'application/json' }));
+      await saveExport('Watch list', wname, { format: 'chat-export-watchlist', format_version: 1, exported_at: nowIso(), items: list.map((w) => ({ ...w, accounts: [Owner.id] })) });
     });
     const rb = $('[data-act=w-restore]', pane);
     if (rb) rb.addEventListener('click', async () => {
@@ -2726,9 +2780,7 @@
     }));
     $('[data-act=h-export]', pane).addEventListener('click', async () => {
       const hname = `chatexport-history_${stamp()}.json`;
-      await recordExport('History', hname);
-      await saveDownload(hname, new Blob([JSON.stringify({ format: 'chat-export-history', exported_at: nowIso(), runs: hist }, null, 1)], { type: 'application/json' }));
-      render(true);
+      await saveExport('History', hname, { format: 'chat-export-history', exported_at: nowIso(), runs: hist });
     });
   };
 
@@ -2863,8 +2915,9 @@
     } catch (e) {
       console.error('Message Archive: could not draw the tab:', e);
       const pane = $(`[data-pane=${currentTab}]`);
-      if (pane) pane.innerHTML = `<div class="card"><h4>This tab could not be drawn</h4><div class="muted">${esc(String((e && e.message) || e))}</div>
+      if (pane) pane.innerHTML = `${bannersHtml()}<div class="card"><h4>This tab could not be drawn</h4><div class="muted">${esc(String((e && e.message) || e))}</div>
         <div class="muted">Reload the Slack tab and open the panel again. If it happens again, send this message.</div></div>`;
+      if (pane) bindBanners(pane);
     } finally {
       rendering = false;
       if (renderAgain) { renderAgain = false; render(); }

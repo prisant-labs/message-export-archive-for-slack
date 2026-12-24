@@ -1,0 +1,64 @@
+name: Report from a real workspace
+description: Say what worked and what did not. "It all worked" is just as useful.
+title: "Workspace report: "
+labels: ["workspace report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The tool is tested with a made-up Slack. Only reports like this one show how it does on real ones.
+
+        **Issues are public.** Leave out message text, names of people, channels and companies, workspace addresses and capture files. Black them out in screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The panel's title shows it.
+      placeholder: "1.5.3"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser and system
+      placeholder: Chrome 140 on Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: plan
+    attributes:
+      label: Kind of workspace
+      options:
+        - Free
+        - Pro
+        - Business+
+        - Enterprise Grid
+        - I don't know
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      description: Tick what you tried and what went well.
+      options:
+        - label: Opening the panel and connecting
+        - label: Saving a channel
+        - label: Saving a direct message or group message
+        - label: Threads and their replies
+        - label: Pictures and files
+        - label: Since last save, or updating a watch list
+        - label: Docking the panel beside Slack
+        - label: Merging
+        - label: The viewer
+  - type: textarea
+    id: trouble
+    attributes:
+      label: What did not work, or surprised you
+      description: What you did, what you expected and what happened. Copy the panel's message if there was one.
+  - type: input
+    id: size
+    attributes:
+      label: Rough size
+      description: About how many messages and threads, and how long it took.
+      placeholder: 3,000 messages, 200 threads, 6 minutes

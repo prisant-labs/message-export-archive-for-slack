@@ -70,7 +70,7 @@ The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page wi
 
 ## Status
 
-Version 1.5.2. What has been used where:
+Version 1.5.3. What has been used where:
 
 | | Real workspace | Mock only |
 |---|---|---|
@@ -82,6 +82,7 @@ Version 1.5.2. What has been used where:
 | Updates that catch first replies, edits and deletions on messages already saved | | 🧪 1.4.1 |
 | The session token going to Slack addresses only | | 🧪 1.5.1 |
 | Attachments fetched from Slack addresses only | | 🧪 1.5.2 |
+| A save counting only once its file is confirmed; the safer merge and viewer | | 🧪 1.5.3 |
 | **Open viewer** from the panel | | 🧪 1.4.0 |
 | Opening a conversation in the same tab, pacing on a very large channel | | 🧪 |
 

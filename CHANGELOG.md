@@ -4,6 +4,21 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 
 ## Unreleased
 
+- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
+- New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
+
+## v1.5.3 - your files are safe
+
+This version is about never losing a file and never claiming one that is not there. After updating, reload the extension, and run a merge once so that `viewer.html` is rebuilt. Tested with made-up data only, on Windows, not yet on real Slack.
+
+**Saving**
+
+- **Fix: a save counts only once the extension confirms its file.** When the extension answered with an error, or not at all, the panel started an ordinary download and recorded the save as done. If that download failed, the next update skipped those messages. Now nothing is recorded, and what was collected is kept to resume or save again. The same goes for a partial save at a limit, **Save what was collected**, attachments and exports.
+- **Fix: a Save dialog left open for a while no longer confuses the save.** The browser can stop the extension's background worker during a download. The panel now asks again how the download ended.
+- An export is listed under **Exports** only once it is saved.
+- When the extension goes silent during a run, the panel says so and keeps what it collected.
+- The panel no longer looks for a test function in the page. Any script on the page could have defined it and received every saved file.
+
 **Merging**
 
 - **Fix: a merge that is interrupted can no longer lose a file.** Files are copied into the archive under a temporary name, compared with the original, and only then given their real name. Originals leave the save folder last, each only when the archive holds the same bytes. Before, a merge stopped at the wrong moment could leave half a file in the archive and delete the whole one on the next run. A half copy left by an older version is repaired if the original is still there.
@@ -25,10 +40,11 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 
 **Tests**
 
+- New: extension checks 18 and 19, for the test function and for saves that are not confirmed (47; 32 with `PROMPT=1`).
 - New: the viewer has a test in a real browser (102 checks). It puts hostile values into one field at a time.
 - New: a merge safety test (26 tests). It stops and kills a merge at many points, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
-- The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes, with the same 38 checks.
+- The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.
 - The ignore rules cover the file names used before v1.5.0, and exported watch lists and histories.
 - Docs: the license and the number of checks now agree everywhere.

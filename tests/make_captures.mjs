@@ -2,6 +2,9 @@
 //
 //   node tests/make_captures.mjs            (from the tool folder; needs Node 18+ and Google Chrome)
 //
+// CAPTURES=<folder> writes them somewhere else, to compare with the frozen ones. PORT sets the mock's port and
+// ANCHOR=YYYY-MM-DD the day its story ends.
+//
 // It starts the mock on port 8767, opens it in a throwaway headless Chrome profile, and uses the panel
 // the way a person would:
 //   round1/  every conversation, Everything, thread replies, all files
@@ -13,22 +16,22 @@
 // Only needed when the workspace, the panel's capture format or the mock changes; the merge test
 // itself reads the frozen files and needs neither Node nor Chrome.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const PORT = 8767;
+const PORT = Number(process.env.PORT || 8767);
 const ORIGIN = `http://localhost:${PORT}`;
-const FIXTURES = path.join(HERE, 'fixtures', 'captures');
+const FIXTURES = process.env.CAPTURES ? path.resolve(process.env.CAPTURES) : path.join(HERE, 'fixtures', 'captures');
 const ROUND1 = ['C0GENERAL', 'C0MOCK1', 'C0MOCK2', 'C0ENGBE', 'C0INCSYNC', 'C0DEPLOYS', 'C0RANDOM', 'D0MOCKIM', 'D0FORMER', 'G0MOCKMP',
   'C0SUPPORT', 'C0EXTMAPS', 'C0REVIEWS', 'C0OLD1X', 'D0SELFDM', 'D0SLACKBOT', 'G0MPCOPY'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const out = mkdtempSync(path.join(tmpdir(), 'sb-captures-'));
-const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(PORT), '--out', out], { stdio: 'inherit' });
+const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(PORT), '--out', out, ...(process.env.ANCHOR ? ['--anchor', process.env.ANCHOR] : [])], { stdio: 'inherit' });
 const profile = mkdtempSync(path.join(tmpdir(), 'sb-chrome-'));
 const { chrome, send } = await startBrowser(profile);
 
@@ -74,7 +77,7 @@ async function capture(page, cid, range) {
 function moveAll(dest) {
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
-  for (const f of readdirSync(out)) renameSync(path.join(out, f), path.join(dest, f));
+  for (const f of readdirSync(out)) { copyFileSync(path.join(out, f), path.join(dest, f)); rmSync(path.join(out, f)); } // the two can be on different drives
 }
 
 try {

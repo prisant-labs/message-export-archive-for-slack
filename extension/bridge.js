@@ -16,6 +16,7 @@
   const P = 'kv:';
   const area = chrome.storage.local;
   const allKeys = async () => Object.keys(await area.get(null)).filter((k) => k.startsWith(P));
+  const ask = (msg) => chrome.runtime.sendMessage(msg).catch(() => null); // null: nobody answered
   const ops = {
     get: async ({ key }) => (await area.get(P + key))[P + key],
     set: async ({ key, value }) => { await area.set({ [P + key]: value }); },
@@ -28,8 +29,16 @@
     download: async ({ name, blob }) => {
       const url = URL.createObjectURL(blob);
       try {
-        const r = await chrome.runtime.sendMessage({ op: 'download', url, name });
-        if (!r || r.error) throw new Error(r ? r.error : 'no answer from the extension');
+        let r = await ask({ op: 'download', url, name });
+        // The browser may stop the background worker while a download runs, for example behind a Save dialog, and
+        // then no answer comes. The download itself goes on, so ask how it ended.
+        for (let lost = r ? 0 : 1; !r || r.state === 'in_progress';) {
+          if (lost > 5) throw new Error('no answer from the extension');
+          await new Promise((res) => setTimeout(res, 1000));
+          r = await ask({ op: 'downloaded', url });
+          lost = r ? 0 : lost + 1;
+        }
+        if (r.state !== 'complete') throw new Error(r.error || 'no answer from the extension');
         return true;
       } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
     },
