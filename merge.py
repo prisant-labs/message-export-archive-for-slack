@@ -23,7 +23,9 @@ Safe to re-run: captures already imported are skipped; the viewer is rebuilt.
 Python 3 standard library only. Spec: docs/SPEC.md. How to use: docs/USAGE.md.
 """
 import argparse
+import base64
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -317,8 +319,7 @@ def capture_problem(data):
         return "it does not say when it was saved"
     if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options", "workspace", "captured_by")) \
             or not words(cap, "status", "partial_reason") or not words(cap["target"], "kind", "thread_ts") or not words(cap.get("range") or {}, "mode") \
-            or not all(number(v) or isinstance(v, str) and len(v) < 40 for v in ((cap.get("range") or {}).get(k) for k in ("oldest", "latest", "since"))) \
-            or not all(number((cap.get("counts") or {}).get(k)) for k in ("messages", "reread_messages", "replies", "files_downloaded")) or not number(cap.get("duration_ms")):
+            or not all(number(v) or isinstance(v, str) and len(v) < 40 for v in ((cap.get("range") or {}).get(k) for k in ("oldest", "latest", "since"))):
         return "its details are not in the expected form"
     for part in ("directory", "conversation", "threads"):
         if not maybe(dict, data.get(part)):
@@ -332,9 +333,9 @@ def capture_problem(data):
     for msg in [*(data.get("messages") or []), *(r for rs in (data.get("threads") or {}).values() for r in rs)]:
         if not text(TS, msg.get("ts")) or not all(maybe(str, msg.get(k)) for k in ("text", "user", "username", "bot_id", "subtype", "thread_ts")) \
                 or not all(dicts(msg.get(k)) for k in ("files", "reactions", "attachments", "blocks")) or not maybe(dict, msg.get("bot_profile")) \
-                or not words(msg.get("bot_profile") or {}, "name") or not number(msg.get("reply_count")) \
-                or not all(words(f, "id", "name", "title", "mimetype", "permalink") and number(f.get("size")) for f in msg.get("files") or []) \
-                or not all(words(r, "name") and number(r.get("count")) for r in msg.get("reactions") or []):
+                or not words(msg.get("bot_profile") or {}, "name") \
+                or not all(words(f, "id", "name", "title", "mimetype", "permalink") for f in msg.get("files") or []) \
+                or not all(words(r, "name") for r in msg.get("reactions") or []):
             return "a message in it is not in the expected form"
     if not all(text(ID, f.get("file_id")) and maybe(str, f.get("downloaded_as")) and maybe(str, f.get("zip_entry")) and maybe(str, f.get("name"))
                for f in data.get("files") or []):
@@ -1179,13 +1180,25 @@ def write_viewer(archive, directory, history):
         print(f"  viewer skipped: {TEMPLATE.name} not found next to merge.py")
         return None
     data = viewer_data(archive, directory, history)
-    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    dump = lambda d: json.dumps(d, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    try:
+        payload = dump(data)
+    except ValueError:  # a capture can hold NaN or Infinity, which the page cannot read
+        payload = dump(json.loads(json.dumps(data), parse_constant=lambda _: None))
+    # The data sits in a script element, so it must not hold a "<": "</script>" would end the element, and
+    # "<!--<script>" would swallow the rest of the page. The page reads \u003c back as "<".
+    payload = re.sub(r"[<\u2028\u2029\ud800-\udfff]", lambda m: "\\u%04x" % ord(m.group()), payload)
     tpl = TEMPLATE.read_text(encoding="utf-8")
     if PLACEHOLDER not in tpl:
         print("  viewer skipped: data placeholder missing from the template")
         return None
     out = archive / "viewer.html"
-    write_text(out, tpl.replace(PLACEHOLDER, payload))
+    page = tpl.replace(PLACEHOLDER, payload)
+    # the page's content security policy allows this one script and no other
+    script = page.rpartition("<script>")[2].partition("</script>")[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+    page = page.replace("script-src 'unsafe-inline'", f"script-src 'sha256-{digest}'", 1)
+    write_text(out, page)
     return out
 
 
