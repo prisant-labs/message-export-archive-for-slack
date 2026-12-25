@@ -52,6 +52,9 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
     store: () => evalIn(worker, 'chrome.storage.local.get(null)').then((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k.replace(/^kv:/, ''), v]))),
     put: (items) => evalIn(worker, `chrome.storage.local.set(${JSON.stringify(Object.fromEntries(Object.entries(items).map(([k, v]) => [`kv:${k}`, v])))}).then(() => true)`),
     inWorker: (code) => evalIn(worker, code),
+    // From follow() on, written() gives every change to the store in order. Records written in one call are one change.
+    follow: () => evalIn(worker, `self.__seen = []; if (!self.__follow) chrome.storage.onChanged.addListener(self.__follow = (c) => self.__seen.push(Object.fromEntries(Object.entries(c).map(([k, v]) => [k.replace(/^kv:/, ''), v.newValue])))); true`),
+    written: () => evalIn(worker, 'self.__seen'),
     folder: path.join(downloads, 'chat-export'),
     files: () => (existsSync(rig.folder) ? readdirSync(rig.folder).filter((f) => !/\.crdownload$/.test(f)).sort((a, b) => statSync(path.join(rig.folder, a)).mtimeMs - statSync(path.join(rig.folder, b)).mtimeMs) : []),
     captures() {

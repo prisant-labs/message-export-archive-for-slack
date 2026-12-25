@@ -37,6 +37,12 @@ const gaps = (rec) => {
   for (const [a, b] of rec.saved) { if (Number(a) - Number(end) > 0.000002) out.push([end, a]); end = b; }
   return out;
 };
+// Messages the panel would never fetch: in no capture and in no gap, although the next update starts after them
+const skipped = (rig, channel, truth, rec) => {
+  const have = found(rig, channel), first = Math.min(...[...rec.saved, ...(rec.asked || [])].map(([a]) => Number(a)));
+  const inGap = (t) => gaps({ saved: rec.saved, asked: rec.asked || [] }).some(([a, b]) => Number(a) <= t && t <= Number(b));
+  return truth.messages.filter((ts) => !have.tops.has(ts) && Number(ts) >= first && Number(ts) < Number(rec.lastLatestTs) && !inGap(Number(ts)));
+};
 const channels = (list) => (list || []).map((w) => w.channel).sort().join(',');
 
 const PARTS = {
@@ -357,6 +363,60 @@ const PARTS = {
       await tab.show('watch'); await tab.until(`/Not saved:/.test($('[data-pane=watch]').textContent)`, 'the archive to settle it');
       html = await tab.show('watch');
       check('7. the archive then settles it, and the gap shows', !/not known here/.test(html) && !/Not in your archive/.test(html), html.slice(0, 500));
+    } finally { await rig.stop(); }
+  },
+
+  // ------------------------------------------------------------ interruptions, and evidence that is not complete
+  async faults(check) {
+    const rig = await startRig(PORT);
+    const FAST = { delayMs: 5, jitter: 0 };
+    try {
+      const conv = async (c) => (await rig.store())[`${SAM}conv:${c}`];
+      const truth = (c) => rig.mock(`/mock/truth?channel=${c}`);
+      const post = async (c, n, from = Date.now() / 1000 - 600) => { for (let i = 0; i < n; i++) await rig.mock('/mock/post', { channel: c, ts: `${Math.floor(from) + i * 10}.000100`, text: `new ${i}` }); };
+      const press = (tab, act) => tab.run(`await hush(); $('[data-act=${act}]').click(); return begun();`);
+
+      // The tab goes away right after the last page of the history, before the panel notes that it was the last
+      const lastPage = async (c, fault) => {
+        const tab = await rig.open(`/client/T0MOCK/${c}`);
+        await rig.follow();
+        if (fault) await rig.mock('/mock/fault', { method: 'conversations.history', match: {}, kind: fault, times: -1 });
+        await tab.save({ range: 'all', finish: false });
+        await rig.mock('/mock/fault', {});
+        const cp = (await rig.written()).map((x) => x[`${SAM}checkpoint`]).filter((x) => x && x.phase === 'scan' && x.messages.length).at(-1);
+        await tab.close();
+        return cp;
+      };
+      const resume = async (c, cp, settings) => {
+        await rig.put({ [`${SAM}checkpoint`]: cp, settings: { ...FAST, ...settings } });
+        const tab = await rig.open(`/client/T0MOCK/${c}`);
+        await press(tab, 'resume'); await tab.settle();
+        return tab;
+      };
+      let c = 'D0SELFDM', cp = await lastPage(c);
+      await post(c, 4);
+      let tab = await resume(c, cp, { maxMessages: 2, pageSize: 2 });
+      let r = await conv(c), all = await truth(c);
+      check('1. Resume after the last page was read does not claim messages that came since', !cp.cursor && cp.messages.length === all.messages.length - 4 && r && !skipped(rig, c, all, r).length, { r, skipped: r && skipped(rig, c, all, r) });
+      await tab.close();
+
+      c = 'D0FORMER'; cp = await lastPage(c, 'no_cursor');
+      await post(c, 4);
+      tab = await resume(c, cp, { maxMessages: 2, pageSize: 2 });
+      r = await conv(c); all = await truth(c);
+      check('2. the same for a scan that Slack cut short: still partial, and the rest is a gap', !!cp.partialReason && rig.captures().at(-1).capture.status === 'partial' && gaps(r).length === 1 && !skipped(rig, c, all, r).length, { r, skipped: skipped(rig, c, all, r) });
+      await tab.close();
+
+      // Stored by an earlier version, which had already started that scan again and read one page of new messages
+      c = 'D0SLACKBOT'; cp = await lastPage(c);
+      await post(c, 6);
+      all = await truth(c);
+      const newest = all.messages.map(Number).sort((a, b) => b - a).slice(0, 2);
+      const { onePass, ...old } = cp;
+      tab = await resume(c, { ...old, cursor: '2', messages: [...cp.messages, ...newest.map((t) => ({ ...cp.messages[0], ts: t.toFixed(6), text: 'new' }))] }, { maxMessages: 2, pageSize: 2 });
+      r = await conv(c);
+      check('3. a scan that an earlier version had started again claims nothing past its first page', r && !skipped(rig, c, all, r).length, { r, skipped: r && skipped(rig, c, all, r) });
+      await tab.close();
     } finally { await rig.stop(); }
   },
 };

@@ -614,7 +614,9 @@
     if (st.partialReason) {
       if (!newest) return null;
       if (tsNum(times[0]) > tsNum(from)) from = times[0];
-      if (tsNum(newest) !== st.pageTop) to = newest; // read from the oldest on, so the end is what was not reached
+      // Newer than the first page. Either it was read from the oldest on, so the end is what was not reached. Or an
+      // earlier version started the scan again after Resume, and what came in between was never read.
+      if (tsNum(newest) !== st.pageTop) to = st.onePass ? newest : tsNum(st.pageTop).toFixed(6);
     }
     return to && tsNum(from) <= tsNum(to) ? { from, to } : null;
   };
@@ -661,6 +663,7 @@
     sourceUrl: location.origin + location.pathname,
     phase: 'lookup',
     cursor: null,
+    onePass: true, // a scan that has read its last page is not started again
     messages: [],
     threads: {},
     parents: [],
@@ -749,6 +752,8 @@
     if (st.phase === 'scan') {
       hooks.phase(job.kind === 'thread' ? 'Fetching thread' : 'Scanning history');
       if (job.kind === 'thread') {
+        // Resume can start this again after the last page. That loses nothing: there is no limit to stop it half way,
+        // and a list with no place to carry on from can also be one that Slack cut short.
         let cursor = st.cursor;
         const used = new Set(cursor ? [cursor] : []);
         const parentTs = job.threadTs;
@@ -769,7 +774,11 @@
         const seen = new Set(st.messages.map((m) => m.ts));
         let cursor = st.cursor;
         const used = new Set(cursor ? [cursor] : []);
-        do {
+        // A page was read, and there is none to carry on from: that was the last one, and the tab went away before the
+        // next step. Reading the newest page again would put messages that came since next to the old ones, and with
+        // the message limit reached nobody would see the hole between them. The next update gets what came since.
+        const scanned = st.pageTop !== undefined && !st.cursor;
+        if (!scanned) do {
           const j = await api('conversations.history', {
             channel: job.channel, limit: settings.pageSize, inclusive: 'true',
             oldest: st.range.oldest, latest: st.range.latest, cursor,
