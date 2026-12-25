@@ -150,6 +150,17 @@ class Periods(unittest.TestCase):
                 self.save([15], "dates", oldest=at(10), latest=at(20))
                 self.expect([[at(10), at(30)]], at(30), at(10))
 
+    def test_a_save_stopped_by_the_request_limit_leaves_a_gap(self):
+        """It proves no period. What it was asked for must not be forgotten when a later save covers less."""
+        self.save([20, 30], "all", status="partial", reason="API calls per run limit (5) reached", saved=None)
+        self.save([35, 38], "dates", oldest=at(33, 0), latest=at(39, 0), saved={"from": at(33, 0), "to": at(39, 0)})
+        self.expect([[at(33, 0), at(39, 0)]], None, "0")
+
+    def test_a_cancelled_save_asks_for_nothing(self):
+        self.save([20, 30], "all", status="cancelled", reason="Saved after cancel or interruption", saved=None)
+        self.save([35, 38], "dates", oldest=at(33, 0), latest=at(39, 0), saved={"from": at(33, 0), "to": at(39, 0)})
+        self.expect([[at(33, 0), at(39, 0)]], at(39, 0), at(33, 0))
+
     def test_the_panels_own_word_is_used(self):
         self.save([3, 9], saved={"from": at(2, 0), "to": at(9)}, mode="dates", oldest=at(2, 0))
         self.expect([[at(2, 0), at(9)]], at(9), at(2, 0))

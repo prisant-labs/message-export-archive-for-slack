@@ -796,10 +796,12 @@ def asked_from(run):
 
 def coverage(runs):
     """What the captures of one conversation prove together: (its periods, the earliest moment asked for). A capture
-    whose copy could not be read yet proves nothing, but what it was asked for still counts, so that it leaves a gap."""
+    whose copy could not be read yet proves nothing, and nor does one that a limit stopped. But what they were asked for
+    still counts, so that it leaves a gap."""
     whole = [r for r in runs if r.get("saved")]
-    unread = [r for r in runs if "saved" not in r and (r.get("target") or {}).get("kind", "conversation") == "conversation" and r.get("status") in ("complete", "partial")]
-    return join_periods(r["saved"] for r in whole), min((asked_from(r) for r in whole + unread), key=ts_float) if whole else None
+    open_ended = [r for r in runs if not r.get("saved") and (r.get("target") or {}).get("kind", "conversation") == "conversation"
+                  and (r.get("status") == "partial" or r.get("status") == "complete" and "saved" not in r)]
+    return join_periods(r["saved"] for r in whole), min((asked_from(r) for r in whole + open_ended), key=ts_float) if whole else None
 
 
 # A thread is complete once it was read to its end and nothing shows a newer reply. One reply in the archive is no
