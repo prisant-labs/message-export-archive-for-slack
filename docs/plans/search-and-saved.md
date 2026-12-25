@@ -6,7 +6,7 @@ verified: { "date": "2026-12-23" }
 
 # Spec: save search results, and keep a search up to date
 
-Backlog P3.4. Size L. **Specified, not prioritized.** The bug in [Fix this first](#fix-this-first) is separate, and is prioritized. Checks S1 to S4 come before any building, and could change this spec.
+Backlog P3.4. Size L. **Specified, not prioritized.** The bug that had to be fixed first is fixed in v1.5.4.
 
 ## Outcome
 
@@ -17,24 +17,9 @@ Backlog P3.4. Size L. **Specified, not prioritized.** The bug in [Fix this first
 
 Slack's search accepts [`is:saved`](https://slack.com/help/articles/202528808). If it works through the method the panel would use, **saved items are a search with the words already filled in**, not a second feature. Files saved for later might not appear, so that needs checking.
 
-## Fix this first
+## Fixed first
 
-**P1.9: a partial save sets the wrong starting point.** After each merge, `write_restore()` in `merge.py` records where each conversation left off. It uses the newest message in the archive, even when only part of the conversation was saved.
-
-Tested on the fake Slack's data:
-
-| Archive holds | Restore file says the next update starts from |
-|---|---|
-| Only one thread of a channel | That thread's first message |
-| Only one found message | That message |
-
-Someone who restores that list and presses **Update all** would skip everything older, apart from the days read again, with no warning. Saving a single thread already causes this today. Search results would make it common.
-
-**The fix (S) shall:**
-
-- Take the starting point from complete captures of the whole conversation. Record it as each one is merged, and fill it in for existing archives from the captures kept in `archive/raw/`. The archive's `first_seen` and `last_seen` are not enough, because a later thread save replaces the second one.
-- Leave it empty when there is none, so the panel offers the full history.
-- Have a test for each: one thread only, one found message only, a cancelled capture, a thread saved after a complete capture, and a complete capture between two saves of the same thread.
+Done in v1.5.4. The restore file now takes its starting point only from periods that were fully saved. Saving one thread, or a few found messages, does not move it.
 
 ## Check on a real workspace
 
@@ -109,14 +94,13 @@ These need a few requests on your own account, started by you. If the first fail
 
 ## Order of work
 
-1. P1.9, on its own.
-2. Checks S1 to S4.
-3. Part 1, with saved items if S2 passes.
-4. Part 2, once Part 1 has been used for real.
+1. Checks S1 to S4.
+2. Part 1, with saved items if S2 passes.
+3. Part 2, once Part 1 has been used for real.
 
 ## Done when
 
-- P1.9 is fixed and S1 to S4 are answered.
+- S1 to S4 are answered.
 - Saving found messages into an archive that already holds the whole conversation adds no edits, no deletion flags and no duplicates.
 - Saving one found reply flags nothing else in its thread.
 - After a found message is saved, updating that conversation still offers its full history.

@@ -12,7 +12,6 @@ The order of work. The numbers below are names, not ranks: an item keeps its num
 | 3 | P2.14 | A guided getting-started flow, worked out together before anything is built. [Notes](docs/plans/getting-started.md) | Not sized | A working session |
 | 4 | P2.11 | Export as CSV, a web page and JSON. [Spec](docs/plans/file-formats.md) | S | P2.10 |
 | 5 | P2.12 | Ask for less access. [Plan](docs/plans/less-access.md) | S | Nothing |
-| 6 | P1.9 | Correct starting point after a partial save (bug) | S | Nothing |
 | 7 | P2.15 | A full-page experience, whatever the panel looks like. No spec yet | Not sized | Agreement on what the page is for |
 | 8 | P2.8, then P2.7 | A simpler install, then a store page. [Approach](docs/plans/simpler-install.md) | L | Seven browser checks for P2.8; P0.1, P0.4, P0.9 and P2.12 for P2.7 |
 
@@ -46,7 +45,6 @@ Nothing here is code-heavy, but each one can stop a release.
 | P1.6 | **Show forwarded messages and app layouts.** A forwarded message's copy of the original, and an app's header, context line and buttons, are saved but appear in neither the viewer nor the transcripts (see `#support` and `#eng-reviews` in the test workspace). Fold into P1.2's renderer. | A forward reads as "Forwarding so everyone sees it:" followed by nothing. | S, with P1.2 |
 | P1.8 | **Small display gaps the test workspace shows:** a file hidden by the plan limit shows only its ID in transcripts, with no reason; people from another company are not marked as such in the names list (their team ID is not kept); the DM with yourself is labelled "DM with Sam" rather than as notes to yourself. | Each is minor, but each is visible in a real archive. | S each |
 | P1.5 | **Panel and extension tests in CI.** Run `tests/make_captures.mjs` in CI (Node and headless Chrome) and compare its output with the committed captures, ignoring run IDs and times; run `tests/test_extension.mjs` (both modes) there too. | Today only `merge.py` and the viewer data are guarded; a panel change can break captures silently. | M |
-| P1.9 | **Bug: a partial save sets the wrong starting point.** `write_restore()` in `merge.py` uses the newest saved message, even when only one thread was saved. Take it only from complete captures of the whole conversation. Details: [search and saved items](docs/plans/search-and-saved.md#fix-this-first). | After restoring the watch list, an update can skip older messages with no warning. | S |
 
 ## P2 - Easier to install and use
 
