@@ -82,7 +82,7 @@ function moveAll(dest) {
 
 try {
   await sleep(1500);
-  const { sid: page } = await openTab(send, 'about:blank');
+  const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/${ROUND1[0]}?noload=1`);
   console.log('Round 1: every conversation, Everything, all files');
   for (const cid of ROUND1) await capture(page, cid, 'all');
   moveAll(path.join(FIXTURES, 'round1'));

@@ -218,7 +218,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     // On another site the button goes to a Slack tab it was pressed in before, and stays out of that site
     const count = async () => (await send('Target.getTargets')).targetInfos.filter((x) => x.type === 'page').length;
     const elsewhere = (await openTab(send, `http://localhost:${PORT}/client/T0MOCK/C0MOCK2?noload=1`)).sid;
-    await until(elsewhere, `document.readyState === 'complete'`, 'the other site', 120000, evalIn); const had = await count();
+    const had = await count();
     await click(elsewhere); await sleep(1500);
     const there = await evalIn(elsewhere, `!!document.getElementById('chat-export-host') || Object.keys(document.documentElement.dataset).length > 0`) || (await extensionWorlds(browser, extId, elsewhere)).length > 0;
     const shown = await evalIn(page, 'document.visibilityState');
@@ -238,7 +238,6 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     }
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
     const both = (await openTab(send, `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1`)).sid;
-    await until(both, `document.readyState === 'complete'`, 'the page', 120000, evalIn);
     // An extension loaded a moment ago can miss a press, so press again until its panel is there. Now and then the browser
     // does not start one that is loaded beside another, whatever is pressed; loading it again helps. Its panel stops at its
     // first question, so whatever it stores is not its own.

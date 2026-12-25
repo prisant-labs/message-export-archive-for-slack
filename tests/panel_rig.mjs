@@ -88,7 +88,6 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
     // A Slack tab, with the panel opened in it as the toolbar button does
     async open(where, { panel = true } = {}) {
       const { targetId, sid } = await openTab(send, `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1`);
-      for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
       if (!worker) await findWorker(sid);
       if (!rig.ready) { rig.ready = true; await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings }, ...stored }); }
       const tab = {
@@ -119,13 +118,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
         async panel() {
           await evalIn(sid, 'delete window.__CHATEXPORT_TEST__; true'); // the mock page can catch saves itself; here they go through the extension
           await pressButton(send, extId, sid);
-          await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect').catch(async (e) => {
-            // What can be known about a press that opened nothing: a question on the screen, a worker or a page that is stuck
-            const ask = (get) => Promise.race([get.catch((x) => x.message), sleep(5000).then(() => 'no answer in 5 s')]);
-            const seen = { page: await ask(evalIn(sid, `document.readyState + ' ' + location.pathname + ', ' + document.visibilityState + ', host ' + !!document.getElementById('chat-export-host')`)),
-              worker: await ask(evalIn(worker, `chrome.tabs.query({}).then((l) => l.map((t) => t.status + ' ' + (t.url || 'not lent')).join(' | '))`)), dialogs: dialogs.slice(-2) };
-            throw new Error(`${e.message} ${JSON.stringify(seen)}`);
-          });
+          await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect');
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),
         async show(name) { await tab.run(`$('[data-tab=${name}]').click(); await wait(250); return true;`); return tab.run('return text();'); },
