@@ -28,7 +28,7 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
   const downloads = path.join(profile, 'Downloads'), ext = path.join(profile, 'extension');
   mkdirSync(path.join(profile, 'Default'), { recursive: true });
   mkdirSync(downloads);
-  copyExtension(path.resolve(HERE, '..', 'extension'), ext, origin);
+  copyExtension(process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), ext, origin);
   writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
   const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(port), '--out', path.join(profile, 'out')], { stdio: 'ignore', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   process.once('exit', () => mock.kill()); // also when the browser never starts
@@ -51,6 +51,9 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
     store: () => evalIn(worker, 'chrome.storage.local.get(null)').then((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k.replace(/^kv:/, ''), v]))),
     put: (items) => evalIn(worker, `chrome.storage.local.set(${JSON.stringify(Object.fromEntries(Object.entries(items).map(([k, v]) => [`kv:${k}`, v])))}).then(() => true)`),
     inWorker: (code) => evalIn(worker, code),
+    // From follow() on, written() gives every change to the store in order. Records written in one call are one change.
+    follow: () => evalIn(worker, `self.__seen = []; if (!self.__follow) chrome.storage.onChanged.addListener(self.__follow = (c) => self.__seen.push(Object.fromEntries(Object.entries(c).map(([k, v]) => [k.replace(/^kv:/, ''), v.newValue])))); true`),
+    written: () => evalIn(worker, 'self.__seen'),
     folder: path.join(downloads, 'chat-export'),
     files: () => (existsSync(rig.folder) ? readdirSync(rig.folder).filter((f) => !/\.crdownload$/.test(f)).sort((a, b) => statSync(path.join(rig.folder, a)).mtimeMs - statSync(path.join(rig.folder, b)).mtimeMs) : []),
     captures() {
@@ -132,6 +135,23 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           return tab.until('said()', 'the import to answer');
         },
         async pageSays(code) { return evalIn(sid, code); },
+        // Holds back what the panel asks the extension about these records until release(), so that something else can
+        // happen at that very moment. Resolves once something is held.
+        async hold(keys, start) {
+          await evalIn(sid, `window.__held = []; window.__post = window.__post || window.postMessage.bind(window);
+            window.postMessage = (m, o) => { if (m && m.chatExportBridge === 'req2' && ${keys}.test(m.key || '')) window.__held.push([m, o]); else window.__post(m, o); }; true`);
+          await tab.run(`${start}; return true;`);
+          await tab.until('window.__held.length > 0', 'the panel to ask for the record');
+        },
+        release: () => evalIn(sid, 'window.postMessage = window.__post; window.__held.splice(0).forEach((x) => window.__post(...x)); true'),
+        // Someone else signs in to the workspace, in another tab, and this panel connects again
+        async signIn(who) {
+          await evalIn(sid, `(() => { const c = JSON.parse(localStorage.getItem('localConfig_v2')); c.teams.T0MOCK.token = '${{ bea: 'xoxc-mock-1111-not-a-real-token', sam: 'xoxc-mock-0000-not-a-real-token' }[who]}'; localStorage.setItem('localConfig_v2', JSON.stringify(c)); return true; })()`);
+        },
+        async becomes(who) {
+          await tab.signIn(who); await tab.run(`$('[data-act=connect]').click(); return true;`);
+          await tab.until(`/as ${who} /.test($('[data-id=who]').textContent)`, `the panel to connect as ${who}`);
+        },
         close: () => send('Target.closeTarget', { targetId }),
       };
       if (panel) await tab.panel();
