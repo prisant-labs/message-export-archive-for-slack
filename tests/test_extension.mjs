@@ -45,7 +45,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, runParts, startBrowser } from './browser_tools.mjs';
+import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -60,12 +60,12 @@ const downloads = path.join(profile, 'Downloads');
 mkdirSync(path.join(profile, 'Default'), { recursive: true });
 mkdirSync(downloads);
 const EXT = path.join(profile, 'extension');
-cpSync(path.resolve(HERE, '..', 'extension'), EXT, { recursive: true });
-rmSync(path.join(EXT, 'restore-watchlist.json'), { force: true });
-for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(EXT, f), readFileSync(path.join(EXT, f), 'utf8').replaceAll(':8765', `:${PORT}`));
+const SHIPPED = path.resolve(HERE, '..', 'extension');
+copyExtension(SHIPPED, EXT, ORIGIN);
 writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: PROMPT, directory_upgrade: true } }));
 
 const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
+process.once('exit', () => mock.kill()); // also when the browser never starts
 const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging']);
 
 const evalIn = async (sid, expression) => {
@@ -91,8 +91,8 @@ const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')
   const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`;
 
 try {
-  for (let k = 0; k < 60; k++) { if (await fetch(`${ORIGIN}/client/T0MOCK/C0MOCK1`).then((r) => r.ok, () => false)) break; await sleep(250); }
-  // A Slack tab already open before the extension is loaded: it has no bridge content script.
+  await mockReady(ORIGIN);
+  // A Slack tab already open before the extension is loaded
   const early = (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK1?noload=1` })).targetId;
   await sleep(1500);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: EXT });
@@ -103,16 +103,14 @@ try {
   await sleep(2000);
   // Records belong to a person in a workspace; the checks below are all about the one signed in here
   const store = async (sid = swSid) => Object.fromEntries(Object.entries(await evalIn(sid, 'chrome.storage.local.get(null)')).map(([k, v]) => [k.replace('kv:o:T0MOCK/U01SELF:', 'kv:'), v]));
-  // The toolbar button's own call (a headless browser has no toolbar to click)
-  const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
-    return self.openPanel(t.id); }).then(() => 'ok')`);
+  const click = (tab = page) => pressButton(send, extId, tab);
 
   // Until 1.5.2 a function of this name in the page received every saved file in place of the browser (check 18).
   const trap = `(() => { window.__taken = []; window.__CHATEXPORT_TEST__ = async (name) => { window.__taken.push(name); }; return true; })()`;
   const open = async () => { await evalIn(page, trap); await click(); await until(page, ready, 'the panel to connect'); };
   const openOn = async (conv) => {
     await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/${conv}?noload=1` }, page); await sleep(1200);
-    await click(conv); await until(page, ready, `the panel on ${conv}`);
+    await click(); await until(page, ready, `the panel on ${conv}`);
   };
   const press = (act) => evalIn(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) [data-act=${act}]'); if (b) b.click(); return !!b; })()`);
   // Starts a save of the open conversation, everything with all files
@@ -164,12 +162,33 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
   const ended = async (old = '') => { await sleep(400); return until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) { c.click(); return null; }
     const b = [...root().querySelectorAll('.body:not(.hidden) .banner')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()); if (window.__chatExport.isRunning() || !b.length || (${JSON.stringify(old)} && b.join().includes(${JSON.stringify(old)}))) return null;
     return { said: b.join(' | '), offer: !!root().querySelector('.body:not(.hidden) [data-act=resume]') }; })()`, 'the save to end', 60000); };
+  const marksBefore = await evalIn(page, `Object.keys(document.documentElement.dataset).filter((k) => k.startsWith('chatExport')).join()`);
   await open();
   const v = await evalIn(page, 'window.__chatExport.version');
   check('1. toolbar button opens the panel and it connects', true, `v${v}`);
 
   let s = await store();
   check('2. page settings moved into extension storage', !!(s['kv:settings'] && s['kv:settings'].delayMs === 200));
+
+  if (PART === 'panel') {
+    // 21. What the extension may do, and when
+    setup = false;
+    const shipped = JSON.parse(readFileSync(path.join(SHIPPED, 'manifest.json'), 'utf8'));
+    const warnings = await evalIn(swSid, `chrome.management.getPermissionWarningsByManifest(${JSON.stringify(JSON.stringify(shipped))})`);
+    check('21a. installing it warns about downloads and nothing else', warnings.join() === 'Manage your downloads', warnings.join(' | '));
+    const addresses = readdirSync(SHIPPED).filter((f) => /\.(js|json)$/.test(f) && f !== 'restore-watchlist.json' && /127\.0\.0\.1|localhost/.test(readFileSync(path.join(SHIPPED, f), 'utf8')));
+    check('21b. what people install names no test address', !addresses.length, addresses.join());
+    check('21c. nothing of it is in a Slack page before the button is pressed', marksBefore === '', marksBefore);
+    // On another site the button goes to a Slack tab it was pressed in before, and stays out of that site
+    const count = async () => (await send('Target.getTargets')).targetInfos.filter((x) => x.type === 'page').length;
+    const elsewhere = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `http://localhost:${PORT}/client/T0MOCK/C0MOCK2?noload=1` })).targetId, flatten: true })).sessionId;
+    await until(elsewhere, `document.readyState === 'complete'`, 'the other site'); const had = await count();
+    await click(elsewhere); await sleep(1500);
+    const there = await evalIn(elsewhere, `!!document.getElementById('chat-export-host') || Object.keys(document.documentElement.dataset).some((k) => k.startsWith('chatExport'))`);
+    const shown = await evalIn(page, 'document.visibilityState');
+    check('21d. on another site the button only goes to the Slack tab', !there && await count() === had && shown === 'visible', `${there ? 'it changed the page; ' : ''}${had} tabs, then ${await count()}; the Slack tab is ${shown}`);
+    setup = true;
+  }
 
   if (PART === 'save') {
     // 16. A second copy of the tool, loaded beside this one for this check only
@@ -179,13 +198,18 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     for (const f of readdirSync(OTHER)) {
       let t = readFileSync(path.join(OTHER, f), 'utf8').replaceAll(':8765', `:${PORT}`);
       if (!process.env.OTHER_EXT) t = t.replaceAll('chatExport', 'otherTool').replaceAll('chat-export', 'other-tool').replaceAll('chatexport', 'othertool');
+      if (!process.env.OTHER_EXT && f === 'background.js') { // its button adds its bridge only: what its own panel stores is not the question
+        const line = t.split('\n').find((l) => l.includes("files: ['panel.js']"));
+        t = t.replace(line, '');
+      }
       writeFileSync(path.join(OTHER, f), t);
     }
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
     const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
-    const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
     await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
-    await click('C0ENGBE');
+    if (!process.env.OTHER_EXT) await pressButton(send, otherId, both);
+    const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
+    await click(both);
     await until(both, ready, 'the panel to connect beside another copy');
     await evalIn(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
     let mine = {};
@@ -505,7 +529,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
       setup = false;
       // A conversation first saved from a date: the update reads back to that date, not past it.
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/D0MOCKIM?noload=1` }, page); await sleep(1500);
-      await click('D0MOCKIM'); await until(page, ready, 'the panel on the DM');
+      await click(); await until(page, ready, 'the panel on the DM');
       const day = new Date(Date.now() - 8 * 86400000); const fromDay = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
       const saveDm = async (range) => {
         const had = inDir();
@@ -601,7 +625,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
-    await click('C0MOCK1');
+    await click(old);
     await until(old, ready, 'the panel in the earlier tab to connect');
     const oldWatch = await evalIn(old, `(async () => { ${ROOT} root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
       return document.documentElement.dataset.chatExportBridge === '2' && /Watch list \\(2\\)/i.test(root().textContent); })()`);
@@ -698,10 +722,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     await send('Target.closeTarget', { targetId: ep });
     await send('Page.reload', {}, page);
     await sleep(2000);
-    await evalIn(page, ask); // wakes the extension's background worker
-    const sw2Sid = await attachWorker(send, extId, page);
-    await sleep(1500);
-    await evalIn(sw2Sid, `chrome.tabs.query({}).then((ts) => self.openPanel(ts.find((x) => (x.url || '').includes('C0MOCK2')).id)).then(() => true)`);
+    await click();
     await until(page, ready, 'the panel to connect again');
     const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
     const denied = await pressViewer();

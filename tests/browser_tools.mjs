@@ -2,7 +2,7 @@
 // and running the parts of a suite side by side.
 // Set CHROME or PYTHON to use a particular one. Chrome for Testing and Chromium work too.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PLACES = {
@@ -64,7 +64,7 @@ export const startBrowser = async (profile, flags = [], onEvent = () => {}) => {
       }
     });
     try {
-      await send('Browser.getVersion', {}, undefined, 15000);
+      await send('Browser.getVersion', {}, undefined, 60000); // 30 s has been seen while another program kept the disk busy
       return { chrome, send };
     } catch (e) {
       chrome.kill();
@@ -75,8 +75,43 @@ export const startBrowser = async (profile, flags = [], onEvent = () => {}) => {
   }
 };
 
+// A copy of the extension that takes the fake Slack at this address for the real one. Only this one line differs from
+// what people install, so everything else is tested as it ships.
+export const copyExtension = (from, to, origin) => {
+  cpSync(from, to, { recursive: true });
+  rmSync(path.join(to, 'restore-watchlist.json'), { force: true });
+  const file = path.join(to, 'background.js'), text = readFileSync(file, 'utf8'), real = "const SLACK = 'https://app.slack.com';";
+  if (text.split(real).length !== 2) throw new Error(`background.js no longer holds the line ${real}`);
+  writeFileSync(file, text.replace(real, `const SLACK = '${origin}';`));
+};
+
+// Waits for the fake Slack. Another program on the same port may answer too, so ask something only the mock knows.
+export const mockReady = async (origin) => {
+  for (let k = 0; k < 60; k++) {
+    if (await fetch(`${origin}/mock/truth?channel=C0MOCK1`).then((r) => r.json()).then((j) => j.messages.length > 0, () => false)) return;
+    await sleep(250);
+  }
+  throw new Error(`the fake Slack does not answer at ${origin}. Another program may use that port; set PORT to a free one`);
+};
+
+// Presses the extension's toolbar button on this tab, as a person does, which also lends it the tab. The browser wants
+// the tab's own ID, which it links to the page only by title, so the page gets a title of its own for a moment.
+export const pressButton = async (send, extId, page) => {
+  const js = (expression) => send('Runtime.evaluate', { expression, returnByValue: true }, page).then((r) => r.result.value);
+  const mark = `press-${Date.now()}-${Math.random()}`, was = await js(`(() => { const t = document.title; document.title = '${mark}'; return t; })()`);
+  try {
+    for (let k = 0; k < 40; k++) {
+      const tab = (await send('Target.getTargets', { filter: [{ type: 'tab', exclude: false }] })).targetInfos.find((t) => t.title === mark);
+      if (tab) { await send('Extensions.triggerAction', { id: extId, targetId: tab.targetId }); return; }
+      await sleep(100);
+    }
+    throw new Error('the browser does not list the tab to press the button on');
+  } finally { await js(`document.title = ${JSON.stringify(was)}; true`).catch(() => {}); }
+};
+
 // Attaches to an extension's background worker. Chrome puts an idle worker to sleep, and a sleeping worker is not
-// listed, so a page with the extension's bridge asks it something until it shows up. Attaching keeps it awake.
+// listed, so a page with the extension's bridge (there is one once the button was pressed) asks it something until it shows up.
+// Attaching keeps it awake.
 export const attachWorker = async (send, extId, page, mark = 'chatExportBridge') => {
   const ask = `window.postMessage({ ${mark}: 'req2', id: 'wake', op: 'restore' }, location.origin); true`;
   for (let k = 0; k < 120; k++) {

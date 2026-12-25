@@ -2,7 +2,7 @@
 
 Draft words for a Chrome Web Store page, so the method and risk are as plain there as in the README. Nothing has been submitted. The name is chosen, but not yet cleared with Slack (P0.1).
 
-**Not ready to submit.** It waits on an answer about Slack's rules (P0.4), the consent screen and privacy policy (P0.9), and less access (P2.12). The line marked P2.12 is true only once that is done.
+**Not ready to submit.** It waits on an answer about Slack's rules (P0.4), and the consent screen and privacy policy (P0.9).
 
 ## Name
 
@@ -74,7 +74,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 | `scripting` | Opens the panel in the Slack tab when the button is pressed |
 | `storage`, `unlimitedStorage` | Keeps settings, the watch list and an unfinished save, which can be large |
 | `downloads` | Saves the files |
-| `activeTab` (after P2.12) | Gives access to the Slack tab only when the button is pressed. Today the extension asks for standing access to app.slack.com instead |
+| `activeTab` | Gives access to the Slack tab only when the button is pressed. The extension has no standing access to any site |
 
 ## Pictures
 

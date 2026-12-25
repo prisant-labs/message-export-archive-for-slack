@@ -13,10 +13,9 @@ One document per picked idea, plus notes on the getting-started flow. The [backl
 | 2 | P2.10 | **Share one conversation from the viewer** (must-have) | [Spec](share-from-viewer.md) | M | Nothing |
 | 3 | P2.14 | A guided getting-started flow, worked out together first | [Notes](getting-started.md) | Not sized | A working session |
 | 4 | P2.11 | Export as CSV, a web page and JSON | [Spec](file-formats.md) | S | P2.10 |
-| 5 | P2.12 | Ask for less access | [Plan](less-access.md) | S | Nothing |
 | 6 | P1.9 | Correct starting point after a partial save (bug) | [Search and saved items](search-and-saved.md#fix-this-first) | S | Nothing |
 | 7 | P2.15 | A full-page experience | [Backlog](../../BACKLOG.md#p2---easier-to-install-and-use), no spec yet | Not sized | Agreement on what the page is for |
-| 8 | P2.8, P2.7 | A simpler install, then a store page | [Approach](simpler-install.md), [draft store text](../store-listing.md) | L | Seven browser checks; for the store page, Slack's rules, P0.9 and P2.12 |
+| 8 | P2.8, P2.7 | A simpler install, then a store page | [Approach](simpler-install.md), [draft store text](../store-listing.md) | L | Seven browser checks; for the store page, Slack's rules and P0.9 |
 
 **Specified, not prioritized:** P3.4, [save search results and keep a search up to date](search-and-saved.md). Size L.
 

@@ -192,7 +192,7 @@ aside.ok{background:var(--ok-soft)}
 <!-- ============ RUN ============ -->
 <section class="card" id="run" data-group="Start">
   <div class="head"><h2>Open the panel</h2></div>
-  <p>Open a signed-in <code>app.slack.com</code> tab and click the <b>Message Archive</b> toolbar button; the panel opens. Clicked on any other tab, the button focuses an open Slack tab, or opens <code>app.slack.com</code> if there is none; click it again there. A Slack tab that was already open before you loaded the extension works too.</p>
+  <p>Open a signed-in <code>app.slack.com</code> tab and click the <b>Message Archive</b> toolbar button; the panel opens. Clicked on any other tab, the button goes to a Slack tab where you pressed it before, or opens <code>app.slack.com</code>; click it again there. A Slack tab that was already open before you loaded the extension works too.</p>
   <p>The panel sits bottom right. Drag it by its title bar; <b>⇥</b> docks it on the right; <b>-</b> minimises it; <b>x</b> hides it (the toolbar button brings it back). Reloading the Slack tab removes the panel; any run that was in progress can be resumed after you click the toolbar button again.</p>
   <h3>Floating or docked on the right</h3>
   <p><b>⇥</b> in the title bar docks the panel down the right edge of the window at full height; <b>⇱</b> floats it again. Docked, drag its left edge to make it wider or narrower. The choice and the width are remembered. Settings &gt; Panel &gt; <b>Position</b> has three choices:</p>
@@ -523,7 +523,7 @@ aside.ok{background:var(--ok-soft)}
   <div class="code" data-cmd="mockUrl" data-lang="text"></div>
   <ol start="3"><li>Merge the mock captures into a test archive and open its viewer:</li></ol>
   <div class="code" data-cmd="mockMerge" data-label="Run from the tool folder"></div>
-  <p>To try the extension by hand, open <code>http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1</code> (the only mock address the extension is allowed on) and click the toolbar button; captures then go to <code>chat-export</code> in your downloads folder, like real ones. Try the extension on the mock in a separate browser profile: the mock shares the extension's storage with your real data, so mock conversations would join your real watch list, and <b>Forget all local data</b> there would clear it.</p>
+  <p>The extension itself works on Slack only. To try it by hand on the mock, run <code>node tests/extension_for_mock.mjs</code>, load the folder it names, open <code>http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1</code> and click the toolbar button; captures then go to <code>chat-export</code> in your downloads folder, like real ones. Use a separate browser profile, so the two copies do not get mixed up.</p>
   <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 59 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 32 checks:</p>
   <div class="code" data-cmd="extTest" data-lang="bash" data-label="Run from the tool folder"></div>
   <div class="code" data-cmd="extTestPrompt" data-lang="bash" data-label="Run from the tool folder: browser that asks where to save"></div>

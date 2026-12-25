@@ -8,7 +8,7 @@
 // Slack that redirects to the other site. Only the normal one may be downloaded, and the count must stay 0.
 // EXT_DIR=<folder> checks another copy of the extension.
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,11 +32,10 @@ const downloads = path.join(profile, 'Downloads');
 const EXT = path.join(profile, 'extension');
 mkdirSync(path.join(profile, 'Default'), { recursive: true });
 mkdirSync(downloads);
-cpSync(process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), EXT, { recursive: true });
-rmSync(path.join(EXT, 'restore-watchlist.json'), { force: true });
-for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(EXT, f), readFileSync(path.join(EXT, f), 'utf8').replaceAll(':8765', `:${PORT}`));
+copyExtension(process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), EXT, ORIGIN);
 writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
 const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), PORT], { stdio: 'ignore' });
+process.once('exit', () => mock.kill()); // also when the browser never starts
 const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging'], (msg, reply) => {
   if (msg.method !== 'Fetch.requestPaused') return; // the two file addresses the mock does not have
   const { requestId, request } = msg.params;
@@ -59,11 +58,10 @@ const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ?
 const ROOT = `const root = () => document.getElementById('${HOST_ID}').shadowRoot;`;
 
 try {
-  for (let k = 0; k < 60; k++) { if (await fetch(`${ORIGIN}/client/T0MOCK/C0MOCK2`).then((r) => r.ok, () => false)) break; await sleep(250); }
+  await mockReady(ORIGIN);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: EXT });
   const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
   const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-  const swSid = await attachWorker(send, extId, page);
   await sleep(1500);
   await send('Fetch.enable', { patterns: [{ urlPattern: `${ORIGIN}/files/t-*` }] }, page);
 
@@ -82,7 +80,7 @@ try {
       const r = await real(u, o); if (done || !/conversations\\.history/.test(url)) return r;
       const j = await r.json(); if (j.messages && j.messages.length) { done = true; j.messages.forEach((m) => { delete m.files; }); j.messages[0].files = ${JSON.stringify(files)}; }
       return new Response(JSON.stringify(j), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }; return true; })()`);
-  await evalIn(swSid, `chrome.tabs.query({}).then((ts) => self.openPanel(ts.find((x) => (x.url || '').startsWith('${ORIGIN}')).id)).then(() => true)`);
+  await pressButton(send, extId, page);
   await until(page, `(() => { ${ROOT} const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`, 'the panel to connect');
   await evalIn(page, `(() => { ${ROOT} const set = (q, f) => { const e = root().querySelector(q); f(e); e.dispatchEvent(new Event('change', { bubbles: true })); };
     set('input[name=range][value=all]', (e) => { e.checked = true; }); set('[data-in=attachments]', (e) => { e.value = 'all'; });

@@ -33,7 +33,7 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 
 | Option | What it tests |
 |---|---|
-| `?noload=1` | Opens the page without loading the panel, so the extension can load it (use `http://127.0.0.1:8765/...`, the only mock address the extension is allowed on, in a separate browser profile so mock data stays out of your real watch list) |
+| `?noload=1` | Opens the page without loading the panel, so the extension can load it. The extension works on Slack only, so make a copy for the mock with `node tests/extension_for_mock.mjs`, load it in a separate browser profile, and use `http://127.0.0.1:8765/...` |
 | `?steal=wincap,doccap,docbub` | Slack-like listeners that move keys and pastes into a fake message box, at window capture, document capture and document bubble (all three by default) |
 | `?spa=0` | Ignores address changes made from outside, to test the panel's "Open in a new tab" fallback |
 | `POST /mock/advance` | In #product-launch: adds 12 messages, edits the newest older message (a since-last-save sees it), deletes an older one (an update sees that when it is from the 14 days before the last save) and adds a late reply to an older thread (the thread re-check finds it) |
@@ -132,7 +132,7 @@ node tests/test_attachments.mjs
 
 It saves one message with six files while a second small server plays another site, and checks that the other site gets no request at all (10 checks, about 20 seconds). `EXT_DIR=<folder>` checks another copy of the extension.
 
-If either browser test times out before the panel connects, another program may be using its port. Set `PORT` to a free one.
+If a browser test says the fake Slack does not answer, another program may be using its port. Set `PORT` to a free one.
 
 ## Finding your way around the code
 

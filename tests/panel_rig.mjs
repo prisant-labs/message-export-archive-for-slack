@@ -7,11 +7,11 @@
 //   await rig.store();        everything the extension has stored
 //   await rig.stop();
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -28,18 +28,16 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
   const downloads = path.join(profile, 'Downloads'), ext = path.join(profile, 'extension');
   mkdirSync(path.join(profile, 'Default'), { recursive: true });
   mkdirSync(downloads);
-  cpSync(path.resolve(HERE, '..', 'extension'), ext, { recursive: true });
-  rmSync(path.join(ext, 'restore-watchlist.json'), { force: true });
-  for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(ext, f), readFileSync(path.join(ext, f), 'utf8').replaceAll(':8765', `:${port}`));
+  copyExtension(path.resolve(HERE, '..', 'extension'), ext, origin);
   writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
   const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(port), '--out', path.join(profile, 'out')], { stdio: 'ignore', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  process.once('exit', () => mock.kill()); // also when the browser never starts
   const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']);
   const evalIn = async (sid, expression) => {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
     return r.result.value;
   };
-  for (let k = 0; k < 60; k++) { if (await fetch(`${origin}/client/T0MOCK/C0MOCK1`).then((r) => r.ok, () => false)) break; await sleep(250); }
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null;
 
@@ -76,11 +74,11 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
       const { targetId } = await send('Target.createTarget', { url: `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1` });
       const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
       await send('Page.enable', {}, sid);
-      for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete' && !!document.documentElement.dataset.chatExportBridge`).catch(() => false)); k++) await sleep(100);
+      for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
       if (!worker) {
         const w = await attachWorker(send, extId, sid);
         // A worker that has only just started has no chrome.* yet
-        for (let k = 0; !(await evalIn(w, `typeof chrome !== 'undefined' && !!chrome.storage && typeof self.openPanel === 'function'`).catch(() => false)); k++) {
+        for (let k = 0; !(await evalIn(w, `typeof chrome !== 'undefined' && !!chrome.storage`).catch(() => false)); k++) {
           if (k === 100) throw new Error('the extension background worker started but never became ready');
           await sleep(100);
         }
@@ -96,7 +94,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
         },
         async panel() {
           await evalIn(sid, 'delete window.__CHATEXPORT_TEST__; true'); // the mock page can catch saves itself; here they go through the extension
-          await evalIn(worker, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => x.url === ${JSON.stringify(await evalIn(sid, 'location.href'))}); return self.openPanel(t.id); }).then(() => true)`);
+          await pressButton(send, extId, sid);
           await tab.until(`!!document.getElementById('chat-export-host') && /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim()`, 'the panel to connect');
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),

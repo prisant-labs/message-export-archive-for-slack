@@ -384,7 +384,7 @@ A mock Slack page loads the real panel against Fernwood Labs, a fictional compan
 python3 tests/mock_slack_server.py
 ```
 
-Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. To try the extension instead, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button (the extension is allowed on that address only); captures then land in `Downloads/chat-export`. Try the extension on the mock in a separate browser profile: the mock shares the extension's storage with your real data, so mock conversations would join your real watch list, and **Forget all local data** there would clear it. Merge them into a test archive with:
+Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge them into a test archive with:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open

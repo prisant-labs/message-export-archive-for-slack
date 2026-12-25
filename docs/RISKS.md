@@ -71,7 +71,7 @@ The extension's own storage holds your settings, watch list, run history, names 
 - **Settings > Export everything** writes all of it to one file in your downloads folder, for every workspace. Treat that file like the storage itself: it holds names, and message text if a save is unfinished.
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
 - **Other code in the Slack tab can reach this storage.** The extension answers requests from the Slack page so that the panel can work, and it cannot tell the panel from other code there. Such code could read or change the items above, or ask for a file to be saved into your downloads. It could also read the list made by your last merge (which conversations you have archived, and where each left off), and open your viewer in a new tab. It cannot read your saved messages, or any other file on your computer.
-- This link is present on every Slack page while the extension is on, even before you press the button. A planned change (P2.12) limits it to tabs where you have pressed it.
+- This link is in a Slack tab only after you press the extension's button there, and is gone when the page is loaded again.
 
 **Settings > Forget all local data** clears this storage. It does not remove saved files.
 

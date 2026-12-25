@@ -51,7 +51,7 @@ Prepare in this order, because the first row can stop the rest.
 |---|---|
 | **An answer on Slack's rules** (P0.4) | See [how it reads Slack](how-it-reads-slack.md#the-bigger-question-is-slack-not-chrome) |
 | A cleared name (P0.1) | Hard to change after release. The license is chosen: MIT |
-| [Less access](less-access.md) (P2.12). The token limit it also needed is in 1.5.1 | Sensitive permissions slow a review, and the rules ask for the least access that works |
+| Less access. Done: the extension gets a Slack tab only when its button is pressed there | Sensitive permissions slow a review, and the rules ask for the least access that works |
 | An answer on encrypting saved files | Chrome's FAQ asks for encryption at rest and does not say whether files you save yourself count. May need P3.3 first |
 | A privacy policy page | Required even when data stays on the computer |
 | Consent inside the extension before the first capture (P0.9) | Chrome's FAQ says a store description is not enough |
