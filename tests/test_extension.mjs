@@ -549,13 +549,14 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         await openOn('D0SELFDM'); had = inDir();
         await evalIn(swSid, `(() => { chrome.downloads.download = (o) => self.realDownload(o).then(() => new Promise(() => {})); return true; })()`); // starts it, and never says how it ended
         await startSave();
-        for (let k = 0; k < 40 && inDir().length === had.length; k++) await sleep(250);
+        for (let k = 0; k < 240 && inDir().length === had.length; k++) await sleep(250);
+        const written = inDir().length > had.length; // stopped any earlier, the next worker does the whole download and nothing is asked again
         const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
         await send('Target.closeTarget', { targetId: sw.targetId });
         const r8 = await ended();
         const newSid = await attachWorker(browser, extId, page); s = await store(newSid);
         const fresh = await evalIn(newSid, '!self.realDownload');
-        check('19h. a background worker that was stopped during a download is asked again, and the save counts', fresh && /Saved \d+ messages/.test(r8.said) && !!point(s, 'D0SELFDM')
+        check('19h. a background worker that was stopped during a download is asked again, and the save counts', written && fresh && /Saved \d+ messages/.test(r8.said) && !!point(s, 'D0SELFDM')
           && inDir().filter((f) => !had.includes(f)).length === 1 && !loose().length, r8.said.slice(0, 120));
       }
     } else {
