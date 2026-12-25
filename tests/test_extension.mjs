@@ -239,10 +239,14 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
     const both = (await openTab(send, `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1`)).sid;
     await until(both, `document.readyState === 'complete'`, 'the page', 120000, evalIn);
-    // An extension loaded a moment ago can miss a press, so press again until its panel is there. It stops at its first
-    // question, so whatever it stores is not its own.
+    // An extension loaded a moment ago can miss a press, so press again until its panel is there. Now and then the browser
+    // does not start one that is loaded beside another, whatever is pressed; loading it again helps. Its panel stops at its
+    // first question, so whatever it stores is not its own.
     const theirPanel = `!!document.getElementById('${process.env.OTHER_EXT ? 'chat-export' : 'other-tool'}-host')`;
-    for (let k = 0; k < 10 && !await evalIn(both, theirPanel); k++) { await pressButton(send, otherId, both); await sleep(1000); }
+    for (let k = 0; k < 12 && !await evalIn(both, theirPanel); k++) {
+      if (k % 3 === 2) await send('Extensions.loadUnpacked', { path: OTHER });
+      await pressButton(send, otherId, both); await sleep(1000);
+    }
     const present = await evalIn(both, theirPanel);
     const otherSid = await attachWorker(browser, otherId, both);
     await click(both);
