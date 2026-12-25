@@ -23,6 +23,8 @@ const topsOf = (caps) => new Set(caps.flatMap((c) => c.messages.map((m) => m.ts)
 const lostFrom = (caps, truth) => [...truth.messages.filter((ts) => !topsOf(caps).has(ts)),
   ...Object.entries(truth.replies).filter(([p]) => truth.messages.includes(p)).flatMap(([, r]) => r.filter((ts) => !repliesOf(caps).has(ts)))];
 const loose = (rig) => readdirSync(rig.downloads).filter((f) => f !== 'chat-export');
+// Waits until the old panel's file is all there. Until then the browser writes to a file with another name
+const arrived = (rig, what) => waitFor(async () => loose(rig).some((f) => /^chatexport-batch_.*\.zip$/.test(f)) && !await rig.inWorker(`chrome.downloads.search({ state: 'in_progress' }).then((l) => l.length)`), what, 20000).catch(() => {});
 // What the person is told to do with a file saved from a panel that lost its extension
 const moveIn = (rig) => { mkdirSync(rig.folder, { recursive: true }); loose(rig).forEach((f) => renameSync(path.join(rig.downloads, f), path.join(rig.folder, f))); };
 const waitFor = async (get, what, ms = 45000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) { const v = await get(); if (v) return v; } throw new Error(`timed out waiting for ${what}`); };
@@ -58,7 +60,7 @@ const PARTS = {
 
       const before = await store();
       await keep(tab);
-      await waitFor(() => loose(rig).some((f) => /^chatexport-batch_.*\.zip$/.test(f)), 'the file from the old panel', 20000).catch(() => {});
+      await arrived(rig, 'the file from the old panel');
       const files = loose(rig), after = await store();
       check('4. what the old panel saves is one ordinary file, and counts as nothing: no starting point, no saved run', files.length === 1 && !after.point && !after.runs && !!after.left && JSON.stringify(after) === JSON.stringify(before), { files, after: { ...after, left: !!after.left } });
       if (files.length) moveIn(rig);
@@ -93,10 +95,11 @@ const PARTS = {
       const nFiles = rig.captures().length;
       await tab.reloadExtension(); await sleep(1500); await tab.panel();
       await keep(tab);
-      await waitFor(() => loose(rig).length, 'the file with the update', 20000).catch(() => {}); if (loose(rig).length) moveIn(rig);
+      await arrived(rig, 'the file with the update');
+      const seen = { files: loose(rig), panel: await tab.inOld(`return $('[data-lost]').textContent.slice(-160);`) }; moveIn(rig);
       const s = await rig.store(), more = rig.captures().slice(nFiles), truth2 = await rig.mock('/mock/truth?channel=C0MOCK2');
       check('10. an update that was collected but not saved is kept the same way, attachments too', /was not saved/.test(u.text) && more.length === 2 && !lostFrom(more, truth).length && !lostFrom(more, truth2).length && more.some((c) => c.files.some((f) => f.status === 'downloaded'))
-        && !s[`${SAM}conv:${C}`] && !(s[`${SAM}history`] || []).some((h) => h.file), { said: u.text.slice(0, 200), n: more.length });
+        && !s[`${SAM}conv:${C}`] && !(s[`${SAM}history`] || []).some((h) => h.file), { said: u.text.slice(0, 200), n: more.length, seen });
       const said2 = rig.merge(path.join(rig.profile, 'second')).said;
       check('11. merge.py opens it', /batch chatexport-batch_\S+: 2 captures/.test(said2), said2.slice(0, 400));
     } finally { await rig.stop(); }
