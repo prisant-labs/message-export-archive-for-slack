@@ -129,7 +129,8 @@ try {
     await openOn(conv); const had = inDir();
     await refuse(what); await startSave(); const r = await ended();
     await openOn(conv); await refuse('');
-    if (!r.offer || point(await store(), conv)) throw new Error(`the failed save of ${conv} was recorded or not kept`);
+    const kept = point(await store(), conv);
+    if (!r.offer || kept) throw new Error(`the failed save of ${conv} was ${kept ? `recorded up to ${kept}` : 'not offered again'}: ${r.said.slice(0, 200)}`);
     return had;
   };
   // Reads each capture file written since `had` and compares what it claims with the files that are there: every claimed
@@ -544,7 +545,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
       // 20. A save whose zip could not be written, then a reloaded tab: the downloaded attachments are gone with it.
       await setSetting({ recheckDays: 14, pageSize: 200, maxMessages: 10000 });
-      await evalIn(swSid, `chrome.storage.local.remove(['kv:conv:C0MOCK2', 'kv:threads:C0MOCK2']).then(() => true)`);
+      await evalIn(swSid, `chrome.storage.local.remove(['kv:o:T0MOCK/U01SELF:conv:C0MOCK2', 'kv:o:T0MOCK/U01SELF:threads:C0MOCK2']).then(() => true)`);
       let had = await failThenReload('C0MOCK2', 'chatexport-files_');
       await press('resume'); let r = await ended(); let c = claims(had);
       check('20a. Resume after a reload downloads the lost attachments again', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].status === 'complete' && !!point(await store(), 'C0MOCK2'), tell(c, r));
