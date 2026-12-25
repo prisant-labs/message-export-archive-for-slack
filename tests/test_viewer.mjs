@@ -137,11 +137,12 @@ const blankTab = async () => {
     }
   }
 };
-const open = async (url) => {
+const open = async (url, zone) => {
   const { targetId, sid } = await blankTab();
   const log = { errors: [], exceptions: [] };
   events.set(sid, log);
   for (const d of ['Log', 'Page']) await send(`${d}.enable`, {}, sid);
+  if (zone) await send('Emulation.setTimezoneOverride', { timezoneId: zone }, sid);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SCAN }, sid);
   const loaded = new Promise((r) => loads.set(sid, r));
   await send('Page.navigate', { url }, sid);
@@ -347,6 +348,78 @@ const hostileData = async () => {
   for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
 };
 
+// ---------------------------------------------------------------- days without a midnight
+const at = (iso, x = 'm', more = {}) => ({ c: 0, t: `${Date.parse(iso) / 1000}.000100`, u: 'U1', x, ...more });
+const only = (messages) => ({ ...base(), conversations: base().conversations.slice(0, 1), messages, runs: base().runs.slice(0, 1) });
+// Each zone moves its clock at midnight on the middle day, so that day starts at 01:00. The last one is by month.
+const CHANGES = [['America/Santiago', '2025-08-20', '2025-09-07', '2025-09-20'], ['Asia/Beirut', '2025-03-10', '2025-03-30', '2025-04-09'],
+  ['America/Havana', '2025-03-01', '2025-03-09', '2025-04-09'], ['Africa/Cairo', '2025-04-10', '2025-04-25', '2025-05-09'], ['America/Asuncion', '2015-08-12', '2017-10-01', '2017-12-05']];
+const clockChanges = async () => {
+  const jobs = CHANGES.map(([zone, ...days]) => ({ archive: path.join(work, 'zones', zone), data: only(days.map((d) => at(`${d}T15:00:00Z`))) }));
+  jobs.push({ archive: path.join(work, 'zones', 'back'), data: only([at('2025-10-25T20:30:00Z'), at('2025-10-25T21:30:00Z'), at('2025-10-25T22:30:00Z')]) });
+  build(jobs);
+  const see = async (job, zone, expression) => {
+    const page = await open(pathToFileURL(path.join(job.archive, 'viewer.html')).href, zone);
+    try { return { said: page.log.exceptions[0] || '', ...(await page.evaluate(expression)) }; } catch (e) { return { said: e.message }; } finally { await page.close(); }
+  };
+  for (const [i, [zone, , day]] of CHANGES.entries()) {
+    const r = await see(jobs[i], zone, `(() => {
+      const rows = () => [...document.querySelectorAll('#actTable tr')].slice(1).map((r) => [r.cells[0].textContent, Number(r.cells[r.cells.length - 1].textContent)]);
+      const all = rows(), starts = all.map(([d]) => d);
+      const out = { total: all.reduce((a, [, n]) => a + n, 0), days: document.querySelectorAll('#transcript .day').length, twice: starts.length - new Set(starts).size,
+        mondays: starts.every((d) => !/^\\d/.test(d) || new Date(d + 'T12:00:00').getDay() === 1) };
+      const bars = [...document.querySelectorAll('#activity .hit')];
+      bars[all.findIndex(([, n], k) => n && k > 0 && k < all.length - 1)].dispatchEvent(new MouseEvent('click'));
+      return { ...out, one: document.getElementById('count').textContent };
+    })()`);
+    check(`16. ${zone}: the clock changed at midnight on ${day}, and every message is shown and counted`, !r.said && r.total === 3 && r.days === 3 && !r.twice && r.mondays && /^1 of 3 /.test(r.one), r.said || JSON.stringify(r));
+  }
+  const back = await see(jobs.at(-1), 'Asia/Beirut', `(() => { const to = document.getElementById('to'); to.value = '2025-10-25'; to.dispatchEvent(new Event('change')); return { count: document.getElementById('count').textContent }; })()`);
+  check('17. a day whose last hour comes twice is shown to its end', /^2 of 3 /.test(back.count), back.said || back.count);
+};
+
+// ---------------------------------------------------------------- long runs of one character
+const LONG = ['<', ' ', '<a', '<@U1|', '<a|', '<#C1|', '&lt;'];
+const longText = async () => {
+  const data = { ...base(), runs: [], conversations: LONG.map((_, i) => ({ id: `C${i}`, label: `#c${i}`, type: 'channel' })), messages: [] };
+  LONG.forEach((bit, c) => data.messages.push({ ...at('2026-09-10T00:00:00Z', `a${bit.repeat(200000 / bit.length)}b`), c }, { ...at('2026-09-10T00:01:00Z', 'reply'), p: at('2026-09-10T00:00:00Z').t, c }));
+  build([{ archive: path.join(work, 'long'), data }]);
+  let page, slow;
+  try {
+    page = await open(pathToFileURL(path.join(work, 'long', 'viewer.html')).href);
+    const took = await page.evaluate(`[...document.querySelectorAll('#convList .crow')].map((_, i) => { const t = performance.now(); document.querySelectorAll('#convList .crow')[i].click(); return Math.round(performance.now() - t); })`, 30000);
+    slow = took.length === LONG.length && took.every((ms) => ms < 1000) ? '' : `${took.join(', ')} ms`;
+  } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
+  check('18. messages of 200,000 characters open in under a second each', !slow, slow);
+};
+
+// ---------------------------------------------------------------- saved files that are pages
+const ACTIVE = ['F1_x.html', 'F2_X.HTM', 'F3_x.xhtml', 'F4_x.xml', 'F5_x.svg', 'F6_x.html.', 'F7_x.shtml', 'F8_x.mht', 'H1_x.rss'];
+const savedPages = async () => {
+  const to = (n) => `conversations/a_C1/attachments/${n}`, archive = path.join(work, 'active');
+  const files = ACTIVE.map((n) => ['Report.pdf', to(n), 10, 'application/pdf', '']);
+  files.push(['photo.png', to('F9_y.html'), 10, 'image/png', ''], ['ok.png', to('G1_ok.png'), 10, 'image/png', ''], ['ok.pdf', to('G2_ok.pdf'), 10, 'application/pdf', '']);
+  build([{ archive, data: only([at('2026-09-10T00:00:00Z', 'files', { f: files })]) }]);
+  put(path.join(archive, to('F5_x.svg')), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>window.top.__pwned = 1</script><rect width="10" height="10"/></svg>');
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(async () => {
+      const links = () => [...document.querySelectorAll('a[href]')].map((a) => decodeURIComponent(a.getAttribute('href'))).filter((h) => h.includes('/attachments/') && !h.endsWith('/'));
+      const out = { links: links(), cards: [...document.querySelectorAll('#transcript .fcard')].map((c) => c.textContent), big: [] };
+      for (const b of document.querySelectorAll('.thumb')) {
+        b.click(); const img = document.getElementById('lb-img');
+        for (let k = 0; k < 40 && !img.naturalWidth && b.dataset.img.endsWith('.svg'); k++) await new Promise((r) => setTimeout(r, 50));
+        out.big.push([b.dataset.img.split('/').pop(), img.naturalWidth, document.querySelectorAll('#lb-cap a').length]); document.getElementById('lb-close').click();
+      }
+      return { ...out, pwned: window.__pwned || 0 };
+    })()`);
+    const held = [...ACTIVE.filter((n) => !/svg/.test(n)), 'F9_y.html'];
+    check('19. a saved page is not linked, and its card shows the real file name and where it is', r.links.join() === to('G2_ok.pdf')
+      && held.every((n) => r.cards.some((c) => c.includes(n) && /attachments folder/.test(c))), `links: ${r.links.join(', ')}; cards: ${r.cards.slice(0, 2).join(' / ')}`);
+    check('20. a saved SVG is shown as a picture only, and other pictures still open', !r.pwned && JSON.stringify(r.big) === JSON.stringify([['F5_x.svg', 10, 0], ['G1_ok.png', 0, 1]]), JSON.stringify(r.big));
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -411,7 +484,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

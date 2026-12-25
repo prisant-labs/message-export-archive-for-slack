@@ -26,6 +26,7 @@ import argparse
 import base64
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -38,6 +39,7 @@ import zipfile
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 TOOL_VERSION = "1.5.3"
 CAPTURE_FORMATS = {"chat-export-capture", "slack-backup-capture"}  # the second is from before v1.5.0
@@ -64,9 +66,19 @@ def write_text(path, text):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    with open(tmp, "w", encoding="utf-8", errors="replace") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8", errors="replace") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except OSError:
+        remove_quietly(tmp)
+        raise
+
+
+def remove_quietly(path):
+    """Remove a file that was not finished, if it is there. What went wrong before matters more than this."""
+    with contextlib.suppress(OSError):
+        path.unlink()
 
 
 def write_json(path, data):
@@ -81,19 +93,33 @@ def write_json(path, data):
 def ts_float(ts):
     try:
         return float(ts)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0.0
 
 
+# What turning a time into a date can raise: some systems have no date for a year before 1970 or after 3000
+DATE_ERRORS = (AttributeError, TypeError, ValueError, OverflowError, OSError)
+
+
 def local_time(ts):
-    return datetime.fromtimestamp(ts_float(ts), timezone.utc).astimezone(ZONE)
+    """A Slack time as a date and time here. One no calendar can show becomes 1 January 1970."""
+    try:
+        return datetime.fromtimestamp(ts_float(ts), timezone.utc).astimezone(ZONE)
+    except DATE_ERRORS:
+        return datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def iso_to_ts(iso):
     try:
         return datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, ValueError):
+    except DATE_ERRORS:
         return 0.0
+
+
+def real_date(iso):
+    """The date something was saved, or "" when it cannot be right: before 2000, or more than two days from now (a
+    clock can be a little fast). An archive from before v1.5.3 can hold one. It counts as older than any other."""
+    return iso if 946684800 <= iso_to_ts(iso) <= time.time() + 2 * 86400 else ""
 
 
 def safe_name(s):
@@ -225,26 +251,41 @@ def cut_short(part, size, fw):
     return True
 
 
+def mark_from_internet(path):
+    """On Windows, say that a file came from the internet, as the browser did for the original. Windows and Office then
+    warn before opening it. Some disks cannot hold the mark, and no merge stops for that."""
+    if os.name == "nt":
+        with contextlib.suppress(OSError), open(f"{path}:Zone.Identifier", "w", newline="") as f:
+            f.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+
+
 @contextlib.contextmanager
-def whole_file(dest):
-    """Write a file under a temporary name, and give it its real name only once it is all there."""
+def whole_file(dest, attachment=False):
+    """Write a file under a temporary name, and give it its real name only once it is all there. An attachment is
+    marked before that, so none is ever in the archive without its mark."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(f"~{dest.name}.part")  # nothing in an archive has a name that starts with ~
-    with open(tmp, "wb") as f:
-        yield f, tmp
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, dest)
+    try:
+        with open(tmp, "wb") as f:
+            yield f, tmp
+            f.flush()
+            os.fsync(f.fileno())
+        if attachment:
+            mark_from_internet(tmp)
+        os.replace(tmp, dest)
+    except Exception:
+        remove_quietly(tmp)
+        raise
 
 
-def put_file(src, dest):
+def put_file(src, dest, attachment=False):
     """Copy a file into the archive. A file of that name already there is replaced only when it is
     the beginning of this one, left by a copy that was stopped."""
     if dest.exists():
         with open(src, "rb") as fin:
             if not cut_short(dest, src.stat().st_size, fin):
                 return
-    with whole_file(dest) as (fout, tmp), open(src, "rb") as fin:
+    with whole_file(dest, attachment) as (fout, tmp), open(src, "rb") as fin:
         shutil.copyfileobj(fin, fout)
         fout.flush()
         if not same_bytes(src, tmp):
@@ -254,14 +295,49 @@ def put_file(src, dest):
 
 
 def put_entry(z, entry, dest):
-    """The same for a file inside a zip. Reading it to the end checks it against the zip's checksum."""
+    """The same for an attachment inside a zip. Reading it to the end checks it against the zip's checksum."""
     names_in(z)
     if dest.exists():
         with z.open(entry) as fin:
             if not cut_short(dest, z.getinfo(entry).file_size, fin):
                 return
-    with whole_file(dest) as (fout, _), z.open(entry) as fin:
+    with whole_file(dest, attachment=True) as (fout, _):
+        copy_entry(z, entry, fout)
+
+
+# A small zip can unpack to a file that fills the disk. The panel's own zips are not compressed, so they never get near this.
+LARGE, HUGE, PACKED = 1 << 30, 5 << 30, 200
+
+
+def too_large(info):
+    """Why a file in a zip is not unpacked, going by the size the zip gives, or None when it may be."""
+    if info.file_size > HUGE or info.file_size > LARGE and info.file_size > PACKED * info.compress_size:
+        return f"it would unpack to {info.file_size / (1 << 30):.1f} GB, which is too large"
+
+
+class Counted:
+    """Reads a file that is to hold `left` more bytes, and stops as soon as there are more."""
+    def __init__(self, f, left):
+        self.f, self.left = f, left
+
+    def read(self, *size):
+        chunk = self.f.read(*size)
+        self.left -= len(chunk)
+        if self.left < 0:
+            raise zipfile.BadZipFile("a file in it is longer than the zip says")
+        return chunk
+
+
+def copy_entry(z, entry, fout):
+    """Unpack one file from a zip. Everything taken out of a zip goes through here."""
+    info = z.getinfo(entry)
+    if too_large(info):
+        raise zipfile.BadZipFile(too_large(info))
+    with z.open(entry) as f:
+        fin = Counted(f, info.file_size)
         shutil.copyfileobj(fin, fout)
+    if fin.left:
+        raise zipfile.BadZipFile("a file in it is shorter than the zip says")
 
 
 # What reading a zip can raise: a damaged one, one that needs a password, one packed in an unknown way
@@ -299,6 +375,18 @@ ID = re.compile(r"[A-Z0-9]{2,40}")
 CAPTURE_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 WHEN = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)")
 TS = re.compile(r"\d{1,10}(\.\d{1,9})?")  # ten digits reach the year 2286
+DEVICE = re.compile(r"CON|PRN|AUX|NUL|(COM|LPT)\d")  # Windows keeps these names for itself: no folder can have one
+MAX_NESTING = 60  # far more than a message needs, and far less than Python can write
+
+
+def too_deep(data):
+    """True when lists and dicts sit in each other more than MAX_NESTING deep: writing them would fail half way."""
+    level = [data]
+    for _ in range(MAX_NESTING):
+        level = [v for x in level for v in (x.values() if isinstance(x, dict) else x) if isinstance(v, (dict, list))]
+        if not level:
+            return False
+    return True
 
 
 def capture_problem(data):
@@ -308,15 +396,19 @@ def capture_problem(data):
     dicts = lambda v: v is None or (isinstance(v, list) and all(isinstance(x, dict) for x in v))
     words = lambda d, *keys: all(maybe(str, d.get(k)) for k in keys)
     number = lambda v: v is None or (isinstance(v, (int, float)) and abs(v) < 1e15)
+    if too_deep(data):
+        return "it is nested too deeply"
     cap = data.get("capture")
     if not isinstance(cap, dict) or not isinstance(cap.get("target"), dict):
         return "it does not say what was saved"
-    if not text(ID, cap["target"].get("channel")):
+    if not text(ID, cap["target"].get("channel")) or text(DEVICE, cap["target"]["channel"]):
         return "its conversation ID is not one Slack uses"
     if not text(CAPTURE_ID, cap.get("id")):
         return "it has no usable ID of its own"
     if not text(WHEN, cap.get("finished_at")) or not (cap.get("started_at") is None or text(WHEN, cap["started_at"])):
         return "it does not say when it was saved"
+    if not all(real_date(cap[k]) for k in ("finished_at", "started_at") if cap.get(k)):
+        return "its date is before 2000, in the future, or not a real one"
     if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options", "workspace", "captured_by")) \
             or not words(cap, "status", "partial_reason") or not words(cap["target"], "kind", "thread_ts") or not words(cap.get("range") or {}, "mode") \
             or not all(number(v) or isinstance(v, str) and len(v) < 40 for v in ((cap.get("range") or {}).get(k) for k in ("oldest", "latest", "since"))):
@@ -337,6 +429,8 @@ def capture_problem(data):
                 or not all(words(f, "id", "name", "title", "mimetype", "permalink") for f in msg.get("files") or []) \
                 or not all(words(r, "name") for r in msg.get("reactions") or []):
             return "a message in it is not in the expected form"
+        if ts_float(msg["ts"]) > time.time() + 2 * 86400:  # the next update would start there, and find nothing
+            return "a message in it is from the future"
     if not all(text(ID, f.get("file_id")) and maybe(str, f.get("downloaded_as")) and maybe(str, f.get("zip_entry")) and maybe(str, f.get("name"))
                for f in data.get("files") or []):
         return "a file in it is not in the expected form"
@@ -381,9 +475,10 @@ def downloads_of(data, conv_dir):
 MAX_DEPTH = 4  # the save folder plus three levels of subfolders
 
 
-def find_captures(inbox, skip=None):
+def find_captures(inbox, skip=None, failed=None):
     """Capture files in the inbox and its subfolders. Hidden folders and the folder `skip`
-    (the archive, when it sits inside the inbox) are left out."""
+    (the archive, when it sits inside the inbox) are left out. The names of files that the
+    computer could not read are added to `failed`."""
     inbox = Path(inbox)
     skip = Path(skip).resolve() if skip else None
     found = []
@@ -395,8 +490,13 @@ def find_captures(inbox, skip=None):
             continue
         try:
             data = load_json(p, None)
-        except (ValueError, RecursionError, OSError) as e:
+        except (ValueError, RecursionError) as e:
             print(f"  skip {p.name}: not valid JSON ({e})")
+            continue
+        except OSError as e:
+            print(f"  skip {p.name}: it could not be read ({e})")
+            if failed is not None and p.is_file():
+                failed.append(p.name)
             continue
         if not is_capture(data):
             continue
@@ -411,10 +511,10 @@ def find_captures(inbox, skip=None):
     return found
 
 
-def find_batches(inbox, skip=None):
+def find_batches(inbox, skip=None, failed=None):
     """Batch files in the inbox and its subfolders: [(path, captures, unreadable)]. `captures` holds
     (file name, data) for each capture inside; nothing is written to disk. `unreadable` counts captures
-    this merge.py cannot read, which keep the batch file in the inbox."""
+    this merge.py cannot read, which keep the batch file in the inbox. `failed` is as for find_captures."""
     inbox = Path(inbox)
     skip = Path(skip).resolve() if skip else None
     out = []
@@ -430,8 +530,14 @@ def find_batches(inbox, skip=None):
                 for name in batch_entries(z):
                     if not name.endswith(".json"):
                         continue
+                    if too_large(z.getinfo(name)):
+                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        unreadable += 1
+                        continue
                     try:
-                        data = json.loads(z.read(name).decode("utf-8"))
+                        body = io.BytesIO()
+                        copy_entry(z, name, body)
+                        data = json.loads(body.getvalue().decode("utf-8"))
                     except (ValueError, RecursionError) as e:
                         print(f"  skip {name} in {p.name}: not valid JSON ({e})")
                         unreadable += 1
@@ -448,6 +554,8 @@ def find_batches(inbox, skip=None):
         except ZIP_ERRORS as e:
             print(f"  skip {p.name}: the batch file could not be read ({e})")
             unreadable += 1
+            if failed is not None and isinstance(e, OSError) and p.is_file():
+                failed.append(p.name)
         if not caps and not unreadable:
             # a batch file cut short can still open as the last whole zip inside it, which holds no capture
             print(f"  skip {p.name}: the batch file could not be read (no captures in it; it may be incomplete)")
@@ -493,9 +601,10 @@ def is_new(path, data, archive, state, history):
     return not any(same_bytes(path, p) for p in copies)
 
 
-def open_batches(batches, archive, state, tmp):
+def open_batches(batches, archive, state, tmp, failed):
     """Unpack the batch files that still hold something for the archive, each into its own temporary
-    folder, so their captures merge exactly like loose files. Returns them as find_captures does."""
+    folder, so their captures merge exactly like loose files. Returns them as find_captures does, and
+    adds the names of those that could not be unpacked (a full disk, for example) to `failed`."""
     found = []
     for i, (p, caps, _) in enumerate(batches):
         folder = Path(tmp) / str(i)
@@ -505,12 +614,18 @@ def open_batches(batches, archive, state, tmp):
                     continue
                 folder.mkdir()
                 for name in batch_entries(z):
-                    with z.open(name) as fin, open(folder / name, "wb") as fout:
-                        shutil.copyfileobj(fin, fout)
+                    if too_large(z.getinfo(name)):
+                        if not name.endswith(".json"):  # find_batches has named those
+                            print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        continue
+                    with open(folder / name, "wb") as fout:
+                        copy_entry(z, name, fout)
         except ZIP_ERRORS as e:
-            print(f"  skip {p.name}: the batch file could not be read ({e})")
+            print(f"  skip {p.name}: the batch file could not be unpacked ({e})")
+            if isinstance(e, OSError):
+                failed.append(p.name)
             continue
-        found += find_captures(folder)
+        found += find_captures(folder, failed=failed)
     return found
 
 
@@ -536,7 +651,7 @@ def upsert(conv, msg, kind, cap):
             "versions": [], "not_seen_in": [], "local_files": {},
         }
         return "new"
-    if (rec.get("last_seen_at") or "") > at:
+    if real_date(rec.get("last_seen_at")) > at:
         return "older"  # an older capture imported late; keep the newer copy
     result = "same"
     if changed(rec["msg"], msg):
@@ -567,7 +682,7 @@ def mark_not_seen(conv, data):
         for ts, rec in conv["messages"].items():
             if rec["kind"] != "top" or ts in seen:
                 continue
-            if lo <= ts_float(ts) <= hi and rec.get("first_seen_at", "") < cap["finished_at"]:
+            if lo <= ts_float(ts) <= hi and real_date(rec.get("first_seen_at")) < cap["finished_at"]:
                 rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []  # a merge that was stopped comes by twice
                 flagged += 1
     for parent, replies in (data.get("threads") or {}).items():
@@ -575,10 +690,16 @@ def mark_not_seen(conv, data):
         hi = iso_to_ts(cap["started_at"])
         for ts, rec in conv["messages"].items():
             if rec["kind"] == "reply" and rec.get("thread_ts") == parent and ts not in seen and ts_float(ts) <= hi:
-                if rec.get("first_seen_at", "") < cap["finished_at"]:
+                if real_date(rec.get("first_seen_at")) < cap["finished_at"]:
                     rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []
                     flagged += 1
     return flagged
+
+
+def gone(rec):
+    """The date of the capture that no longer found a message, or None when none has or it was seen again."""
+    at = real_date(rec["not_seen_in"][-1]["at"]) if rec.get("not_seen_in") else ""
+    return at if at > real_date(rec.get("last_seen_at")) else None
 
 
 def merge_names(entry, current, at):
@@ -598,7 +719,8 @@ def raw_file(archive, cap, name):
     return archive / "raw" / cap["finished_at"][:7] / name
 
 
-def import_capture(path, data, archive, state, directory, history):
+def import_capture(path, data, archive, state, directory, history, failed):
+    """Merge one capture. The names of files that the computer could not copy are added to `failed`."""
     cap = data["capture"]
     cid = cap["id"]
     channel = cap["target"]["channel"]
@@ -614,7 +736,7 @@ def import_capture(path, data, archive, state, directory, history):
     conv_dir = conv_folder(archive, channel, dconv.get("label"))
     conv_path = conv_dir / "messages.json"
     conv = load_json(conv_path, None) or {"format": "chat-export-conversation", "format_version": 1, "id": channel, "messages": {}}
-    if (conv.get("info_as_of") or "") <= at:
+    if real_date(conv.get("info_as_of")) <= at:
         conv["conversation"] = data.get("conversation") or {}
         conv["label"] = dconv.get("label") or conv.get("label") or channel
         conv["type"] = dconv.get("type") or conv.get("type")
@@ -629,7 +751,7 @@ def import_capture(path, data, archive, state, directory, history):
     stats["not_seen"] = mark_not_seen(conv, data)
 
     # attachments: they sit next to the capture file
-    stats["files"], stats["files_missing"] = attach_files(data, conv, conv_dir, path.parent, archive)
+    stats["files"], stats["files_missing"] = attach_files(data, conv, conv_dir, path.parent, archive, failed)
 
     write_json(conv_path, conv)
 
@@ -663,10 +785,11 @@ def import_capture(path, data, archive, state, directory, history):
     return stats
 
 
-def attach_files(data, conv, conv_dir, folder, archive):
+def attach_files(data, conv, conv_dir, folder, archive, failed):
     """Copy a capture's attachments from `folder` (where the capture file is) into the archive.
     Returns (files the archive holds, files it still lacks). A file is lacking when its zip or
-    loose download is not in `folder` yet; merging again picks it up once it arrives."""
+    loose download is not in `folder` yet; merging again picks it up once it arrives. One that
+    could not be written (a full disk, for example) is lacking too, and its name is added to `failed`."""
     held = missing = 0
     for f, name, dest in downloads_of(data, conv_dir):
         src = Path(folder) / name if name else None
@@ -679,9 +802,11 @@ def attach_files(data, conv, conv_dir, folder, archive):
                     with zipfile.ZipFile(src) as z:
                         put_entry(z, entry_of(f), dest)
                 else:
-                    put_file(src, dest)
+                    put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
                 print(f"  could not copy {f.get('zip_entry') or 'the file'} from {name}: {e}")
+                if isinstance(e, OSError):
+                    failed.append(name)
         if name and dest.exists():
             held += 1
             rec = conv["messages"].get(f.get("message_ts"))
@@ -749,19 +874,23 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
         if is_new(p, d, archive, state, history):
             print(f"    kept {p.name}: it was not merged")
             continue
-        for name, why in tidy(p, d, archive).items():
+        try:
+            stay = tidy(p, d, archive)
+        except OSError as e:  # another program has a file open, for example
+            stay = {p.name: f"it could not be removed ({e})"}
+        for name, why in stay.items():
             print(f"    kept {name}: {why}")
     for p, caps, unreadable in batches:
         if not caps or unreadable:
             continue  # it said why when it was read
         try:
             why = why_batch_stays(p, caps, archive, state, tmp)
+            if not why:
+                p.unlink()
         except ZIP_ERRORS as e:
-            why = f"it could not be read ({e})"
+            why = f"it could not be read or removed ({e})"
         if why:
             print(f"    kept {p.name}: {why}")
-        else:
-            p.unlink()
 
 
 def why_batch_stays(path, caps, archive, state, tmp):
@@ -784,12 +913,39 @@ def why_batch_stays(path, caps, archive, state, tmp):
             if name not in other:
                 continue  # it came another way: the archive has its files
             copy = Path(tmp) / "check.zip"
-            with z.open(name) as fin, open(copy, "wb") as fout:
-                shutil.copyfileobj(fin, fout)
+            with open(copy, "wb") as fout:
+                copy_entry(z, name, fout)
             if zip_is_held(copy, entries):
                 other.remove(name)
             copy.unlink()
     return f"it also holds {', '.join(other[:3])}{' and more' if len(other) > 3 else ''}, which the archive does not have" if other else None
+
+
+# ---------------------------------------------------------------- text from Slack, made safe to write
+# Transcripts and the files for AI assistants are lines of text with links. What people typed must not add a line that
+# looks like someone else's message, nor a link that opens a program, a file or another computer.
+WEB = re.compile(r"(https?|mailto):", re.IGNORECASE)
+
+
+def one_line(s):
+    """A name, a label or a file name on one line: every run of spaces, line breaks and control characters becomes one space."""
+    return re.sub(r"[\s\x00-\x1f\x7f-\x9f]+", " ", str(s or "")).strip()
+
+
+def web_links_only(text):
+    """Leave markdown links to web and mail addresses as they are, and turn the others into text."""
+    return re.sub(r"\]\((?!\s*(?:https?|mailto):)", r"]\\(", text, flags=re.IGNORECASE)
+
+
+def no_tags(text):
+    """Text in which no "<" starts an HTML tag or comment. "a < b" stays as it is."""
+    return re.sub(r"<(?=[A-Za-z/!?])", "&lt;", text)
+
+
+def md_safe(text):
+    """Text for a markdown page: no picture, no HTML, and links to web and mail addresses only. A picture is loaded as
+    soon as the page is opened, which tells its owner. "[name]: address" would give a link its address from elsewhere."""
+    return no_tags(web_links_only(text).replace("![", "!\\[").replace("]:", "]\\:"))
 
 
 # ---------------------------------------------------------------- markdown
@@ -798,39 +954,54 @@ def name_of(uid, directory):
         e = directory.get(group, {}).get(uid)
         if e:
             c = e.get("current", {})
-            return c.get("display_name") or c.get("real_name") or c.get("name") or uid
-    return uid
+            return one_line(c.get("display_name") or c.get("real_name") or c.get("name") or uid)
+    return one_line(uid)
+
+
+def label_of(conv):
+    return one_line(conv.get("label") or conv.get("id"))
 
 
 def mrkdwn_to_md(text, directory):
+    """Slack's own marks as text and links. What it returns still has to go through md_safe or web_links_only."""
     def token(m):
         inner = m.group(1)
         if inner.startswith("@"):
             return "@" + name_of(inner[1:].split("|")[0], directory)
         if inner.startswith("#"):
             parts = inner[1:].split("|")
-            return "#" + (parts[1] if len(parts) > 1 else parts[0])
+            return "#" + one_line(parts[1] if len(parts) > 1 else parts[0])
         if inner.startswith("!"):
             parts = inner[1:].split("|", 1)
-            return parts[1] if len(parts) > 1 else "@" + parts[0].split("^")[0]  # <!subteam^S1|@team> shows @team
+            return one_line(parts[1]) if len(parts) > 1 else "@" + parts[0].split("^")[0]  # <!subteam^S1|@team> shows @team
         parts = inner.split("|", 1)
-        return f"[{parts[1]}]({parts[0]})" if len(parts) > 1 else parts[0]
-    out = re.sub(r"<([^>]+)>", token, text or "")
+        if len(parts) == 1:
+            return inner
+        return f"[{one_line(parts[1])}]({parts[0]})" if WEB.match(parts[0]) else one_line(parts[1]) or parts[0]
+    out = re.sub(r"<([^<>]+)>", token, text or "")
     return out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+
+
+def md_body(text, directory):
+    """The text of a message for a markdown page."""
+    return md_safe(mrkdwn_to_md(text, directory))
 
 
 def author_of(msg, directory):
     if msg.get("user"):
         return name_of(msg["user"], directory)
     if msg.get("bot_id"):
-        return (msg.get("bot_profile") or {}).get("name") or msg.get("username") or name_of(msg["bot_id"], directory)
-    return msg.get("username") or "unknown"
+        return one_line((msg.get("bot_profile") or {}).get("name") or msg.get("username")) or name_of(msg["bot_id"], directory)
+    return one_line(msg.get("username")) or "unknown"
 
 
 def md_link(name, target):
-    """A link that works with spaces and brackets in file names."""
-    label = re.sub(r"([\[\]\\])", r"\\\1", name)
-    return f"[{label}](<{target}>)" if target else label
+    """A link that works with spaces and brackets in file names. `target` is a path in the archive or an address
+    in Slack; only a web address becomes a link, and nothing in it can end the link early."""
+    label = no_tags(re.sub(r"([\[\]\\])", r"\\\1", one_line(name)))
+    web = WEB.match(target)
+    target = re.sub(r"[<>\\\[\]\s\x00-\x1f\x7f-\x9f]" if web else r"[<>\\\x00-\x1f\x7f-\x9f\u2028\u2029]", lambda m: quote(m.group()), target)
+    return f"[{label}](<{target}>)" if web or target.startswith("attachments/") else label
 
 
 def write_markdown(archive, directory, existing_only=False):
@@ -844,7 +1015,7 @@ def write_markdown(archive, directory, existing_only=False):
         for r in recs.values():
             if r["kind"] == "reply":
                 replies.setdefault(r.get("thread_ts"), []).append(r)
-        lines = [f"# {conv.get('label') or conv.get('id')}", "",
+        lines = [f"# {md_safe(label_of(conv))}", "",
                  f"Rendered from the archive by merge.py {TOOL_VERSION}. Times are local to this computer.", ""]
         day = None
 
@@ -856,10 +1027,10 @@ def write_markdown(archive, directory, existing_only=False):
             flags = []
             if m.get("edited"):
                 flags.append("edited")
-            if rec.get("not_seen_in") and rec["not_seen_in"][-1]["at"] > rec.get("last_seen_at", ""):
+            if gone(rec):
                 flags.append("not seen in a later capture")
-            head = f"**{author_of(m, directory)}** {t.strftime('%d %B %Y %H:%M' if other_day else '%H:%M')}" + (f" _({', '.join(flags)})_" if flags else "")
-            body = mrkdwn_to_md(m.get("text"), directory)
+            head = f"**{md_safe(author_of(m, directory))}** {t.strftime('%d %B %Y %H:%M' if other_day else '%H:%M')}" + (f" _({', '.join(flags)})_" if flags else "")
+            body = md_body(m.get("text"), directory)
             files = []
             for f in m.get("files") or []:
                 if f.get("id"):
@@ -900,18 +1071,18 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
         notes.append("earlier message, shown for context")
     if m.get("edited"):
         notes.append("edited")
-    if rec.get("not_seen_in") and rec["not_seen_in"][-1]["at"] > rec.get("last_seen_at", ""):
+    if gone(rec):
         notes.append("not seen in a later capture")
-    head = f"[{when(m['ts'])}] {conv.get('label') or conv.get('id')} | {author_of(m, directory)}" + (f" ({'; '.join(notes)})" if notes else "")
+    head = f"[{when(m['ts'])}] {label_of(conv)} | {author_of(m, directory)}" + (f" ({'; '.join(notes)})" if notes else "")
     parts = [ln.strip() for ln in mrkdwn_to_md(m.get("text"), directory).splitlines() if ln.strip()]
     for f in m.get("files") or []:
         if f.get("id"):
             local = rec["local_files"].get(f["id"])
-            parts.append("[file: " + (f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{f.get('name') or f.get('title') or f['id']}, not saved") + "]")
+            parts.append("[file: " + one_line(f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{f.get('name') or f.get('title') or f['id']}, not saved") + "]")
     if not parts:
         parts = ["(no text: an app message or preview this tool does not show)"]
     if m.get("reactions"):
-        parts.append("[reactions: " + ", ".join(f"{r.get('name')} {r.get('count', 0)}" for r in m["reactions"]) + "]")
+        parts.append("[reactions: " + ", ".join(one_line(f"{r.get('name')} {r.get('count', 0)}") for r in m["reactions"]) + "]")
     chunks = [""]
     for part in parts:
         while part:
@@ -927,17 +1098,17 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
             chunks[-1], part = part[:cut], part[cut:].strip()
             if part:
                 chunks.append("")
-    return [f"{head}{' (continued)' if i else ''}: {c}" for i, c in enumerate(chunks)]
+    return [web_links_only(f"{head}{' (continued)' if i else ''}: {c}") for i, c in enumerate(chunks)]
 
 
 def write_llm_files(archive, directory, history):
     """all-conversations.md and recent-conversations.md: every saved conversation in one file, and the
     last RECENT_DAYS days before the newest save, for AI assistants and plain search."""
-    ends = [iso_to_ts(h["finished_at"]) for h in history if h.get("finished_at")]
+    ends = [iso_to_ts(h["finished_at"]) for h in history if real_date(h.get("finished_at"))]
     saved = max(ends) if ends else time.time()
     last_save = {}
     for h in history:
-        ch, end = (h.get("target") or {}).get("channel"), h.get("finished_at")
+        ch, end = (h.get("target") or {}).get("channel"), real_date(h.get("finished_at"))
         if ch and end and (h.get("target") or {}).get("kind") == "conversation":
             last_save[ch] = max(last_save.get(ch, 0), iso_to_ts(end))
     convs = []
@@ -972,7 +1143,7 @@ def write_llm_files(archive, directory, history):
                 a = author_of(recs[ts]["msg"], directory)
                 people[a] = people.get(a, 0) + 1
             order = sorted(keep, key=ts_float)
-            sections.append({"label": conv.get("label") or conv.get("id"), "id": conv.get("id"), "lines": lines, "n": len(keep),
+            sections.append({"label": web_links_only(label_of(conv)), "id": conv.get("id"), "lines": lines, "n": len(keep),
                              "from": order[0], "to": order[-1], "people": sorted(people, key=lambda p: (-people[p], p.lower()))})
         day = lambda ts: local_time(ts).strftime("%Y-%m-%d")
         zone = local_time(saved).tzname()
@@ -990,7 +1161,7 @@ def write_llm_files(archive, directory, history):
         at = len(head) + len(sections) + 2
         for s in sections:
             people = ", ".join(s["people"][:8]) + (f" and {len(s['people']) - 8} more" if len(s["people"]) > 8 else "")
-            cells = [s["label"], s["id"], s["n"], day(s["from"]), day(s["to"]), day(last_save[s["id"]]) if s["id"] in last_save else "", at, people]
+            cells = [s["label"], s["id"], s["n"], day(s["from"]), day(s["to"]), day(last_save[s["id"]]) if s["id"] in last_save else "", at, web_links_only(people)]
             head.append("| " + " | ".join(str(c).replace("|", "\\|") for c in cells) + " |")
             at += len(s["lines"]) + 3
         out = head + [""]
@@ -1007,7 +1178,7 @@ def write_restore(archive, history):
     latest_run = {}
     for r in (history.get("runs", []) if isinstance(history, dict) else history):
         ch = (r.get("target") or {}).get("channel")
-        if ch and (ch not in latest_run or (r.get("finished_at") or "") > (latest_run[ch].get("finished_at") or "")):
+        if ch and (ch not in latest_run or real_date(r.get("finished_at")) > real_date(latest_run[ch].get("finished_at"))):
             latest_run[ch] = r
     items = []
     for mp in conv_files(archive):
@@ -1029,7 +1200,7 @@ def write_restore(archive, history):
             "label": conv.get("label") or ch,
             "attachments": (run.get("options") or {}).get("attachments", "none"),
             "lastLatestTs": newest,
-            "lastSavedAt": run.get("finished_at"),
+            "lastSavedAt": real_date(run.get("finished_at")) or None,
             "threads": threads,
         })
     out = archive / "restore-watchlist.json"
@@ -1079,8 +1250,8 @@ def viewer_data(archive, directory, history):
                 item["e"] = 1
             if rec.get("versions"):
                 item["v"] = len(rec["versions"])
-            if rec.get("not_seen_in") and rec["not_seen_in"][-1]["at"] > rec.get("last_seen_at", ""):
-                item["d"] = rec["not_seen_in"][-1]["at"]
+            if gone(rec):
+                item["d"] = gone(rec)
             if m.get("subtype"):
                 item["s"] = m["subtype"]
             if files:
@@ -1175,8 +1346,9 @@ def run_in(args, archive, inbox, tmp):
     if isinstance(history, dict):
         history = history.get("runs", [])
 
-    batches = find_batches(inbox, skip=archive)
-    captures = find_captures(inbox, skip=archive) + open_batches(batches, archive, state, tmp)
+    failed = []  # files that the computer would not read or write: a full disk, or a file another program has open
+    batches = find_batches(inbox, skip=archive, failed=failed)
+    captures = find_captures(inbox, skip=archive, failed=failed) + open_batches(batches, archive, state, tmp, failed)
     captures.sort(key=lambda x: x[1]["capture"]["finished_at"])
     new = [(p, d) for p, d in captures if is_new(p, d, archive, state, history)]
     print(f"Inbox {inbox}: {len(captures)} capture files, {len(new)} new.")
@@ -1186,38 +1358,79 @@ def run_in(args, archive, inbox, tmp):
     for p, d in new:
         cap = d["capture"]
         try:
-            stats = import_capture(p, d, archive, state, directory, history)
+            stats = import_capture(p, d, archive, state, directory, history, failed)
+        except (OSError, RecursionError) as e:  # nothing says it was merged, so the next merge takes it again
+            print(f"  skip {p.name}: it could not be merged ({e})")
+            failed.append(p.name)
+            continue
         except (ValueError, TypeError, KeyError, AttributeError) as e:  # one bad capture must not stop the others
             print(f"  skip {p.name}: it could not be merged ({e})")
             continue
+        # save progress after each capture so an interruption loses nothing
+        try:
+            write_json(archive / "directory.json", directory)
+            write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
+            write_json(archive / "state.json", state)
+        except OSError as e:
+            # the archive does not say that this capture was merged, so stop here: the next merge takes it again
+            print(f"  skip {p.name}: the archive could not record it ({e})")
+            print(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
+            return 1
         print(f"  + {p.name}  [{cap.get('status')}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
               + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
               + (f", files {stats['files']}" if stats["files"] else "")
               + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
-        # save progress after each capture so an interruption loses nothing
-        write_json(archive / "directory.json", directory)
-        write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
-        write_json(archive / "state.json", state)
     new_ids = {d["capture"]["id"] for _, d in new}
 
     # captures merged on an earlier run that still lack attachments: add any that have arrived since
     for p, d in captures:
-        cap = d["capture"]
-        if cap["id"] in new_ids or cap["id"] not in state["imported"] or not p.exists():
+        if d["capture"]["id"] in new_ids or d["capture"]["id"] not in state["imported"]:
             continue
-        if not any(f.get("downloaded_as") for f in d.get("files") or []):
-            continue
-        conv_dir = conv_folder(archive, cap["target"]["channel"])
-        conv_path = conv_dir / "messages.json"
-        conv = load_json(conv_path, None)
-        if not conv:
-            continue
-        before = {k: dict(v.get("local_files") or {}) for k, v in conv["messages"].items()}
-        held, missing = attach_files(d, conv, conv_dir, p.parent, archive)
-        if any(dict(v.get("local_files") or {}) != before.get(k, {}) for k, v in conv["messages"].items()):
-            write_json(conv_path, conv)
-            print(f"  ~ {p.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
+        try:
+            attach_late(p, d, archive, failed)
+        except OSError as e:
+            print(f"  could not add the attachments of {p.name}: {e}")
+            failed.append(p.name)
 
+    try:
+        write_pages(args, archive, directory, history)
+    except OSError as e:
+        print(f"  ! a page could not be written ({e})")
+        print("Not everything was written: the transcripts, the viewer or the restore file are not up to date. Nothing was deleted from the save folder. Merge again once there is room.")
+        return 1
+    if args.move:
+        # last of all: everything is written by now, so what the archive holds can leave the save folder
+        clear_inbox(captures, batches, archive, state, history, tmp)
+    convs = len(conv_files(archive))
+    print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
+    if failed:
+        print(not_merged(failed))
+    return 1 if failed else 0
+
+
+def not_merged(names, more=""):
+    names = list(dict.fromkeys(names))
+    return (f"Not everything was merged: {', '.join(names[:5])}{f' and {len(names) - 5} more' if len(names) > 5 else ''} could not be read or copied. "
+            f"The output says why. Nothing is lost: put that right and merge again. {more}").strip()
+
+
+def attach_late(path, data, archive, failed):
+    """Add the attachments of a capture merged earlier that have arrived since."""
+    if not path.exists() or not any(f.get("downloaded_as") for f in data.get("files") or []):
+        return
+    conv_dir = conv_folder(archive, data["capture"]["target"]["channel"])
+    conv = load_json(conv_dir / "messages.json", None)
+    if not conv:
+        return
+    before = {k: dict(v.get("local_files") or {}) for k, v in conv["messages"].items()}
+    held, missing = attach_files(data, conv, conv_dir, path.parent, archive, failed)
+    if any(dict(v.get("local_files") or {}) != before.get(k, {}) for k, v in conv["messages"].items()):
+        write_json(conv_dir / "messages.json", conv)
+        print(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
+
+
+def write_pages(args, archive, directory, history):
+    """Everything made from the archive: folder names, transcripts, the viewer and the restore file."""
     renamed = name_folders(archive) if (archive / "conversations").exists() else 0
     if args.markdown:
         write_markdown(archive, directory)
@@ -1238,12 +1451,6 @@ def run_in(args, archive, inbox, tmp):
     if (archive / "conversations").exists():
         write_restore(archive, history)  # after the viewer, whose address it carries
         print("  restore file written (restore-watchlist.json)")
-    if args.move:
-        # last of all: everything is written by now, so what the archive holds can leave the save folder
-        clear_inbox(captures, batches, archive, state, history, tmp)
-    convs = len(conv_files(archive))
-    print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
-    return 0
 
 
 if __name__ == "__main__":
