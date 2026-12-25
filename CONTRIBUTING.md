@@ -138,9 +138,9 @@ python3 tests/test_merge_periods.py
 node tests/test_isolation.mjs
 ```
 
-It plays Slack's own code and tries to read and change what is stored, to have files saved, to make a failed save count, and to reach the panel's buttons. It also reloads the extension in the middle of a save, updates from version 1.5.4 with a tab open, and checks that nothing collected is lost (28 checks, about two minutes, in four parts). The parts are `reload`, `api`, `page` and `older`. Run it after any change to how the panel starts, stores or saves. `EXT_DIR=<folder>` checks another copy of the extension: `EXT_DIR=tests/fixtures/extension-1.5.4 PART=page` shows the checks failing on the last version without this wall.
+It plays Slack's own code and tries to read and change what is stored. It also tries to have files saved, to make a failed save count, and to reach the panel's buttons. Then it reloads the extension in the middle of a save, and updates from version 1.5.4 with a tab open. Nothing that was collected may be lost. These are 28 checks and take about two minutes. The parts are `reload`, `api`, `page` and `older`. Run it after any change to how the panel starts, stores or saves. `EXT_DIR=<folder>` checks another copy of the extension: `EXT_DIR=tests/fixtures/extension-1.5.4 PART=page` shows the checks failing on the last version without this wall.
 
-In the browser tests, code that looks inside the panel must run where the panel is: `inPanel()` in `tests/browser_tools.mjs` finds that place. Code run in the page sees only the panel's outer element. A change made to `fetch` or `confirm` in the page does not reach the panel either, so a check that relies on one would pass without testing anything.
+In the browser tests, code that looks inside the panel must run where the panel is: `inPanel()` in `tests/browser_tools.mjs` finds that place. Code run in the page sees only the panel's outer element. A change made to `fetch` or `confirm` in the page does not reach the panel either. A check that relies on one would pass without testing anything.
 
 ### The attachment test
 

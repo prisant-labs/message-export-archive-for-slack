@@ -154,7 +154,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 | `tests/mock_slack_server.py` | A mock Slack page and API serving the fictional test workspace (`tests/workspace/`) |
 | `tests/test_merge.py` | Merge test against frozen captures (`tests/fixtures/`) and expected results (`tests/expected/`) |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock (Node and Chrome) |
-| `tests/test_isolation.mjs` | Checks that code in the page cannot reach the panel or its storage, and that a reload of the extension loses nothing (Node, Python and Chrome) |
+| `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or its storage, and that reloading the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |
 
 ## Alternatives

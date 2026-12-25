@@ -184,7 +184,7 @@ const PARTS = {
 
       // The signal that asks a panel without its extension for room does nothing to a working one
       await tab.pageSays(`(() => { const h = document.getElementById('chat-export-host'); h.dispatchEvent(new Event('chat-export-make-room')); h.click(); return true; })()`); await sleep(400);
-      check('7. the page cannot close a working panel with the signal between panels', await tab.pageSays(hosts) === 1 && /Signed in/.test(await tab.who()));
+      check('7. the page cannot close a working panel with the signal between panels', await tab.pageSays(hosts) === 1 && /Signed in/.test(await tab.who().catch(() => '')));
     } finally { await rig.stop(); }
   },
 
