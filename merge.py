@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Message Archive - merge captures into one local archive (v1.5.4).
+"""Message Archive - merge captures into one local archive (v1.7.0).
 
 Reads capture files written by the panel (extension/panel.js) (chatexport_*.json,
 usually in ~/Downloads, including subfolders up to three levels down) and batch files
@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-TOOL_VERSION = "1.5.4"
+TOOL_VERSION = "1.7.0"
 CAPTURE_FORMATS = {"chat-export-capture", "slack-backup-capture"}  # the second is from before v1.5.0
 PREFIXES = ("chatexport", "slackbackup")  # how capture files start; the second is from before v1.5.0
 SUPPORTED_VERSIONS = {1}
@@ -124,6 +124,18 @@ def real_date(iso):
 
 def safe_name(s):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "file"))[:120]
+
+
+def short_name(s):
+    """The same, but a name that has to be cut keeps its ending (.docx), without which a double-click cannot open it."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "file"))
+    units = name.encode("utf-16-le", "surrogatepass")  # two bytes for each character, as the panel and Windows count them
+    if len(units) <= 240:
+        return name
+    ending = re.search(r"\.[A-Za-z0-9]{1,10}$", name)
+    ending = ending[0] if ending else ""
+    cut = units[:240 - 2 * len(ending)].decode("utf-16-le", "surrogatepass")
+    return re.sub("[\ud800-\udbff]$", "", cut) + ending  # not half an emoji at the end
 
 
 # ---- conversation folders: conversations/<readable name>_<conversation id>/
@@ -493,7 +505,10 @@ def downloads_of(data, conv_dir):
     for f in data.get("files") or []:
         name = f.get("downloaded_as")
         if name:
-            yield f, name if own_file(name, data["capture"], f) else None, conv_dir / "attachments" / f"{f['file_id']}_{safe_name(f.get('name'))}"
+            dest, before = (conv_dir / "attachments" / f"{f['file_id']}_{make(f.get('name'))}" for make in (short_name, safe_name))
+            if dest != before and before.exists():
+                dest = before  # merged by a version that cut the ending off
+            yield f, name if own_file(name, data["capture"], f) else None, dest
 
 
 # ---------------------------------------------------------------- discovery
@@ -1164,6 +1179,8 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                     put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
                 print(f"  could not copy {f.get('zip_entry') or 'the file'} from {name}: {e}")
+                if os.name == "nt" and len(str(dest)) > 250:
+                    print("    Its place in the archive is longer than Windows may allow. Move the archive to a folder with a shorter path, then merge again.")
                 if isinstance(e, OSError):
                     failed.append(name)
         if name and dest.exists():

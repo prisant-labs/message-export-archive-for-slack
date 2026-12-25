@@ -23,9 +23,9 @@ Conversations hold decisions, context and history you may need later, but they l
 This tool is for one person who wants to keep **chosen** conversations, not the whole workspace, with as little setup as possible:
 
 - **Nothing to install in Slack.** No Slack app and no token to create: it runs in the Slack tab you are already signed in to. That also means nobody is asked to approve it, so checking that it is allowed is up to you.
-- **No server and no tracking.** The panel talks only to Slack. The session stays in the page's memory and is never written anywhere.
+- **No online service and no tracking.** Nothing you save is sent to the makers of this tool or to anyone else. The panel talks only to Slack. It reads the session that Slack's page keeps in the browser, holds its own copy in the tab's memory, and writes it nowhere.
 - **No dependencies, no build step.** Plain JavaScript and the Python 3 standard library, so what you read is what runs.
-- **Polite by default.** It estimates before it starts, paces its calls, honours Slack's slow-down signals and stays under per-run and per-day limits.
+- **Polite by default.** It scans the messages, estimates the rest and asks first when that would take long. It paces its calls, waits when Slack asks it to slow down, and stops reading at a limit per run and a limit per day.
 
 ## How it works
 
@@ -64,13 +64,13 @@ python3 merge.py --inbox tests/out --archive tests/archive --open
 
 1. Load the extension once: `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, pick the `extension` folder, and pin it.
 2. Open `https://app.slack.com` in Chrome and sign in, then click the **Message Archive** toolbar button. Captures arrive in `chat-export` in your Downloads folder. The watch list and since-last-save points live in the extension's own storage, so a browser that clears site data on close does not lose them.
-3. Merge: `python3 merge_ui.py` opens the merge page (on macOS, double-click `Merge chat exports.command`), or in a terminal `python3 merge.py --move --markdown --open`.
+3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (on Windows, `py` instead of `python3`).
 
 The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). A good first run: a small DM, the **7 days** range, attachments **details only**.
 
 ## Status
 
-Version 1.5.4. What has been used where:
+Version 1.7.0. What has been used where:
 
 | | Real workspace | Mock only |
 |---|---|---|
@@ -84,6 +84,7 @@ Version 1.5.4. What has been used where:
 | Attachments fetched from Slack addresses only | | 🧪 1.5.2 |
 | A save counting only once its file is confirmed; the safer merge and viewer | | 🧪 1.5.3 |
 | Naming the periods and threads that were not saved; data kept apart for each workspace and person | | 🧪 1.5.4 |
+| The question before the first use, no standing access to Slack, and the panel out of reach of the page's code | | 🧪 1.7.0 |
 | **Open viewer** from the panel | | 🧪 1.4.0 |
 | Opening a conversation in the same tab, pacing on a very large channel | | 🧪 |
 
@@ -95,8 +96,8 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 ## Privacy and safety
 
-- The Slack session is read from the signed-in page and kept in memory only: never in browser storage, a file, a zip or an error message.
-- The session token and every request go to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
+- The panel reads the Slack session from where Slack's page keeps it in the browser, and holds its own copy in memory only. It never writes it to browser storage, a file, a zip or an error message.
+- The panel sends the session token, and all its requests, to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
 - The archive is plain JSON, markdown and attachments in a folder you choose. It is not encrypted; protect it as you would the conversations themselves.
 - The files for AI assistants hold everything you saved, direct messages included. Giving one to an assistant shares it with whoever runs that assistant.
 
@@ -106,7 +107,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 - Copy only conversations you are a member of and are allowed to keep. Work workspaces usually have policies on this; check them, and tell your workspace admins or security team if they expect to hear about tools like this.
 - Mind your workspace's retention settings: a local copy keeps what retention would delete.
-- The tool does not hide that it is automated. Its pacing and limits keep volume low and within Slack's own rate limits; do not raise them to scrape a workspace.
+- The tool does not hide that it is automated. Its pacing and limits are there to keep the number of requests low. They cannot promise that Slack never objects. Do not raise them to scrape a workspace.
 - If Slack answers that your organisation restricts this kind of access, stop. Do not work around it.
 - The archive holds other people's messages. Store it somewhere private and do not publish it.
 
@@ -146,14 +147,15 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 | File | What it is |
 |---|---|
-| `extension/` | The browser extension: the capture panel (`panel.js`), its storage bridge and service worker. Load it unpacked. |
+| `extension/` | The browser extension: the capture panel (`panel.js`) and its service worker. Load it unpacked. |
 | `merge.py` | Merges captures into `archive/`, writes the restore file, the viewer and, with `--markdown`, the transcripts and the files for AI assistants |
-| `merge_ui.py`, `Merge chat exports.command` | A local page for merging without a terminal (on macOS, double-click the `.command` file) |
+| `merge_ui.py`, `Merge chat exports.cmd`, `Merge chat exports.command` | A local page for merging without a terminal (double-click the `.cmd` file on Windows, the `.command` file on macOS) |
 | `auto_merge.py`, `Automatic merging on or off.command` | macOS: merges new captures by themselves when they land in the save folder, with a notification |
 | `viewer-template.html` | The viewer page `merge.py` fills in |
 | `tests/mock_slack_server.py` | A mock Slack page and API serving the fictional test workspace (`tests/workspace/`) |
 | `tests/test_merge.py` | Merge test against frozen captures (`tests/fixtures/`) and expected results (`tests/expected/`) |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock (Node and Chrome) |
+| `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or its storage, and that reloading the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |
 
 ## Alternatives

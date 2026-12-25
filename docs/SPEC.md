@@ -1,6 +1,6 @@
 # Message Archive - spec
 
-What the tool does (v1.5.4), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
+What the tool does (v1.7.0), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
 
 ## Goal
 
@@ -18,7 +18,7 @@ Keep personal, local records of chosen Slack conversations (channels, DMs, group
 
 | File | What it is | Runs where |
 |---|---|---|
-| `extension/` | Capture tool with a panel, floating or docked on the right (`panel.js`), a storage bridge (`bridge.js`) and a service worker (`background.js`) | Unpacked Manifest V3 extension in Chrome, Edge or another Chromium browser; the toolbar button runs the panel in the page (MAIN world) of a signed-in `app.slack.com` tab |
+| `extension/` | Capture tool with a panel, floating or docked on the right (`panel.js`), and a service worker (`background.js`) | Unpacked Manifest V3 extension in Chrome, Edge or another Chromium browser; the toolbar button runs the panel in a signed-in `app.slack.com` tab. It runs in the extension's own world (ISOLATED), apart from the page's scripts. The press is also what gives the extension access to that tab (`activeTab`); it has none before |
 | `merge.py` | Merges captures into one archive, removes duplicates, files attachments, builds names and history, writes `restore-watchlist.json`, the viewer and, with `--markdown`, transcripts and files for AI assistants | Terminal, Python 3 standard library only |
 | `viewer-template.html` | The viewer page; `merge.py` fills it with data | Any browser, offline |
 | `merge_ui.py` | A local page that runs `merge.py`: lists waiting captures, merges, opens the viewer | Terminal or a double-click, Python 3 standard library only; served on 127.0.0.1 |
@@ -27,11 +27,16 @@ Keep personal, local records of chosen Slack conversations (channels, DMs, group
 | `tests/mock_slack_server.py` | A mock Slack page and API for testing without a real workspace | Terminal, Python 3 |
 | `tests/test_merge.py` | Merge test against frozen captures of the test workspace | Terminal, Python 3 |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock | Terminal, Node 18+ and Chrome |
+| `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or what it stores. Also what happens when the extension is reloaded or updated during a save | Terminal, Node 18+, Python 3 and Chrome |
 | `tests/test_extension.mjs` | Loads the extension into a throwaway headless Chrome against the mock and checks storage, saving, restore and early tabs | Terminal, Node 18+ and Chrome |
 
 Captures leave the browser only as normal downloads, through `chrome.downloads` into `chat-export/` under the browser's downloads folder (`saveAs: false`; a browser set to ask where to save each file still asks). A save counts only once the extension confirms that its file is complete. When a download does not finish (a cancelled Save dialog, a disk error), or the extension answers with an error or not at all, the save stops and records nothing, so the since-last-save point never moves past messages that were not saved. No other kind of download is started in its place. What was collected is kept, to resume or save again. If the browser stops the extension's background worker during a download, the panel asks again how it ended. A file that was not confirmed may exist all the same, so what is saved later gets a new capture ID when it can hold more, because the merge reads each ID once. `merge.py` picks them up from there. Run without the extension (the mock test page, or a DevTools Snippet during development), the panel falls back to an `<a download>` link (held for an hour so a slow Save dialog still completes) and page storage.
 
 ## Capture tool (extension)
+
+### The first question
+
+- Before the panel reads Slack's sign-in, calls Slack or stores anything, it says what it does and asks. The answer is kept as `agreed` (`text`, the number of the words agreed to, and `at`), for all workspaces in this browser. When the number in `panel.js` is raised, everybody is asked again. **Export everything** leaves the answer out.
 
 ### Session
 
@@ -39,7 +44,11 @@ Captures leave the browser only as normal downloads, through `chrome.downloads` 
 - Calls Slack's web API methods (`auth.test`, `conversations.info`, `conversations.history`, `conversations.replies`, `users.info`, and `users.conversations` for Find) with that session, from the Slack tab.
 - **The token is never written anywhere**: not to browser storage, not into a capture file, not into the history. Error text is scrubbed of it.
 - API address, tried in this order until `auth.test` answers: the Settings override if set; the addresses the Slack page itself has already called (from the browser's request timings, most used first); the workspace URL; `https://<domain>.slack.com/api/`; `app.slack.com/api/`; `https://slack.com/api/`. Anything that is not `https` on `slack.com` or a subdomain of it, or the page's own origin, is left out, and the address is checked again before every call. If every address fails before answering, one call to `api.test` without cookies tells a blocked connection from a refused cookie request.
-- **Opening the panel**: the toolbar button injects the bridge (if the tab was opened before the extension loaded) and then the panel into the Slack tab. Clicking it again brings the panel back; a different version replaces the loaded one, unless a capture is running there. Settings > **Unload panel** removes it completely; stored data stays.
+- **Opening the panel**: the toolbar button puts the panel into the Slack tab. Clicking it again brings the panel back; a different version replaces the loaded one, unless a capture is running there. Settings > **Unload panel** removes it completely; stored data stays.
+- **The panel and the page**: the panel runs in the extension's isolated world. It shares the page's elements, address, `localStorage` and IndexedDB, and no variables or functions. It calls `chrome.storage.local` and `chrome.runtime` itself, and takes no messages from the page. Its shadow root is closed inside the extension, and open when the panel runs on the mock page without it.
+- **Requests from the panel** have the page's origin and carry its cookies, like the page's own. A test with the mock at two addresses checks this. The two are on one site, as `app.slack.com` and other `slack.com` addresses are. 🧪 Real Slack still has to be checked by hand.
+- **The extension is reloaded, updated or removed while a panel is open**: the panel notices within a second. It stops what is running, shows what it holds, and offers that as one ordinary download, a batch file. Nothing is recorded for it, because the browser does not tell the panel how the download ended. An unfinished save in it has the status `cancelled` and a new capture ID, so the stored copy can still be resumed and merged. The next press of the button opens a new panel beside it, or in its place when it holds nothing. Only the person closes a panel that holds something.
+- **A panel of version 1.5.4 or before** ran among the page's own scripts. When one is still open after the update, `background.js` asks it whether it is running. If so it stays, no new panel opens, and a message says to finish it or reload the tab. If an unfinished save is stored, the person is asked before the old panel is replaced.
 
 ### What can be captured
 
@@ -102,7 +111,7 @@ For each conversation the panel keeps three lists of periods, in Slack's times: 
 | Messages per run | 10,000 | Run stops as partial; the next updates save the rest |
 | Threads per run | 400 | Run stops as partial |
 | API calls per run | 800 | Run stops as partial |
-| API calls per day (all tabs) | 2,000 | Run stops as partial; resume tomorrow |
+| Requests to Slack per day: API calls, attachments and sign-in checks, in all tabs | 2,000 | Run stops as partial; resume tomorrow. Checking who is signed in still works |
 | Size per attachment | 25 MB | File skipped and listed |
 | Attachment total per run | 250 MB | Remaining files skipped and listed |
 
@@ -158,10 +167,10 @@ By default downloaded files go into one zip per capture, `chatexport-files_<slug
 ### History and names in the panel
 
 - **History** tab: one card per run with status, conversation, range, counts and duration, and the files it saved (capture, attachments zip or files) with buttons to copy their paths, a Terminal command to show the capture in Finder (macOS only), and the merge command (using the Tool folder setting); a list of the user's watch-list and history exports; a 14-day chart of API calls per day against the daily cap. A web page cannot open local files, so the panel copies paths; the viewer links the files after merging.
-- **Open viewer** (title bar, v1.4.0): the panel sends `viewer` through the bridge; `background.js` reads the address `merge.py` wrote as `viewer` in `extension/restore-watchlist.json`, accepts only a `file:` address ending in `/viewer.html`, and opens it in a new tab. The page gets back only `ok` or a reason, never the address (it is also removed from the restore answer). Opening it needs the browser's **Allow access to file URLs** for the extension; without it the panel offers to open that setting.
+- **Open viewer** (title bar, v1.4.0): the panel sends `viewer` to the service worker; `background.js` reads the address `merge.py` wrote as `viewer` in `extension/restore-watchlist.json`, accepts only a `file:` address ending in `/viewer.html`, and opens it in a new tab. The panel gets back only `ok` or a reason, never the address (it is also removed from the restore answer). Opening it needs the browser's **Allow access to file URLs** for the extension; without it the panel offers to open that setting.
 - A **names cache** (people and conversations, with the date each was looked up) turns IDs into names in the panel. The first time a conversation is shown, the panel looks up its name (one `conversations.info` call, plus `users.info` for a DM partner).
 - People records keep name, real name, display name, deactivated and bot flags only. Email and other profile fields are not stored.
-- Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`), reached through the bridge content script by `postMessage`, with a tag of its own so another copy of the tool in the same browser never answers. Everything but the settings, the daily call count and the list of exports belongs to one person in one workspace: the key starts with `o:<workspace>/<person>:`, both from Slack's own answer (`auth.test`). Nothing is stored before that answer. Data from before v1.5.4 has no owner: the panel asks which conversations are this person's and copies those; the rest are offered in the next workspace. An unfinished save from such a version is part of the question. What another tab took over meanwhile is left out. An operation keeps to the person it began with, also when someone else signs in while it waits. After every save the panel looks again whose tab it is. **Export everything** and **Import everything** in Settings cover all owners. The export reads everything again until two readings agree, so it holds one moment. The storage survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
+- Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`). The panel uses it directly, and the page's code cannot reach it. Another copy of the tool in the same browser has its own. Everything but the settings, the daily call count and the list of exports belongs to one person in one workspace: the key starts with `o:<workspace>/<person>:`, both from Slack's own answer (`auth.test`). Nothing is stored before that answer. Data from before v1.5.4 has no owner: the panel asks which conversations are this person's and copies those; the rest are offered in the next workspace. An unfinished save from such a version is part of the question. What another tab took over meanwhile is left out. An operation keeps to the person it began with, also when someone else signs in while it waits. After every save the panel looks again whose tab it is. **Export everything** and **Import everything** in Settings cover all owners. The export reads everything again until two readings agree, so it holds one moment. The storage survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
 
 ## Capture file format (`format_version` 1)
 
@@ -175,7 +184,7 @@ File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json
     "id": "uuid",
     "resumed_from": "capture id this run resumed after a partial save, or null",
     "tool": "panel.js",
-    "tool_version": "1.5.4",
+    "tool_version": "1.7.0",
     "status": "complete | partial | cancelled",
     "partial_reason": null,
     "started_at": "ISO-8601", "finished_at": "ISO-8601", "duration_ms": 0,
@@ -313,7 +322,7 @@ One self-contained, offline, light-mode page.
 
 - Token never stored or written to a file.
 - No workspace-wide user or channel listing. Find lists only the conversations you are a member of, and only when you use it.
-- Limits on by default and enforced across tabs for the day.
+- Limits on by default. The daily one counts all tabs together; tabs that work at the same moment can go a few requests over it.
 - Pacing with random variation and honouring Slack's own slow-down signals; nothing designed to hide automated access.
 - Requests go only to Slack's own API and file addresses, and file downloads never follow a redirect. A file Slack only links to (`linked_only`) is listed and never requested; its link stays in the message. The session token goes only to `slack.com`, its subdomains or the Slack page's own origin, and calls that carry it never follow a redirect.
 

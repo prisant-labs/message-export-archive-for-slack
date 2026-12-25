@@ -33,7 +33,7 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 
 | Option | What it tests |
 |---|---|
-| `?noload=1` | Opens the page without loading the panel, so the extension can load it (use `http://127.0.0.1:8765/...`, the only mock address the extension is allowed on, in a separate browser profile so mock data stays out of your real watch list) |
+| `?noload=1` | Opens the page without loading the panel, so the extension can load it. The extension works on Slack only, so make a copy for the mock with `node tests/extension_for_mock.mjs`, load it in a separate browser profile, and use `http://127.0.0.1:8765/...` |
 | `?steal=wincap,doccap,docbub` | Slack-like listeners that move keys and pastes into a fake message box, at window capture, document capture and document bubble (all three by default) |
 | `?spa=0` | Ignores address changes made from outside, to test the panel's "Open in a new tab" fallback |
 | `POST /mock/advance` | In #product-launch: adds 12 messages, edits the newest older message (a since-last-save sees it), deletes an older one (an update sees that when it is from the 14 days before the last save) and adds a late reply to an older thread (the thread re-check finds it) |
@@ -71,7 +71,7 @@ Separate tests cover batch files, folder names (old archives, renamed channels, 
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
-The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (70 tests, about a minute and a half, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (74 tests, about a minute and a half, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
 
 ```bash
 python3 tests/test_merge_safety.py
@@ -106,7 +106,15 @@ node tests/test_extension.mjs
 PROMPT=1 node tests/test_extension.mjs
 ```
 
-It starts the mock, loads `extension/` into a throwaway headless Chrome profile and checks that the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `<downloads>/chat-export/` with no dialog and keeps its since-last-save point, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, an empty watch list offers the restore copy only once it exists and restores in one click, the list draws at once when that check never answers, docking leaves nothing of the page under the panel, and the panel says when the extension needs reloading. It also covers one batch file per update and a failed save of it, **Open viewer** with and without file access, and updates that catch first replies, edits and deletions on messages already saved, and a second copy of the tool loaded in the same browser, that the session token goes to Slack addresses only, and that a save counts only once the extension confirms its file, and that a capture never names an attachment that is not there (59 checks). It loads a temporary copy of `extension/`, so a real restore copy is never touched. `PROMPT=1` runs it as a browser that asks where to save and cancels the dialog, and checks that nothing is recorded (32 checks). Needs Node 18 or later and Google Chrome (`CHROME` sets another path, and `PYTHON` another Python). Run it after any change to `extension/`. It runs in four parts side by side, on port 8765 and the next three, and takes about 80 seconds. `PART=save`, `update`, `reread` or `panel` runs one part. Run one suite at a time: more than four browsers at once can leave some that never answer.
+It starts the mock, loads `extension/` into a throwaway headless Chrome profile and checks that the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `<downloads>/chat-export/` with no dialog and keeps its since-last-save point, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, an empty watch list offers the restore copy only once it exists and restores in one click, the list draws at once when that check never answers, docking leaves nothing of the page under the panel, and the panel says when the extension needs reloading. It also covers one batch file per update and a failed save of it, **Open viewer** with and without file access, and updates that catch first replies, edits and deletions on messages already saved, and a second copy of the tool loaded in the same browser, that the session token goes to Slack addresses only, and that a save counts only once the extension confirms its file, and that a capture never names an attachment that is not there (86 checks). It loads a temporary copy of `extension/`, so a real restore copy is never touched. `PROMPT=1` runs it as a browser that asks where to save and cancels the dialog, and checks that nothing is recorded (44 checks). Needs Node 18 or later and Google Chrome (`CHROME` sets another path, and `PYTHON` another Python). Run it after any change to `extension/`. It runs in four parts side by side, on port 8765 and the next three, and takes about 80 seconds. `PART=save`, `update`, `reread` or `panel` runs one part. Run one suite at a time: more than four browsers at once can leave some that never answer.
+
+### The launcher test
+
+```bash
+python3 tests/test_launcher.py
+```
+
+It opens the merge page with the file people double-click, from a folder with an awkward name, and on Windows also without Python and without the rest of the tool. Needs only Python (3 tests on Windows, 1 elsewhere).
 
 ### The completeness test
 
@@ -114,7 +122,7 @@ It starts the mock, loads `extension/` into a throwaway headless Chrome profile 
 node tests/test_completeness.mjs
 ```
 
-It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (76 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (79 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
@@ -124,6 +132,16 @@ The merge side has its own test, which needs only Python (41 tests):
 python3 tests/test_merge_periods.py
 ```
 
+### The isolation test
+
+```bash
+node tests/test_isolation.mjs
+```
+
+It plays Slack's own code and tries to read and change what is stored. It also tries to have files saved, to make a failed save count, and to reach the panel's buttons. Then it reloads the extension in the middle of a save, and updates from version 1.5.4 with a tab open. Nothing that was collected may be lost. These are 29 checks and take about two minutes. The parts are `reload`, `api`, `page` and `older`. Run it after any change to how the panel starts, stores or saves. `EXT_DIR=<folder>` checks another copy of the extension: `EXT_DIR=tests/fixtures/extension-1.5.4 PART=page` shows the checks failing on the last version without this wall.
+
+In the browser tests, code that looks inside the panel must run where the panel is: `inPanel()` in `tests/browser_tools.mjs` finds that place. Code run in the page sees only the panel's outer element. A change made to `fetch` or `confirm` in the page does not reach the panel either. A check that relies on one would pass without testing anything.
+
 ### The attachment test
 
 ```bash
@@ -132,7 +150,7 @@ node tests/test_attachments.mjs
 
 It saves one message with six files while a second small server plays another site, and checks that the other site gets no request at all (10 checks, about 20 seconds). `EXT_DIR=<folder>` checks another copy of the extension.
 
-If either browser test times out before the panel connects, another program may be using its port. Set `PORT` to a free one.
+If a browser test says the fake Slack does not answer, another program may be using its port. Set `PORT` to a free one.
 
 ## Finding your way around the code
 
@@ -140,8 +158,7 @@ There is no build step: the files in `extension/` are what runs.
 
 | To change | Look in |
 |---|---|
-| What happens when the toolbar button is pressed, saving files, opening the viewer | `extension/background.js` |
-| Messages between the panel and the extension's storage | `extension/bridge.js` |
+| What happens when the toolbar button is pressed, saving files, opening the viewer, a panel left over from version 1.5.4 | `extension/background.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
 | Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()` |
 | The viewer | `viewer-template.html`, filled in by `merge.py` |
@@ -150,7 +167,7 @@ There is no build step: the files in `extension/` are what runs.
 
 | Heading | What it holds |
 |---|---|
-| Storage | The extension's own storage, or page storage on the mock |
+| Storage | `Ext`, every call to the extension: its storage and its service worker. Page storage on the mock |
 | Slack session (memory only) | Finding the session, and `isSlackAddress`, which decides where the token and file requests may go |
 | Call budget, API caller | Daily limits, pacing and retries. Calls to Slack's API go through `api()`, apart from the sign-in check when the panel connects |
 | Names cache | People and conversation names |
@@ -158,6 +175,7 @@ There is no build step: the files in `extension/` are what runs.
 | Zip of attachments, Cross-tab lock | One zip for each save; one running save across tabs |
 | UI | Styles, the frame, docking and `connect()` |
 | Save tab, Watch list, Watch list tab, Conversations tab, History, Settings | One `render...()` function for each tab. `execute()` runs one save, `runWatch()` runs an update |
+| Losing the extension | What an open panel does when the extension is reloaded or updated |
 | Render loop, Start | Redrawing, and what happens when the panel opens |
 
 A change to the screens should stay below the UI heading. The sections above it do the collecting and hold the safety rules.
@@ -168,14 +186,14 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 
 The name people see and the names in the code are kept apart, so the first can change without touching the second.
 
 - **Shown to people:** two forms. The full name, "Message Export & Archive for Slack", is in the manifest (so on the extension's card and in the pin menu), the page titles of the README and user guide, and any step that tells someone to find the extension in the browser. The short name, "Message Archive", is everywhere else: the panel, the merge page, notifications, the viewer and running text. `grep -rnE "Message (Export (&|&amp;) )?Archive" .` finds both. In HTML write the full name with `&amp;`.
-- **In the code and on disk:** `chat-export` (downloads subfolder, file formats, page element IDs, the background job's label), `chatexport` (file name prefixes) and `chatExport` (page globals and the tag on messages between the panel and the extension, which keeps two differently named copies apart). They name the job, not the product, so leave them alone when the name changes.
+- **In the code and on disk:** `chat-export` (downloads subfolder, file formats, page element IDs, the background job's label), `chatexport` (file name prefixes) and `chatExport` (the name of the panel's own global). They name the job, not the product, so leave them alone when the name changes.
 - **Older names:** before v1.5.0 files were called `slackbackup_*` with formats starting `slack-backup-`. `PREFIXES` and `CAPTURE_FORMATS` in `merge.py` keep them readable. The frozen test captures still carry the old names on purpose. If the names on disk ever change again, add to those two lists rather than replacing them.
 
 ## Principles

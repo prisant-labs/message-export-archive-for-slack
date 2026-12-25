@@ -2,9 +2,30 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
-## Unreleased
+## v1.7.0 - it asks first, and Slack's page cannot reach it (not released yet)
 
-- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
+- **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
+- **Easier to use without a mouse or with a screen reader.** The tabs work with the arrow keys, every button and field has a name that is read aloud, the focus is always visible, and all text on the panel has a contrast of at least 4.5 to 1. Messages and results are read aloud. The keyboard stays where it was when the panel is drawn again; before, the next key could go to Slack.
+- **Fix: a file name over 120 characters keeps its ending,** such as `.docx`. Before, it was cut off, and a double-click could not open the file. Files merged before keep the name they have.
+- When a path in the archive is too long for Windows, the merge says so and what to do.
+- **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
+- Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
+- Fix: a save that ended wiped a setting or link you had typed but not saved.
+- Fix: in **Whose are these?**, a conversation you had unticked was ticked again when the tab was drawn again, and could be filed under your name.
+- Fix: after **Unload panel**, a list of conversations that was still being read went on asking Slack. Now nothing more is sent.
+- While a save runs, only its numbers are drawn again, so a click on **Cancel** is not lost.
+- **Windows:** double-click `Merge chat exports.cmd` to open the merge page. The panel and the guide now copy commands and paths that work on Windows, and USAGE.md says how to get the tool and Python. The panel warns when a folder name has a character that the Windows command line can change.
+- **The daily limit counts every request to Slack.** Attachments and failed requests were left out before. A save that reaches the limit while it downloads attachments stops as partial, and **Resume** gets the rest.
+- **The extension has no standing access to Slack any more.** It gets a Slack tab only when you press its button there, and the browser takes that back when the tab leaves Slack. Installing it now warns about managing downloads and nothing else. Before, it also said "Read and change your data on 127.0.0.1 and app.slack.com".
+- Nothing of the extension is in a Slack page before you press the button. Before, its storage link was on every Slack page.
+- Changed: pressing the button on another site goes to a Slack tab only if you pressed it there before. Otherwise it opens a new one.
+- The address of the test workspace is no longer in the extension. `node tests/extension_for_mock.mjs` makes a copy for trying it by hand.
+- **Other code in the Slack tab can no longer reach what the extension stores.** The panel now runs apart from the page's own code. Before, that code could read and change the watch list, the history and the starting points, and have files saved to your downloads. It could also make the panel record a save whose file was never written. We know of no case where this happened.
+- What remains: Slack's own page code can still reach your session, and can change what Slack's answers look like.
+- **Reloading or updating the extension during a save loses nothing.** The panel in the tab stops and says so. The next panel offers to resume. What the old panel still holds can be saved as an ordinary download, which does not count as saved.
+- **When you update, finish running saves first, then reload the extension and the Slack tab.** A panel of version 1.5.4 that is still working stays open, but it can no longer save. The message says to finish or reload the tab. Its unfinished save is offered again.
+- Tested with a fake Slack only, not yet on a real one.
+- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect with the first public release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 
 ## v1.5.4 - nothing skipped quietly
@@ -67,7 +88,7 @@ This version is about knowing what was not saved. The panel now remembers which 
 **Tests**
 
 - New: `tests/test_completeness.mjs` (76 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (41 tests) covers the merge side.
-- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in, and on archives that 1.5.2 and 1.5.3 wrote (70 tests).
+- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in, and on archives that 1.5.2 and 1.5.3 wrote (74 tests).
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 
 ## v1.5.3 - your files are safe

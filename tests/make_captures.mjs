@@ -20,7 +20,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, closeBrowser, openTab, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8767);
@@ -52,7 +52,7 @@ const until = async (sid, expression, what, ms = 180000) => {
 
 // Panel helpers, evaluated in the page
 const IN_PANEL = `const root = () => document.getElementById('chat-export-host').shadowRoot;`;
-const ready = `(() => { ${IN_PANEL} const h = document.getElementById('chat-export-host'); if (!h) return false;
+const ready = `(() => { ${IN_PANEL} const h = document.getElementById('chat-export-host'); if (!h) return false; ${AGREE}
   const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`;
 const choose = (range) => `(() => { ${IN_PANEL}
   const r = root().querySelector('input[name=range][value=${range}]'); if (!r || r.disabled) return 'range ${range} not available';
@@ -82,9 +82,7 @@ function moveAll(dest) {
 
 try {
   await sleep(1500);
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-  await send('Page.enable', {}, page);
+  const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/${ROUND1[0]}?noload=1`);
   console.log('Round 1: every conversation, Everything, all files');
   for (const cid of ROUND1) await capture(page, cid, 'all');
   moveAll(path.join(FIXTURES, 'round1'));

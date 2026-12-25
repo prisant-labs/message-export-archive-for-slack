@@ -33,3 +33,27 @@ jobs:
         run: python tests/test_merge_safety.py
       - name: Saved periods test
         run: python tests/test_merge_periods.py
+      - name: Launcher test
+        run: python tests/test_launcher.py
+
+  # Google Chrome and Node are part of these machines. The tests load the extension into a throwaway profile
+  # and talk to a fake Slack on the machine itself, so nothing leaves it.
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        suite: [test_extension, test_isolation, test_completeness, test_viewer, test_attachments]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      BROWSERS: "2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Browser test
+        run: node tests/${{ matrix.suite }}.mjs

@@ -2,7 +2,7 @@
 
 Draft words for a Chrome Web Store page, so the method and risk are as plain there as in the README. Nothing has been submitted. The name is chosen, but not yet cleared with Slack (P0.1).
 
-**Not ready to submit.** It waits on an answer about Slack's rules (P0.4), the consent screen and privacy policy (P0.9), and less access (P2.12). The line marked P2.12 is true only once that is done.
+**Not ready to submit.** It waits on an answer about Slack's rules (P0.4) and a public address for the privacy policy (P0.9).
 
 ## Name
 
@@ -38,11 +38,11 @@ Chrome allows [132 characters](https://developer.chrome.com/docs/extensions/refe
 >
 > - No copy of a whole workspace
 > - Nothing runs by itself: every save starts with a click
-> - No server and no usage tracking. Requests go to Slack only
+> - No online service and no usage tracking. Requests go to Slack only
 
 ## Consent screen in the extension
 
-Chrome says a store description [does not count](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) as telling people how their data is handled. It has to be inside the extension, with a clear action to agree, before anything is collected. Draft:
+Chrome says a store description [does not count](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) as telling people how their data is handled. It has to be inside the extension, with a clear action to agree, before anything is collected. This is what the panel says:
 
 > **Before you start**
 >
@@ -50,14 +50,15 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 >
 > Until you unload it or reload this tab, it could do anything your Slack account can do. It only reads.
 >
-> Your workspace may have rules about keeping copies.
+> Your workspace may have rules about keeping copies, and Slack's own rules may not allow it. If this is a work Slack, ask first.
 >
-> [How it works and the risks]
+> [How it works and the risks] [Privacy]
 >
 > **I understand, and I am allowed to save these conversations** / **Not now**
 
 - Shown once, before the first request to Slack, and again if what the tool collects changes.
-- **Not now** closes the panel. Nothing has been read.
+- **Not now** removes the panel. Nothing has been read.
+- The two links lead to this repository, so they work for others only once it is public.
 
 ## Privacy answers
 
@@ -74,7 +75,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 | `scripting` | Opens the panel in the Slack tab when the button is pressed |
 | `storage`, `unlimitedStorage` | Keeps settings, the watch list and an unfinished save, which can be large |
 | `downloads` | Saves the files |
-| `activeTab` (after P2.12) | Gives access to the Slack tab only when the button is pressed. Today the extension asks for standing access to app.slack.com instead |
+| `activeTab` | Gives access to the Slack tab only when the button is pressed. The extension has no standing access to any site |
 
 ## Pictures
 

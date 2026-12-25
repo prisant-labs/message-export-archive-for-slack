@@ -65,7 +65,9 @@ const PARTS = {
       let tab = await rig.open('/client/T0MOCK/C0MOCK1?teams=both');
       let s = await rig.store();
       check('1. old data is shown for the person to claim, and nothing is stored as theirs before they do', /Whose are these/.test(await tab.show('watch')) && !s[`${SAM}watch`], Object.keys(s).join(' '));
-      await tab.run(`$('[data-legacy-pick=C0EXTMAPS]').checked = false; $('[data-act=legacy-mine]').click(); await wait(500); return true;`);
+      await tab.run(`$('.body:not(.hidden) [data-legacy-pick=C0EXTMAPS]').checked = false; return true;`);
+      await tab.show('settings'); await tab.show('watch'); // the card is drawn again, and keeps the choice
+      await tab.run(`$('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(500); return true;`);
       s = await rig.store();
       check('2. the ticked conversation is theirs, with its starting point, threads and history', channels(s[`${SAM}watch`]) === 'C0MOCK1' && same(s[`${SAM}conv:C0MOCK1`], old['conv:C0MOCK1'])
         && same(s[`${SAM}threads:C0MOCK1`], old['threads:C0MOCK1']) && s[`${SAM}history`].map((h) => h.id).join() === 'h1' && !s[`${SAM}conv:C0EXTMAPS`], s[`${SAM}watch`]);
@@ -137,8 +139,8 @@ const PARTS = {
       await tab.run(`$('[data-act=s-backup]').click(); return true;`);
       await tab.until(`/records to/.test(said())`, 'the export');
       const file = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((f) => f.startsWith('chatexport-everything_'))), 'utf8'));
-      const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:)/.test(k)).sort());
-      check('13. Export everything holds every record of everyone', same(skip(Object.fromEntries(file.items)), skip(full)), `${file.items.length} records, ${Object.keys(full).length} stored`);
+      const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:|agreed$)/.test(k)).sort());
+      check('13. Export everything holds every record of everyone, but not the answer to the first question', same(skip(Object.fromEntries(file.items)), skip(full)) && !file.items.some(([k]) => k === 'agreed'), `${file.items.length} records, ${Object.keys(full).length} stored`);
       await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); await wait(500); return true;`);
       check('14. Forget all local data clears everyone', !Object.keys(await rig.store()).some((k) => k !== 'owners' && !k.startsWith('calls:')), Object.keys(await rig.store()).join(' '));
       const said = await tab.importJson('s-restore', file);
@@ -208,6 +210,28 @@ const PARTS = {
       while (rounds++ < 8) { const u = await tab.update(); asked += u.asked.length; r = (await rig.store())[`${SAM}conv:${D}`]; if (!gaps(r).length) break; }
       const miss = lost(rig, D, all, 0);
       check('2. updates finish the job without asking, and nothing is missing', !gaps(r).length && r.saved[0][0] === '0' && !asked && !miss.length, { rounds, asked, r, miss: miss.slice(0, 5) });
+      await tab.close();
+
+      // The daily limit counts every request to Slack, and stops a save that has got as far as its attachments
+      const G = 'C0MOCK2', today = async () => Object.entries(await rig.store()).filter(([k]) => k.startsWith('calls:')).reduce((a, [, n]) => a + n, 0);
+      await rig.put({ settings: { delayMs: 5, jitter: 0 } });
+      const t2 = await rig.open(`/client/T0MOCK/${G}`);
+      await t2.run(`window.__sent = 0; const real = window.fetch; window.fetch = (...a) => { window.__sent++; return real(...a); }; return true;`);
+      const before = await today(); await t2.save({ range: 'all', attachments: 'all' });
+      const used = await today() - before, sent = await t2.run('return window.__sent;'), all1 = rig.captures().at(-1);
+      const files = all1.files.filter((f) => f.status === 'downloaded').length;
+      check('3. every request to Slack is counted, attachments too', used === sent && files > 5 && used > files, { used, sent, files });
+      await t2.close();
+      await rig.put({ settings: { delayMs: 5, jitter: 0, maxCallsDay: await today() + used - 3 } });
+      const t3 = await rig.open(`/client/T0MOCK/${G}`); // one request to sign in, so four are missing
+      const said = await t3.save({ range: 'all', attachments: 'all' }), part = rig.captures().at(-1);
+      const got = part.files.filter((f) => f.status === 'downloaded').length;
+      check('4. the daily limit stops at the attachments, and the save says what is missing', /per day limit/.test(said) && part.capture.status === 'partial' && got > 0 && got < files, { said, got, files });
+      await rig.put({ settings: { delayMs: 5, jitter: 0 } });
+      await t3.close(); const t4 = await rig.open(`/client/T0MOCK/${G}`);
+      await t4.run(`$('.body:not(.hidden) [data-act=resume]').click(); return begun();`); await t4.settle();
+      const last = rig.captures().at(-1);
+      check('5. Resume gets the rest', last.capture.status === 'complete' && last.files.filter((f) => f.status === 'downloaded').length === files, { got: last.files.map((f) => f.status) });
     } finally { await rig.stop(); }
   },
 

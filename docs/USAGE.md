@@ -2,7 +2,7 @@
 
 Save Slack conversations from Chrome (or another Chromium browser) into JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. What it does and why is in [SPEC.md](SPEC.md); the panel and viewer are described screen by screen in [UI.md](UI.md). The same guide with copy buttons and ticks is [user-guide.html](user-guide.html).
 
-Commands below are run from the tool folder (the folder holding `merge.py`). Keyboard shortcuts are given as macOS / Windows and Linux.
+Commands below are run from the tool folder (the folder holding `merge.py`). **On Windows, write `py` where they say `python3`**; the rest is the same, in PowerShell or the command prompt. Keyboard shortcuts are given as macOS / Windows and Linux.
 
 The tool runs as an unpacked browser extension (since v1.1.0). The DevTools Snippet and the bookmark were retired: they kept the watch list in the page's own storage for app.slack.com, which the browser erases whenever it clears site data, for example on close.
 
@@ -12,13 +12,18 @@ The tool runs as an unpacked browser extension (since v1.1.0). The DevTools Snip
 |---|---|
 | `extension/` | The capture tool, as a browser extension you load once (Load unpacked). `extension/panel.js` is the panel itself. |
 | `merge.py` | Turns the downloaded capture files into the archive, writes the restore file and builds the viewer. |
-| `merge_ui.py`, `Merge chat exports.command` | A local page for merging without a terminal; on macOS, double-click the `.command` file to open it (see Merging without a terminal). |
+| `merge_ui.py`, `Merge chat exports.cmd` (Windows), `Merge chat exports.command` (macOS) | A local page for merging without a terminal; double-click the file for your computer to open it (see Merging without a terminal). |
 | `auto_merge.py`, `Automatic merging on or off.command` | macOS: merges new captures by themselves whenever they land in the save folder (see Merging automatically). |
 | `viewer-template.html` | The viewer page `merge.py` fills in. Do not open it directly. |
 | `archive/` | Created by `merge.py`: the merged archive, `restore-watchlist.json`, `viewer.html` and the files for AI assistants. |
 | `tests/` | A mock Slack for trying the tool without touching real Slack, and the tests (see the end of this file). |
 
 Requirements: Google Chrome, Microsoft Edge or another Chromium browser that can load unpacked extensions; Python 3 (standard library only).
+
+## Get the tool and Python
+
+1. **The tool.** On its GitHub page, press **Code**, then **Download ZIP**. Extract the whole zip: on Windows, right-click it and choose **Extract All**. Put the folder somewhere it can stay, because the browser loads the extension from it. On Windows a short path is best, such as `C:\Users\you\chat-export-tool`.
+2. **Python 3.8 or later**, for merging. Check whether you have it: `py --version` on Windows, `python3 --version` elsewhere. If not, get it from [python.org](https://www.python.org/downloads/). If `py` is not found but Python is installed, use `python` instead.
 
 ## Before the first run
 
@@ -45,7 +50,7 @@ After an update to the tool's files, open `chrome://extensions` and press the re
 
 ## Running it
 
-On a Slack tab, click the **Message Archive** toolbar button. The panel appears. Clicked on any other tab, the button switches to an open Slack tab (or opens Slack); click it again there. Slack tabs opened before the extension was loaded work too.
+On a Slack tab, click the **Message Archive** toolbar button. The panel appears. The first time, it says what it does and asks whether to go on. Nothing is read before you agree. Clicked on any other tab, the button goes to a Slack tab where you clicked it before, or opens Slack; click it again there. Slack tabs opened before the extension was loaded work too.
 
 The panel sits bottom right; drag it by its title bar, **⇥** docks it on the right (see below), **-** minimises it, **x** hides it (the toolbar button brings it back). Reloading the Slack tab removes the panel; any run that was in progress can be resumed after you open it again.
 
@@ -173,7 +178,7 @@ Questions that come up:
 
 ## Limits, pacing and the daily budget
 
-- The bar at the top shows Slack calls used today against the daily cap (2,000 by default), shared by all tabs.
+- The bar at the top shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too. Reading stops at the limit; checking who is signed in still works. Two tabs that work at the same moment can go a few requests over it.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
 - If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
 - If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. The next update of the watch list saves the rest, as many messages at a time. Without a watch list, press **Save this** under **Not saved yet** on the Save tab.
@@ -196,7 +201,7 @@ All limits are in **Settings**.
 
 ## Merging without a terminal: the merge page
 
-On macOS, double-click **Merge chat exports.command** in the tool folder. Elsewhere, run from the tool folder:
+Double-click **Merge chat exports.cmd** (Windows) or **Merge chat exports.command** (macOS) in the tool folder. Windows may ask first, because the file came from the internet: press **More info**, then **Run anyway**, if you trust where you got it. On Linux, run from the tool folder:
 
 ```bash
 python3 merge_ui.py
@@ -220,7 +225,7 @@ Double-click **Automatic merging on or off.command** in the tool folder, or run 
 - A capture whose zip has not arrived is kept and finished when the zip lands.
 - Only one merge writes to the archive at a time, so the merge page, a Terminal run and the job never collide.
 - Turn it off with the same `.command` file or `python3 auto_merge.py --uninstall`. After changing folders on the merge page, turn it off and on again so it watches the new folder.
-- On other systems, schedule `python3 auto_merge.py` yourself: it merges once and exits.
+- On other systems, schedule `python3 auto_merge.py` (Windows: `py auto_merge.py`) yourself: it merges once and exits.
 
 ## Merging into the archive
 
@@ -320,7 +325,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | The archive | `archive/` next to `merge.py`, or the `--archive` folder; original captures kept unchanged in `archive/raw/` |
 | Panel settings, history, watch list, since-last-save points, names cache, unfinished run | The extension's own storage, which survives the browser clearing site data (Settings > **Forget all local data** clears it) |
 | Restore file | `archive/restore-watchlist.json`, rewritten by every merge: the watch list and where each conversation left off, for **Import JSON** |
-| The Slack session token | Only in the Slack page's memory, until you unload the panel or reload the tab. Never saved anywhere. |
+| The Slack session token | Only in the Slack tab's memory, until you unload the panel or reload the tab. Never saved anywhere. |
 
 ## Settings
 
@@ -331,7 +336,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | Messages per run | 10,000 | |
 | Threads per run | 400 | |
 | API calls per run | 800 | |
-| API calls per day | 2,000 | Shared by all tabs |
+| Requests to Slack per day | 2,000 | API calls, attachments and sign-in checks, in all tabs |
 | Max size per file | 25 MB | |
 | Max files per run | 250 MB | |
 | Re-check the N days before the last save | 14 | Each update reads them again for new threads, replies, edits and deletions; 0 turns it off |
@@ -368,6 +373,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **Load unpacked** is missing or greyed out | Developer mode is off, or blocked by policy (see Before the first run, step 2). |
 | The toolbar button does nothing on a Slack tab | Reload the Slack tab and click again. If you just reloaded the extension, Slack tabs need reloading too. |
 | **... was not saved** | A Save dialog was cancelled or the download failed. Nothing was recorded; save again. |
+| **The extension was reloaded or updated** | The panel in this tab stopped, because it can no longer store anything. Press the toolbar button for a new panel, which offers the unfinished save: press **Resume** there. To keep what the old panel still holds, press **Save to the downloads folder** in it. Move that file into `chat-export` before you merge. That file does not count as saved, so the next save reads the same messages again. |
 | **The extension did not confirm that ... was saved** | The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then **Resume** or **Save what was collected**. If the file is in `chat-export` after all, that does no harm: merging removes the overlap. |
 | **The extension stopped answering** | The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then **Resume**. |
 | **Whose are these?** | Data stored by a version before 1.5.4 does not say which workspace it belongs to. Tick the conversations of the workspace on the screen, and the unfinished save if it is yours. The rest are offered when you open the panel in another one. Nothing is deleted. |
@@ -386,7 +392,7 @@ A mock Slack page loads the real panel against Fernwood Labs, a fictional compan
 python3 tests/mock_slack_server.py
 ```
 
-Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. To try the extension instead, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button (the extension is allowed on that address only); captures then land in `Downloads/chat-export`. Try the extension on the mock in a separate browser profile: the mock shares the extension's storage with your real data, so mock conversations would join your real watch list, and **Forget all local data** there would clear it. Merge them into a test archive with:
+Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge them into a test archive with:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
@@ -398,7 +404,7 @@ The extension has its own test, which loads it into a throwaway headless Chrome 
 node tests/test_extension.mjs
 ```
 
-It makes 59 checks: the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `chat-export` with no dialog, the since-last-save point is kept, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, and an empty watch list offers **Restore from your last merge** only once `merge.py` has written its copy, and restores in one click, the list draws at once even if that check never answers, and the docked panel leaves the page beside it (nothing reaches under it, even parts sized to the window). `PROMPT=1 node tests/test_extension.mjs` runs it as a browser that asks where to save, and checks that a cancelled dialog records nothing (32 checks). It also checks that one update saves one batch file and records nothing until it is saved, that an update catches first replies, edits and deletions on messages already saved, that another copy of the tool in the same browser never stores this panel's data, that the session token goes to Slack addresses only, that a save counts only once the extension confirms its file, that a capture never names an attachment that is not there, and that **Open viewer** opens the viewer and never tells the page where it is.
+It makes 86 checks: the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `chat-export` with no dialog, the since-last-save point is kept, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, and an empty watch list offers **Restore from your last merge** only once `merge.py` has written its copy, and restores in one click, the list draws at once even if that check never answers, and the docked panel leaves the page beside it (nothing reaches under it, even parts sized to the window). `PROMPT=1 node tests/test_extension.mjs` runs it as a browser that asks where to save, and checks that a cancelled dialog records nothing (44 checks). It also checks that one update saves one batch file and records nothing until it is saved, that an update catches first replies, edits and deletions on messages already saved, that another copy of the tool in the same browser never stores this panel's data, that the session token goes to Slack addresses only, that a save counts only once the extension confirms its file, that a capture never names an attachment that is not there, and that **Open viewer** opens the viewer and never tells the page where it is.
 
 [CONTRIBUTING.md](../CONTRIBUTING.md) lists the mock's options for testing specific behaviour.
 

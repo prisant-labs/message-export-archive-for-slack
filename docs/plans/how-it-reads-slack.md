@@ -35,7 +35,7 @@ What Chrome does require:
 - A [privacy policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq), even when everything stays on the computer.
 - Declaring that the extension handles authentication information and personal communications.
 - Clear consent inside the extension before it collects anything.
-- [Only the access it needs](https://developer.chrome.com/docs/webstore/program-policies/permissions). See [less access](less-access.md).
+- [Only the access it needs](https://developer.chrome.com/docs/webstore/program-policies/permissions). The extension gets a Slack tab only when its button is pressed there.
 
 **One unsettled point.** The same FAQ says user data stored at rest needs strong encryption. It does not say whether that covers files a person chooses to save on their own computer. This tool's files are plain. If they are covered, the encrypted archive (P3.3) comes before a listing.
 

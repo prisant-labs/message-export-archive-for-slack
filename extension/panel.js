@@ -1,9 +1,10 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.5.4)
+ * Message Export & Archive for Slack - capture panel (v1.7.0)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
- * https://app.slack.com tab when its toolbar button is clicked. Inside the extension the panel keeps
+ * https://app.slack.com tab when its toolbar button is clicked. It runs in the extension's own world there
+ * (Chrome's "isolated world"), so Slack's own code cannot reach it. The panel keeps
  * its data in the extension's own storage and saves files through the browser's downloads, into a
  * chat-export subfolder of the downloads folder. Run any other way (for example as a DevTools
  * Snippet, for development), it falls back to page storage and ordinary downloads.
@@ -21,7 +22,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.5.4';
+  const TOOL_VERSION = '1.7.0';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the
@@ -41,6 +42,17 @@
       if (old) old.remove();
       delete window.__chatExport;
       console.info(`Message Archive: replaced v${prior.version || '?'} with v${TOOL_VERSION}. Reloading the Slack tab clears anything left from the old version.`);
+    }
+  }
+  // A panel this one cannot see into, because it runs somewhere else in this tab. One that was left behind when the
+  // extension was loaded again makes room when it is asked (see "Losing the extension"). background.js has dealt with
+  // those of 1.5.4 and before. What is still here is another copy of the extension, and two would work against each other.
+  const HOST_ID = 'chat-export-host', MAKE_ROOM = 'chat-export-make-room';
+  if (document.getElementById(HOST_ID)) {
+    document.getElementById(HOST_ID).dispatchEvent(new Event(MAKE_ROOM));
+    if (document.getElementById(HOST_ID)) {
+      alert('Message Archive: another copy of this panel is open in this tab. Use that one, or reload the tab and press the button again.');
+      return;
     }
   }
 
@@ -68,7 +80,12 @@
   const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
   const scrub = (s) => String(s == null ? '' : s).replace(/xox[a-z]-[A-Za-z0-9-]+/g, 'xox?-[hidden]');
   const slug = (s) => (String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'conversation';
-  const safeFile = (s) => String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, ''); // not half an emoji at the end
+  // A name that has to be cut keeps its ending (.docx), and never ends in half an emoji
+  const safeFile = (s) => {
+    const name = String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
+    const end = name.length > 120 ? (name.match(/\.[A-Za-z0-9]{1,10}$/) || [''])[0] : '';
+    return name.slice(0, 120 - end.length).replace(/[\ud800-\udbff]$/, '') + end;
+  };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   class CancelError extends Error { constructor() { super('Cancelled'); this.kind = 'cancel'; } }
@@ -78,37 +95,78 @@
   class ApiError extends Error { constructor(method, code) { super(`${method}: ${code}`); this.kind = 'api'; this.code = code; this.method = method; } }
 
   // ------------------------------------------------------------------
-  // Storage. Inside the extension: the extension's own storage, reached through its bridge content
-  // script (it survives the browser clearing site data on close). Otherwise: an IndexedDB key-value
-  // store on the page (separate database from Slack's).
+  // Storage. Inside the extension: the extension's own storage (it survives the browser clearing site data on
+  // close). Otherwise: an IndexedDB key-value store on the page (separate database from Slack's).
   // ------------------------------------------------------------------
-  const BRIDGE = (() => {
-    if (document.documentElement.dataset.chatExportBridge !== '2') return null; // message format 2 (bridge.js)
-    let n = 0;
-    const wait = new Map();
-    window.addEventListener('message', (e) => {
-      if (e.source !== window || !e.data || e.data.chatExportBridge !== 'res2') return;
-      const w = wait.get(e.data.id);
-      if (!w) return;
-      wait.delete(e.data.id);
-      if (e.data.error) w.rej(new Error(e.data.error)); else w.res(e.data.value);
+  // Inside the extension the panel runs in the extension's own world: it shares the page's elements with Slack's code,
+  // and none of its variables. This is settled once, here. A panel whose extension was loaded again has no chrome.*
+  // any more, and must not take itself for one outside the extension: that one counts an ordinary download as saved.
+  const EXT = typeof chrome === 'object' && !!chrome && !!chrome.runtime && !!chrome.runtime.id && !!chrome.storage;
+  const RUNNING = EXT ? chrome.runtime.getManifest().version : ''; // the version the browser has loaded
+  // Version 1.5.4 and before, still loaded after its files were replaced, starts this file among the page's own scripts.
+  // It leaves its version on the page first. Going on would use page storage, where nothing that was saved is known.
+  const before = document.documentElement.dataset.chatExportExtension;
+  if (!EXT && before) {
+    alert(`Message Archive: reload the extension to finish updating. The browser is still running version ${before}; the files are ${TOOL_VERSION}. Open the browser's extensions page, press Reload on Message Export & Archive for Slack, then reload this tab and press the toolbar button.`);
+    return;
+  }
+  const extensionGone = () => EXT && !(chrome.runtime && chrome.runtime.id);
+
+  const Ext = EXT ? (() => {
+    const P = 'kv:';
+    const GONE = 'the extension was reloaded or updated';
+    const seen = new Map(); // what each record held last, for finishing up after the extension has gone
+    const waiting = new Set();
+    // Every call to the extension: it fails when no answer comes in time, or when the extension goes away meanwhile.
+    const call = (op, work, ms = 20000) => new Promise((res, rej) => {
+      const done = (f) => (v) => { clearTimeout(timer); waiting.delete(stop); f(v); };
+      const stop = done(rej);
+      const timer = setTimeout(() => stop(new Error(`the extension did not answer (${op})`)), ms);
+      waiting.add(stop);
+      (async () => work())().then(done(res), (e) => stop(extensionGone() ? new Error(GONE) : e));
     });
-    const call = (op, args = {}) => new Promise((res, rej) => {
-      const id = `${Date.now()}-${++n}`;
-      wait.set(id, { res, rej });
-      window.postMessage({ chatExportBridge: 'req2', id, op, ...args }, location.origin);
-      setTimeout(() => { if (wait.delete(id)) rej(new Error(`the extension did not answer (${op})`)); }, op === 'download' ? 600000 : 20000);
-    });
-    return { call };
-  })();
+    const put = (op, items) => call(op, () => chrome.storage.local.set(Object.fromEntries(items.map(([k, v]) => [P + k, v])))).then(() => { for (const [k, v] of items) seen.set(k, v); });
+    const allKeys = async () => Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith(P));
+    const ask = (msg) => (async () => chrome.runtime.sendMessage(msg))().catch(() => null); // null: nobody answered
+    return {
+      get: async (k) => {
+        if (extensionGone()) return seen.get(k);
+        const v = await call('get', async () => (await chrome.storage.local.get(P + k))[P + k]);
+        seen.set(k, v);
+        return v;
+      },
+      set: (k, v) => put('set', [[k, v]]),
+      setMany: (items) => put('setMany', items),
+      del: (k) => call('del', () => chrome.storage.local.remove(P + k)).then(() => { seen.delete(k); }),
+      keys: () => call('keys', async () => (await allKeys()).map((k) => k.slice(P.length))),
+      wipe: () => call('wipe', async () => chrome.storage.local.remove(await allKeys())).then(() => seen.clear()),
+      restore: () => call('restore', async () => (await chrome.runtime.sendMessage({ op: 'restore' })) || { value: null, why: 'no answer from the extension' }),
+      viewer: (settings) => call('viewer', async () => (await chrome.runtime.sendMessage({ op: 'viewer', settings: !!settings })) || { why: 'no answer from the extension' }),
+      // Ends well only once the browser has written the file
+      download: (name, blob) => call('download', async () => {
+        const url = URL.createObjectURL(blob);
+        try {
+          let r = await ask({ op: 'download', url, name });
+          // The browser may stop the background worker while a download runs, for example behind a Save dialog, and
+          // then no answer comes. The download itself goes on, so ask how it ended.
+          for (let lost = r ? 0 : 1; !r || r.state === 'in_progress';) {
+            if (lost > 5) throw new Error('no answer from the extension');
+            await sleep(1000);
+            r = await ask({ op: 'downloaded', url });
+            lost = r ? 0 : lost + 1;
+          }
+          if (r.state !== 'complete') throw new Error(r.error || 'no answer from the extension');
+        } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+      }, 600000),
+      // The extension has gone: everything still waiting for it fails now
+      gone: () => { for (const stop of [...waiting]) stop(new Error(GONE)); },
+    };
+  })() : null;
 
   // The browser reads this file fresh from disk on every click, but keeps running the rest of the
   // extension (background.js) as it was when last loaded. After an update, the two differ until the
   // extension is reloaded on the browser's extensions page. Returns the version still running, or ''.
-  const staleExtension = () => {
-    const v = document.documentElement.dataset.chatExportExtension || '';
-    return BRIDGE && v && v !== TOOL_VERSION ? v : '';
-  };
+  const staleExtension = () => (RUNNING !== TOOL_VERSION ? RUNNING : '');
   const EXT_PAGE = /\bEdg\//.test(navigator.userAgent) ? 'edge://extensions' : 'chrome://extensions';
 
   const PAGE_DB = (() => {
@@ -147,20 +205,13 @@
 
   // Everything stored, whoever it belongs to. Only the upgrade, the full export and import, and Forget all
   // local data use this directly.
-  const RAW = BRIDGE ? {
-    get: (k) => BRIDGE.call('get', { key: k }),
-    set: (k, v) => BRIDGE.call('set', { key: k, value: v }),
-    setMany: (items) => BRIDGE.call('setMany', { items }),
-    del: (k) => BRIDGE.call('del', { key: k }),
-    keys: () => BRIDGE.call('keys'),
-    wipe: () => BRIDGE.call('wipe'),
-  } : PAGE_DB;
+  const RAW = Ext || PAGE_DB;
 
   // Stored data belongs to one person in one workspace. Conversation IDs do not say which: a channel two
   // companies share has the same ID in both. The owner is part of every key, added here and nowhere else.
   // `sure` is true once Slack itself has said who is signed in (auth.test). Until then the panel shows the
   // last person known for this workspace, and stores nothing.
-  const SHARED = /^(settings|exports|owners|assigned|calls:.*)$/;
+  const SHARED = /^(settings|agreed|exports|owners|assigned|calls:.*)$/;
   const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   // ids: how an archive can name this person (an organisation has its own ID beside the one of the workspace).
   const Owner = { id: null, sure: false, ids: [] };
@@ -184,15 +235,20 @@
   const DB = storeOf({ id: null, sure: false, ids: [] }); // only what everyone shares
 
   // First run inside the extension: move anything the page store still holds (watch list, history,
-  // since-last-save points) into the extension's storage. The page copy is left as it was.
+  // since-last-save points) into the extension's storage. The page copy is left as it was. Only what those early versions
+  // stored there is taken: code in the page can put anything there, such as an unfinished save filed under a person.
   const moveIntoExtension = async () => {
-    if (!BRIDGE) return 0;
-    if ((await RAW.keys()).length) return 0;
+    if (!EXT) return 0;
+    if ((await RAW.keys()).some((k) => k !== 'agreed')) return 0;
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
-    for (const k of keys) if (k !== 'checkpoint') items.push([k, await PAGE_DB.get(k)]);
-    if (items.length) await BRIDGE.call('setMany', { items });
+    for (const k of keys) if (k !== 'checkpoint' && (OWNED.test(k) || /^(settings|exports|calls:[\d-]+)$/.test(k))) {
+      const v = await PAGE_DB.get(k);
+      if (v && k.startsWith('conv:')) ['saved', 'asked', 'leftOut', 'unsure'].forEach((x) => delete v[x]); // which periods were saved is worked out from the history
+      items.push([k, v]);
+    }
+    if (items.length) await RAW.setMany(items);
     return items.length;
   };
 
@@ -248,7 +304,9 @@
   };
   // Every call that carries the token gets its address and options here. It throws before anything is sent,
   // and a redirect is an error, because following one could pass the token on to another site.
+  let unloaded = false; // then whatever was still being looked up ends here
   const tokenCall = (apiBase, method, body) => {
+    if (unloaded) throw new CancelError();
     const url = apiBase + method;
     if (!isSlackAddress(url)) throw new Error('Stopped: the session token is only sent to Slack addresses.');
     return [url, { method: 'POST', body, credentials: settings.sendCookies ? 'include' : 'omit', redirect: 'error' }];
@@ -310,8 +368,9 @@
           try {
             const fd = new FormData();
             fd.append('token', base.token);
-            const res = await fetch(...tokenCall(apiBase, 'auth.test', fd));
+            const call = tokenCall(apiBase, 'auth.test', fd);
             await Budget.add(1);
+            const res = await fetch(...call);
             const j = await res.json();
             if (j.ok) {
               const owner = `${j.team_id}/${j.user_id}`;
@@ -330,8 +389,8 @@
         if (tried.length && tried.every((t) => /Failed to fetch|NetworkError|Load failed/i.test(t))) {
           const first = candidates(base.team)[0];
           try {
-            const r = await fetch(first + 'api.test', { method: 'POST', credentials: 'omit' });
             await Budget.add(1);
+            const r = await fetch(first + 'api.test', { method: 'POST', credentials: 'omit' });
             probe = ` Check without cookies (${first}api.test): answered ${r.status}, so the connection works and Slack refused the cookie request.`;
           } catch (e) {
             probe = ` Check without cookies (${first}api.test): also failed, so something is blocking the connection itself.`;
@@ -344,11 +403,14 @@
   })();
 
   // ------------------------------------------------------------------
-  // Call budget (daily, shared by all tabs through IndexedDB)
+  // Requests to Slack today, shared by all tabs. Each one is counted just before it is sent, also when it fails:
+  // API calls, attachments and sign-in checks. Reading stops at the limit. A sign-in check does not, because
+  // without it the panel could not show or finish what it already has.
   // ------------------------------------------------------------------
   const Budget = {
     key: () => `calls:${localDay()}`,
     today: async () => (await DB.get(Budget.key())) || 0,
+    check: async () => { if ((await Budget.today()) >= settings.maxCallsDay) throw new LimitError(`Requests per day limit (${settings.maxCallsDay}) reached`); },
     add: async (n = 1) => { const k = Budget.key(); const v = ((await DB.get(k)) || 0) + n; await DB.set(k, v); return v; },
     lastDays: async (days = 14) => {
       const out = [];
@@ -389,7 +451,7 @@
     for (let attempt = 0; attempt < 6; attempt++) {
       if (ctx.cancelled) throw new CancelError();
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
-      if ((await Budget.today()) >= settings.maxCallsDay) throw new LimitError(`API calls per day limit (${settings.maxCallsDay}) reached`);
+      await Budget.check();
       await pace(ctx);
       const fd = new FormData();
       fd.append('token', sess.token);
@@ -397,6 +459,8 @@
       const call = tokenCall(sess.apiBase, method, fd); // outside the try: a refused address is not retried
       let res;
       ctx.lastCall = Date.now();
+      ctx.calls++;
+      await Budget.add(1);
       try {
         res = await fetch(...call);
       } catch (e) {
@@ -404,8 +468,6 @@
         await sleepCancellable(2000 * 2 ** attempt, ctx);
         continue;
       }
-      ctx.calls++;
-      await Budget.add(1);
       ctx.onTick();
       if (res.status === 429) {
         const ra = Number(res.headers.get('Retry-After')) || 30;
@@ -984,8 +1046,10 @@
           const url = f.url_private_download || f.url_private;
           try {
             if (ctx.cancelled) throw new CancelError();
+            await Budget.check();
             await pace(ctx);
             ctx.lastCall = Date.now();
+            await Budget.add(1);
             // 'manual': a redirect is reported, not followed, so the request cannot end up at another site.
             const res = await fetch(url, { credentials: 'include', redirect: 'manual' });
             if (res.type === 'opaqueredirect') throw new Error('the address redirects, and was not followed');
@@ -1006,7 +1070,7 @@
             }
             runBytes += blob.size;
           } catch (e) {
-            if (e.kind === 'cancel' || e.unsure) throw e; // the extension does not answer: stop, so Resume can fetch this one again
+            if (e.kind === 'cancel' || e.kind === 'limit' || e.unsure) throw e; // stop here, so Resume can fetch this one again
             rec.status = `failed: ${e.kind === 'save' ? `not saved (${e.why})` : scrub(e.message)}`;
           }
         }
@@ -1254,12 +1318,12 @@
   };
 
   const saveDownload = async (name, blob) => {
-    if (BRIDGE) {
+    if (EXT) {
       // Saved by the extension into <downloads>/chat-export/, with no Save dialog. It answers once the file is
       // written. Anything else stops the save here, so nothing is recorded for messages that may not be on disk.
       try {
-        await BRIDGE.call('get', { key: 'settings' }); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
-        await BRIDGE.call('download', { name, blob });
+        await RAW.get('settings'); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
+        await Ext.download(name, blob);
         return;
       } catch (e) {
         const why = scrub(e.message).replace(/^download /, '');
@@ -1267,7 +1331,10 @@
         throw new SaveError(`The extension did not confirm that ${name} was saved (${why}). Nothing was recorded; save again. If the extension was just updated or reloaded, press its toolbar button first.`, why, true);
       }
     }
-    // Outside the extension (the mock page, development): an ordinary download, with no way to know how it ended.
+    pageDownload(name, blob); // outside the extension: the mock page, development
+  };
+  // An ordinary download from the page, with no way to know how it ended
+  const pageDownload = (name, blob) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.style.display = 'none';
@@ -1391,6 +1458,8 @@
     background: #fff; color: #191919; color-scheme: light; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     border: 1px solid #d9d9d9; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 2147483000; overflow: hidden; }
   .panel.min .body, .panel.min .tabs, .panel.min .meta { display: none; }
+  .panel.asking .tabs, .panel.asking .meta, .panel.asking .viewerbtn, .panel.asking [data-act=dock], .panel.asking .grip { display: none !important; }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .panel.docked { top: 0; right: 0; bottom: 0; left: auto; height: 100vh; max-height: 100vh; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -2px 0 10px rgba(0,0,0,.08); }
   .panel.docked .head { cursor: default; }
   .panel.docked.min { bottom: auto; height: auto; width: auto !important; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
@@ -1421,8 +1490,9 @@
   input[type=number] { width: 90px; }
   .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #c8c8c8; background: #fff; cursor: pointer; color: #191919; }
   .btn:hover { background: #f3f3f3; }
-  .btn.primary { background: #257de0; border-color: #257de0; color: #fff; }
-  .btn.primary:hover { background: #1b64be; }
+  .btn.primary { background: #1b64be; border-color: #1b64be; color: #fff; }
+  .btn.primary:hover { background: #164f99; }
+  :is(button, input, select, a, [tabindex]):focus-visible { outline: 2px solid #1b64be; outline-offset: 1px; }
   .btn.danger { color: #b42828; border-color: #e3b4b4; }
   .btn:disabled { opacity: .5; cursor: default; }
   .muted { color: #666; font-size: 12px; }
@@ -1497,7 +1567,7 @@
   .copen .muted { overflow-wrap: anywhere; }
   .fchips { display: flex; flex-wrap: wrap; gap: 4px; }
   .fchip { border: 1px solid #d9d9d9; background: #fff; border-radius: 12px; padding: 1px 9px; font: inherit; font-size: 12px; cursor: pointer; color: #444; }
-  .fchip.on { background: #257de0; border-color: #257de0; color: #fff; }
+  .fchip.on { background: #1b64be; border-color: #1b64be; color: #fff; }
   .batch { border-color: #b9d3f3; }
   .blist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; max-height: 520px; overflow: auto; }
   .bitem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 5px 2px; border-top: 1px solid #f0f0f0; }
@@ -1517,31 +1587,37 @@
   `;
 
   const host = document.createElement('div');
-  host.id = 'chat-export-host';
-  const root = host.attachShadow({ mode: 'open' });
+  host.id = HOST_ID;
+  // Closed, so that the page's code cannot walk from the host to the buttons in it. On the mock page it stays open for the tests.
+  const root = host.attachShadow({ mode: EXT ? 'closed' : 'open' });
   root.innerHTML = `<style>${CSS}</style>
-  <div class="panel" part="panel">
+  <div class="panel asking" part="panel">
+    <div class="said" role="status"></div>
     <div class="grip" data-grip title="Drag to change the panel's width"></div>
     <div class="head" data-drag>
       <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
-      ${BRIDGE ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
-      <button class="iconbtn" data-act="dock" title="Dock on the right">&#8677;</button>
-      <button class="iconbtn" data-act="min" title="Minimise">&#8211;</button>
-      <button class="iconbtn" data-act="close" title="Close (keeps any run going)">&#215;</button>
+      ${EXT ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
+      <button class="iconbtn" data-act="dock" title="Dock on the right" aria-label="Dock on the right">&#8677;</button>
+      <button class="iconbtn" data-act="min" title="Minimise" aria-label="Minimise">&#8211;</button>
+      <button class="iconbtn" data-act="close" title="Close (keeps any run going)" aria-label="Close, keeping any run going">&#215;</button>
     </div>
     <div class="meta">
       <div class="row"><span data-id="who">Not connected</span><span class="sp" style="flex:1"></span><button class="btn" data-act="connect">Test connection</button></div>
-      <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">API calls today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
+      <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">Requests today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
       ${staleExtension() ? `<div class="stale" data-id="stale"><b>Reload the extension to finish updating.</b> The browser is still running version ${esc(staleExtension())}; this panel is ${TOOL_VERSION}. Open <code>${EXT_PAGE}</code>, press <b>Reload</b> on Message Export &amp; Archive for Slack, then reload this tab and click the toolbar button.</div>` : ''}
     </div>
-    <div class="tabs">
-      <button class="on" data-tab="save">Save</button><button data-tab="watch">Watch list</button><button data-tab="convs">Conversations</button><button data-tab="history">History</button><button data-tab="settings">Settings</button>
+    <div class="tabs" role="tablist" aria-label="Message Archive">
+      <button role="tab" id="tab-save" aria-controls="pane-save" aria-selected="true" class="on" data-tab="save">Save</button>
+      <button role="tab" id="tab-watch" aria-controls="pane-watch" aria-selected="false" tabindex="-1" data-tab="watch">Watch list</button>
+      <button role="tab" id="tab-convs" aria-controls="pane-convs" aria-selected="false" tabindex="-1" data-tab="convs">Conversations</button>
+      <button role="tab" id="tab-history" aria-controls="pane-history" aria-selected="false" tabindex="-1" data-tab="history">History</button>
+      <button role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
     </div>
-    <div class="body" data-pane="save"></div>
-    <div class="body hidden" data-pane="watch"></div>
-    <div class="body hidden" data-pane="convs"></div>
-    <div class="body hidden" data-pane="history"></div>
-    <div class="body hidden" data-pane="settings"></div>
+    <div class="body" role="tabpanel" id="pane-save" aria-labelledby="tab-save" data-pane="save"></div>
+    <div class="body hidden" role="tabpanel" id="pane-watch" aria-labelledby="tab-watch" data-pane="watch"></div>
+    <div class="body hidden" role="tabpanel" id="pane-convs" aria-labelledby="tab-convs" data-pane="convs"></div>
+    <div class="body hidden" role="tabpanel" id="pane-history" aria-labelledby="tab-history" data-pane="history"></div>
+    <div class="body hidden" role="tabpanel" id="pane-settings" aria-labelledby="tab-settings" data-pane="settings"></div>
   </div>
   <div class="tip" data-id="tip"></div>`;
   document.documentElement.appendChild(host);
@@ -1555,7 +1631,8 @@
   const KEY_EVENTS = ['keydown', 'keypress', 'keyup', 'paste', 'copy', 'cut', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend'];
   KEY_EVENTS.forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
   // Listeners Slack adds in the capture phase below the window never see an event typed into a panel field.
-  const fieldGuard = (e) => { const path = e.composedPath ? e.composedPath() : []; if (path.includes(host) && isField(path[0])) e.stopImmediatePropagation(); };
+  // Outside a closed root an event names the host only, so the root is asked which field has the focus.
+  const fieldGuard = (e) => { if (e.target === host && isField(root.activeElement)) e.stopImmediatePropagation(); };
   const GUARD_EVENTS = ['keydown', 'keypress', 'keyup', 'paste'];
   GUARD_EVENTS.forEach((t) => window.addEventListener(t, fieldGuard, true));
 
@@ -1623,6 +1700,7 @@
     setTimeout(fitToRoom, 300); // and fit what it drew after re-measuring
   };
   const applyLayout = () => {
+    if (lost) return;
     const docked = settings.panelMode === 'dock';
     const shown = host.style.display !== 'none';
     const min = panel.classList.contains('min');
@@ -1636,7 +1714,7 @@
     } else panel.style.width = '';
     setRoom(docked && shown && !min && settings.dockPush !== false ? dockWidth() : 0);
   };
-  const setPanelMode = async (mode) => { settings.panelMode = mode; await saveSettings(); applyLayout(); render(true); };
+  const setPanelMode = async (mode) => { if (!agreed) return; settings.panelMode = mode; await saveSettings(); applyLayout(); render(true); };
   const onResize = () => { if (settings.panelMode === 'dock') applyLayout(); };
   window.addEventListener('resize', onResize);
 
@@ -1679,11 +1757,19 @@
   const setTab = (t) => {
     currentTab = t;
     if (t === 'watch') restoreOffer.at = 0; // look for a newer restore file each time the tab is opened
-    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $$('.tabs button').forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     $$('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== t));
     render(true);
   };
   $$('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('.tabs').addEventListener('keydown', (e) => {
+    const all = $$('.tabs button'), at = all.indexOf(e.target);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    const b = all[(to + all.length) % all.length];
+    b.click(); b.focus();
+  });
 
   $('[data-act=min]').addEventListener('click', () => { panel.classList.toggle('min'); applyLayout(); });
   // Open the archive's viewer.html. Only the extension can: a web page may not open a local file.
@@ -1691,19 +1777,19 @@
     const say = (text, act) => { if (panel.classList.contains('min')) { panel.classList.remove('min'); applyLayout(); } flash(text, 'err', act || null); };
     if (staleExtension()) { say(`Reload the extension first (see the note at the top): the version still running, ${staleExtension()}, cannot open the viewer.`); return; }
     let r;
-    try { r = await BRIDGE.call('viewer'); } catch (e) { r = { why: e.message }; }
+    try { r = await Ext.viewer(); } catch (e) { r = { why: e.message }; }
     if (r.ok) { if (flashMsg && flashMsg.viewer) { flashMsg = null; render(true); } return; }
     if (r.why === 'merge') say('There is no viewer to open yet. It appears after the next merge with merge.py 1.4.0 or later.');
     else if (r.why === 'access') {
       say('The browser does not let this extension open files on your computer yet. In its settings, turn on "Allow access to file URLs", then come back here, click the Message Archive toolbar button and try again.',
-        { label: 'Open its settings', fn: () => BRIDGE.call('viewer', { settings: true }).catch(() => {}) });
+        { label: 'Open its settings', fn: () => Ext.viewer(true).catch(() => {}) });
     } else say(`Could not open the viewer: ${r.why}.`);
     if (flashMsg) flashMsg.viewer = true;
   };
   { const v = $('[data-act=viewer]'); if (v) v.addEventListener('click', openViewer); }
   $('[data-act=close]').addEventListener('click', () => { host.style.display = 'none'; applyLayout(); });
   $('[data-act=dock]').addEventListener('click', () => setPanelMode(settings.panelMode === 'dock' ? 'float' : 'dock'));
-  $('[data-act=connect]').addEventListener('click', () => connect());
+  $('[data-act=connect]').addEventListener('click', () => { if (agreed) connect(); });
 
   const connect = async () => {
     const who = $('[data-id=who]');
@@ -1829,12 +1915,14 @@
     m.firstElementChild.style.width = `${pct}%`;
     m.classList.toggle('warn', pct >= 75 && pct < 100);
     m.classList.toggle('full', pct >= 100);
-    $('[data-id=budgetText]').textContent = `API calls today: ${used} / ${cap}`;
+    $('[data-id=budgetText]').textContent = `Requests today: ${used} / ${cap}`;
   };
 
   let flashMsg = null;
   // act: optional { label, fn } shown as a second button (for example Undo or Open in a new tab)
-  const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; render(true); };
+  // Messages are drawn with the rest of the tab, which a screen reader does not notice. This line it reads out.
+  const announce = (text) => { const s = $('.said'); s.textContent = ''; setTimeout(() => { s.textContent = text; }, 100); };
+  const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; announce(text); render(true); };
 
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
@@ -1965,12 +2053,12 @@
     } else {
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
-    html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
+    html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" aria-label="Slack message or thread link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
       <button class="btn" data-act="paste-link" title="Paste the link from the clipboard (Chrome may ask to allow clipboard access)">Paste</button>
       ${saveForm.link ? '<button class="btn" data-act="clear-link">Clear</button>' : ''}</div>`;
     html += `<div class="row"><button class="btn" data-act="find">${finder.open ? 'Close Find' : 'Find a conversation'}</button></div>`;
     if (finder.open) {
-      html += `<div class="finder"><input type="text" data-in="find" placeholder="Type 2+ letters: a channel, a person or group DM members" value="${esc(finder.q)}" autocomplete="off">
+      html += `<div class="finder"><input type="text" data-in="find" aria-label="Find a conversation" placeholder="Type 2+ letters: a channel, a person or group DM members" value="${esc(finder.q)}" autocomplete="off">
         <div data-id="finder-results"></div></div>`;
     }
     if (t && t.kind === 'conversation') {
@@ -1983,7 +2071,7 @@
         <label><input type="radio" name="range" value="since_last" ${saveForm.range === 'since_last' ? 'checked' : ''} ${convState && convState.lastLatestTs ? '' : 'disabled'}>
           Since last save ${convState && convState.lastLatestTs ? `<span class="muted">(${fmtDateTime(tsDate(convState.lastLatestTs))})</span>` : '<span class="muted">(not saved yet)</span>'}</label>
         <label><input type="radio" name="range" value="dates" ${saveForm.range === 'dates' ? 'checked' : ''}> From
-          <input type="date" data-in="from" value="${esc(saveForm.from)}"> to <input type="date" data-in="to" value="${esc(saveForm.to)}"></label>
+          <input type="date" data-in="from" aria-label="From date" value="${esc(saveForm.from)}"> to <input type="date" data-in="to" aria-label="To date" value="${esc(saveForm.to)}"></label>
         <div class="row muted">Quick: <button class="btn" data-preset="7">7 days</button><button class="btn" data-preset="30">30 days</button><button class="btn" data-preset="90">90 days</button><button class="btn" data-preset="365">1 year</button></div>
         <label><input type="radio" name="range" value="all" ${saveForm.range === 'all' ? 'checked' : ''}> Everything</label>
         ${holes.length ? `<div data-holes><b>Not saved yet:</b>${holes.map((g, i) => `<div class="row"><span>${esc(periodText(g))}</span><button class="btn sm" data-gap="${i}" ${busy ? 'disabled' : ''}>Save this</button></div>`).join('')}</div>` : ''}
@@ -1999,7 +2087,7 @@
     </div>
     <div class="row"><button class="btn primary" data-act="start" ${busy || !t ? 'disabled' : ''}>${t && t.kind === 'thread' ? 'Save thread' : 'Scan and estimate'}</button>
       ${busy ? '<button class="btn danger" data-act="cancel">Cancel</button>' : ''}</div>`;
-    pane.innerHTML = html;
+    pane.innerHTML = html; drawnSave = saveState();
     bindTips(pane);
     bindLegacy(db, pane);
 
@@ -2017,7 +2105,7 @@
     const cl = $('[data-act=clear-link]', pane); if (cl) cl.addEventListener('click', () => { saveForm.link = ''; saveForm.range = null; render(true); });
     const up = $('[data-act=unpick]', pane); if (up) up.addEventListener('click', () => { saveForm.pick = null; saveForm.range = null; render(true); });
     const fb = $('[data-act=find]', pane); if (fb) fb.addEventListener('click', async () => {
-      finder.open = !finder.open; render(true);
+      finder.open = !finder.open; finder.focus = finder.open; render(true);
       if (finder.open) { await loadConversations(); paintFinder(); }
     });
     const fq = $('[data-in=find]', pane);
@@ -2044,7 +2132,7 @@
     if (fq) {
       fq.addEventListener('input', () => { finder.q = fq.value; paintFinder(); });
       paintFinder();
-      if (root.activeElement !== fq) { fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
+      if (finder.focus) { finder.focus = false; fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
     }
     const fi = $('[data-in=from]', pane); if (fi) fi.addEventListener('change', () => { saveForm.from = fi.value; saveForm.range = 'dates'; render(true); });
     const ti = $('[data-in=to]', pane); if (ti) ti.addEventListener('change', () => { saveForm.to = ti.value; saveForm.range = 'dates'; render(true); });
@@ -2094,11 +2182,22 @@
     }));
   };
 
+  // While a save runs, redraw its numbers only, not the whole Save tab: Cancel stays clickable and keeps the keyboard.
+  // Anything else on the tab that has changed since it was drawn needs all of it.
+  let drawnSave = [];
+  const saveState = () => [running && running.st, estimateResolver, flashMsg, resumeOffer, afterCancel, batch, location.pathname];
+  const paintProgress = () => {
+    const el = currentTab === 'save' && agreed && !lost && $('[data-pane=save] [data-progress]');
+    if (!el || !running || saveState().some((x, i) => x !== drawnSave[i])) return false;
+    el.outerHTML = progressHtml();
+    return true;
+  };
+
   const progressHtml = () => {
     const pct = progress.total ? Math.min(100, (progress.done / progress.total) * 100) : 0;
     const st = running && running.st;
     const ctx = running && running.ctx;
-    return `<div class="card"><h4>${running ? 'Running' : 'Last run'}</h4>
+    return `<div class="card" data-progress><h4>${running ? 'Running' : 'Last run'}</h4>
       <div class="row"><b>${esc(progress.phase)}</b><span class="muted">${progress.total ? `${progress.done} / ${progress.total} ${esc(progress.unit)}` : progress.done ? `${progress.done} ${esc(progress.unit)}` : ''}</span></div>
       <div class="bar ${running && !progress.total ? 'indet' : ''}"><i style="width:${pct}%"></i></div>
       ${st ? `<div class="stats">
@@ -2140,7 +2239,7 @@
   };
 
   const estimateHtml = (e) => {
-    const over = e.calls > Math.min(e.runLeft, e.dayLeft);
+    const over = e.calls - e.filesWanted > e.runLeft || e.calls > e.dayLeft; // attachments count for the day, not for the run
     return `<div class="card" style="border-color:#257de0"><h4>Estimate</h4>
       <div class="stats">
         <div class="stat"><b>${e.messages}</b><span>messages</span></div>
@@ -2149,10 +2248,10 @@
         <div class="stat"><b>${e.filesWanted}</b><span>files${e.filesWanted ? ' (' + fmtMB(e.filesBytes) + ')' : ''}</span></div>
       </div>
       ${histogramSvg(e.days)}
-      <div>About <b>${e.calls}</b> more API calls (${e.replyCountHint} replies in ${e.threads} threads, ${e.names} new names), roughly <b>${Math.max(1, Math.round(e.minutes))} min</b>.</div>
+      <div>About <b>${e.calls}</b> more requests to Slack (${e.replyCountHint} replies in ${e.threads} threads, ${e.names} new names), roughly <b>${Math.max(1, Math.round(e.minutes))} min</b>.</div>
       ${e.reread ? `<div class="muted">Also read again: ${nf(e.reread)} message${e.reread === 1 ? '' : 's'} from the ${esc(settings.recheckDays)} days before the last save, to catch first replies, edits and deletions.</div>` : ''}
       ${e.filesSeen && !e.filesWanted ? `<div class="muted">${e.filesSeen} files found; details only will be saved.</div>` : ''}
-      ${over ? `<div class="banner">This is more than the calls left (${Math.min(e.runLeft, e.dayLeft)}). It will stop at the limit and save a partial file you can resume.</div>` : ''}
+      ${over ? `<div class="banner">This is more than what is left (${nf(e.runLeft)} API calls for this run, ${nf(e.dayLeft)} requests today). It will stop at the limit and save a partial file you can resume.</div>` : ''}
       <div class="row"><button class="btn primary" data-est="continue">Continue</button>
         ${e.threads + e.rechecks ? '<button class="btn" data-est="skip_threads">Save without threads</button>' : ''}
         <button class="btn danger" data-est="cancel">Cancel</button></div></div>`;
@@ -2223,7 +2322,7 @@
     const tick = (msg) => {
       if (msg) log(msg);
       if (item) Object.assign(item, { phase: progress.phase, done: progress.done, total: progress.total, unit: progress.unit });
-      if (Date.now() - lastRender > 400) { lastRender = Date.now(); if (!(item && paintBatch())) render(); refreshBudget(); }
+      if (Date.now() - lastRender > 400) { lastRender = Date.now(); if (!(item ? paintBatch() : paintProgress())) render(); refreshBudget(); }
     };
     // Save now, or in a one-file update keep it until the batch file is written (see saveBatch)
     const keep = async (built, status, reason) => {
@@ -2252,7 +2351,8 @@
         if (quiet) return Promise.resolve('continue');
         lastEstimate = est;
         progress.phase = 'Waiting for your go-ahead';
-        render();
+        announce('The estimate is ready. The save waits for your go-ahead.');
+        render(true);
         const from = currentTab;
         if (currentTab !== 'save') setTab('save');
         return new Promise((res) => { estimateResolver = res; }).then((v) => { if (item && from === 'watch' && currentTab === 'save') setTab(from); return v; });
@@ -2268,7 +2368,7 @@
       await db.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
+      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2316,7 +2416,7 @@
       estimateResolver = null; lastEstimate = null;
       Lock.release();
       await refreshBudget().catch(() => {});
-      render();
+      render(true);
     }
     return outcome;
   };
@@ -2504,23 +2604,26 @@
     return fresh.size;
   };
 
-  // Write everything held into one zip: each capture file and attachments zip, as it would have been
+  // One zip with everything held: each capture file and attachments zip, as it would have been
   // saved on its own, plus batch.json saying what is inside. merge.py opens it.
+  const batchFile = async (held) => {
+    const id = uuid();
+    const entries = [];
+    for (const h of held) for (const [n, blob] of h.files) entries.push([n, await zipEntry(blob)]);
+    entries.push(['batch.json', await zipEntry(new Blob([JSON.stringify({
+      format: 'chat-export-batch', format_version: 1, id, saved_at: nowIso(), tool_version: TOOL_VERSION,
+      captures: held.map((h) => ({ id: h.built.capture.capture.id, channel: h.st.job.channel, label: h.built.label, status: h.status, files: h.files.map(([n]) => n) })),
+    }, null, 1)]))]);
+    return [`chatexport-batch_${stamp()}_${id.slice(0, 8)}.zip`, buildZip(entries)];
+  };
   const saveBatch = async () => {
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
     b.saving = true; b.error = ''; render(true);
     try {
       const held = b.held.slice();
-      const id = uuid();
-      const name = `chatexport-batch_${stamp()}_${id.slice(0, 8)}.zip`;
-      const entries = [];
-      for (const h of held) for (const [n, blob] of h.files) entries.push([n, await zipEntry(blob)]);
-      entries.push(['batch.json', await zipEntry(new Blob([JSON.stringify({
-        format: 'chat-export-batch', format_version: 1, id, saved_at: nowIso(), tool_version: TOOL_VERSION,
-        captures: held.map((h) => ({ id: h.built.capture.capture.id, channel: h.st.job.channel, label: h.built.label, status: h.status, files: h.files.map(([n]) => n) })),
-      }, null, 1)]))]);
-      await saveDownload(name, buildZip(entries));
+      const [name, zip] = await batchFile(held);
+      await saveDownload(name, zip);
       for (const h of held) {
         await recordSaved(h.db, h.st, h.built, h.status, h.reason, name);
         if (h.item && h.item.state === 'held') h.item.state = 'saved';
@@ -2534,6 +2637,7 @@
     } finally {
       b.saving = false;
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
+      if (!b.live) announceBatch(b);
       render(true);
     }
   };
@@ -2581,6 +2685,7 @@
       items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
     } finally {
       b.live = false; b.ms = Date.now() - b.startedAt;
+      announceBatch(b);
       if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       render(true);
     }
@@ -2592,14 +2697,16 @@
     partial: ['&#9888;', 'partial'], failed: ['&#10005;', 'failed'], cancelled: ['&#10005;', 'cancelled'], skipped: ['&#8211;', 'skipped'], notrun: ['&#8211;', 'not reached'],
   };
   const plural = (n, one, many = `${one}s`) => `${nf(n)} ${n === 1 ? one : many}`;
+  const isDone = (i) => /^(held|saved|partial|skipped)$/.test(i.state);
+  const batchEnd = (b, done = b.items.filter(isDone).length) => (b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`);
+  const announceBatch = (b) => announce(`Update: ${batchEnd(b)}.${b.error ? ` ${b.error}` : ''}`);
   const batchBody = () => {
     const b = batch;
-    const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : /^(held|saved|partial|skipped)$/.test(i.state) ? 1 : 0);
+    const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : isDone(i) ? 1 : 0);
     const done = b.items.filter((i) => frac(i) === 1).length;
     const pct = Math.round((b.items.reduce((n, i) => n + frac(i), 0) / b.items.length) * 100);
     const fresh = b.items.reduce((n, i) => n + (i.fresh || 0), 0);
-    const word = b.saving ? (b.one ? 'Saving the file...' : 'Saving...') : b.live ? `${done} of ${b.items.length} done`
-      : b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`;
+    const word = b.saving ? (b.one ? 'Saving the file...' : 'Saving...') : b.live ? `${done} of ${b.items.length} done` : batchEnd(b, done);
     const rows = b.items.map((i) => {
       const [icon, text] = BATCH_STATE[i.state];
       let d = esc(i.note || '');
@@ -2779,14 +2886,13 @@
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
   const checkRestore = () => {
-    if (!BRIDGE || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
+    if (!EXT || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
     restoreOffer.busy = true;
-    Promise.race([BRIDGE.call('restore'), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
+    Promise.race([Ext.restore(), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
       .catch((e) => ({ value: null, why: `the extension could not be asked (${e.message})` }))
       .then((r) => {
         restoreOffer.busy = false; restoreOffer.at = Date.now();
-        // An older bridge answers with the list itself; this one answers { value, why }.
-        const v = r && Array.isArray(r.items) ? r : r && r.value;
+        const v = r && r.value;
         const before = JSON.stringify([restoreOffer.value && restoreOffer.value.exported_at, restoreOffer.why]);
         restoreOffer.value = v && Array.isArray(v.items) ? v : null;
         restoreOffer.why = restoreOffer.value ? '' : staleExtension() ? `the browser is still running version ${staleExtension()} of the extension (see the note at the top)` : ((r && r.why) || 'nothing to restore');
@@ -2841,14 +2947,14 @@
           ${noReplies.length ? `<div data-noreplies="${ch}"><b>Without their replies:</b> ${nf(noReplies.length)} thread${noReplies.length === 1 ? '' : 's'}${retried ? ` (the next update tries ${nf(retried)} again)` : ''}</div>` : ''}
           ${holes.length || noReplies.length > retried ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
           <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Files to save with updates</span>
-            <select data-watt="${ch}">
+            <select data-watt="${ch}" aria-label="Attachments">
               <option value="none" ${w.attachments === 'none' ? 'selected' : ''}>Details only</option>
               <option value="images" ${w.attachments === 'images' ? 'selected' : ''}>Images</option>
               <option value="all" ${w.attachments === 'all' ? 'selected' : ''}>All files</option></select></label>
           <div class="row">
             <button class="btn sm primary" data-wsave="${ch}" ${isBusy() ? 'disabled' : ''}>${newest ? 'Save new messages' : startsOver(cs) ? `Save from ${fmtDate(tsDate(cs.asked[0][0]))}` : 'Save whole history'}</button>
             <button class="btn sm" data-open="${ch}" data-label="${esc(w.label)}" title="Show this conversation in Slack, in this tab">Open in Slack</button>
-            <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">New tab &#8599;</button>
+            <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)" aria-label="Open in a new browser tab">New tab &#8599;</button>
             <span style="flex:1"></span>
             <button class="btn sm danger" data-wdel="${ch}">Remove</button>
           </div>
@@ -2887,7 +2993,7 @@
       ${unwatchedN ? `<div class="muted">${unwatchedN} saved conversation${unwatchedN === 1 ? ' is' : 's are'} not on this list. <button class="linkbtn" data-act="to-unwatched">Show in Conversations</button></div>` : ''}</div>
       <div class="card"><h4>Back up the list</h4><div class="row"><button class="btn" data-act="w-export">Export JSON</button>
       <label class="btn">Import JSON<input type="file" accept="application/json" data-act="w-import" style="display:none"></label></div>
-      ${!n && BRIDGE && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
+      ${!n && EXT && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
     bindBanners(pane);
     bindLegacy(db, pane);
     bindArchive(db, pane, lost);
@@ -2942,8 +3048,8 @@
     if (rb) rb.addEventListener('click', async () => {
       rb.disabled = true;
       try {
-        const a = restoreOffer.value ? null : await BRIDGE.call('restore');
-        const j = restoreOffer.value || (a && (Array.isArray(a.items) ? a : a.value));
+        const a = restoreOffer.value ? null : await Ext.restore();
+        const j = restoreOffer.value || (a && a.value);
         if (!j) throw new Error('the restore file is gone; run a merge, or use Import JSON');
         notWhileSaving();
         const r = await importWatchItems(db, j.items, j.exported_at);
@@ -3009,7 +3115,7 @@
       const ch = esc(o.channel);
       rows += `<div class="crow" data-cat="${cat}" data-watched="${watched ? 1 : 0}" data-q="${esc(`${o.label} ${o.channel}`.toLowerCase())}">
         <button class="copen" data-open="${ch}" data-label="${esc(o.label)}" title="Open in Slack, in this tab"><b>${esc(o.label)}</b><span class="muted">${esc(bits.join(' · '))}</span></button>
-        <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">&#8599;</button>
+        <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)" aria-label="Open in a new browser tab">&#8599;</button>
         ${watched ? '<span class="wtag blue" title="On the watch list">Watched</span>' : `<button class="btn sm" data-cadd="${ch}" title="Add to the watch list">+ Watch</button>`}
       </div>`;
     }
@@ -3017,7 +3123,7 @@
     const chip = (f, label) => `<button class="fchip" data-f="${f}">${label} (${counts[f]})</button>`;
     pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Conversations (${list.length})</h4>
       <div class="muted">Every conversation saved or scanned from this browser, newest run first. Click a name to open it in Slack in this tab; &#8599; opens a new tab, where the panel is not loaded.</div>
-      <input type="text" data-in="convq" placeholder="Filter by name or ID" value="${esc(convFilter.q)}">
+      <input type="text" data-in="convq" aria-label="Filter by name or ID" placeholder="Filter by name or ID" value="${esc(convFilter.q)}">
       <div class="fchips">${chip('all', 'All')}${chip('channels', 'Channels')}${chip('dms', 'DMs')}${chip('groups', 'Group DMs')}${chip('unwatched', 'Not watched')}</div>
       ${list.length ? `<div>${rows}</div><div class="muted hidden" data-id="conv-none">Nothing matches.</div>` : '<div class="muted">Nothing saved from this browser yet.</div>'}
       ${addable.length ? `<div class="row"><button class="btn" data-act="c-addall">Add the ${addable.length} saved conversation${addable.length === 1 ? '' : 's'} not on the watch list</button></div>` : ''}
@@ -3051,7 +3157,7 @@
       bars += `<rect x="${(i * bw + 1).toFixed(1)}" y="${(h - 14 - bh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${d.calls >= cap ? '#dc3c3d' : '#257de0'}"></rect>
         <rect x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${h - 14}" fill="transparent" data-tip="${esc(`${d.day}: ${d.calls} calls`)}"></rect>`;
     });
-    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="API calls per day">
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Requests to Slack per day">
       <line x1="0" y1="${h - 14}" x2="${w}" y2="${h - 14}" stroke="#ddd"></line>
       <line x1="0" y1="${capY.toFixed(1)}" x2="${w}" y2="${capY.toFixed(1)}" stroke="#999" stroke-dasharray="3 3"></line>
       <text x="${w}" y="${(capY - 3).toFixed(1)}" text-anchor="end">daily cap ${cap}</text>${bars}
@@ -3061,15 +3167,18 @@
 
   // Paths and copying for files the tool or the user saved. A web page cannot open files on the computer,
   // so the History tab offers paths and Terminal commands to copy instead of links.
-  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/\/+$/, '') + (BRIDGE ? '/chat-export' : '');
-  const dlPath = (name) => `${dlDir()}/${name}`;
   const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
-  const toolDir = () => String(settings.toolDir || '').trim().replace(/\/+$/, '');
+  const IS_WIN = /Win/i.test(navigator.platform || navigator.userAgent || '');
+  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/[\\/]+$/, '') + (EXT ? '/chat-export' : '');
+  // On Windows, a path that opens when it is pasted into the address bar of a folder window
+  const dlPath = (name) => (IS_WIN ? `${dlDir()}/${name}`.replace(/^~(?=[\\/])/, '%USERPROFILE%').replace(/\//g, '\\') : `${dlDir()}/${name}`);
+  const toolDir = () => String(settings.toolDir || '').trim().replace(/[\\/]+$/, '');
   const mergeCommand = () => {
     const t = toolDir();
-    return `python3 ${t ? shq(`${t}/merge.py`) : 'merge.py'} --inbox ${shq(dlDir())} --open`;
+    return `${IS_WIN ? 'py' : 'python3'} ${t ? shq(`${t}/merge.py`) : 'merge.py'} --inbox ${shq(dlDir())} --open`;
   };
   const shq = (p) => {
+    if (IS_WIN) return /^[\w~\/\\.\-+@:]+$/.test(p) ? p : `"${p.replace(/"/g, '')}"`; // for both PowerShell and the older command prompt. merge.py reads ~ itself
     const q = (x) => `'${x.replace(/'/g, `'\\''`)}'`;
     if (/^[\w~\/.\-+@:]+$/.test(p)) return p;
     return p.startsWith('~/') ? `~/${q(p.slice(2))}` : q(p);
@@ -3135,7 +3244,7 @@
     };
     const exportsHtml = exportsList.length ? `<div class="card"><h4>Your exports (${nf(exportsList.length)})</h4>
         ${exportsList.slice(0, 20).map((e, k) => `<div class="file"><span>${esc(e.file)}</span><i class="tag">${esc(e.kind)}, ${esc(fmtDateTime(new Date(e.at)))}</i><button class="btn sm" data-copy="x:${k}">Copy path</button></div>`).join('')}</div>` : '';
-    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>API calls, last 14 days</h4>${usageSvg(days, Number(settings.maxCallsDay))}</div>
+    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Requests to Slack, last 14 days</h4>${usageSvg(days, Number(settings.maxCallsDay))}</div>
       <div class="card"><h4>Runs${hist.length ? ` (${nf(hist.length)})` : ''}</h4>
         ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
         ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
@@ -3167,6 +3276,8 @@
         }
       }
       const ok = await copyText(text);
+      // Inside quotes, PowerShell still reads $ and `, and the older command prompt reads %. No one way of writing it suits both.
+      if (key === 'merge' && IS_WIN && /[$`%]/.test(toolDir() + dlDir())) flash('Copied, but a folder in this command has $, ` or % in its name, and the Windows command line can change the path because of that. If it does not work, double-click "Merge chat exports.cmd" in the tool folder instead.');
       const old = b.textContent; b.textContent = ok ? 'Copied' : 'Copy failed';
       setTimeout(() => { b.textContent = old; }, 1300);
     }));
@@ -3192,7 +3303,7 @@
     ['maxMessages', 'Messages per run', ''],
     ['maxThreads', 'Threads per run', ''],
     ['maxCallsRun', 'API calls per run', ''],
-    ['maxCallsDay', 'API calls per day', 'Shared by all tabs.'],
+    ['maxCallsDay', 'Requests to Slack per day', 'API calls, attachments and sign-in checks, in all tabs.'],
     ['maxFileMB', 'Max size per file (MB)', ''],
     ['maxRunMB', 'Max files per run (MB)', ''],
     ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],
@@ -3232,7 +3343,7 @@
       <div class="card"><h4>Connection</h4>
         <div class="muted">Workspace: ${info ? esc(`${info.name || ''} ${info.teamId}`) : 'not connected'}${info ? `<br>API address in use: ${esc(info.apiBase)}` : ''}</div>
         <label>API address override (Slack addresses only) <input type="text" data-set-text="apiBase" placeholder="blank = automatic" value="${esc(settings.apiBase)}"></label>
-        <label>Browser downloads folder (for copied paths${BRIDGE ? '; the extension saves into its chat-export subfolder' : ''}) <input type="text" data-set-text="downloadsDir" placeholder="~/Downloads" value="${esc(settings.downloadsDir || '~/Downloads')}"></label>
+        <label>Browser downloads folder (for copied paths${EXT ? '; the extension saves into its chat-export subfolder' : ''}) <input type="text" data-set-text="downloadsDir" placeholder="~/Downloads" value="${esc(settings.downloadsDir || '~/Downloads')}"></label>
         <label>Tool folder, where merge.py is (for the copied merge command) <input type="text" data-set-text="toolDir" placeholder="blank = run it from the tool folder" value="${esc(settings.toolDir || '')}"></label>
         <label><input type="checkbox" data-set-check="sendCookies" ${settings.sendCookies ? 'checked' : ''}> Send Slack cookies with API calls (leave on)</label>
         <label><input type="checkbox" data-set-check="zipAttachments" ${settings.zipAttachments !== false ? 'checked' : ''}> Save downloaded attachments as one zip per capture (off: one download per file)</label>
@@ -3266,12 +3377,14 @@
       settings.sendCookies = $('[data-set-check=sendCookies]', pane).checked;
       settings.zipAttachments = $('[data-set-check=zipAttachments]', pane).checked;
       settings.batchZip = $('[data-set-check=batchZip]', pane).checked;
+      taken(pane); // before the wait: what is typed from here on is new
       await saveSettings();
       await refreshBudget();
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
       else flash('Settings saved.', 'ok');
     });
     $('[data-act=s-reset]', pane).addEventListener('click', async () => {
+      taken(pane);
       const keep = { panelMode: settings.panelMode, dockPush: settings.dockPush, dockWidth: settings.dockWidth, downloadsDir: settings.downloadsDir, toolDir: settings.toolDir };
       settings = { ...DEFAULTS, ...keep }; await saveSettings(); flash('Defaults restored (the panel position and folders are kept).', 'ok');
     });
@@ -3287,7 +3400,7 @@
     });
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
-        const items = await everything();
+        const items = (await everything()).filter(([k]) => k !== 'agreed');
         const name = `chatexport-everything_${stamp()}.json`;
         await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
         await recordExport('Everything', name);
@@ -3304,7 +3417,7 @@
         const items = all.map(([k, v]) => [k, soundRecord(k.replace(/^o:[^:]+:/, ''), v)]).filter(([, v]) => v !== undefined), odd = all.length - items.length;
         if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
         notWhileSaving(); // one can have started while the file was read
-        await RAW.setMany(items);
+        await RAW.setMany(items.filter(([k]) => k !== 'agreed')); // each browser asks for itself
         await loadSettings(); applyLayout(); await refreshBudget();
         if (Owner.sure) await ownerChanged();
         flash(`Put back ${items.length} records.${odd ? ` Left out ${odd} with a date that cannot be right.` : ''}`, odd ? 'info' : 'ok');
@@ -3312,23 +3425,139 @@
     });
   };
 
+  // ---------------- Losing the extension ----------------
+  // When the extension is loaded again, updated or removed, this panel stays in the tab without it: it can store nothing
+  // and learn of no download. It stops, says so, and offers what only this tab may hold as an ordinary file. That file is
+  // never counted as saved, because nobody can tell this panel how the download ended. The next press of the toolbar
+  // button opens a new panel, which offers what was stored of an unfinished save.
+  let lost = null; // then { pane, name }: the note on the screen, and the file the browser was last asked to save
+  const heldHere = () => {
+    const st = (running && running.st) || resumeOffer || afterCancel;
+    return { st: st && (st.messages.length || Object.keys(st.threads).length) ? st : null, captures: batch ? batch.held : [] };
+  };
+  const holdsNothing = () => { const h = heldHere(); return !h.st && !h.captures.length; };
+  const loseExtension = () => {
+    lost = { pane: document.createElement('div'), name: '' };
+    clearInterval(pathTimer);
+    setRoom(0);
+    lost.pane.className = 'body'; lost.pane.dataset.lost = '';
+    [...$$('.body'), $('[data-act=dock]')].forEach((b) => b.remove());
+    panel.classList.remove('min', 'docked'); panel.classList.add('asking'); panel.style.width = ''; panel.appendChild(lost.pane);
+    batchStop = true;
+    if (running) cancelRun();
+    Ext.gone();
+    renderLost();
+  };
+  const renderLost = () => {
+    const { st, captures } = heldHere();
+    const what = [...captures.map((h) => `${h.built.label}: ${plural(h.built.counts.messages, 'message')}`),
+      ...(st ? [`${st.label || st.job.channel}: ${plural(st.messages.length, 'message')} and ${plural(Object.keys(st.threads).length, 'thread')}, not finished`] : [])];
+    const busy = isBusy();
+    lost.pane.innerHTML = `<div class="card" style="gap:10px"><h4>The extension was reloaded or updated</h4>
+      <div>This panel can no longer store or save anything through it. Press the extension's toolbar button for a new panel.</div>
+      ${busy ? '<div class="muted">Stopping what was running...</div>' : !what.length ? '<div class="muted">Nothing here was left unsaved.</div>' : `<div>It still holds what it collected and did not save:</div>
+      <ul style="margin:0;padding-left:18px">${what.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div>${st ? 'The new panel offers the unfinished save as far as it was stored. ' : ''}${captures.length ? 'The next update of the watch list collects its conversations again. ' : ''}To keep what is here too, save it as an ordinary download.</div>
+      <div class="muted">The browser does not tell this panel how that download ends. So it does not count as saved, and the next save reads the same messages again; merging removes what comes twice.</div>
+      ${lost.name ? `<div class="banner" data-lost-name>Asked the browser to save <code>${esc(lost.name)}</code>. Look for it in your downloads folder, and move it into the chat-export folder there before you merge.</div>` : ''}
+      <button class="btn primary" data-act="lost-save">Save to the downloads folder${lost.name ? ' again' : ''}</button>`}
+      <button class="btn" data-act="lost-close" ${busy ? 'disabled' : ''}>Close this panel</button></div>`;
+    const s = $('[data-act=lost-save]', lost.pane); if (s) s.addEventListener('click', saveFromHere);
+    $('[data-act=lost-close]', lost.pane).addEventListener('click', () => {
+      if (holdsNothing() || confirm(`Close this panel? What it holds is lost, unless ${lost.name ? `${lost.name} is in your downloads folder` : 'you save it first'}.`)) unload();
+    });
+  };
+  const saveFromHere = async (e) => {
+    e.target.disabled = true;
+    try {
+      const { st, captures } = heldHere();
+      const all = captures.slice();
+      if (st) {
+        renewId(st); // the new panel may finish the stored copy, and that fuller file needs an ID merge.py has not read yet
+        const status = 'cancelled', built = await buildCapture(st, makeCtx(), status, 'Saved from the tab after the extension was reloaded');
+        all.push({ st, built, status, files: captureFiles(st, built) });
+      }
+      const [name, zip] = await batchFile(all);
+      pageDownload(name, zip);
+      lost.name = name;
+      renderLost();
+    } catch (err) { console.error('Message Archive: could not save what was left:', err); e.target.disabled = false; e.target.textContent = `Could not save: ${scrub(err.message)}`; }
+  };
+  // The next panel asks for its place. Only a panel without an extension gives it up, so nothing on the page can close a
+  // working one this way, and one that still holds something moves aside instead.
+  host.addEventListener(MAKE_ROOM, () => {
+    if (!extensionGone()) return;
+    if (!lost) loseExtension();
+    if (holdsNothing()) { unload(); return; }
+    host.id = `${HOST_ID}-old`;
+    host.style.display = '';
+    Object.assign(panel.style, { left: '16px', right: 'auto', top: 'auto', bottom: '16px', width: 'max(260px, min(400px, calc(100vw - 456px)))' }); // beside the new one
+  });
+
   // ---------------- Render loop ----------------
+  // Drawing a tab again replaces its buttons and fields, and the one with the keyboard with them. The next key would
+  // then go to Slack. So the keyboard goes to the same button in the new drawing, or to the tab when that one is gone.
+  const spotOf = (pane, el) => {
+    const same = el.tagName + [...el.attributes].filter((a) => a.name === 'name' || (a.name.startsWith('data-') && a.name !== 'data-tip') || (a.name === 'value' && el.type === 'radio'))
+      .map((a) => `[${a.name}="${a.value.replace(/["\\]/g, '\\$&')}"]`).join('');
+    const at = $$(same, pane).indexOf(el);
+    return () => $$(same, pane)[at] || null;
+  };
+  // A field that only got the keyboard back is not being typed in yet, and may be drawn again.
+  let putBack = null;
+  ['keydown', 'mousedown', 'input'].forEach((k) => root.addEventListener(k, () => { putBack = null; }, true));
+
+  // What the person changed in a field and the panel has not taken over yet. Read after the drawing, from the old fields:
+  // they keep their value. It is put back unless what the panel itself shows there has changed.
+  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check], [data-legacy-pick]')).map((el) => ({ el, find: spotOf(pane, el) }));
+  const keepUnsaved = (list) => list.forEach(({ el, find }) => {
+    const box = el.type === 'checkbox', [now, first] = box ? ['checked', 'defaultChecked'] : ['value', 'defaultValue'];
+    const to = el.isConnected || el[now] === el[first] ? null : find();
+    if (to && to[first] === el[first]) to[now] = el[now];
+  });
+  const taken = (pane) => $$('input', pane).forEach((i) => { i.defaultValue = i.value; i.defaultChecked = i.checked; }); // a button took all of it over, or threw it away
+
+  // A click counts only when the button is still there as the mouse goes up, so a drawing waits for that
+  let mouse = null;
+  root.addEventListener('mousedown', () => {
+    let done;
+    const press = mouse = new Promise((r) => { done = r; });
+    const up = () => { window.removeEventListener('mouseup', up, true); clearTimeout(late); setTimeout(() => { if (mouse === press) mouse = null; done(); }, 0); };
+    const late = setTimeout(up, 1500);
+    window.addEventListener('mouseup', up, true);
+  }, true);
+
+  let owed = false; // a drawing was left out because somebody was typing
+  root.addEventListener('focusout', () => { if (owed) setTimeout(() => render(), 0); });
+
   let rendering = false;
-  let renderAgain = false;
+  let renderAgain = null; // then { force }
   const render = async (force) => {
-    if (rendering) { renderAgain = true; return; }
+    if (lost) { renderLost(); return; }
+    if (!agreed) return; // only the first question is on the screen
+    if (rendering) { renderAgain = { force: !!force || !!(renderAgain && renderAgain.force) }; return; }
     rendering = true;
     try {
+      while (mouse) await mouse;
       // Background refreshes do not re-draw over a field you are typing in
       const active = root.activeElement;
-      const typing = !force && active && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
-      const pane = $(`[data-pane=${currentTab}]`);
+      const typing = !force && active && active !== putBack && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
+      const pane = $(`[data-pane=${currentTab}]`), spot = !typing && active && pane.contains(active) ? spotOf(pane, active) : null;
+      const fields = typing ? [] : unsaved(pane);
+      owed = typing;
       if (!typing) {
         if (currentTab === 'save') await renderSave(pane);
         else if (currentTab === 'watch') await renderWatch(pane);
         else if (currentTab === 'convs') await renderConvs(pane);
         else if (currentTab === 'history') await renderHistory(pane);
         else await renderSettings(pane);
+      }
+      keepUnsaved(fields);
+      // Not when the person has gone elsewhere meanwhile, in the panel or in Slack
+      if (spot && !root.activeElement && (!document.activeElement || document.activeElement === document.body)) {
+        putBack = spot() || $(`#tab-${currentTab}`);
+        putBack.focus({ preventScroll: true });
+        if (putBack.type === 'text' && active.type === 'text') putBack.setSelectionRange(active.selectionStart, active.selectionEnd);
       }
     } catch (e) {
       console.error('Message Archive: could not draw the tab:', e);
@@ -3338,13 +3567,14 @@
       if (pane) bindBanners(pane);
     } finally {
       rendering = false;
-      if (renderAgain) { renderAgain = false; render(); }
+      if (renderAgain) { const { force: f } = renderAgain; renderAgain = null; render(f); }
     }
   };
 
   // Follow Slack navigation (it is a single-page app)
   let lastPath = location.pathname;
   const pathTimer = setInterval(() => {
+    if (extensionGone()) { loseExtension(); return; }
     const moved = location.pathname !== lastPath;
     if (moved) {
       lastPath = location.pathname; lookAgain = true;
@@ -3358,6 +3588,37 @@
     if (moved && !running && currentTab === 'save') { saveForm.range = null; render(); }
   }, 1000);
 
+  // ---------------- The first question ----------------
+  // Asked before the panel reads Slack's sign-in, calls Slack or stores anything. Raise the number when what the
+  // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
+  const AGREEMENT = 1;
+  const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
+  const askFirst = () => new Promise((resolve) => {
+    const save = $('[data-pane=save]'), pane = document.createElement('div');
+    pane.className = 'body';
+    pane.innerHTML = `<div class="card" style="gap:10px"><h4 tabindex="-1" style="outline:none">Before you start</h4>
+      <div>This tool uses your Slack sign-in to read the conversations you choose, and saves them as unencrypted files on this computer. It is not made or approved by Slack.</div>
+      <div>Until you unload it or reload this tab, it could do anything your Slack account can do. It only reads.</div>
+      <div>Your workspace may have rules about keeping copies, and Slack's own rules may not allow it. If this is a work Slack, ask first.</div>
+      <div><a href="${DOCS}RISKS.md" target="_blank" rel="noopener noreferrer">How it works and the risks</a> &#183; <a href="${DOCS}PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></div>
+      <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
+      <button class="btn" data-act="not-now">Not now</button>
+      <div class="muted">Nothing has been read yet.</div></div>`;
+    save.classList.add('hidden'); panel.appendChild(pane);
+    $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
+    $('[data-act=agree]', pane).addEventListener('click', async () => {
+      if (agreed) return;
+      agreed = true;
+      try { await DB.set('agreed', { text: AGREEMENT, at: nowIso() }); } catch (e) { console.warn('Message Archive: the answer could not be stored, so it asks again next time:', e.message); }
+      pane.remove(); save.classList.remove('hidden');
+      begin(); $('#tab-save').focus(); // the button that had the keyboard is gone
+      resolve();
+    });
+    $('h4', pane).focus();
+  });
+  let agreed = false; // until then the panel is "asking": it shows the question and no other button that does anything
+  const begin = () => { agreed = true; panel.classList.remove('asking'); };
+
   // ---------------- Start ----------------
   window.__chatExport = {
     show: () => { host.style.display = ''; applyLayout(); render(); },
@@ -3368,17 +3629,26 @@
     stop: () => {
       if (isBusy()) { alert('Message Archive: Cancel the running capture first.'); return false; }
       if (batch && batch.held.length) { alert('Message Archive: the last update is collected but not saved. On the Watch list tab, save the file again or discard it first.'); return false; }
-      clearInterval(pathTimer);
-      GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
-      window.removeEventListener('resize', onResize);
-      setRoom(0); // give Slack its full width back
-      host.remove();
-      delete window.__chatExport;
+      unload();
       return true;
     },
   };
+  const unload = () => {
+    unloaded = true;
+    clearInterval(pathTimer);
+    GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('beforeunload', keepTabOpen);
+    if (!lost) setRoom(0); // give Slack its full width back. A panel that lost its extension did so then; the room may be the next one's now
+    host.remove();
+    delete window.__chatExport;
+  };
 
   (async () => {
+    await loadSettings();
+    applyLayout();
+    const said = await DB.get('agreed').catch(() => null);
+    if (said && said.text === AGREEMENT) begin(); else await askFirst();
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();
