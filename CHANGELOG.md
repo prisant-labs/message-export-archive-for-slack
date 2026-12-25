@@ -39,10 +39,17 @@ This version is about knowing what was not saved. The panel now remembers which 
 **Merging**
 
 - An older capture that is merged late no longer brings an old name back. Its text is kept as an earlier version of the message.
+- **Fix: the restore file remembers where an update was to start.** When the message limit stopped an update, the part it did not reach was forgotten. Now it is a gap.
+- **Fix: one saved reply no longer makes a thread count as complete.** The restore file lists a thread until a capture has read all of it.
+- **Fix: a conversation saved by several people has one item for each in the restore file.** Before, one person's starting point could come from what another had saved.
+- **Fix: two captures with the same ID both count.** Before, the archive forgot the period of the first. The next merge brings it back from the archive's own copies.
+- **Fix: a batch file is no longer taken for merged when it was not.** This could happen after an interrupted merge, when an earlier capture had the same ID. The merge page and automatic merging make the same check.
+- **Fix: a copy in the archive that cannot be read for a moment is tried again at the next merge.** Before, its period was lost for good.
 
 **Tests**
 
-- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (17 tests) covers the merge side.
+- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (32 tests) covers the merge side.
+- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in (56 tests).
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 
 ## v1.5.3 - your files are safe
