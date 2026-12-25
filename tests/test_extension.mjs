@@ -549,7 +549,8 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         await openOn('D0SELFDM'); had = inDir();
         await evalIn(swSid, `(() => { chrome.downloads.download = (o) => self.realDownload(o).then(() => new Promise(() => {})); return true; })()`); // starts it, and never says how it ended
         await startSave();
-        for (let k = 0; k < 240 && inDir().length === had.length; k++) await sleep(250);
+        // Continue has to be pressed here too: the save waits for it, and without a download there is nothing to stop
+        for (let k = 0; k < 120 && inDir().length === had.length; k++) { await atPanel(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) c.click(); return true; })()`); await sleep(250); }
         const written = inDir().length > had.length; // stopped any earlier, the next worker does the whole download and nothing is asked again
         const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
         await send('Target.closeTarget', { targetId: sw.targetId });
