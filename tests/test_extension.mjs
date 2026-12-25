@@ -730,11 +730,14 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
     // 14. Open viewer. The file above has no viewer address, as after a merge with an older merge.py.
     const tabs = async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page');
-    // Presses Open viewer and gives what the panel says then: once that changes, or after 6 seconds, as the answer can be the same
-    const pressViewer = (sid = page) => atPanel(sid, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-      const said = () => { const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; }, was = said();
-      root().querySelector('[data-act=viewer]').click(); for (let k = 0; k < 60 && said() === was; k++) await wait(100);
-      await wait(500); return said(); })()`);
+    // Presses Open viewer and gives what the panel says then: once that changes, or after 6 seconds, as the answer can be the
+    // same. The waiting is done here: the browser slows the clock of a tab that the viewer has covered.
+    const pressViewer = async (sid = page) => {
+      const said = (first = '') => atPanel(sid, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) .banner'), text = b ? b.textContent : ''; ${first} return text; })()`);
+      const was = await said(`root().querySelector('[data-act=viewer]').click();`);
+      for (const end = Date.now() + 6000; Date.now() < end && await said() === was;) await sleep(100);
+      await sleep(500); return said();
+    };
     const noViewer = await pressViewer();
     check('14a. no viewer yet: the panel says it appears after the next merge', /no viewer to open yet/.test(noViewer) && !(await tabs()).some((t) => t.url.startsWith('file:')), noViewer.slice(0, 80));
     const viewerDir = path.join(profile, 'my archive'); // a space, as folders often have
