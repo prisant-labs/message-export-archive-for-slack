@@ -207,7 +207,8 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
     const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
     await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
-    if (!process.env.OTHER_EXT) await pressButton(send, otherId, both);
+    // An extension loaded a moment ago can miss a press, so press again until its bridge is there
+    for (let k = 0; k < 10 && !await evalIn(both, `!!document.documentElement.dataset.otherToolBridge || ${!!process.env.OTHER_EXT}`); k++) { await pressButton(send, otherId, both); await sleep(1000); }
     const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
     await click(both);
     await until(both, ready, 'the panel to connect beside another copy');

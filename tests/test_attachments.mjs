@@ -13,7 +13,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { PYTHON, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HOST_ID = 'chat-export-host', PANEL = '__chatExport', FOLDER = 'chat-export', PREFIX = 'chatexport';
 
