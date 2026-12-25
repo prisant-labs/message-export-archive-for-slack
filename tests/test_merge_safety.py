@@ -501,6 +501,65 @@ class Safety(unittest.TestCase):
         self.assertEqual(sorted(r["moved"]), sorted(["chatexport_a_aaaaaaaa.json", loose()["downloaded_as"]]))
         self.assertTrue((sub / "notes.txt").exists() and (self.tmp / "secret.txt").exists())
 
+    # ------------------------------------------------------------ stopped between two steps, then merged again
+    def texts(self):
+        return sorted(r["msg"]["text"] for p in self.archive.rglob("messages.json") for r in merge.load_json(p, {})["messages"].values())
+
+    def test_a_second_capture_with_the_same_id_survives_a_stop(self):
+        self.put(capture(messages=[msg(0, "first")]), "chatexport_a_one.json")
+        self.merge()
+        second = self.put(capture(messages=[msg(5, "second")]), "chatexport_a_two.json")
+        raw = next(self.archive.rglob("raw/*/*.json")).with_name(second.name)
+        raw.write_bytes(second.read_bytes())  # the merge got this far
+        self.merge("--move")
+        self.assertEqual(self.texts(), ["first", "second"])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    def test_merging_twice_takes_nothing_as_new(self):
+        self.put(capture(messages=[msg(0, "first")]), "chatexport_a_one.json")
+        self.put(capture(messages=[msg(5, "second")]), "chatexport_a_two.json")
+        self.merge()
+        self.assertNotIn("  + ", self.merge())
+
+    def batch(self, *captures):
+        with zipfile.ZipFile(self.inbox / "chatexport-batch_20261203-000000_dddddddd.zip", "w") as z:
+            for data in captures:
+                z.writestr(f"chatexport_b_{data['capture']['id'][:8]}.json", json.dumps(data))
+                for f in data["files"]:
+                    inner = self.put_zip(f, folder=self.tmp)
+                    z.write(inner, inner.name)
+            z.writestr("batch.json", "{}")
+
+    def test_a_batch_links_and_repairs_what_the_archive_has_not_finished(self):
+        def unlink(conv, picture):
+            data = merge.load_json(conv, {})
+            for r in data["messages"].values():
+                r["local_files"] = {}
+            conv.write_text(json.dumps(data), encoding="utf-8")  # stopped after the copy, before the message was written
+
+        for what, damage in (("not linked", unlink), ("cut short", lambda conv, picture: picture.write_bytes(PIC[: len(PIC) // 2]))):
+            with self.subTest(what):
+                f = dict(zipped(), size=len(PIC))
+                self.batch(capture(files=[f]))
+                self.merge()
+                conv, picture = next(self.archive.rglob("messages.json")), next(self.archive.rglob("F2_pic.png"))
+                damage(conv, picture)
+                self.merge("--move")
+                self.assertEqual(self.held("F2_pic.png"), [PIC])
+                self.assertEqual([len(r["local_files"]) for r in merge.load_json(conv, {})["messages"].values()], [1])
+                self.assertEqual(list(self.inbox.iterdir()), [])
+                shutil.rmtree(self.archive)
+
+    def test_a_name_cut_in_the_middle_of_an_emoji(self):
+        """The panel shortened long names by half characters. The zip then holds a stand-in for the half one."""
+        f = dict(zipped(), zip_entry="F2_party\ud83d")
+        with zipfile.ZipFile(self.inbox / f["downloaded_as"], "w") as z:
+            z.writestr("F2_party\ufffd", PIC)
+        self.put(capture(files=[f]))
+        self.merge("--move")
+        self.assertEqual(self.held("F2_pic.png"), [PIC])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
     def test_a_resumed_run_keeps_the_attachments_of_its_first_zip(self):
         """A run that is resumed gets a new ID. What it had saved before stays in a zip, or a file, named after the old one."""
         zipped, loose = "chatexport-files_general_C0AAAAA_0123abcd.zip", "chatexport-file_0123abcd_F0LOOSE_b.txt"

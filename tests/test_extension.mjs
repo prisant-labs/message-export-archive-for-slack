@@ -429,6 +429,17 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         check('19d. Save what was collected without an answer keeps it too; the next try saves it', /did not confirm/.test(r4.said) && r4.offer && /Saved what was collected/.test(r5.said) && !r5.offer
           && got.length === 1 && !!idKept && got[0].includes(idKept.slice(0, 8)) && savedRuns(s, 'D0FORMER') === 1 && !s['kv:checkpoint'], `${r4.said.slice(0, 90)} / ${r5.said.slice(0, 60)}`);
 
+        // The unfinished run cannot be stored (a full disk, say) from the first messages on. The tab has more than the storage.
+        await openOn('D0SELFDM'); had = inDir();
+        await evalIn(page, `(() => { const post = window.postMessage.bind(window); window.__undo = () => { window.postMessage = post; };
+          window.postMessage = (m, o) => (m && m.op === 'set' && /(^|:)checkpoint$/.test(m.key || '') && m.value && m.value.messages.length
+            ? post({ chatExportBridge: 'res2', id: m.id, error: 'the disk is full' }, o) : post(m, o)); return true; })()`);
+        await startSave(); const r12 = await ended();
+        await evalIn(page, '(() => { window.__undo(); return true; })()');
+        await press('save-collected'); const r13 = await ended('the disk is full');
+        const got12 = inDir().filter((f) => !had.includes(f) && /\.json$/.test(f)).map((f) => JSON.parse(readFileSync(path.join(saveDir, f), 'utf8')).messages.length);
+        check('19i. when the unfinished run cannot be stored, what the tab collected is what gets saved', /the disk is full/.test(r12.said) && r12.offer && got12.length === 1 && got12[0] > 0, `${r12.said.slice(0, 80)} / ${r13.said.slice(0, 80)} / ${got12} messages`);
+
         // A partial save at a limit that is not confirmed. The file may exist all the same, so what is saved later has another ID.
         const settingsWas = s['kv:settings'];
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify({ ...settingsWas, maxThreads: 3 })} }).then(() => true)`);

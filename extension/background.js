@@ -82,6 +82,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   chrome.downloads.search({}).then((all) => {
     const d = all.find((x) => x.url === msg.url);
     if (!d) reply({ error: 'the browser has no record of this download' });
+    else if (d.state === 'complete' && d.exists === false) reply({ error: 'download finished, but its file is gone' });
     else if (d.state === 'interrupted') reply({ error: `download interrupted${d.error ? ': ' + d.error : ''}` });
     else reply({ id: d.id, state: d.state });
   }).catch((e) => reply({ error: e.message }));
