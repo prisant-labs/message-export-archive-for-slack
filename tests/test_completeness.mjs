@@ -65,8 +65,9 @@ const PARTS = {
       let tab = await rig.open('/client/T0MOCK/C0MOCK1?teams=both');
       let s = await rig.store();
       check('1. old data is shown for the person to claim, and nothing is stored as theirs before they do', /Whose are these/.test(await tab.show('watch')) && !s[`${SAM}watch`], Object.keys(s).join(' '));
-      await tab.run(`$('.body:not(.hidden) [data-legacy-pick=C0EXTMAPS]').checked = false; return true;`);
-      await tab.show('settings'); await tab.show('watch'); // the card is drawn again, and keeps the choice
+      await tab.show('save'); // it draws a card of its own
+      await tab.run(`$('.body:not(.hidden) [data-legacy-pick=C0EXTMAPS]').click(); return true;`);
+      await tab.show('settings'); await tab.show('watch'); // the choice made on one tab holds on the other
       await tab.run(`$('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(500); return true;`);
       s = await rig.store();
       check('2. the ticked conversation is theirs, with its starting point, threads and history', channels(s[`${SAM}watch`]) === 'C0MOCK1' && same(s[`${SAM}conv:C0MOCK1`], old['conv:C0MOCK1'])
