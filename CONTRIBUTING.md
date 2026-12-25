@@ -71,7 +71,7 @@ Separate tests cover batch files, folder names (old archives, renamed channels, 
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
-The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once (52 tests, about 40 seconds). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (70 tests, about a minute and a half, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
 
 ```bash
 python3 tests/test_merge_safety.py
@@ -107,6 +107,22 @@ PROMPT=1 node tests/test_extension.mjs
 ```
 
 It starts the mock, loads `extension/` into a throwaway headless Chrome profile and checks that the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `<downloads>/chat-export/` with no dialog and keeps its since-last-save point, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, an empty watch list offers the restore copy only once it exists and restores in one click, the list draws at once when that check never answers, docking leaves nothing of the page under the panel, and the panel says when the extension needs reloading. It also covers one batch file per update and a failed save of it, **Open viewer** with and without file access, and updates that catch first replies, edits and deletions on messages already saved, and a second copy of the tool loaded in the same browser, that the session token goes to Slack addresses only, and that a save counts only once the extension confirms its file, and that a capture never names an attachment that is not there (59 checks). It loads a temporary copy of `extension/`, so a real restore copy is never touched. `PROMPT=1` runs it as a browser that asks where to save and cancels the dialog, and checks that nothing is recorded (32 checks). Needs Node 18 or later and Google Chrome (`CHROME` sets another path, and `PYTHON` another Python). Run it after any change to `extension/`. It runs in four parts side by side, on port 8765 and the next three, and takes about 80 seconds. `PART=save`, `update`, `reread` or `panel` runs one part. Run one suite at a time: more than four browsers at once can leave some that never answer.
+
+### The completeness test
+
+```bash
+node tests/test_completeness.mjs
+```
+
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (76 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
+
+At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
+
+The merge side has its own test, which needs only Python (41 tests):
+
+```bash
+python3 tests/test_merge_periods.py
+```
 
 ### The attachment test
 

@@ -24,7 +24,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 ### Save tab
 
 - **What to save**: the conversation open in Slack (or the one picked with **Find a conversation**, with **Use the open conversation instead**), **Just the open thread** when a thread is open, and **Or paste a Slack message or thread link** with **Paste** and **Clear**. **Find a conversation** opens a search box over the conversations you are in, with **Reload**.
-- **Date range**: Since last save, From / to with quick ranges (7, 30, 90 days, 1 year), Everything.
+- **Date range**: Since last save, From / to with quick ranges (7, 30, 90 days, 1 year), Everything. **Not saved yet** lists each gap with **Save this**.
 - **Options**: thread replies on or off; attachments details only, images, or all files.
 - **Scan and estimate**, then the **Estimate** card: messages, threads, threads to re-check, files and their size, calls and minutes, how many earlier messages were read again, and a messages-per-day chart with hover counts. **Continue**, **Save without threads**, **Cancel**.
 - **Running / Last run**: progress by phase with counts, **Cancel** (then Save what was collected, Keep to resume later, Discard), and the result.

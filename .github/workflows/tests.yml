@@ -31,3 +31,5 @@ jobs:
         run: python tests/test_merge.py
       - name: Merge safety test
         run: python tests/test_merge_safety.py
+      - name: Saved periods test
+        run: python tests/test_merge_periods.py

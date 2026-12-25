@@ -89,6 +89,24 @@ export const attachWorker = async (send, extId, page, mark = 'chatExportBridge')
   throw new Error(`the extension background worker (${extId}) never started. The browser has: ${seen}`);
 };
 
+// Opens a tab. Now and then the browser opens one that never answers, and a test that keeps asking it seems to hang
+// for hours. So each new tab has to answer a small question soon, or another one takes its place.
+export const openTab = async (send, url) => {
+  for (let attempt = 1; ; attempt++) {
+    const { targetId } = await send('Target.createTarget', { url });
+    try {
+      const sid = (await send('Target.attachToTarget', { targetId, flatten: true }, undefined, 10000)).sessionId;
+      await send('Page.enable', {}, sid, 10000);
+      await send('Runtime.evaluate', { expression: '1' }, sid, 20000);
+      return { targetId, sid };
+    } catch (e) {
+      send('Target.closeTarget', { targetId }).catch(() => {});
+      if (attempt === 4) throw e;
+      console.log(`note: a new tab did not answer, opening another (${attempt})`);
+    }
+  }
+};
+
 // Windows keeps a profile's files locked until every browser process has gone, so wait and try again.
 export const closeBrowser = async (chrome, profile) => {
   const gone = chrome.exitCode !== null ? null : new Promise((r) => chrome.once('exit', r));
@@ -97,14 +115,22 @@ export const closeBrowser = async (chrome, profile) => {
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch (e) { console.log(`note: left ${profile} behind (${e.code})`); }
 };
 
-// Runs a suite once for each part, each on its own port, and prints the results in order.
+// Runs a suite once for each part, each on its own port, and prints the results in order. At most four browsers run
+// at once (BROWSERS sets another number): with more, some never answer.
 export const runParts = async (file, parts, port) => {
-  const runs = await Promise.all(parts.map(async (part, i) => { await sleep(i * 1500); return new Promise((done) => {
+  const most = Math.max(1, Number(process.env.BROWSERS) || 4);
+  const runs = [];
+  let next = 0;
+  const one = (part, i) => new Promise((done) => {
     const p = spawn(process.execPath, [file], { env: { ...process.env, PART: part, PORT: String(port + i) }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     p.stdout.on('data', (d) => { text += d; }); p.stderr.on('data', (d) => { text += d; });
     p.on('close', (code) => done({ part, code, text }));
-  }); }));
+  });
+  await Promise.all(Array.from({ length: Math.min(most, parts.length) }, async (_, k) => {
+    await sleep(k * 1500);
+    while (next < parts.length) { const i = next++; runs[i] = await one(parts[i], i); }
+  }));
   for (const r of runs) console.log(r.text.trimEnd());
   const passed = runs.reduce((n, r) => n + (r.text.match(/^PASS /gm) || []).length, 0);
   const bad = runs.filter((r) => r.code !== 0).map((r) => r.part);

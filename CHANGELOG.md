@@ -7,6 +7,69 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 
+## v1.5.4 - nothing skipped quietly
+
+This version is about knowing what was not saved. The panel now remembers which periods of a conversation it saved, not only how far it got. Tested with made-up data only, on Windows, not yet on real Slack.
+
+**After updating:** the panel shows what it stored before under **Whose are these?** Tick the conversations that belong to the workspace on the screen. Nothing old is changed or deleted, so going back to 1.5.3 still works.
+
+**Gaps**
+
+- **Fix: messages between two date ranges are no longer skipped without a word.** The Save tab and the watch list name each period that was not saved, with a button to save it. An update asks once whether to save it too. What you leave out stays listed.
+- **Fix: a save that reaches the message limit is finished by the next updates.** Before, you had to work out the missing dates yourself.
+- **The archive is asked too.** When your last merge does not have a period the panel saved, the watch list says so and offers to save it again. This finds files that were deleted or moved before a merge.
+- The restore file and exported watch lists carry the saved periods. A browser that starts from one knows the gaps.
+- When Slack says there are more messages but not where they continue, the save is partial, and the next update gets the rest. Before, it counted as complete.
+- A day in **From / to** now ends at its very last moment.
+- **Fix: Resume no longer skips messages.** When the tab closed right after the last page of the history, Resume read the newest page again. With the message limit reached, messages that came in between were never saved.
+- **Fix: a save that a limit stopped is not forgotten.** What you asked for stays on record, so a later save of other dates shows the gap. This also covers such saves made with 1.5.3.
+- When you say no to a question about a gap, only the part you never asked for is left out.
+- The watch list also names a conversation that is missing from the archive altogether, and a single missing message. It no longer names a save whose file was written after the merge.
+- When the archive proves less than an uncertain starting point, the next update starts where the proven part ends.
+- An imported file can no longer set a starting point in the future.
+
+**Threads**
+
+- **Fix: a thread whose replies could not be fetched is no longer forgotten.** The next updates try it again, up to three times. After that it stays listed, with a button to get it.
+- Threads left out with **Save without threads** are listed too. An update does not fetch them by itself.
+- **Fix: half a thread no longer counts as saved.** A thread that was cancelled or stopped part way is listed as partly saved, and the next update gets the rest.
+- The starting point and the list of missing threads are stored in one write, so an interruption cannot separate them.
+- Exported watch lists carry the missing threads. An import keeps a thread on the list when only some of its replies are known.
+- A save of chosen dates no longer checks threads outside them.
+- Transcripts show replies whose first message is not in the archive.
+
+**Whose data**
+
+- **Fix: watch list, history, starting points and unfinished saves are kept apart for each workspace and person.** A channel two companies share has the same ID in both, so saving it in one workspace could move the starting point in the other.
+- The panel follows when the tab changes to another workspace, or someone else signs in. A save always carries the name of the person who started it.
+- A tab whose address names a workspace this browser is not signed in to is refused. Before, the panel used another workspace's account.
+- An import, a name lookup and taking over old data stay with the person they began with, also when someone else signs in meanwhile. **Undo** goes away when the person changes.
+- After a save, the panel notices that the tab moved to another workspace in the meantime.
+- **Whose are these?** also asks about an unfinished save from an earlier version. Two tabs can no longer take over the same conversation.
+- From an archive that several people saved into, the panel uses only your own starting points. Captures that do not say who saved them give none.
+- **Settings > Export everything** and **Import everything** move all stored data to another browser. The export holds one moment, also during a save. No import runs during a save.
+
+**Merging**
+
+- An older capture that is merged late no longer brings an old name back. Its text is kept as an earlier version of the message.
+- **Fix: the restore file remembers where an update was to start.** When the message limit stopped an update, the part it did not reach was forgotten. Now it is a gap.
+- **Fix: one saved reply no longer makes a thread count as complete.** The restore file lists a thread until a capture has read all of it.
+- **Fix: a conversation saved by several people has one item for each in the restore file.** Before, one person's starting point could come from what another had saved.
+- **Fix: two captures with the same ID both count.** Before, the archive forgot the period of the first. The next merge brings it back from the archive's own copies.
+- **Fix: a batch file is no longer taken for merged when it was not.** This could happen after an interrupted merge, when an earlier capture had the same ID. The merge page and automatic merging make the same check.
+- **Fix: a copy in the archive that cannot be read, or is damaged, is tried again at the next merge.** Before, its period was lost for good. Until it is put right, what it was asked for shows as a gap.
+- **Fix: a capture that an interrupted merge had only copied into the archive is merged from there.** The same goes for one that 1.5.2 or 1.5.3 forgot because a later capture had its ID.
+- **Fix: a capture that takes the place of half a copy is not lost when the merge is stopped there.**
+- **Fix: one odd record or message in an old archive no longer stops every merge.** Version 1.5.2 checked nothing before it merged. What cannot be used counts as not known.
+- **Fix: a zip or batch file is deleted only after every byte in it was compared with the archive.** Before, the length and the checksum were enough.
+- A file that was renamed between two merges no longer shows as two captures. A cancelled save never counts as a saved period.
+
+**Tests**
+
+- New: `tests/test_completeness.mjs` (76 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (41 tests) covers the merge side.
+- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in, and on archives that 1.5.2 and 1.5.3 wrote (70 tests).
+- The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
+
 ## v1.5.3 - your files are safe
 
 This version is about never losing a file and never claiming one that is not there. After updating, reload the extension, and run a merge once so that `viewer.html` is rebuilt. Tested with made-up data only, on Windows, not yet on real Slack.

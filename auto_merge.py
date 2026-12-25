@@ -128,14 +128,13 @@ def wait_until_settled(inbox, archive):
 # ---------------------------------------------------------------- one run
 def work_waiting(inbox, archive):
     """Captures not merged yet, and merged captures still in the save folder."""
-    state = merge.load_json(archive / "state.json", None) or {"imported": {}}
-    imported = state.get("imported") or {}
-    caps = merge.find_captures(inbox, skip=archive)
-    new = [p for p, d in caps if d["capture"]["id"] not in imported]
-    left = [p for p, d in caps if d["capture"]["id"] in imported]
+    records = archive, *merge.load_records(archive)
+    new, left = [], []
+    for p, d in merge.find_captures(inbox, skip=archive):
+        (new if merge.is_new(p, d, *records) else left).append(p)
     for p, inside, _ in merge.find_batches(inbox, skip=archive):
         if inside:
-            (new if any(d["capture"]["id"] not in imported for _, d in inside) else left).append(p)
+            (new if merge.not_in_archive(p, inside, *records) else left).append(p)
     return new, left
 
 

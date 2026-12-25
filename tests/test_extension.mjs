@@ -45,7 +45,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, runParts, startBrowser } from './browser_tools.mjs';
+import { PYTHON, attachWorker, closeBrowser, openTab, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -93,18 +93,27 @@ const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')
 try {
   for (let k = 0; k < 60; k++) { if (await fetch(`${ORIGIN}/client/T0MOCK/C0MOCK1`).then((r) => r.ok, () => false)) break; await sleep(250); }
   // A Slack tab already open before the extension is loaded: it has no bridge content script.
-  const early = (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK1?noload=1` })).targetId;
+  const { targetId: early } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK1?noload=1`);
   await sleep(1500);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: EXT });
-  const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
-  const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
   const swSid = await attachWorker(send, extId, page);
   await send('Page.enable', {}, page);
   await sleep(2000);
-  const store = (sid = swSid) => evalIn(sid, 'chrome.storage.local.get(null)');
+  // Records belong to a person in a workspace; the checks below are all about the one signed in here
+  const store = async (sid = swSid) => Object.fromEntries(Object.entries(await evalIn(sid, 'chrome.storage.local.get(null)')).map(([k, v]) => [k.replace('kv:o:T0MOCK/U01SELF:', 'kv:'), v]));
   // The toolbar button's own call (a headless browser has no toolbar to click)
-  const click = (conv = 'C0MOCK2') => evalIn(swSid, `chrome.tabs.query({}).then((ts) => { const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}'));
-    return self.openPanel(t.id); }).then(() => 'ok')`);
+  // On a busy computer the worker and the tab's address can take a while, so wait for both.
+  const click = async (conv = 'C0MOCK2', sid = swSid) => {
+    for (let k = 0; ; k++) {
+      const went = await evalIn(sid, `typeof chrome === 'undefined' || !chrome.tabs || typeof self.openPanel !== 'function' ? 'the worker is not ready' : chrome.tabs.query({}).then((ts) => {
+        const t = ts.find((x) => (x.url || '').startsWith('${ORIGIN}') && x.url.includes('${conv}') && x.status === 'complete');
+        return t ? self.openPanel(t.id).then(() => 'ok') : 'no loaded tab shows ${conv}: ' + ts.map((x) => x.status + ' ' + x.url).join(', '); })`);
+      if (went === 'ok') return went;
+      if (k === 60) throw new Error(`the button could not be pressed: ${went}`);
+      await sleep(250);
+    }
+  };
 
   // Until 1.5.2 a function of this name in the page received every saved file in place of the browser (check 18).
   const trap = `(() => { window.__taken = []; window.__CHATEXPORT_TEST__ = async (name) => { window.__taken.push(name); }; return true; })()`;
@@ -128,7 +137,8 @@ try {
     await openOn(conv); const had = inDir();
     await refuse(what); await startSave(); const r = await ended();
     await openOn(conv); await refuse('');
-    if (!r.offer || point(await store(), conv)) throw new Error(`the failed save of ${conv} was recorded or not kept`);
+    const kept = point(await store(), conv);
+    if (!r.offer || kept) throw new Error(`the failed save of ${conv} was ${kept ? `recorded up to ${kept}` : 'not offered again'}: ${r.said.slice(0, 200)}`);
     return had;
   };
   // Reads each capture file written since `had` and compares what it claims with the files that are there: every claimed
@@ -180,7 +190,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       writeFileSync(path.join(OTHER, f), t);
     }
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
-    const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
+    const both = (await openTab(send, `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1`)).sid;
     const otherSid = await attachWorker(send, otherId, both, 'otherToolBridge');
     await until(both, `!!document.getElementById('msg-input') || document.readyState === 'complete'`, 'the page');
     await click('C0ENGBE');
@@ -193,7 +203,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const marks = await evalIn(both, 'Object.keys(document.documentElement.dataset).length');
     check('16. another copy loaded beside this one stores nothing from this panel', (mine['kv:watch'] || []).some((w) => w.channel === 'C0ENGBE') && marks >= 4 && !theirs.length, theirs.length ? 'it stored: ' + theirs.join(', ') : `${marks} page marks, both present`);
     await send('Extensions.uninstall', { id: otherId });
-    await evalIn(swSid, `chrome.storage.local.remove(['kv:watch']).then(() => true)`);
+    await evalIn(swSid, `chrome.storage.local.remove(['kv:o:T0MOCK/U01SELF:watch']).then(() => true)`);
     if (process.env.OTHER_EXT) throw new Error('stop');
   }
 
@@ -367,7 +377,7 @@ print(json.dumps([claimed, there]))`, path.join(saveDir, added[0])], { encoding:
         // 20 days ago, so its message is older than 14 days today but was recent when it was last saved.
         const late = async (c, before = '') => (await fetch(`${ORIGIN}/mock/late?channel=${c}&before=${before}`, { method: 'POST' })).json();
         const back = (Date.now() / 1000 - 20 * 86400).toFixed(6);
-        await evalIn(swSid, `chrome.storage.local.get('kv:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:conv:C0MOCK2': { ...r['kv:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
+        await evalIn(swSid, `chrome.storage.local.get('kv:o:T0MOCK/U01SELF:conv:C0MOCK2').then((r) => chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:conv:C0MOCK2': { ...r['kv:o:T0MOCK/U01SELF:conv:C0MOCK2'], lastLatestTs: '${back}' } })).then(() => true)`);
         const l1 = await late('C0MOCK1'); const l2 = await late('C0MOCK2', back);
         await updateAll();
         const batch15 = inDir().filter((f) => /^chatexport-batch_/.test(f));
@@ -415,7 +425,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         // The request to save gets no answer at all. The page drops it, and the long wait is cut short. 'soon' drops
         // every request, from the first messages of the next run on, as when the extension is reloaded during it.
         const silence = (on) => evalIn(page, `(() => { if (!window.__post) { window.__post = window.postMessage.bind(window); window.__timer = window.setTimeout.bind(window);
-          window.postMessage = (m, o) => { if (window.__silent === 'soon' && m && m.key === 'checkpoint' && m.value && m.value.messages.length) window.__silent = 'all';
+          window.postMessage = (m, o) => { if (window.__silent === 'soon' && m && /(^|:)checkpoint$/.test(m.key || '') && m.value && m.value.messages.length) window.__silent = 'all';
             if (!(m && m.chatExportBridge === 'req2' && (window.__silent === 'all' || (window.__silent === true && m.op === 'download')))) window.__post(m, o); };
           window.setTimeout = (f, ms, ...a) => window.__timer(f, window.__silent && ms >= 20000 ? 600 : ms, ...a); }
           window.__silent = ${JSON.stringify(on)}; return true; })()`);
@@ -543,7 +553,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
       // 20. A save whose zip could not be written, then a reloaded tab: the downloaded attachments are gone with it.
       await setSetting({ recheckDays: 14, pageSize: 200, maxMessages: 10000 });
-      await evalIn(swSid, `chrome.storage.local.remove(['kv:conv:C0MOCK2', 'kv:threads:C0MOCK2']).then(() => true)`);
+      await evalIn(swSid, `chrome.storage.local.remove(['kv:o:T0MOCK/U01SELF:conv:C0MOCK2', 'kv:o:T0MOCK/U01SELF:threads:C0MOCK2']).then(() => true)`);
       let had = await failThenReload('C0MOCK2', 'chatexport-files_');
       await press('resume'); let r = await ended(); let c = claims(had);
       check('20a. Resume after a reload downloads the lost attachments again', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].status === 'complete' && !!point(await store(), 'C0MOCK2'), tell(c, r));
@@ -596,7 +606,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
     }
-    await evalIn(swSid, `chrome.storage.local.set({ 'kv:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
+    await evalIn(swSid, `chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
     // 7. The tab opened before the extension: the button adds the bridge, so the panel uses extension storage.
     const old = (await send('Target.attachToTarget', { targetId: early, flatten: true })).sessionId;
     await click('C0MOCK1');
@@ -645,7 +655,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     const opened = await pressViewer();
     let tab; // on a busy computer the page can take a moment to load
     for (let k = 0; k < 40 && !(tab && tab.title === 'The viewer'); k++) { tab = (await tabs()).find((t) => t.url.startsWith('file:')); await sleep(250); }
-    check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused, tab ? tab.url.split('/').slice(-2).join('/') : 'no tab');
+    check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused,
+      tab ? `${tab.url.split('/').slice(-2).join('/')}, title "${tab.title}", other address refused: ${refused}, the panel says "${opened.slice(0, 160)}"` : 'no tab');
     const ask = `new Promise((r) => { window.postMessage({ chatExportBridge: 'req2', id: 'test', op: 'restore' }, location.origin); setTimeout(r, 1500, true); })`;
     await evalIn(page, ask); // the one answer read from the same file
     const heard = await evalIn(page, 'window.__heard');
@@ -699,7 +710,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     await evalIn(page, ask); // wakes the extension's background worker
     const sw2Sid = await attachWorker(send, extId, page);
     await sleep(1500);
-    await evalIn(sw2Sid, `chrome.tabs.query({}).then((ts) => self.openPanel(ts.find((x) => (x.url || '').includes('C0MOCK2')).id)).then(() => true)`);
+    await click('C0MOCK2', sw2Sid);
     await until(page, ready, 'the panel to connect again');
     const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
     const denied = await pressViewer();
