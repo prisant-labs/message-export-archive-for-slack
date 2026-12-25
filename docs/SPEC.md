@@ -322,7 +322,7 @@ One self-contained, offline, light-mode page.
 
 - Token never stored or written to a file.
 - No workspace-wide user or channel listing. Find lists only the conversations you are a member of, and only when you use it.
-- Limits on by default and enforced across tabs for the day.
+- Limits on by default. The daily one counts all tabs together; tabs that work at the same moment can go a few requests over it.
 - Pacing with random variation and honouring Slack's own slow-down signals; nothing designed to hide automated access.
 - Requests go only to Slack's own API and file addresses, and file downloads never follow a redirect. A file Slack only links to (`linked_only`) is listed and never requested; its link stays in the message. The session token goes only to `slack.com`, its subdomains or the Slack page's own origin, and calls that carry it never follow a redirect.
 

@@ -61,17 +61,19 @@ What remains:
 
 | Goes to | What | When |
 |---|---|---|
-| Slack | Your token, cookies and the request | Every time the panel reads something |
-| Anyone else | Nothing | The tool has no server, no usage tracking and no account |
+| Slack | Your token, your Slack cookies and the request | Every time the panel reads messages, names or lists |
+| Slack | Your Slack cookies and the request, without the token | Every picture or file you ask for |
+| Anyone else | Nothing | There is no online service behind the tool, no usage tracking and no account |
 
 A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. If Slack redirects a file's address somewhere else, the panel stops there, records the file as failed and says so. This has been tested on a fake Slack, not yet on a real one.
 
 ### What is kept in your browser
 
-The extension's own storage holds your settings, watch list, run history, names of people and conversations, which periods of each conversation were saved, and which threads are missing. All but the settings and the daily call count is kept apart for each workspace and person. It is not encrypted.
+The extension's own storage holds your settings, watch list, run history, names of people and conversations, which periods of each conversation were saved, and which threads are missing. The watch list, history, names, periods and any unfinished save are kept apart for each workspace and person. The settings, your agreement, the daily count of requests, the list of exported files and a note of who was last signed in to each workspace are shared by all of them. It is not encrypted.
 
 - **Settings > Export everything** writes all of it to one file in your downloads folder, for every workspace. Treat that file like the storage itself: it holds names, and message text if a save is unfinished.
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
+- **An update that saves several conversations as one file** holds the finished ones in the tab's memory until the file is written. If the tab closes first, that copy is gone. Nothing of it counts as saved, so the next update reads it again.
 - **Other code in the Slack tab cannot reach this storage.** The panel runs apart from the page's own code, and the extension answers the panel only. Code in the page cannot read or change the items above. It cannot make the extension save a file or open your viewer, and it cannot make a save count that was not written. Tests with a fake Slack try each of these. In version 1.5.4 and before, all of them were possible.
 - **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings, a false history or false starting points there. A false starting point can make **Since last save** leave out messages. Once anything is stored this cannot happen, until you press **Forget all local data**.
 - **Another extension that you allow on Slack** may be able to press the panel's buttons, because browsers give extensions more reach than pages. It cannot open this storage itself. Neither was tested.
@@ -119,7 +121,7 @@ If Slack says your organisation restricts this kind of access, stop.
 |---|---|---|---|
 | Limits Slack enforces | None beyond your own account | Only the permissions it was given | None |
 | Setup | None | A workspace app, often approved by an admin | None |
-| Gets the full history, edits and replies | Yes | Yes, but slowly for apps outside Slack's Marketplace | No |
+| Gets history, replies and edits | What Slack still shows you. The first wording of a message that was edited before you saved it is not there | The same, but slowly for apps outside Slack's Marketplace | Only what you scroll past |
 
 An official app is the safer design where your workspace will approve one. The full comparison is in [how it reads Slack](plans/how-it-reads-slack.md).
 

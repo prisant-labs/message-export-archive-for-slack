@@ -38,7 +38,7 @@ Chrome allows [132 characters](https://developer.chrome.com/docs/extensions/refe
 >
 > - No copy of a whole workspace
 > - Nothing runs by itself: every save starts with a click
-> - No server and no usage tracking. Requests go to Slack only
+> - No online service and no usage tracking. Requests go to Slack only
 
 ## Consent screen in the extension
 

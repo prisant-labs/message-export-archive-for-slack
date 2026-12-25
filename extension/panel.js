@@ -1451,7 +1451,8 @@
     background: #fff; color: #191919; color-scheme: light; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     border: 1px solid #d9d9d9; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 2147483000; overflow: hidden; }
   .panel.min .body, .panel.min .tabs, .panel.min .meta { display: none; }
-  .panel.asking .tabs, .panel.asking .meta, .panel.asking .viewerbtn { display: none; }
+  .panel.asking .tabs, .panel.asking .meta, .panel.asking .viewerbtn, .panel.asking [data-act=dock], .panel.asking .grip { display: none !important; }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .panel.docked { top: 0; right: 0; bottom: 0; left: auto; height: 100vh; max-height: 100vh; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -2px 0 10px rgba(0,0,0,.08); }
   .panel.docked .head { cursor: default; }
   .panel.docked.min { bottom: auto; height: auto; width: auto !important; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
@@ -1583,7 +1584,8 @@
   // Closed, so that the page's code cannot walk from the host to the buttons in it. On the mock page it stays open for the tests.
   const root = host.attachShadow({ mode: EXT ? 'closed' : 'open' });
   root.innerHTML = `<style>${CSS}</style>
-  <div class="panel" part="panel">
+  <div class="panel asking" part="panel">
+    <div class="said" role="status"></div>
     <div class="grip" data-grip title="Drag to change the panel's width"></div>
     <div class="head" data-drag>
       <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
@@ -1705,7 +1707,7 @@
     } else panel.style.width = '';
     setRoom(docked && shown && !min && settings.dockPush !== false ? dockWidth() : 0);
   };
-  const setPanelMode = async (mode) => { settings.panelMode = mode; await saveSettings(); applyLayout(); render(true); };
+  const setPanelMode = async (mode) => { if (!agreed) return; settings.panelMode = mode; await saveSettings(); applyLayout(); render(true); };
   const onResize = () => { if (settings.panelMode === 'dock') applyLayout(); };
   window.addEventListener('resize', onResize);
 
@@ -1780,7 +1782,7 @@
   { const v = $('[data-act=viewer]'); if (v) v.addEventListener('click', openViewer); }
   $('[data-act=close]').addEventListener('click', () => { host.style.display = 'none'; applyLayout(); });
   $('[data-act=dock]').addEventListener('click', () => setPanelMode(settings.panelMode === 'dock' ? 'float' : 'dock'));
-  $('[data-act=connect]').addEventListener('click', () => connect());
+  $('[data-act=connect]').addEventListener('click', () => { if (agreed) connect(); });
 
   const connect = async () => {
     const who = $('[data-id=who]');
@@ -1911,7 +1913,9 @@
 
   let flashMsg = null;
   // act: optional { label, fn } shown as a second button (for example Undo or Open in a new tab)
-  const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; render(true); };
+  // Messages are drawn with the rest of the tab, which a screen reader does not notice. This line it reads out.
+  const announce = (text) => { const s = $('.said'); s.textContent = ''; setTimeout(() => { s.textContent = text; }, 100); };
+  const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; announce(text); render(true); };
 
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
@@ -2076,7 +2080,7 @@
     </div>
     <div class="row"><button class="btn primary" data-act="start" ${busy || !t ? 'disabled' : ''}>${t && t.kind === 'thread' ? 'Save thread' : 'Scan and estimate'}</button>
       ${busy ? '<button class="btn danger" data-act="cancel">Cancel</button>' : ''}</div>`;
-    pane.innerHTML = html;
+    pane.innerHTML = html; drawnSave = saveState();
     bindTips(pane);
     bindLegacy(db, pane);
 
@@ -2171,11 +2175,22 @@
     }));
   };
 
+  // While a save runs, redraw its numbers only, not the whole Save tab: Cancel stays clickable and keeps the keyboard.
+  // Anything else on the tab that has changed since it was drawn needs all of it.
+  let drawnSave = [];
+  const saveState = () => [running && running.st, estimateResolver, flashMsg, resumeOffer, afterCancel, batch, location.pathname];
+  const paintProgress = () => {
+    const el = currentTab === 'save' && agreed && !lost && $('[data-pane=save] [data-progress]');
+    if (!el || !running || saveState().some((x, i) => x !== drawnSave[i])) return false;
+    el.outerHTML = progressHtml();
+    return true;
+  };
+
   const progressHtml = () => {
     const pct = progress.total ? Math.min(100, (progress.done / progress.total) * 100) : 0;
     const st = running && running.st;
     const ctx = running && running.ctx;
-    return `<div class="card"><h4>${running ? 'Running' : 'Last run'}</h4>
+    return `<div class="card" data-progress><h4>${running ? 'Running' : 'Last run'}</h4>
       <div class="row"><b>${esc(progress.phase)}</b><span class="muted">${progress.total ? `${progress.done} / ${progress.total} ${esc(progress.unit)}` : progress.done ? `${progress.done} ${esc(progress.unit)}` : ''}</span></div>
       <div class="bar ${running && !progress.total ? 'indet' : ''}"><i style="width:${pct}%"></i></div>
       ${st ? `<div class="stats">
@@ -2300,7 +2315,7 @@
     const tick = (msg) => {
       if (msg) log(msg);
       if (item) Object.assign(item, { phase: progress.phase, done: progress.done, total: progress.total, unit: progress.unit });
-      if (Date.now() - lastRender > 400) { lastRender = Date.now(); if (!(item && paintBatch())) render(); refreshBudget(); }
+      if (Date.now() - lastRender > 400) { lastRender = Date.now(); if (!(item ? paintBatch() : paintProgress())) render(); refreshBudget(); }
     };
     // Save now, or in a one-file update keep it until the batch file is written (see saveBatch)
     const keep = async (built, status, reason) => {
@@ -2329,6 +2344,7 @@
         if (quiet) return Promise.resolve('continue');
         lastEstimate = est;
         progress.phase = 'Waiting for your go-ahead';
+        announce('The estimate is ready. The save waits for your go-ahead.');
         render();
         const from = currentTab;
         if (currentTab !== 'save') setTab('save');
@@ -2614,6 +2630,7 @@
     } finally {
       b.saving = false;
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
+      if (!b.live) announceBatch(b);
       render(true);
     }
   };
@@ -2661,6 +2678,7 @@
       items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
     } finally {
       b.live = false; b.ms = Date.now() - b.startedAt;
+      announceBatch(b);
       if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       render(true);
     }
@@ -2672,14 +2690,16 @@
     partial: ['&#9888;', 'partial'], failed: ['&#10005;', 'failed'], cancelled: ['&#10005;', 'cancelled'], skipped: ['&#8211;', 'skipped'], notrun: ['&#8211;', 'not reached'],
   };
   const plural = (n, one, many = `${one}s`) => `${nf(n)} ${n === 1 ? one : many}`;
+  const isDone = (i) => /^(held|saved|partial|skipped)$/.test(i.state);
+  const batchEnd = (b, done = b.items.filter(isDone).length) => (b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`);
+  const announceBatch = (b) => announce(`Update: ${batchEnd(b)}.${b.error ? ` ${b.error}` : ''}`);
   const batchBody = () => {
     const b = batch;
-    const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : /^(held|saved|partial|skipped)$/.test(i.state) ? 1 : 0);
+    const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : isDone(i) ? 1 : 0);
     const done = b.items.filter((i) => frac(i) === 1).length;
     const pct = Math.round((b.items.reduce((n, i) => n + frac(i), 0) / b.items.length) * 100);
     const fresh = b.items.reduce((n, i) => n + (i.fresh || 0), 0);
-    const word = b.saving ? (b.one ? 'Saving the file...' : 'Saving...') : b.live ? `${done} of ${b.items.length} done`
-      : b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`;
+    const word = b.saving ? (b.one ? 'Saving the file...' : 'Saving...') : b.live ? `${done} of ${b.items.length} done` : batchEnd(b, done);
     const rows = b.items.map((i) => {
       const [icon, text] = BATCH_STATE[i.state];
       let d = esc(i.note || '');
@@ -3249,6 +3269,8 @@
         }
       }
       const ok = await copyText(text);
+      // Inside quotes, PowerShell still reads $ and `, and the older command prompt reads %. No one way of writing it suits both.
+      if (key === 'merge' && IS_WIN && /[$`%]/.test(toolDir() + dlDir())) flash('Copied, but a folder in this command has $, ` or % in its name, and the Windows command line can change the path because of that. If it does not work, double-click "Merge chat exports.cmd" in the tool folder instead.');
       const old = b.textContent; b.textContent = ok ? 'Copied' : 'Copy failed';
       setTimeout(() => { b.textContent = old; }, 1300);
     }));
@@ -3464,6 +3486,18 @@
   });
 
   // ---------------- Render loop ----------------
+  // Drawing a tab again replaces its buttons and fields, and the one with the keyboard with them. The next key would
+  // then go to Slack. So the keyboard goes to the same button in the new drawing, or to the tab when that one is gone.
+  const spotOf = (pane, el) => {
+    const same = el.tagName + [...el.attributes].filter((a) => a.name === 'name' || (a.name.startsWith('data-') && a.name !== 'data-tip') || (a.name === 'value' && el.type === 'radio'))
+      .map((a) => `[${a.name}="${a.value.replace(/["\\]/g, '\\$&')}"]`).join('');
+    const at = $$(same, pane).indexOf(el);
+    return () => $$(same, pane)[at] || null;
+  };
+  // A field that only got the keyboard back is not being typed in yet, and may be drawn again.
+  let putBack = null;
+  ['keydown', 'mousedown', 'input'].forEach((k) => root.addEventListener(k, () => { putBack = null; }, true));
+
   let rendering = false;
   let renderAgain = false;
   const render = async (force) => {
@@ -3474,14 +3508,19 @@
     try {
       // Background refreshes do not re-draw over a field you are typing in
       const active = root.activeElement;
-      const typing = !force && active && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
-      const pane = $(`[data-pane=${currentTab}]`);
+      const typing = !force && active && active !== putBack && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
+      const pane = $(`[data-pane=${currentTab}]`), spot = !typing && active && pane.contains(active) ? spotOf(pane, active) : null;
       if (!typing) {
         if (currentTab === 'save') await renderSave(pane);
         else if (currentTab === 'watch') await renderWatch(pane);
         else if (currentTab === 'convs') await renderConvs(pane);
         else if (currentTab === 'history') await renderHistory(pane);
         else await renderSettings(pane);
+      }
+      // Not when the person has gone elsewhere meanwhile, in the panel or in Slack
+      if (spot && !root.activeElement && (!document.activeElement || document.activeElement === document.body)) {
+        putBack = spot() || $(`#tab-${currentTab}`);
+        putBack.focus({ preventScroll: true });
       }
     } catch (e) {
       console.error('Message Archive: could not draw the tab:', e);
@@ -3528,18 +3567,20 @@
       <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
       <button class="btn" data-act="not-now">Not now</button>
       <div class="muted">Nothing has been read yet.</div></div>`;
-    panel.classList.add('asking'); save.classList.add('hidden'); panel.appendChild(pane);
+    save.classList.add('hidden'); panel.appendChild(pane);
     $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
     $('[data-act=agree]', pane).addEventListener('click', async () => {
       if (agreed) return;
       agreed = true;
       try { await DB.set('agreed', { text: AGREEMENT, at: nowIso() }); } catch (e) { console.warn('Message Archive: the answer could not be stored, so it asks again next time:', e.message); }
-      pane.remove(); panel.classList.remove('asking'); save.classList.remove('hidden');
+      pane.remove(); save.classList.remove('hidden');
+      begin(); $('#tab-save').focus(); // the button that had the keyboard is gone
       resolve();
     });
     $('h4', pane).focus();
   });
-  let agreed = false;
+  let agreed = false; // until then the panel is "asking": it shows the question and no other button that does anything
+  const begin = () => { agreed = true; panel.classList.remove('asking'); };
 
   // ---------------- Start ----------------
   window.__chatExport = {
@@ -3569,7 +3610,7 @@
     await loadSettings();
     applyLayout();
     const said = await DB.get('agreed').catch(() => null);
-    if (said && said.text === AGREEMENT) agreed = true; else await askFirst();
+    if (said && said.text === AGREEMENT) begin(); else await askFirst();
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();

@@ -23,9 +23,9 @@ Conversations hold decisions, context and history you may need later, but they l
 This tool is for one person who wants to keep **chosen** conversations, not the whole workspace, with as little setup as possible:
 
 - **Nothing to install in Slack.** No Slack app and no token to create: it runs in the Slack tab you are already signed in to. That also means nobody is asked to approve it, so checking that it is allowed is up to you.
-- **No server and no tracking.** The panel talks only to Slack. The session stays in the tab's memory and is never written anywhere.
+- **No online service and no tracking.** Nothing you save is sent to the makers of this tool or to anyone else. The panel talks only to Slack. The session stays in the tab's memory and is never written anywhere.
 - **No dependencies, no build step.** Plain JavaScript and the Python 3 standard library, so what you read is what runs.
-- **Polite by default.** It estimates before it starts, paces its calls, honours Slack's slow-down signals and stays under per-run and per-day limits.
+- **Polite by default.** It estimates before it starts, paces its calls, waits when Slack asks it to slow down, and stops reading at a limit per run and a limit per day.
 
 ## How it works
 
@@ -96,7 +96,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 ## Privacy and safety
 
 - The Slack session is read from the signed-in page and kept in memory only: never in browser storage, a file, a zip or an error message.
-- The session token and every request go to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
+- The panel sends the session token, and all its requests, to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
 - The archive is plain JSON, markdown and attachments in a folder you choose. It is not encrypted; protect it as you would the conversations themselves.
 - The files for AI assistants hold everything you saved, direct messages included. Giving one to an assistant shares it with whoever runs that assistant.
 
@@ -106,7 +106,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 - Copy only conversations you are a member of and are allowed to keep. Work workspaces usually have policies on this; check them, and tell your workspace admins or security team if they expect to hear about tools like this.
 - Mind your workspace's retention settings: a local copy keeps what retention would delete.
-- The tool does not hide that it is automated. Its pacing and limits keep volume low and within Slack's own rate limits; do not raise them to scrape a workspace.
+- The tool does not hide that it is automated. Its pacing and limits are there to keep the number of requests low. They cannot promise that Slack never objects. Do not raise them to scrape a workspace.
 - If Slack answers that your organisation restricts this kind of access, stop. Do not work around it.
 - The archive holds other people's messages. Store it somewhere private and do not publish it.
 

@@ -187,8 +187,23 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const moved = [await asked(), await atPanel(page, 'window.__signIn')];
     await pressIn('not-now'); await sleep(500);
     check('22b. moving on in Slack changes nothing, and Not now removes the panel', !moved.some(Boolean) && !await evalIn(page, `!!document.getElementById('chat-export-host')`) && !await asked(), moved.join(', '));
+    // 22e. The panel first looks up whether the question was answered. A slow lookup shows what can be pressed until then.
+    await beforePanel(`() => { const get = chrome.storage.local.get.bind(chrome.storage.local); window.__slow = true;
+      chrome.storage.local.get = async (...a) => { if (window.__slow) await new Promise((r) => setTimeout(r, 1500)); return get(...a); }; }`);
+    await click();
+    await until(page, `!!document.getElementById('chat-export-host')`, 'the panel to be drawn');
+    const pressSeen = () => atPanel(page, `(() => { ${ROOT} const on = [...root().querySelectorAll('.panel button')].filter((b) => b.offsetHeight && !/^(min|close|agree|not-now)$/.test(b.dataset.act));
+      on.forEach((b) => b.click()); return on.map((b) => b.dataset.act || b.dataset.tab); })()`);
+    const early1 = await atPanel(page, asking), could = await pressSeen();
+    await until(page, asking, 'the question after a slow lookup'); could.push(...await pressSeen()); await sleep(2500);
+    const left = [await asked(), Object.keys(await store()).length];
+    check('22e. nothing that reads or stores can be pressed before the answer, not even while the panel is starting', !early1 && !could.length && !left.some(Boolean), `question already there: ${early1}; pressed ${could.join() || 'nothing'}; requests and items: ${left.join(', ')}`);
+    await atPanel(page, `window.__slow = false; window.__chatExport.stop(); true`);
     await click(); await until(page, asking, 'the question again');
-    await pressIn('agree'); await until(page, ready, 'the panel to connect');
+    await pressIn('agree');
+    const next = await atPanel(page, `(() => { ${ROOT} const a = root().activeElement; return a ? a.id : 'nothing'; })()`);
+    check('22f. after agreeing, the keyboard is on the first tab, not back in Slack', next === 'tab-save', next);
+    await until(page, ready, 'the panel to connect');
     const yes = (await store())['kv:agreed'], counted = await atPanel(page, 'window.__signIn');
     check('22c. after agreeing it reads the sign-in and connects, and remembers which words were agreed to', !!yes && yes.text >= 1 && !!yes.at && await asked() > 0 && counted > 0, `${JSON.stringify(yes)}, read ${counted} times`);
     await atPanel(page, 'window.__chatExport.stop()'); await click(); await sleep(1500);
@@ -687,6 +702,31 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
         return { got, focus: root().activeElement && root().activeElement.dataset.tab, stops: tabs().filter((x) => x.tabIndex === 0).length, pane: !!pane && pane.getAttribute('role') === 'tabpanel' && !pane.classList.contains('hidden') }; })()`);
       check('24c. the arrow keys move between the tabs', keys.got.join('>') === 'save>watch>settings>save>settings' && keys.focus === 'settings' && keys.stops === 1 && keys.pane, JSON.stringify(keys));
 
+      const told = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); root().querySelector('[data-tab=settings]').click(); await wait(700);
+        const b = root().querySelector('[data-act=s-save]'); b.focus(); b.click(); await wait(900);
+        const said = root().querySelector('[role=status]'), a = root().activeElement, banner = root().querySelector('.body:not(.hidden) .banner > div');
+        return { said: said ? said.textContent : 'no status', shown: banner ? banner.textContent : 'no banner', focus: a ? a.dataset.act : 'nothing', redrawn: !b.isConnected }; })()`);
+      check('24d. a message is also said to a screen reader', !!told.shown && told.said === told.shown, JSON.stringify(told));
+      check('24e. when the panel is drawn again, the keyboard stays on the button it was on', told.redrawn && told.focus === 's-save', JSON.stringify(told));
+      // A save slow enough to watch
+      await setSetting({ delayMs: 500, jitter: 0, confirmMinutes: 60 });
+      await openOn('C0MOCK1'); await startSave();
+      await until(page, `(() => { ${ROOT} const c = root().querySelector('[data-est=continue]'); if (c) c.click(); return !!c; })()`, 'the estimate'); await sleep(900);
+      const stays = await until(page, `(async () => { ${ROOT} const c = root().querySelector('.body:not(.hidden) [data-act=cancel]'); if (!c) return null;
+        const calls = () => (root().querySelector('.body:not(.hidden) .stats') || {}).textContent; c.focus(); const from = calls(), seen = new Set();
+        for (let k = 0; k < 20; k++) { await new Promise((r) => setTimeout(r, 150)); seen.add(calls()); }
+        return { same: c.isConnected && root().activeElement === c, moved: seen.size, from }; })()`, 'the running save');
+      await press('cancel'); await ended(); await press('discard'); await sleep(500);
+      await setSetting({ delayMs: 5, jitter: 0, confirmMinutes: 2 });
+      check('24f. during a save the numbers move on and the keyboard stays on Cancel', stays.same && stays.moved > 1, JSON.stringify(stays));
+
+      // 20h. What the panel is told about a download that ended while the extension's worker was stopped
+      await evalIn(swSid, `(() => { self.realSearch = chrome.downloads.search.bind(chrome.downloads);
+        chrome.downloads.search = async () => [{ id: 1, url: 'blob:gone', state: 'complete', exists: false }, { id: 2, url: 'blob:there', state: 'complete', exists: true }, { id: 3, url: 'blob:broken', state: 'interrupted', error: 'FILE_NO_SPACE' }]; return true; })()`);
+      const ends = await atPanel(page, `Promise.all(['gone', 'there', 'broken', 'unknown'].map((x) => chrome.runtime.sendMessage({ op: 'downloaded', url: 'blob:' + x }))).then((l) => l.map((r) => r.error || r.state))`);
+      await evalIn(swSid, '(() => { chrome.downloads.search = self.realSearch; return true; })()');
+      check('20h. a finished download counts only while its file is there', ends[1] === 'complete' && /gone/.test(ends[0]) && /NO_SPACE/.test(ends[2]) && /no record/.test(ends[3]), ends.join(' | '));
+
       // 23. The path and the merge command it copies work on this kind of computer
       await setSetting({ toolDir: process.platform === 'win32' ? 'C:\\my tools\\archive\\' : '~/my tools/archive/' });
       await send('Page.reload', {}, page); await sleep(1500); await open();
@@ -697,6 +737,14 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       const [cmd, file] = copied, win = process.platform === 'win32';
       check('23. the merge command and the path it copies suit this computer', win ? cmd === 'py "C:\\my tools\\archive/merge.py" --inbox ~/Downloads/chat-export --open' && /^%USERPROFILE%\\Downloads\\chat-export\\chatexport_[^\\/]+\.json$/.test(file)
         : cmd === "python3 ~/'my tools/archive/merge.py' --inbox ~/Downloads/chat-export --open" && /^~\/Downloads\/chat-export\/chatexport_[^/]+\.json$/.test(file), copied.join(' | '));
+
+      const warns = [];
+      for (const dir of ['C:\\my tools\\archive', 'C:\\$(x) tools\\archive', 'C:\\100%PATH%\\archive']) {
+        await setSetting({ toolDir: dir }); await send('Page.reload', {}, page); await sleep(1500); await open();
+        warns.push(await atPanel(page, `(async () => { ${ROOT} navigator.clipboard.writeText = async () => {}; root().querySelector('[data-tab=history]').click(); await new Promise((r) => setTimeout(r, 800));
+          root().querySelector('[data-copy=merge]').click(); await new Promise((r) => setTimeout(r, 600)); return /can change the path/.test(root().textContent); })()`));
+      }
+      check('23b. it warns when a folder name can be changed by the Windows command line', warns.join() === (win ? 'false,true,true' : 'false,false,false'), warns.join());
 
       await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
