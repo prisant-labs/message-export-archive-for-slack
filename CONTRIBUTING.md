@@ -114,7 +114,7 @@ It starts the mock, loads `extension/` into a throwaway headless Chrome profile 
 node tests/test_completeness.mjs
 ```
 
-It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It then compares what was saved with everything the test workspace holds (47 checks, about four minutes, in six parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads` and `archive`. Run it after any change to how the panel decides what to fetch, or to what it stores.
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (76 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
