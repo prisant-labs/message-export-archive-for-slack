@@ -53,7 +53,7 @@ This version is about knowing what was not saved. The panel now remembers which 
 
 **Tests**
 
-- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (40 tests) covers the merge side.
+- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (41 tests) covers the merge side.
 - The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in, and on archives that 1.5.2 and 1.5.3 wrote (70 tests).
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 

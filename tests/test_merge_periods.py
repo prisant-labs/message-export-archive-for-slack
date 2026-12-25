@@ -389,6 +389,18 @@ class Periods(unittest.TestCase):
         merge.write_json(self.archive / "history.json", h)
         return h["runs"]
 
+    def test_a_record_cannot_claim_what_no_capture_can(self):
+        """The period is worked out again from the copy when the history gives one that cannot be right."""
+        self.save([1, 9])
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        for wrong in (["0", f"{int(time.time()) + 5 * DAY}.000000"], [at(9), at(1)], ["0"], ["0", at(9), at(9)], ["0", 5], "x"):
+            with self.subTest(wrong):
+                h["runs"][0]["saved"] = wrong
+                merge.write_json(self.archive / "history.json", h)
+                self.expect([["0", at(9)]], at(9), "0")
+
     def test_a_damaged_copy_leaves_a_gap_until_it_is_put_right(self):
         self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))
         self.save([30, 33], "dates", oldest=at(28, 0), latest=at(35, 0))

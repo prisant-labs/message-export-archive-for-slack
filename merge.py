@@ -620,6 +620,11 @@ def inside_raw(copy):
     return isinstance(copy, str) and copy.startswith("raw/") and "\0" not in copy and not {"", ".", ".."} & set(re.split(r"[/\\]", copy))
 
 
+def is_period(lo, hi):
+    """True for two times in the right order, the second not in the future: the next update starts there."""
+    return bool(text(TS, lo) and text(TS, hi)) and ts_float(lo) <= ts_float(hi) <= time.time() + 2 * 86400
+
+
 def clean_run(run):
     """One record of the history, without the parts that cannot be used."""
     run = only(run, id=str, status=str, partial_reason=str, started_at=str, finished_at=str, label=str, file=str, raw_path=str, imported_at=str, workspace=dict, captured_by=dict,
@@ -636,7 +641,7 @@ def clean_run(run):
     if not inside_raw(run.get("raw_path")):
         run.pop("raw_path", None)
     saved = run.get("saved")
-    if saved and not (len(saved) == 2 and all(isinstance(ts, str) and TS.fullmatch(ts) for ts in saved) and ts_float(saved[0]) <= ts_float(saved[1])) or saved == []:
+    if saved is not None and not (len(saved) == 2 and is_period(*saved)):
         del run["saved"]
     elif saved and run.get("status") not in PROVING:
         run["saved"] = None
@@ -849,8 +854,7 @@ def saved_period(data):
         return None
     if "saved" in cap:
         s = cap["saved"]
-        good = isinstance(s, dict) and all(isinstance(s.get(k), str) and TS.fullmatch(s[k]) for k in ("from", "to")) and ts_float(s["from"]) <= ts_float(s["to"]) <= time.time() + 2 * 86400
-        return [s["from"], s["to"]] if good else None
+        return [s["from"], s["to"]] if isinstance(s, dict) and is_period(s.get("from"), s.get("to")) else None
     stopped = str(cap.get("partial_reason") or "").startswith("Messages per run limit")
     if cap.get("status") != "complete" and not (cap.get("status") == "partial" and stopped):
         return None
@@ -863,7 +867,7 @@ def saved_period(data):
     hi = str(rng["latest"]) if rng.get("latest") else None
     if hi is None or ts_float(hi) > iso_to_ts(cap.get("started_at") or cap["finished_at"]) - 3600:
         hi = tops[-1] if tops else None  # it ran up to the present: only the newest message shows how far
-    return [lo, hi] if hi and TS.fullmatch(lo) and TS.fullmatch(hi) and ts_float(lo) <= ts_float(hi) else None
+    return [lo, hi] if is_period(lo, hi) else None
 
 
 def join_periods(periods):

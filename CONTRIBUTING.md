@@ -118,7 +118,7 @@ It saves in awkward ways: two ranges with a gap between them, a save cut off by 
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
-The merge side has its own test, which needs only Python (40 tests):
+The merge side has its own test, which needs only Python (41 tests):
 
 ```bash
 python3 tests/test_merge_periods.py
