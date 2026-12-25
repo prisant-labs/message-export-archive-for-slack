@@ -354,11 +354,18 @@ def readable_version(data):
 
 
 def own_file(name, cap, f):
-    """True when `name` is one the panel gives this capture's own attachments. A capture can name any file
-    in the save folder, so only these are ever read, moved or deleted."""
-    mine = f"_{re.escape(cap['target']['channel'])}_{re.escape(cap['id'][:8])}\\.zip" if f.get("zip_entry") else f"{re.escape(cap['id'][:8])}_{re.escape(f['file_id'])}_"
+    """True when `name` is one the panel gives attachments of this conversation. A capture can name any file in the
+    save folder, so only these are ever read, moved or deleted. The ID in the name can be an earlier one: a run that
+    is resumed gets a new ID, and what it had saved before keeps its name."""
+    mine = f"_{re.escape(cap['target']['channel'])}_[A-Za-z0-9-]{{1,8}}\\.zip" if f.get("zip_entry") else f"[A-Za-z0-9-]{{1,8}}_{re.escape(f['file_id'])}_"
     kind = f"-files_[^/\\\\:]*{mine}" if f.get("zip_entry") else f"-file_{mine}[^/\\\\:]+"
     return re.fullmatch(f"(?:{'|'.join(PREFIXES)}){kind}", name) is not None
+
+
+def entry_of(f):
+    """An attachment's name inside its zip. The panel cut long names by half characters until v1.5.3, and writing the
+    zip put a stand-in for the half of an emoji that was left."""
+    return f["zip_entry"].encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
 def downloads_of(data, conv_dir):
@@ -456,9 +463,16 @@ def batch_entries(z):
 
 
 def holds_everything(archive, data):
-    """True when the archive has every attachment this capture downloaded."""
+    """True when the archive has every attachment this capture downloaded, whole and shown with its message. A merge
+    that was stopped can leave one half written, or copied and not yet named in the message."""
     conv_dir = conv_folder(archive, data["capture"]["target"]["channel"])
-    return all(name and dest.exists() for _, name, dest in downloads_of(data, conv_dir))
+    files = list(downloads_of(data, conv_dir))
+    messages = (load_json(conv_dir / "messages.json", None) or {}).get("messages", {}) if files else {}
+    for f, name, dest in files:
+        rec = messages.get(f.get("message_ts"))
+        if not name or not dest.exists() or (f.get("size") and dest.stat().st_size != f["size"]) or (rec is not None and f["file_id"] not in rec["local_files"]):
+            return False
+    return True
 
 
 def saved_copies(archive, cap, name, history):
@@ -469,11 +483,14 @@ def saved_copies(archive, cap, name, history):
 
 def is_new(path, data, archive, state, history):
     """True when a capture still has to be merged: its ID has not been seen, or the capture merged under
-    that ID was a different one. Merging a capture again changes nothing, so when in doubt it is merged."""
-    if data["capture"]["id"] not in state["imported"]:
+    that ID was a different one. Merging a capture again changes nothing, so when in doubt it is merged.
+    A copy in raw/ proves nothing by itself: it is written first, and the merge may have been stopped after it."""
+    done = state["imported"].get(data["capture"]["id"])
+    if done is None:
         return True
-    copies = saved_copies(archive, data["capture"], path.name, history)
-    return bool(copies) and not any(same_bytes(path, p) for p in copies)
+    merged = done.get("copies") if isinstance(done, dict) else None
+    copies = [p for p in (archive / c for c in merged) if p.is_file()] if isinstance(merged, list) else saved_copies(archive, data["capture"], path.name, history)
+    return not any(same_bytes(path, p) for p in copies)
 
 
 def open_batches(batches, archive, state, tmp):
@@ -717,8 +734,13 @@ def import_capture(path, data, archive, state, directory, history):
         "msg_max_ts": max(all_ts) if all_ts else None,
         "imported_at": now_iso(),
     })
+    earlier = [h for h in history if h.get("id") == cid]
     history[:] = [h for h in history if h.get("id") != cid] + [entry]
-    state["imported"][cid] = {"file": path.name, "imported_at": entry["imported_at"]}
+    before = state["imported"].get(cid) or {}
+    copies = before.get("copies") if isinstance(before, dict) else None
+    if not isinstance(copies, list):
+        copies = [h["raw_path"] for h in earlier if h.get("raw_path")]  # merged before v1.5.3
+    state["imported"][cid] = {"file": path.name, "imported_at": entry["imported_at"], "copies": sorted({*copies, entry["raw_path"]})}
     return stats
 
 
@@ -736,7 +758,7 @@ def attach_files(data, conv, conv_dir, folder, archive):
                 if f.get("zip_entry"):
                     # attachments saved as one zip per capture (panel 1.0.3+)
                     with zipfile.ZipFile(src) as z:
-                        put_entry(z, f["zip_entry"], dest)
+                        put_entry(z, entry_of(f), dest)
                 else:
                     put_file(src, dest)
             except (KeyError, *ZIP_ERRORS) as e:
@@ -775,7 +797,7 @@ def tidy(path, data, archive):
         if not name:
             stay[path.name] = "it names a file it did not save"
         elif f.get("zip_entry"):
-            zips.setdefault(name, []).append((f["zip_entry"], dest))
+            zips.setdefault(name, []).append((entry_of(f), dest))
         elif not (folder / name).exists():
             if not dest.exists():
                 stay[path.name] = "an attachment is not next to it yet; merging again adds it"
@@ -836,7 +858,7 @@ def why_batch_stays(path, caps, archive, state, tmp):
                 if not own or not dest.exists():
                     return "an attachment it names is missing"
                 if f.get("zip_entry"):
-                    zips.setdefault(own, []).append((f["zip_entry"], dest))
+                    zips.setdefault(own, []).append((entry_of(f), dest))
                 elif own in other and entry_is(z, own, dest):
                     other.remove(own)
         for name, entries in zips.items():

@@ -68,7 +68,7 @@
   const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
   const scrub = (s) => String(s == null ? '' : s).replace(/xox[a-z]-[A-Za-z0-9-]+/g, 'xox?-[hidden]');
   const slug = (s) => (String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'conversation';
-  const safeFile = (s) => String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120);
+  const safeFile = (s) => String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, ''); // not half an emoji at the end
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   class CancelError extends Error { constructor() { super('Cancelled'); this.kind = 'cancel'; } }
@@ -2224,12 +2224,10 @@
         if (item) Object.assign(item, { state: 'failed', note: msg });
         log(`Error: ${msg}`);
         progress.phase = 'Failed';
-        // The extension's storage may be what failed: then this tab still holds what was collected, so offer that
+        // Offer what this tab holds. The stored copy can be older, when the extension's storage is what failed.
         resumeOffer = st.messages.length || Object.keys(st.threads).length ? st : null;
         try {
-          const cp = await DB.get('checkpoint');
-          if (!resumeOffer) await DB.del('checkpoint');
-          else if (cp && cp.captureId === st.captureId) resumeOffer = cp;
+          if (resumeOffer) await DB.set('checkpoint', st); else await DB.del('checkpoint');
           const hist = (await DB.get('history')) || [];
           hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
           await DB.set('history', hist.slice(0, 500));

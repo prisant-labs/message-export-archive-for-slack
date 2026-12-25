@@ -430,6 +430,17 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         check('19d. Save what was collected without an answer keeps it too; the next try saves it', /did not confirm/.test(r4.said) && r4.offer && /Saved what was collected/.test(r5.said) && !r5.offer
           && got.length === 1 && !!idKept && got[0].includes(idKept.slice(0, 8)) && savedRuns(s, 'D0FORMER') === 1 && !s['kv:checkpoint'], `${r4.said.slice(0, 90)} / ${r5.said.slice(0, 60)}`);
 
+        // The unfinished run cannot be stored (a full disk, say) from the first messages on. The tab has more than the storage.
+        await openOn('D0SELFDM'); had = inDir();
+        await evalIn(page, `(() => { const post = window.postMessage.bind(window); window.__undo = () => { window.postMessage = post; };
+          window.postMessage = (m, o) => (m && m.op === 'set' && /(^|:)checkpoint$/.test(m.key || '') && m.value && m.value.messages.length
+            ? post({ chatExportBridge: 'res2', id: m.id, error: 'the disk is full' }, o) : post(m, o)); return true; })()`);
+        await startSave(); const r12 = await ended();
+        await evalIn(page, '(() => { window.__undo(); return true; })()');
+        await press('save-collected'); const r13 = await ended('the disk is full');
+        const got12 = inDir().filter((f) => !had.includes(f) && /\.json$/.test(f)).map((f) => JSON.parse(readFileSync(path.join(saveDir, f), 'utf8')).messages.length);
+        check('19i. when the unfinished run cannot be stored, what the tab collected is what gets saved', /the disk is full/.test(r12.said) && r12.offer && got12.length === 1 && got12[0] > 0, `${r12.said.slice(0, 80)} / ${r13.said.slice(0, 80)} / ${got12} messages`);
+
         // A partial save at a limit that is not confirmed. The file may exist all the same, so what is saved later has another ID.
         const settingsWas = s['kv:settings'];
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify({ ...settingsWas, maxThreads: 3 })} }).then(() => true)`);
@@ -567,6 +578,11 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await cancelAt(4); await refuse('chatexport_'); await press('save-collected'); await ended('Cancelled.'); await refuse('');
       await press('resume'); r = await ended('was not saved'); c = claims(had);
       check('20f. resuming after half of a save adds the rest in a second zip', c.length === 1 && !c[0].wrong.length && c[0].got === 15 && c[0].zips.length === 2 && c[0].status === 'complete', tell(c, r));
+      const own = path.join(profile, 'half'), arch = path.join(profile, 'half archive');
+      mkdirSync(own); for (const f of inDir()) if (!had.includes(f)) cpSync(path.join(saveDir, f), path.join(own, f));
+      execFileSync(PYTHON, [path.resolve(HERE, '..', 'merge.py'), '--inbox', own, '--archive', arch, '--move', '--no-viewer']);
+      const arrived = readdirSync(arch, { recursive: true }).filter((f) => /attachments[\\/]./.test(f)).length;
+      check('20k. merging it puts the attachments of both zips in the archive', arrived === 15 && !readdirSync(own).length, `${arrived} of 15; left in the folder: ${readdirSync(own).join(', ')}`);
 
       // The tab is reloaded while what was collected is being saved. The files may be there, so the run goes on under a new ID.
       await openOn('D0FORMER'); had = inDir();
