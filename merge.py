@@ -409,7 +409,7 @@ def capture_problem(data):
         return "it does not say when it was saved"
     if not all(real_date(cap[k]) for k in ("finished_at", "started_at") if cap.get(k)):
         return "its date is before 2000, in the future, or not a real one"
-    if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options", "workspace", "captured_by")) \
+    if not all(maybe(dict, cap.get(k)) for k in ("range", "counts", "options", "workspace", "captured_by", "threads_missing")) \
             or not words(cap, "status", "partial_reason") or not words(cap["target"], "kind", "thread_ts") or not words(cap.get("range") or {}, "mode") \
             or not all(number(v) or isinstance(v, str) and len(v) < 40 for v in ((cap.get("range") or {}).get(k) for k in ("oldest", "latest", "since"))):
         return "its details are not in the expected form"
@@ -583,25 +583,47 @@ def holds_everything(archive, data):
     return True
 
 
-def saved_copies(archive, cap, name, history):
-    """Where the archive may keep its unchanged copy of a capture: under this name, or the one it came with."""
-    first = next((h.get("raw_path") for h in history if h.get("id") == cap["id"]), None)
-    return [p for p in {raw_file(archive, cap, name), archive / (first or "raw")} if p.is_file()]
+def load_records(archive):
+    """What the archive says about the captures it holds: (state, history)."""
+    state = load_json(archive / "state.json", None) or {"format": "chat-export-state", "imported": {}}
+    state["imported"] = state.get("imported") or {}
+    history = load_json(archive / "history.json", None) or []
+    return state, history.get("runs", []) if isinstance(history, dict) else history
+
+
+def was_merged(cid, same, archive, state, history):
+    """True when this very capture was merged. `same` says whether a copy in the archive holds its bytes. An ID alone
+    is no proof, because two captures can share one. Nor is a copy in raw/ that nothing names: it is written first,
+    and the merge may have been stopped after it. Merging again changes nothing, so when in doubt the answer is no."""
+    done = state["imported"].get(cid)
+    if done is None:
+        return False
+    copies = done.get("copies") if isinstance(done, dict) else None
+    if not isinstance(copies, list):  # merged before v1.5.3
+        copies = [h.get("raw_path") for h in history if h.get("id") == cid]
+    return any(same(archive / c) for c in copies if isinstance(c, str))
 
 
 def is_new(path, data, archive, state, history):
-    """True when a capture still has to be merged: its ID has not been seen, or the capture merged under
-    that ID was a different one. Merging a capture again changes nothing, so when in doubt it is merged.
-    A copy in raw/ proves nothing by itself: it is written first, and the merge may have been stopped after it."""
-    done = state["imported"].get(data["capture"]["id"])
-    if done is None:
-        return True
-    merged = done.get("copies") if isinstance(done, dict) else None
-    copies = [p for p in (archive / c for c in merged) if p.is_file()] if isinstance(merged, list) else saved_copies(archive, data["capture"], path.name, history)
-    return not any(same_bytes(path, p) for p in copies)
+    """True when a capture in a file of its own still has to be merged."""
+    return not was_merged(data["capture"]["id"], lambda copy: same_bytes(path, copy), archive, state, history)
 
 
-def open_batches(batches, archive, state, tmp, failed):
+def new_in_batch(z, caps, archive, state, history):
+    """The names of the captures in an open batch file that still have to be merged."""
+    return [n for n, d in caps if not was_merged(d["capture"]["id"], lambda copy: entry_is(z, n, copy), archive, state, history)]
+
+
+def not_in_archive(path, caps, archive, state, history):
+    """The same for a batch file that is not open. One that cannot be read counts as not merged."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return new_in_batch(z, caps, archive, state, history)
+    except ZIP_ERRORS:
+        return [n for n, _ in caps]
+
+
+def open_batches(batches, archive, state, history, tmp, failed):
     """Unpack the batch files that still hold something for the archive, each into its own temporary
     folder, so their captures merge exactly like loose files. Returns them as find_captures does, and
     adds the names of those that could not be unpacked (a full disk, for example) to `failed`."""
@@ -610,7 +632,7 @@ def open_batches(batches, archive, state, tmp, failed):
         folder = Path(tmp) / str(i)
         try:
             with zipfile.ZipFile(p) as z:
-                if all(d["capture"]["id"] in state["imported"] and holds_everything(archive, d) and entry_is(z, n, raw_file(archive, d["capture"], n)) for n, d in caps):
+                if not new_in_batch(z, caps, archive, state, history) and all(holds_everything(archive, d) for _, d in caps):
                     continue
                 folder.mkdir()
                 for name in batch_entries(z):
@@ -765,38 +787,143 @@ def join_periods(periods):
     return out
 
 
-def fill_in_periods(archive, history):
-    """Captures merged before v1.5.4 have no period in the history yet: read it from the untouched copies."""
-    for h in history:
-        if "saved" not in h or h["saved"] is not None and not isinstance(h["saved"], list):
-            h["saved"] = None
-            try:
-                data = load_json(archive / h["raw_path"], None)
-                if isinstance(data, dict) and not capture_problem(data):
-                    h["saved"] = saved_period(data)
-            except (KeyError, TypeError, ValueError, RecursionError, OSError):
-                pass  # no copy to read: it proves nothing
+def asked_from(run):
+    """The earliest moment a capture was asked for. A period can begin later: the message limit can stop a save before it."""
+    rng = run.get("range") or {}
+    start = str((rng.get("since") if rng.get("mode") == "since_last" else None) or rng.get("oldest") or "0")
+    return min([start if TS.fullmatch(start) else "0", *(run.get("saved") or [])[:1]], key=ts_float)
 
 
 def coverage(runs):
-    """What the captures of one conversation prove together: (its periods, the earliest moment asked for)."""
+    """What the captures of one conversation prove together: (its periods, the earliest moment asked for). A capture
+    whose copy could not be read yet proves nothing, but what it was asked for still counts, so that it leaves a gap."""
     whole = [r for r in runs if r.get("saved")]
-    asked = [r["saved"][0] if (r.get("range") or {}).get("mode") == "since_last" else str((r.get("range") or {}).get("oldest") or "0") for r in whole]
-    return join_periods(r["saved"] for r in whole), min(asked, key=ts_float) if asked else None
+    unread = [r for r in runs if "saved" not in r and (r.get("target") or {}).get("kind", "conversation") == "conversation" and r.get("status") in ("complete", "partial")]
+    return join_periods(r["saved"] for r in whole), min((asked_from(r) for r in whole + unread), key=ts_float) if whole else None
 
 
-def missing_threads(conv, runs, periods):
-    """{parent ts: why} for threads whose replies are not in the archive, within the periods that were saved."""
-    have = {r.get("thread_ts") for ts, r in conv.get("messages", {}).items() if r.get("thread_ts") != ts}
-    failed = {}
-    for r in sorted(runs, key=lambda r: real_date(r.get("finished_at"))):
-        for e in r["errors"] if isinstance(r.get("errors"), list) else ():
-            m = re.match(r"replies (\d+\.\d+): (\S+)", str(e))
-            if m:
-                failed[m.group(1)] = m.group(2)
-    return {ts: f"failed: {failed[ts]}" if ts in failed else "left out" for ts, r in conv.get("messages", {}).items()
-            if isinstance(r["msg"].get("reply_count"), int) and r["msg"]["reply_count"] > 0 and ts not in have and r["msg"].get("subtype") != "thread_broadcast"
-            and any(ts_float(lo) <= ts_float(ts) <= ts_float(hi) for lo, hi in periods)}
+# A thread is complete once it was read to its end and nothing shows a newer reply. One reply in the archive is no
+# proof: more may have come since, reading them may have failed, or it was also posted to the conversation.
+def thread_facts(data):
+    """What one capture shows of each thread, by the time of its first message: `last`, the newest reply it holds;
+    `newest`, the newest reply it knows of; `whole`, the newest reply of a thread it read to the end (its first
+    message when there was none); and `why`, when it says that replies are missing."""
+    cap, facts = data["capture"], {}
+
+    def note(ts, key, reply):
+        if TS.fullmatch(ts):
+            thread = facts.setdefault(ts, {})
+            thread[key] = max(thread.get(key, "0"), reply, key=ts_float)
+    for m in data.get("messages") or []:
+        parent = m.get("thread_ts") or m["ts"]
+        if parent != m["ts"]:
+            note(parent, "last", m["ts"])
+            note(parent, "newest", m["ts"])
+        elif latest_reply(m):
+            note(parent, "newest", latest_reply(m))
+    lacking = cap.get("threads_missing")
+    if not isinstance(lacking, dict):  # from before v1.5.4: only the errors tell
+        errors = [re.match(r"replies (\d+\.\d+): (\S+)", str(e)) for e in (cap["errors"] if isinstance(cap.get("errors"), list) else ())]
+        lacking = {m.group(1): f"failed: {m.group(2)}" for m in errors if m and m.group(1) not in (data.get("threads") or {})}
+    for ts, why in lacking.items():
+        if TS.fullmatch(ts):
+            facts.setdefault(ts, {})["why"] = one_line(why)[:200] if isinstance(why, str) and one_line(why) else "left out"
+    cut_off = cap["target"].get("kind") == "thread" and cap.get("status") != "complete"  # it may hold only the first replies
+    for parent, replies in (data.get("threads") or {}).items():
+        for r in replies:
+            note(parent, "last", r["ts"])
+            note(parent, "newest", r["ts"])
+        if parent not in lacking and not cut_off:
+            note(parent, "whole", max([parent, *(r["ts"] for r in replies)], key=ts_float))
+    return facts
+
+
+def latest_reply(msg):
+    """The time of the newest reply, as the message that started the thread gives it. None when it has no replies, and
+    its own time when it has some and does not say when."""
+    if isinstance(msg.get("reply_count"), int) and msg["reply_count"] > 0:
+        return msg["latest_reply"] if isinstance(msg.get("latest_reply"), str) and TS.fullmatch(msg["latest_reply"]) else msg["ts"]
+
+
+def missing_threads(conv, runs, periods, others=()):
+    """{parent ts: why} for threads that are not complete, going by the captures `runs`, oldest first. A thread that was
+    only left out counts within the periods that were saved: the others are read together with their period. `others`
+    holds the IDs of other people's captures; a message seen last in one of those says nothing about these."""
+    day = lambda iso: iso_to_ts(real_date(iso))
+    seen = [(day(r.get("started_at") or r.get("finished_at")), day(r.get("finished_at")), r["threads_read"]) for r in runs if isinstance(r.get("threads_read"), dict)]
+    if len(seen) < len(runs):  # a copy could not be read: every message counts
+        others = ()
+    for ts, rec in conv.get("messages", {}).items():
+        msg = rec["msg"]
+        if latest_reply(msg) and (msg.get("thread_ts") or ts) == ts and rec.get("last_seen") not in others:
+            seen.append((day(rec.get("last_seen_at")), day(rec.get("last_seen_at")), {ts: {"newest": latest_reply(msg)}}))
+    why, whole, newest = {}, {}, {}
+    for start, end, threads in sorted(seen, key=lambda s: s[1]):
+        for ts, t in threads.items():
+            if "whole" in t:
+                whole[ts] = max(whole.get(ts, "0"), t["whole"], key=ts_float)
+                reply, when = newest.get(ts, ("0", 0))
+                if ts_float(t["whole"]) >= ts_float(reply) or start > when:  # a newer reply seen before this was deleted since
+                    why.pop(ts, None)
+            if ts_float(t.get("newest")) > ts_float(whole.get(ts)):
+                newest[ts] = max(newest.get(ts, ("0", 0)), (t["newest"], end), key=lambda n: ts_float(n[0]))
+                why.setdefault(ts, "left out")
+            if "why" in t:
+                why[ts] = t["why"]
+    inside = lambda ts: any(ts_float(lo) <= ts_float(ts) <= ts_float(hi) for lo, hi in periods)
+    return {ts: why[ts] for ts in sorted(why, key=ts_float) if why[ts] != "left out" or inside(ts)}
+
+
+def complete_history(archive, state, history):
+    """Work out from the untouched copies in raw/ what an earlier version left out of the history: a capture that shared
+    its ID with a later one, and what each capture proves. A copy that cannot be read now is tried again at the next
+    merge. One that was read is not read again. Returns the names of the copies that could not be read."""
+    unread = []
+
+    def read(copy):
+        """The capture in a copy, or None when it is damaged. Raises OSError when the computer could not read it."""
+        try:
+            with open(archive / copy, encoding="utf-8") as f:
+                data = json.load(f)
+        except (ValueError, RecursionError):
+            return None
+        return data if isinstance(data, dict) and not capture_problem(data) else None
+
+    paths = {h["raw_path"] for h in history if isinstance(h.get("raw_path"), str)}
+    for cid, done in state["imported"].items():
+        copies = done.get("copies") if isinstance(done, dict) else None
+        if not isinstance(copies, list) or not {c for c in copies if isinstance(c, str)} - paths:
+            continue
+        listed = [h["raw_path"] for h in history if h.get("id") == cid and isinstance(h.get("raw_path"), str)]
+        passed = done["no_run"] if isinstance(done.get("no_run"), list) else []
+        for copy in copies:
+            if not isinstance(copy, str) or copy in listed or copy in passed:
+                continue
+            try:
+                data = None if any(same_bytes(archive / copy, archive / p) for p in listed) else read(copy)
+            except OSError as e:
+                unread.append((copy, e))
+                continue
+            if data and data["capture"]["id"] == cid:
+                history.append(history_entry(data, copy, done.get("imported_at")))
+                listed.append(copy)
+            else:  # damaged, or the same capture under another name
+                done["no_run"] = passed = [*passed, copy]
+
+    for h in history:
+        if isinstance(h.get("threads_read"), dict) and "saved" in h and (h["saved"] is None or isinstance(h["saved"], list)):
+            continue
+        if not isinstance(h.get("saved"), list):
+            h.pop("saved", None)  # not known, which is not the same as nothing
+        try:
+            data = read(h["raw_path"])
+        except (KeyError, TypeError):
+            continue  # it does not say where its copy is
+        except OSError as e:
+            unread.append((h["raw_path"], e))
+            continue
+        h["saved"], h["threads_read"] = (saved_period(data), thread_facts(data)) if data else (None, {})
+    return unread
 
 
 def import_capture(path, data, archive, state, directory, history, failed):
@@ -845,25 +972,32 @@ def import_capture(path, data, archive, state, directory, history, failed):
         merge_names(directory["conversations"].setdefault(cvid, {}), c, at)
 
     # history
-    all_ts = [ts_float(m["ts"]) for m in data.get("messages") or []] + [ts_float(r["ts"]) for rs in (data.get("threads") or {}).values() for r in rs]
-    entry = dict(cap)
-    entry.update({
-        "saved": saved_period(data),
-        "file": path.name,
-        "raw_path": raw_path.relative_to(archive).as_posix(),
-        "label": dconv.get("label") or channel,
-        "msg_min_ts": min(all_ts) if all_ts else None,
-        "msg_max_ts": max(all_ts) if all_ts else None,
-        "imported_at": now_iso(),
-    })
+    entry = history_entry(data, raw_path.relative_to(archive).as_posix(), now_iso())
     earlier = [h for h in history if h.get("id") == cid]
-    history[:] = [h for h in history if h.get("id") != cid] + [entry]
+    # another capture with this ID keeps its entry: it can prove another period
+    history[:] = [h for h in history if h.get("id") != cid or h.get("raw_path") not in (None, entry["raw_path"])] + [entry]
     before = state["imported"].get(cid) or {}
     copies = before.get("copies") if isinstance(before, dict) else None
     if not isinstance(copies, list):
         copies = [h["raw_path"] for h in earlier if h.get("raw_path")]  # merged before v1.5.3
     state["imported"][cid] = {"file": path.name, "imported_at": entry["imported_at"], "copies": sorted({*copies, entry["raw_path"]})}
     return stats
+
+
+def history_entry(data, raw_path, imported_at):
+    """What history.json holds about one capture. `raw_path` tells two captures with the same ID apart."""
+    cap = data["capture"]
+    channel = cap["target"]["channel"]
+    all_ts = [ts_float(m["ts"]) for m in data.get("messages") or []] + [ts_float(r["ts"]) for rs in (data.get("threads") or {}).values() for r in rs]
+    return {**cap,
+            "saved": saved_period(data),
+            "threads_read": thread_facts(data),
+            "file": raw_path.rpartition("/")[2],
+            "raw_path": raw_path,
+            "label": (data.get("directory") or {}).get("conversations", {}).get(channel, {}).get("label") or channel,
+            "msg_min_ts": min(all_ts) if all_ts else None,
+            "msg_max_ts": max(all_ts) if all_ts else None,
+            "imported_at": imported_at}
 
 
 def attach_files(data, conv, conv_dir, folder, archive, failed):
@@ -965,7 +1099,7 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
         if not caps or unreadable:
             continue  # it said why when it was read
         try:
-            why = why_batch_stays(p, caps, archive, state, tmp)
+            why = why_batch_stays(p, caps, archive, state, history, tmp)
             if not why:
                 p.unlink()
         except ZIP_ERRORS as e:
@@ -974,16 +1108,16 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
             print(f"    kept {p.name}: {why}")
 
 
-def why_batch_stays(path, caps, archive, state, tmp):
+def why_batch_stays(path, caps, archive, state, history, tmp):
     """Why a batch file cannot go yet, or None when the archive holds the same bytes as everything in it."""
     with zipfile.ZipFile(path) as z:
         other = sorted(set(names_in(z)) - {"batch.json"} - {n for n, _ in caps})
         zips = {}
-        for name, data in caps:
-            cap = data["capture"]
-            if cap["id"] not in state["imported"] or not entry_is(z, name, raw_file(archive, cap, name)):
-                return f"{name} in it is not merged"
-            for f, own, dest in downloads_of(data, conv_folder(archive, cap["target"]["channel"])):
+        new = new_in_batch(z, caps, archive, state, history)
+        if new:
+            return f"{new[0]} in it is not merged"
+        for _, data in caps:
+            for f, own, dest in downloads_of(data, conv_folder(archive, data["capture"]["target"]["channel"])):
                 if not own or not dest.exists():
                     return "an attachment it names is missing"
                 if f.get("zip_entry"):
@@ -1256,12 +1390,19 @@ def write_llm_files(archive, directory, history):
 
 
 # ---------------------------------------------------------------- restore file
+def account_of(run):
+    """Whose capture this is, as "<workspace>/<person>", or "" when it does not say."""
+    ids = (run.get("workspace") or {}).get("team_id"), (run.get("captured_by") or {}).get("user_id")
+    return "/".join(ids) if all(isinstance(i, str) and i for i in ids) else ""
+
+
 def write_restore(archive, history):
     """archive/restore-watchlist.json: every archived conversation, with where it left off (the periods
     saved in full, the newest reply per thread, and the threads that are missing). The panel's Import JSON reads it, so a browser that
-    lost its watch list carries on from the archive instead of saving whole histories again."""
+    lost its watch list carries on from the archive instead of saving whole histories again. A conversation that several people
+    saved has an item for each: one can have access to messages that another never saw."""
     runs = {}
-    for r in (history.get("runs", []) if isinstance(history, dict) else history):
+    for r in history:
         ch = (r.get("target") or {}).get("channel")
         if ch:
             runs.setdefault(ch, []).append(r)
@@ -1277,23 +1418,42 @@ def write_restore(archive, history):
             if rec.get("kind") == "reply" or (parent and parent != ts):
                 if parent and ts_float(ts) > ts_float(threads.get(parent)):
                     threads[parent] = ts
-        mine = runs.get(ch) or []
-        run = max(mine, key=lambda r: real_date(r.get("finished_at")), default={})
-        periods, asked = coverage(mine)
-        # where the unbroken part ends. A panel from before v1.5.4 reads only this, so it must never lie past a gap
-        unbroken = periods[0][1] if periods and ts_float(periods[0][0]) <= ts_float(asked) else None
-        items.append({
-            "channel": ch,
-            "label": conv.get("label") or ch,
-            "attachments": (run.get("options") or {}).get("attachments", "none"),
-            "lastLatestTs": unbroken,
-            "lastSavedAt": real_date(run.get("finished_at")) or None,
-            "saved": periods,
-            "from": asked,
-            "accounts": sorted({f"{(r.get('workspace') or {}).get('team_id')}/{(r.get('captured_by') or {}).get('user_id')}" for r in mine if r.get("workspace") and r.get("captured_by")}),
-            "threads": threads,
-            "missing_threads": missing_threads(conv, mine, periods),
-        })
+        groups = {}
+        for r in runs.get(ch) or []:
+            groups.setdefault(account_of(r), []).append(r)
+        people = sorted(who for who in groups if who)
+        if len(people) < 2:  # captures that do not say whose they are go with the only person known
+            groups = {people[0] if people else "": runs.get(ch) or []}
+        mine = []
+        for who, own in groups.items():
+            run = max(own, key=lambda r: real_date(r.get("finished_at")), default={})
+            periods, asked = coverage(own)
+            if len(groups) > 1:
+                threads = {}
+                for r in own:
+                    for parent, t in (r["threads_read"].items() if isinstance(r.get("threads_read"), dict) else ()):
+                        if ts_float(t.get("last")) > ts_float(threads.get(parent)):
+                            threads[parent] = t["last"]
+            others = {r.get("id") for rs in groups.values() for r in rs} - {r.get("id") for r in own}
+            mine.append({
+                "channel": ch,
+                "label": conv.get("label") or ch,
+                "attachments": (run.get("options") or {}).get("attachments", "none"),
+                # where the unbroken part ends. A panel from before v1.5.4 reads only this, so it must never lie past a gap
+                "lastLatestTs": periods[0][1] if periods and ts_float(periods[0][0]) <= ts_float(asked) else None,
+                "lastSavedAt": real_date(run.get("finished_at")) or None,
+                "saved": periods,
+                "from": asked,
+                "accounts": [who] if who else [],
+                "threads": threads,
+                "missing_threads": missing_threads(conv, own, periods, others),
+            })
+        # Such a panel also takes every item for its own, and keeps the highest starting point. So they all get the
+        # earliest one, and the item it belongs to comes last. Later panels go by `saved` and `accounts`.
+        mine.sort(key=lambda i: (-ts_float(i["lastLatestTs"]), i["accounts"]))
+        for i in mine:
+            i["lastLatestTs"] = mine[-1]["lastLatestTs"]
+        items += mine
     out = archive / "restore-watchlist.json"
     data = {"format": "chat-export-watchlist", "format_version": 1, "exported_at": now_iso(),
             "note": "Written by merge.py after each merge. Import it on the panel's Watch list tab to bring back the list and where each conversation left off.",
@@ -1430,24 +1590,25 @@ def run(args, archive, inbox):
 
 
 def run_in(args, archive, inbox, tmp):
-    state = load_json(archive / "state.json", None) or {"format": "chat-export-state", "imported": {}}
+    state, history = load_records(archive)
     directory = load_json(archive / "directory.json", None) or {"format": "chat-export-directory", "users": {}, "bots": {}, "conversations": {}}
     directory.setdefault("bots", {})
-    history = load_json(archive / "history.json", None) or []
-    if isinstance(history, dict):
-        history = history.get("runs", [])
 
     failed = []  # files that the computer would not read or write: a full disk, or a file another program has open
     batches = find_batches(inbox, skip=archive, failed=failed)
-    captures = find_captures(inbox, skip=archive, failed=failed) + open_batches(batches, archive, state, tmp, failed)
+    captures = find_captures(inbox, skip=archive, failed=failed) + open_batches(batches, archive, state, history, tmp, failed)
     captures.sort(key=lambda x: x[1]["capture"]["finished_at"])
     new = [(p, d) for p, d in captures if is_new(p, d, archive, state, history)]
     print(f"Inbox {inbox}: {len(captures)} capture files, {len(new)} new.")
     for p, caps, _ in batches:
         if caps:
             print(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
+    tried = set()
     for p, d in new:
         cap = d["capture"]
+        if tried and not is_new(p, d, archive, state, history):
+            continue  # the same capture under another name was merged a moment ago
+        tried.add(p)
         try:
             stats = import_capture(p, d, archive, state, directory, history, failed)
         except (OSError, RecursionError) as e:  # nothing says it was merged, so the next merge takes it again
@@ -1471,11 +1632,10 @@ def run_in(args, archive, inbox, tmp):
               + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
               + (f", files {stats['files']}" if stats["files"] else "")
               + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
-    new_ids = {d["capture"]["id"] for _, d in new}
 
     # captures merged on an earlier run that still lack attachments: add any that have arrived since
     for p, d in captures:
-        if d["capture"]["id"] in new_ids or d["capture"]["id"] not in state["imported"]:
+        if p in tried:
             continue
         try:
             attach_late(p, d, archive, failed)
@@ -1484,7 +1644,7 @@ def run_in(args, archive, inbox, tmp):
             failed.append(p.name)
 
     try:
-        write_pages(args, archive, directory, history)
+        write_pages(args, archive, state, directory, history)
     except OSError as e:
         print(f"  ! a page could not be written ({e})")
         print("Not everything was written: the transcripts, the viewer or the restore file are not up to date. Nothing was deleted from the save folder. Merge again once there is room.")
@@ -1520,8 +1680,16 @@ def attach_late(path, data, archive, failed):
         print(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
 
 
-def write_pages(args, archive, directory, history):
+def write_pages(args, archive, state, directory, history):
     """Everything made from the archive: folder names, transcripts, the viewer and the restore file."""
+    if (archive / "conversations").exists():
+        before = json.dumps(state)
+        unread = [(copy, e) for copy, e in complete_history(archive, state, history) if not isinstance(e, FileNotFoundError)]
+        if unread:
+            print(f"  ! {len(unread)} saved cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be read, so the restore file counts what they hold as not saved. The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
+        write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
+        if json.dumps(state) != before:
+            write_json(archive / "state.json", state)
     renamed = name_folders(archive) if (archive / "conversations").exists() else 0
     if args.markdown:
         write_markdown(archive, directory)
@@ -1540,8 +1708,6 @@ def write_pages(args, archive, directory, history):
             if args.open:
                 webbrowser.open(out.as_uri())
     if (archive / "conversations").exists():
-        fill_in_periods(archive, history)
-        write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
         write_restore(archive, history)  # after the viewer, whose address it carries
         print("  restore file written (restore-watchlist.json)")
 
