@@ -97,7 +97,7 @@ try {
   await sleep(1500);
   ({ id: extId } = await send('Extensions.loadUnpacked', { path: EXT }));
   const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
-  const swSid = await attachWorker(browser, extId, page);
+  const swSid = await attachWorker(browser, extId, page, () => send('Extensions.loadUnpacked', { path: EXT }));
   await send('Page.enable', {}, page);
   await sleep(2000);
   // Records belong to a person in a workspace; the checks below are all about the one signed in here

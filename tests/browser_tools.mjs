@@ -155,12 +155,15 @@ export const AGREE = `{ const yes = root().querySelector('[data-act=agree]'); if
 // Attaches to an extension's background worker. Chrome puts an idle worker to sleep, and a sleeping worker is not
 // listed, so what the extension has in this page (once its button was pressed) asks it something until it shows up.
 // Attaching keeps it awake.
-export const attachWorker = async (browser, extId, page) => {
+// again: loads the extension once more. Now and then a new browser never starts the worker, and nothing else wakes it.
+// Only for the start of a test: it cuts off a panel that is already open.
+export const attachWorker = async (browser, extId, page, again = null) => {
   const { send } = browser;
   for (let k = 0; k < 120; k++) {
     const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
     if (sw) return (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
     if (k % 4 === 3) for (const w of await extensionWorlds(browser, extId, page)) await send('Runtime.evaluate', { expression: `chrome.runtime.sendMessage({ op: 'restore' }).then(() => true)`, awaitPromise: true, uniqueContextId: w }, page, 5000).catch(() => {});
+    if (again && k % 40 === 39) { console.log('note: the extension background worker did not start, loading the extension again'); await again(); }
     await sleep(250);
   }
   const seen = (await send('Target.getTargets')).targetInfos.map((x) => `${x.type} ${x.url.slice(0, 70)}`).join('; ');

@@ -44,13 +44,14 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
   await mockReady(origin);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null;
+  const again = () => send('Extensions.loadUnpacked', { path: ext });
   const findWorker = async (sid) => {
     // A worker that has only just started has no chrome.* yet. One that does not answer at all is asked again from the start
-    for (let k = 0, silent = 0, w = await attachWorker(browser, extId, sid); ; k++) {
+    for (let k = 0, silent = 0, w = await attachWorker(browser, extId, sid, worker ? null : again); ; k++) {
       const r = await send('Runtime.evaluate', { expression: `typeof chrome !== 'undefined' && !!chrome.storage`, returnByValue: true }, w, 5000).catch((e) => ({ why: e.message }));
       if (r.result && r.result.value) { worker = w; return; }
       if (k === 100 || silent === 5) throw new Error(`the extension background worker started but never became ready${r.why ? `: ${r.why}` : ''}`);
-      if (r.why) { console.log(`note: the extension background worker did not answer, attaching again (${++silent})`); w = await attachWorker(browser, extId, sid); }
+      if (r.why) { console.log(`note: the extension background worker did not answer, attaching again (${++silent})`); w = await attachWorker(browser, extId, sid, worker ? null : again); }
       await sleep(100);
     }
   };
