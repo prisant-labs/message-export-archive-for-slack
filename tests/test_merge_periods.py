@@ -350,6 +350,16 @@ class Periods(unittest.TestCase):
         merge.__dict__.pop("open", None)
         self.expect([[at(0, 0), at(5, 0)], [at(28, 0), at(35, 0)]], at(5, 0), at(0, 0))
 
+    def test_a_period_that_was_proven_outlives_a_damaged_copy(self):
+        self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        del h["runs"][0]["threads_read"]
+        merge.write_json(self.archive / "history.json", h)
+        (self.archive / h["runs"][0]["raw_path"]).write_text("{half", encoding="utf-8")
+        self.expect([[at(0, 0), at(5, 0)]], at(5, 0), at(0, 0))
+
     def test_a_copy_that_proves_nothing_is_read_once(self):
         self.save([1, 3], status="cancelled")
         self.save([5], "dates", oldest=at(4, 0), latest=at(6, 0))

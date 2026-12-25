@@ -922,7 +922,8 @@ def complete_history(archive, state, history):
         except OSError as e:
             unread.append((h["raw_path"], e))
             continue
-        h["saved"], h["threads_read"] = (saved_period(data), thread_facts(data)) if data else (None, {})
+        # a damaged copy proves nothing more, but a period worked out while it was whole stays
+        h["saved"], h["threads_read"] = (saved_period(data), thread_facts(data)) if data else (h.get("saved"), {})
     return unread
 
 
