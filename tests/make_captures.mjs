@@ -20,7 +20,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8767);
@@ -52,7 +52,7 @@ const until = async (sid, expression, what, ms = 180000) => {
 
 // Panel helpers, evaluated in the page
 const IN_PANEL = `const root = () => document.getElementById('chat-export-host').shadowRoot;`;
-const ready = `(() => { ${IN_PANEL} const h = document.getElementById('chat-export-host'); if (!h) return false;
+const ready = `(() => { ${IN_PANEL} const h = document.getElementById('chat-export-host'); if (!h) return false; ${AGREE}
   const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`;
 const choose = (range) => `(() => { ${IN_PANEL}
   const r = root().querySelector('input[name=range][value=${range}]'); if (!r || r.disabled) return 'range ${range} not available';

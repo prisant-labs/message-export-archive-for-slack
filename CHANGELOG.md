@@ -4,11 +4,12 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 
 ## Unreleased
 
+- **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
 - **The extension has no standing access to Slack any more.** It gets a Slack tab only when you press its button there, and the browser takes that back when the tab leaves Slack. Installing it now warns about managing downloads and nothing else. Before, it also said "Read and change your data on 127.0.0.1 and app.slack.com".
 - Nothing of the extension is in a Slack page before you press the button. Before, its storage link was on every Slack page.
 - Changed: pressing the button on another site goes to a Slack tab only if you pressed it there before. Otherwise it opens a new one.
 - The address of the test workspace is no longer in the extension. `node tests/extension_for_mock.mjs` makes a copy for trying it by hand.
-- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
+- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect with the first public release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 
 ## v1.5.4 - nothing skipped quietly

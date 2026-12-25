@@ -160,7 +160,7 @@
   // companies share has the same ID in both. The owner is part of every key, added here and nowhere else.
   // `sure` is true once Slack itself has said who is signed in (auth.test). Until then the panel shows the
   // last person known for this workspace, and stores nothing.
-  const SHARED = /^(settings|exports|owners|assigned|calls:.*)$/;
+  const SHARED = /^(settings|agreed|exports|owners|assigned|calls:.*)$/;
   const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   const Owner = { id: null, sure: false };
   const DB = {
@@ -178,7 +178,7 @@
   // since-last-save points) into the extension's storage. The page copy is left as it was.
   const moveIntoExtension = async () => {
     if (!BRIDGE) return 0;
-    if ((await RAW.keys()).length) return 0;
+    if ((await RAW.keys()).some((k) => k !== 'agreed')) return 0;
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
@@ -1341,6 +1341,7 @@
     background: #fff; color: #191919; color-scheme: light; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     border: 1px solid #d9d9d9; border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.18); z-index: 2147483000; overflow: hidden; }
   .panel.min .body, .panel.min .tabs, .panel.min .meta { display: none; }
+  .panel.asking .tabs, .panel.asking .meta, .panel.asking .viewerbtn { display: none; }
   .panel.docked { top: 0; right: 0; bottom: 0; left: auto; height: 100vh; max-height: 100vh; border-radius: 0; border-width: 0 0 0 1px; box-shadow: -2px 0 10px rgba(0,0,0,.08); }
   .panel.docked .head { cursor: default; }
   .panel.docked.min { bottom: auto; height: auto; width: auto !important; border-width: 0 0 1px 1px; border-radius: 0 0 0 8px; }
@@ -3143,7 +3144,7 @@
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
         const items = [];
-        for (const k of await RAW.keys()) items.push([k, await RAW.get(k)]);
+        for (const k of await RAW.keys()) if (k !== 'agreed') items.push([k, await RAW.get(k)]);
         const name = `chatexport-everything_${stamp()}.json`;
         await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
         await recordExport('Everything', name);
@@ -3158,7 +3159,7 @@
         const items = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
         if (!items || !items.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
         if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
-        await RAW.setMany(items);
+        await RAW.setMany(items.filter(([k]) => k !== 'agreed')); // each browser asks for itself
         await loadSettings(); applyLayout(); await refreshBudget();
         if (Owner.sure) await ownerChanged();
         flash(`Put back ${items.length} records.`, 'ok');
@@ -3170,6 +3171,7 @@
   let rendering = false;
   let renderAgain = false;
   const render = async (force) => {
+    if (!agreed) return; // only the first question is on the screen
     if (rendering) { renderAgain = true; return; }
     rendering = true;
     try {
@@ -3207,6 +3209,35 @@
     }
   }, 1000);
 
+  // ---------------- The first question ----------------
+  // Asked before the panel reads Slack's sign-in, calls Slack or stores anything. Raise the number when what the
+  // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
+  const AGREEMENT = 1;
+  const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
+  const askFirst = () => new Promise((resolve) => {
+    const save = $('[data-pane=save]'), pane = document.createElement('div');
+    pane.className = 'body';
+    pane.innerHTML = `<div class="card" style="gap:10px"><h4 tabindex="-1" style="outline:none">Before you start</h4>
+      <div>This tool uses your Slack sign-in to read the conversations you choose, and saves them as unencrypted files on this computer. It is not made or approved by Slack.</div>
+      <div>Until you unload it or reload this tab, it could do anything your Slack account can do. It only reads.</div>
+      <div>Your workspace may have rules about keeping copies, and Slack's own rules may not allow it. If this is a work Slack, ask first.</div>
+      <div><a href="${DOCS}RISKS.md" target="_blank" rel="noopener noreferrer">How it works and the risks</a> &#183; <a href="${DOCS}PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></div>
+      <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
+      <button class="btn" data-act="not-now">Not now</button>
+      <div class="muted">Nothing has been read yet.</div></div>`;
+    panel.classList.add('asking'); save.classList.add('hidden'); panel.appendChild(pane);
+    $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
+    $('[data-act=agree]', pane).addEventListener('click', async () => {
+      if (agreed) return;
+      agreed = true;
+      try { await DB.set('agreed', { text: AGREEMENT, at: nowIso() }); } catch (e) { console.warn('Message Archive: the answer could not be stored, so it asks again next time:', e.message); }
+      pane.remove(); panel.classList.remove('asking'); save.classList.remove('hidden');
+      resolve();
+    });
+    $('h4', pane).focus();
+  });
+  let agreed = false;
+
   // ---------------- Start ----------------
   window.__chatExport = {
     show: () => { host.style.display = ''; applyLayout(); render(); },
@@ -3228,6 +3259,10 @@
   };
 
   (async () => {
+    await loadSettings();
+    applyLayout();
+    const said = await DB.get('agreed').catch(() => null);
+    if (said && said.text === AGREEMENT) agreed = true; else await askFirst();
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();

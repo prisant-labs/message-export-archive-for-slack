@@ -45,7 +45,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, runParts, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -87,7 +87,7 @@ const results = [];
 let setup = PART !== 'save'; // steps another part checks: say nothing unless they fail
 const check = (name, ok, detail = '') => { if (setup && ok) return; results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
 const ROOT = `const root = () => document.getElementById('chat-export-host').shadowRoot;`;
-const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')) return false;
+const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')) return false; ${AGREE}
   const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`;
 
 try {
@@ -163,6 +163,35 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const b = [...root().querySelectorAll('.body:not(.hidden) .banner')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()); if (window.__chatExport.isRunning() || !b.length || (${JSON.stringify(old)} && b.join().includes(${JSON.stringify(old)}))) return null;
     return { said: b.join(' | '), offer: !!root().querySelector('.body:not(.hidden) [data-act=resume]') }; })()`, 'the save to end', 60000); };
   const marksBefore = await evalIn(page, `Object.keys(document.documentElement.dataset).filter((k) => k.startsWith('chatExport')).join()`);
+  if (PART === 'panel') {
+    // 22. The question before the first use. The page tells who reads Slack's sign-in from it.
+    const asked = async () => (await fetch(`${ORIGIN}/mock/calls`)).json().then((c) => c.length);
+    const panelText = `(() => { ${ROOT} return document.getElementById('chat-export-host') ? [...root().querySelectorAll('.panel > *')].filter((n) => n.offsetHeight).map((n) => n.textContent).join(' ').replace(/\\s+/g, ' ') : ''; })()`;
+    const watch = `(() => { window.__signIn = 0; const real = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { if (k === 'localConfig_v2') window.__signIn++; return real.call(this, k); }; return true; })()`;
+    const pressIn = (act) => evalIn(page, `(() => { ${ROOT} const b = root().querySelector('[data-act=${act}]'); if (b) b.click(); return !!b; })()`);
+    const asking = `(() => { ${ROOT} return !!document.getElementById('chat-export-host') && !!root().querySelector('[data-act=agree]'); })()`;
+    setup = false;
+    await evalIn(page, watch); await click(); await until(page, asking, 'the first question'); await sleep(1500);
+    const text = await evalIn(page, panelText), seen = [await asked(), await evalIn(page, 'window.__signIn'), Object.keys(await store()).length];
+    check('22a. the first time, the panel says what it does and asks. Until then it reads no sign-in, calls nothing and stores nothing', /not made or approved by Slack/.test(text) && /unencrypted/.test(text)
+      && !/Signed in|Watch list|Scan and estimate/.test(text) && !seen.some(Boolean), `${seen.join(', ')}; ${text.slice(0, 120)}`);
+    await evalIn(page, `history.pushState(null, '', location.pathname.replace('C0MOCK2', 'C0RANDOM') + location.search); true`); await sleep(1500);
+    await evalIn(page, `history.pushState(null, '', location.pathname.replace('C0RANDOM', 'C0MOCK2') + location.search); true`); await sleep(1200);
+    const moved = [await asked(), await evalIn(page, 'window.__signIn')];
+    await pressIn('not-now'); await sleep(500);
+    check('22b. moving on in Slack changes nothing, and Not now removes the panel', !moved.some(Boolean) && !await evalIn(page, `!!document.getElementById('chat-export-host')`) && !await asked(), moved.join(', '));
+    await click(); await until(page, asking, 'the question again');
+    await pressIn('agree'); await until(page, ready, 'the panel to connect');
+    const yes = (await store())['kv:agreed'];
+    check('22c. after agreeing it connects, and remembers which words were agreed to', !!yes && yes.text >= 1 && !!yes.at && await asked() > 0, JSON.stringify(yes));
+    await evalIn(page, 'window.__chatExport.stop()'); await click(); await sleep(1500);
+    const again = await evalIn(page, asking);
+    await evalIn(page, 'window.__chatExport.stop()'); await evalIn(swSid, `chrome.storage.local.set({ 'kv:agreed': { text: ${yes ? yes.text - 1 : 0}, at: '2026-01-01T00:00:00Z' } }).then(() => true)`);
+    await click(); await sleep(1500);
+    check('22d. it does not ask again, unless the words have changed', !again && await evalIn(page, asking));
+    await evalIn(page, `window.__chatExport.stop(); true`);
+    setup = true;
+  }
   await open();
   const v = await evalIn(page, 'window.__chatExport.version');
   check('1. toolbar button opens the panel and it connects', true, `v${v}`);

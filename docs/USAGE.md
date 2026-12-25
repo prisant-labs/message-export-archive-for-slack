@@ -45,7 +45,7 @@ After an update to the tool's files, open `chrome://extensions` and press the re
 
 ## Running it
 
-On a Slack tab, click the **Message Archive** toolbar button. The panel appears. Clicked on any other tab, the button switches to an open Slack tab (or opens Slack); click it again there. Slack tabs opened before the extension was loaded work too.
+On a Slack tab, click the **Message Archive** toolbar button. The panel appears. The first time, it says what it does and asks whether to go on. Nothing is read before you agree. Clicked on any other tab, the button goes to a Slack tab where you clicked it before, or opens Slack; click it again there. Slack tabs opened before the extension was loaded work too.
 
 The panel sits bottom right; drag it by its title bar, **⇥** docks it on the right (see below), **-** minimises it, **x** hides it (the toolbar button brings it back). Reloading the Slack tab removes the panel; any run that was in progress can be resumed after you open it again.
 

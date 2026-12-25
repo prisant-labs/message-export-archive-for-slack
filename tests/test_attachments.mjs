@@ -13,7 +13,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HOST_ID = 'chat-export-host', PANEL = '__chatExport', FOLDER = 'chat-export', PREFIX = 'chatexport';
 
@@ -81,7 +81,7 @@ try {
       const j = await r.json(); if (j.messages && j.messages.length) { done = true; j.messages.forEach((m) => { delete m.files; }); j.messages[0].files = ${JSON.stringify(files)}; }
       return new Response(JSON.stringify(j), { status: r.status, headers: { 'Content-Type': 'application/json' } }); }; return true; })()`);
   await pressButton(send, extId, page);
-  await until(page, `(() => { ${ROOT} const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`, 'the panel to connect');
+  await until(page, `(() => { ${ROOT} ${AGREE} const b = root().querySelector('[data-act=start]'); return !!b && !b.disabled && /Signed in/.test(root().textContent); })()`, 'the panel to connect');
   await evalIn(page, `(() => { ${ROOT} const set = (q, f) => { const e = root().querySelector(q); f(e); e.dispatchEvent(new Event('change', { bubbles: true })); };
     set('input[name=range][value=all]', (e) => { e.checked = true; }); set('[data-in=attachments]', (e) => { e.value = 'all'; });
     root().querySelector('[data-act=start]').click(); return true; })()`);

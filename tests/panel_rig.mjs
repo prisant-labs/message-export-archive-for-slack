@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,7 +95,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
         async panel() {
           await evalIn(sid, 'delete window.__CHATEXPORT_TEST__; true'); // the mock page can catch saves itself; here they go through the extension
           await pressButton(send, extId, sid);
-          await tab.until(`!!document.getElementById('chat-export-host') && /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim()`, 'the panel to connect');
+          await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect');
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),
         async show(name) { await tab.run(`$('[data-tab=${name}]').click(); await wait(250); return true;`); return tab.run('return text();'); },

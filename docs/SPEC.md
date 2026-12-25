@@ -33,6 +33,10 @@ Captures leave the browser only as normal downloads, through `chrome.downloads` 
 
 ## Capture tool (extension)
 
+### The first question
+
+- Before the panel reads Slack's sign-in, calls Slack or stores anything, it says what it does and asks. The answer is kept as `agreed` (`text`, the number of the words agreed to, and `at`), for all workspaces in this browser. When the number in `panel.js` is raised, everybody is asked again. **Export everything** leaves the answer out.
+
 ### Session
 
 - Reads the signed-in session the Slack page already holds (`localStorage.localConfig_v2`, team chosen from the `/client/<id>/` path, falling back to the last active team, then to the only team). The same lookup [slackdump](https://github.com/rusq/slackdump) documents for its manual login.

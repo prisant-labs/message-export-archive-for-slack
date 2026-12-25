@@ -17,6 +17,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 
 - **Title bar**: tool name, version pill, **Open viewer ↗** (opens the archive in a new tab; only in the extension), **⇥ / ⇱** (dock on the right / float), **-** (minimise), **x** (hide). Dragging the title bar moves the floating panel.
 - **Docked**: full height on the right edge. A 6px grip on its left edge sets the width (320px up to the window width less 360px). Depending on Settings, Slack is made narrower beside it or the panel sits on top of Slack.
+- **The first question**: the only thing on the panel until it is answered. **I understand, and I am allowed to save these conversations** opens the panel, **Not now** removes it.
 - **Status line**: who is signed in to which workspace, or **Not connected**, and a bar of Slack calls used today against the daily cap.
 - **Tabs**: Save, Watch list, Conversations, History, Settings.
 - **Banners** at the top of any tab: an unfinished capture (Resume, Save what was collected, Discard), a capture running in another tab, and short messages with **OK** and an optional action.

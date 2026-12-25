@@ -109,6 +109,10 @@ export const pressButton = async (send, extId, page) => {
   } finally { await js(`document.title = ${JSON.stringify(was)}; true`).catch(() => {}); }
 };
 
+// For the tests that are not about the first question: agrees to it, as a person would, whenever it is on the screen.
+// To go inside a check of the panel that is repeated until it is true. root() is the panel.
+export const AGREE = `{ const yes = root().querySelector('[data-act=agree]'); if (yes) { yes.click(); return false; } }`;
+
 // Attaches to an extension's background worker. Chrome puts an idle worker to sleep, and a sleeping worker is not
 // listed, so a page with the extension's bridge (there is one once the button was pressed) asks it something until it shows up.
 // Attaching keeps it awake.

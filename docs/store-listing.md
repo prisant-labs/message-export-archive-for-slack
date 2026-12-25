@@ -2,7 +2,7 @@
 
 Draft words for a Chrome Web Store page, so the method and risk are as plain there as in the README. Nothing has been submitted. The name is chosen, but not yet cleared with Slack (P0.1).
 
-**Not ready to submit.** It waits on an answer about Slack's rules (P0.4), and the consent screen and privacy policy (P0.9).
+**Not ready to submit.** It waits on an answer about Slack's rules (P0.4) and a public address for the privacy policy (P0.9).
 
 ## Name
 
@@ -42,7 +42,7 @@ Chrome allows [132 characters](https://developer.chrome.com/docs/extensions/refe
 
 ## Consent screen in the extension
 
-Chrome says a store description [does not count](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) as telling people how their data is handled. It has to be inside the extension, with a clear action to agree, before anything is collected. Draft:
+Chrome says a store description [does not count](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq) as telling people how their data is handled. It has to be inside the extension, with a clear action to agree, before anything is collected. This is what the panel says:
 
 > **Before you start**
 >
@@ -50,14 +50,15 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 >
 > Until you unload it or reload this tab, it could do anything your Slack account can do. It only reads.
 >
-> Your workspace may have rules about keeping copies.
+> Your workspace may have rules about keeping copies, and Slack's own rules may not allow it. If this is a work Slack, ask first.
 >
-> [How it works and the risks]
+> [How it works and the risks] [Privacy]
 >
 > **I understand, and I am allowed to save these conversations** / **Not now**
 
 - Shown once, before the first request to Slack, and again if what the tool collects changes.
-- **Not now** closes the panel. Nothing has been read.
+- **Not now** removes the panel. Nothing has been read.
+- The two links lead to this repository, so they work for others only once it is public.
 
 ## Privacy answers
 

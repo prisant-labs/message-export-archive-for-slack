@@ -21,7 +21,7 @@ Read this before you use the tool. The short version is first; the detail follow
 
 ## What happens when you save a conversation
 
-1. You press the toolbar button on a Slack tab. The panel's code starts inside that page.
+1. You press the toolbar button on a Slack tab. The panel's code starts inside that page. The first time, it explains itself and waits for you to agree.
 2. It reads the session token: the piece of text that proves to Slack that you are signed in. Slack's page already keeps it in the browser.
 3. It sends the token to Slack with each request, along with your Slack cookies, the way Slack's page does.
 4. Slack returns the messages your account can see.
