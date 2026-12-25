@@ -21,11 +21,20 @@ This version is about knowing what was not saved. The panel now remembers which 
 - The restore file and exported watch lists carry the saved periods. A browser that starts from one knows the gaps.
 - When Slack says there are more messages but not where they continue, the save is partial, and the next update gets the rest. Before, it counted as complete.
 - A day in **From / to** now ends at its very last moment.
+- **Fix: Resume no longer skips messages.** When the tab closed right after the last page of the history, Resume read the newest page again. With the message limit reached, messages that came in between were never saved.
+- **Fix: a save that a limit stopped is not forgotten.** What you asked for stays on record, so a later save of other dates shows the gap. This also covers such saves made with 1.5.3.
+- When you say no to a question about a gap, only the part you never asked for is left out.
+- The watch list also names a conversation that is missing from the archive altogether, and a single missing message. It no longer names a save whose file was written after the merge.
+- When the archive proves less than an uncertain starting point, the next update starts where the proven part ends.
+- An imported file can no longer set a starting point in the future.
 
 **Threads**
 
 - **Fix: a thread whose replies could not be fetched is no longer forgotten.** The next updates try it again, up to three times. After that it stays listed, with a button to get it.
 - Threads left out with **Save without threads** are listed too. An update does not fetch them by itself.
+- **Fix: half a thread no longer counts as saved.** A thread that was cancelled or stopped part way is listed as partly saved, and the next update gets the rest.
+- The starting point and the list of missing threads are stored in one write, so an interruption cannot separate them.
+- Exported watch lists carry the missing threads. An import keeps a thread on the list when only some of its replies are known.
 - A save of chosen dates no longer checks threads outside them.
 - Transcripts show replies whose first message is not in the archive.
 
@@ -34,7 +43,11 @@ This version is about knowing what was not saved. The panel now remembers which 
 - **Fix: watch list, history, starting points and unfinished saves are kept apart for each workspace and person.** A channel two companies share has the same ID in both, so saving it in one workspace could move the starting point in the other.
 - The panel follows when the tab changes to another workspace, or someone else signs in. A save always carries the name of the person who started it.
 - A tab whose address names a workspace this browser is not signed in to is refused. Before, the panel used another workspace's account.
-- **Settings > Export everything** and **Import everything** move all stored data to another browser.
+- An import, a name lookup and taking over old data stay with the person they began with, also when someone else signs in meanwhile. **Undo** goes away when the person changes.
+- After a save, the panel notices that the tab moved to another workspace in the meantime.
+- **Whose are these?** also asks about an unfinished save from an earlier version. Two tabs can no longer take over the same conversation.
+- From an archive that several people saved into, the panel uses only your own starting points. Captures that do not say who saved them give none.
+- **Settings > Export everything** and **Import everything** move all stored data to another browser. The export holds one moment, also during a save. No import runs during a save.
 
 **Merging**
 
@@ -42,7 +55,7 @@ This version is about knowing what was not saved. The panel now remembers which 
 
 **Tests**
 
-- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (17 tests) covers the merge side.
+- New: `tests/test_completeness.mjs` (76 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (17 tests) covers the merge side.
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 
 ## v1.5.3 - your files are safe
