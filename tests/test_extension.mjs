@@ -205,7 +205,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     check('22e. nothing that reads or stores can be pressed before the answer, not even while the panel is starting', !early1 && !could.length && !left.some(Boolean), `question already there: ${early1}; pressed ${could.join() || 'nothing'}; requests and items: ${left.join(', ')}`);
     await atPanel(page, `window.__slow = false; window.__chatExport.stop(); true`);
     await click(); await until(page, asking, 'the question again');
-    await pressIn('agree');
+    await pressIn('agree'); await until(page, `!${asking}`, 'the question to go'); // once the answer is stored
     const next = await atPanel(page, `(() => { ${ROOT} const a = root().activeElement; return a ? a.id : 'nothing'; })()`);
     check('22f. after agreeing, the keyboard is on the first tab, not back in Slack', next === 'tab-save', next);
     await until(page, ready, 'the panel to connect');
