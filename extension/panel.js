@@ -1,5 +1,5 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.5.3)
+ * Message Export & Archive for Slack - capture panel (v1.5.4)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
@@ -21,7 +21,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.5.3';
+  const TOOL_VERSION = '1.5.4';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the
@@ -169,7 +169,7 @@
     del: async (k) => RAW.del(DB.key(k)),
     key: (k) => {
       if (SHARED.test(k)) return k;
-      if (!Owner.sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Connect and try again.');
+      if (!Owner.sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Test connection and try again.');
       return `o:${Owner.id}:${k}`;
     },
   };
@@ -256,7 +256,7 @@
       // The address names a workspace this browser is not signed in to: using another one would read and record a
       // shared channel as the wrong person. An organisation (Enterprise Grid) lists its workspaces in its own way.
       const grid = Object.entries(cfg.teams).some(([id, x]) => id[0] === 'E' || (x && x.enterprise_id));
-      if (!teamId && p && p.teamOrEnt[0] === 'T' && !grid) throw new Error('This browser is not signed in to the workspace in the address. Sign in to it in Slack, then press Connect.');
+      if (!teamId && p && p.teamOrEnt[0] === 'T' && !grid) throw new Error('This browser is not signed in to the workspace in the address. Sign in to it in Slack, then press Test connection.');
       if (!teamId && s && cfg.teams[s.teamId]) teamId = s.teamId; // the address does not say: stay with the one in use
       if (!teamId && cfg.lastActiveTeamId && cfg.teams[cfg.lastActiveTeamId]) teamId = cfg.lastActiveTeamId;
       if (!teamId) { const ids = Object.keys(cfg.teams); if (ids.length === 1) teamId = ids[0]; }
@@ -756,7 +756,7 @@
           const j = await api('conversations.replies', { channel: job.channel, ts: parentTs, limit: settings.pageSize, cursor }, ctx);
           for (const m of j.messages || []) {
             if (m.ts === parentTs) { if (!st.messages.length) st.messages.push(m); }
-            else (st.threads[parentTs] = st.threads[parentTs] || []).push(m);
+            else if (!(st.threads[parentTs] || []).some((x) => x.ts === m.ts)) (st.threads[parentTs] = st.threads[parentTs] || []).push(m); // a page can come twice after Resume
           }
           cursor = nextPage(j, used); // half a thread would look as if its other replies were deleted, so this stops the save
           st.cursor = cursor;

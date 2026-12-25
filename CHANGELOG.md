@@ -7,6 +7,44 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect together with the consent screen, before any public release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 
+## v1.5.4 - nothing skipped quietly
+
+This version is about knowing what was not saved. The panel now remembers which periods of a conversation it saved, not only how far it got. Tested with made-up data only, on Windows, not yet on real Slack.
+
+**After updating:** the panel shows what it stored before under **Whose are these?** Tick the conversations that belong to the workspace on the screen. Nothing old is changed or deleted, so going back to 1.5.3 still works.
+
+**Gaps**
+
+- **Fix: messages between two date ranges are no longer skipped without a word.** The Save tab and the watch list name each period that was not saved, with a button to save it. An update asks once whether to save it too. What you leave out stays listed.
+- **Fix: a save that reaches the message limit is finished by the next updates.** Before, you had to work out the missing dates yourself.
+- **The archive is asked too.** When your last merge does not have a period the panel saved, the watch list says so and offers to save it again. This finds files that were deleted or moved before a merge.
+- The restore file and exported watch lists carry the saved periods. A browser that starts from one knows the gaps.
+- When Slack says there are more messages but not where they continue, the save is partial, and the next update gets the rest. Before, it counted as complete.
+- A day in **From / to** now ends at its very last moment.
+
+**Threads**
+
+- **Fix: a thread whose replies could not be fetched is no longer forgotten.** The next updates try it again, up to three times. After that it stays listed, with a button to get it.
+- Threads left out with **Save without threads** are listed too. An update does not fetch them by itself.
+- A save of chosen dates no longer checks threads outside them.
+- Transcripts show replies whose first message is not in the archive.
+
+**Whose data**
+
+- **Fix: watch list, history, starting points and unfinished saves are kept apart for each workspace and person.** A channel two companies share has the same ID in both, so saving it in one workspace could move the starting point in the other.
+- The panel follows when the tab changes to another workspace, or someone else signs in. A save always carries the name of the person who started it.
+- A tab whose address names a workspace this browser is not signed in to is refused. Before, the panel used another workspace's account.
+- **Settings > Export everything** and **Import everything** move all stored data to another browser.
+
+**Merging**
+
+- An older capture that is merged late no longer brings an old name back. Its text is kept as an earlier version of the message.
+
+**Tests**
+
+- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (16 tests) covers the merge side.
+- The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
+
 ## v1.5.3 - your files are safe
 
 This version is about never losing a file and never claiming one that is not there. After updating, reload the extension, and run a merge once so that `viewer.html` is rebuilt. Tested with made-up data only, on Windows, not yet on real Slack.

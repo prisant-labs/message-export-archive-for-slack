@@ -1,6 +1,6 @@
 # Message Archive - spec
 
-What the tool does (v1.5.3), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
+What the tool does (v1.5.4), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
 
 ## Goal
 
@@ -53,9 +53,9 @@ Ranges: **since last save** (default once a conversation has been saved), **from
 ### Run phases
 
 1. **Look up** the conversation (`conversations.info`) and who you are (`auth.test`, once per panel session).
-2. **Scan** top-level history page by page (200 per page) within the range. A since-last-save scan starts the re-check window (default 14 days) before the last save, so first replies, edits and deletions on messages already saved are seen; it never starts before the date a conversation was first saved from; those messages count as read again, not as new, and their files are not fetched again. If the message limit is reached inside that window, the run is complete and `range.oldest` is moved to where it stopped.
+2. **Scan** top-level history page by page (200 per page) within the range. A since-last-save scan starts the re-check window (default 14 days) before the last save, so first replies, edits and deletions on messages already saved are seen; it never starts before the saved period that holds the last save, because files on messages read again are skipped and would be missed; those messages count as read again, not as new, and their files are not fetched again. If the message limit is reached inside that window, the run is complete and `range.oldest` is moved to where it stopped. If Slack says there is more but gives no cursor, or one it gave before, the run is partial.
 3. **Estimate**: messages found, threads to fetch, threads to re-check, files to download and their size, API calls and minutes. Shows a per-day histogram of the scanned messages. Asks to continue when the run is above the confirm threshold (default 2 minutes) or always for a single manual run.
-4. **Threads**: fetch replies for every new top-level message with replies, for messages read again whose thread was never saved or whose `latest_reply` is newer than the saved one, plus **re-checks** of known threads from earlier captures whose last saved reply is inside the re-check window before the last save, or later.
+4. **Threads**: fetch replies for every new top-level message with replies, for messages read again whose thread was never saved or whose `latest_reply` is newer than the saved one, plus **re-checks** of known threads from earlier captures whose last saved reply is inside the re-check window before the last save, or later. A date range has no re-checks. Threads on the missing list (below) are fetched when they failed fewer than three times, or were asked for.
 5. **Names**: look up people who appear (authors, mentions, reaction users, DM members) and are not already cached or are cached more than 30 days ago.
 6. **Attachments**: per the chosen option (below).
 7. **Save** the capture file as a download and record the run in the history.
@@ -66,11 +66,32 @@ Ranges: **since last save** (default once a conversation has been saved), **from
 - When Slack answers `429` or `ratelimited`, wait the `Retry-After` time plus up to 20%, count it as a rate-limit wait, and retry.
 - Network errors retry with back-off (2, 4, 8, 16 s), up to 5 times, then the run stops as partial.
 
+### Which periods were saved
+
+For each conversation the panel keeps three lists of periods, in Slack's times: **saved** (every top-level message in it was saved), **asked** (somebody asked for it) and **left out** (somebody chose not to have it). A **gap** is any part between the earliest moment asked for and the end of the newest saved period that is not saved.
+
+| Save | Period it proves |
+|---|---|
+| Complete, everything | From the start to the newest message found |
+| Complete, dates | The chosen dates. If they end today or later, up to the newest message found |
+| Complete, since last save | From the last save to the newest message found. Not the days read again before it |
+| Partial because of the message limit, or because Slack did not say where the rest is | From the oldest message reached to the newest found |
+| Any other partial, a cancelled or failed save, one thread | Nothing |
+
+- The end is the newest message found, never the computer's clock. A save that finds nothing up to today proves nothing.
+- The next update starts at the end of the newest saved period. Each gap is saved on its own, with its own capture file, because one capture over two periods would mark everything between them as possibly deleted.
+- A gap inside a range somebody asked for is saved by the next update without a question. For a gap between two ranges the update asks once, before it starts.
+- `capture.saved` holds the period, and `merge.py` works out the same periods for captures made before v1.5.4.
+- Starting points from before v1.5.4 are turned into periods from the run history. When that does not reach the first save, the panel says it cannot tell, and learns the periods from the next merge.
+- When the last merge is newer than the last save and lacks a period, the panel names it and offers to go by the archive. That can only make it read more.
+
+**Threads without their replies** are kept in a list for each conversation, as `failed: <reason>` or `left out`. A thread leaves the list when its replies are saved.
+
 ### Volume limits (defaults, all editable in Settings)
 
 | Limit | Default | When hit |
 |---|---|---|
-| Messages per run | 10,000 | Run stops as partial |
+| Messages per run | 10,000 | Run stops as partial; the next updates save the rest |
 | Threads per run | 400 | Run stops as partial |
 | API calls per run | 800 | Run stops as partial |
 | API calls per day (all tabs) | 2,000 | Run stops as partial; resume tomorrow |
@@ -99,12 +120,12 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 
 ### Watch list
 
-- Add the current conversation; set its attachment option per item. Each item keeps its starting point (`lastLatestTs`, the newest saved message), stored per conversation in the browser, so removing and re-adding an item keeps it.
+- Add the current conversation; set its attachment option per item. Each item keeps its starting point (`lastLatestTs`, the end of the newest saved period) and its saved periods, stored per conversation in the browser, so removing and re-adding an item keeps them. A card names gaps and threads without replies, with **Get them**.
 - Shown as one collapsible card per item (see [UI.md](UI.md)), with per-item **Save new messages**, **Open in Slack**, **New tab** and **Remove** (with Undo).
 - **Update all since last save** runs each item in turn, with the same limits, stopping cleanly when one is hit or a run ends partial, cancelled or failed. Items never saved in this browser ask first and save their whole history. The panel explains, from local data only, the starting points, the days read again, which threads are re-checked, the least number of calls and time next to the calls left today, and that starting points belong to the browser profile.
 - A watch-list update is saved as one file (v1.3.0, setting `batchZip`, on by default): `chatexport-batch_<date-time>_<code8>.zip`, stored uncompressed, holding every capture file and attachments zip under the names they would have had on their own, plus `batch.json` (format `chat-export-batch`: the captures, their status and files). History, known threads and since-last-save points for all of them are written only after that download finishes. A failed save keeps the collected files in memory to save again or discard. Over 500 MB it saves and carries on in another file. One row per conversation shows its state and progress.
 - Every since-last-save run fetches its starting message again (the API's `oldest` bound is inclusive), so every run writes a capture file even when nothing is new.
-- Export and import the watch list as JSON.
+- Export and import the watch list as JSON. Each item says whose it is; importing leaves out items that belong only to another workspace or person, and says how many.
 
 ### Conversations tab
 
@@ -132,7 +153,7 @@ By default downloaded files go into one zip per capture, `chatexport-files_<slug
 - **Open viewer** (title bar, v1.4.0): the panel sends `viewer` through the bridge; `background.js` reads the address `merge.py` wrote as `viewer` in `extension/restore-watchlist.json`, accepts only a `file:` address ending in `/viewer.html`, and opens it in a new tab. The page gets back only `ok` or a reason, never the address (it is also removed from the restore answer). Opening it needs the browser's **Allow access to file URLs** for the extension; without it the panel offers to open that setting.
 - A **names cache** (people and conversations, with the date each was looked up) turns IDs into names in the panel. The first time a conversation is shown, the panel looks up its name (one `conversations.info` call, plus `users.info` for a DM partner).
 - People records keep name, real name, display name, deactivated and bot flags only. Email and other profile fields are not stored.
-- Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`), reached through the bridge content script by `postMessage`, with a tag of its own so another copy of the tool in the same browser never answers. It survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
+- Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`), reached through the bridge content script by `postMessage`, with a tag of its own so another copy of the tool in the same browser never answers. Everything but the settings, the daily call count and the list of exports belongs to one person in one workspace: the key starts with `o:<workspace>/<person>:`, both from Slack's own answer (`auth.test`). Nothing is stored before that answer. Data from before v1.5.4 has no owner: the panel asks which conversations are this person's and copies those; the rest are offered in the next workspace. **Export everything** and **Import everything** in Settings cover all owners. The storage survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
 
 ## Capture file format (`format_version` 1)
 
@@ -146,7 +167,7 @@ File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json
     "id": "uuid",
     "resumed_from": "capture id this run resumed after a partial save, or null",
     "tool": "panel.js",
-    "tool_version": "1.5.3",
+    "tool_version": "1.5.4",
     "status": "complete | partial | cancelled",
     "partial_reason": null,
     "started_at": "ISO-8601", "finished_at": "ISO-8601", "duration_ms": 0,
@@ -156,6 +177,8 @@ File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json
     "source_url": "app.slack.com/client/... (no query string)",
     "target": { "kind": "conversation | thread", "channel": "C..", "thread_ts": null },
     "range": { "mode": "since_last | dates | all", "oldest": "ts or null, where reading started", "since": "ts, the last save (since_last only)", "latest": "ts or null" },
+    "saved": { "from": "ts, 0 for the start", "to": "ts" }, "// saved": "null when the run proves nothing (v1.5.4)",
+    "threads_missing": { "<parent ts>": "failed: <reason> | left out" },
     "options": { "threads": true, "recheck_days": 14, "attachments": "none | images | all" },
     "limits": { "...": "the limits in force" },
     "pacing": { "delay_ms": 1300, "jitter": 0.4 },
@@ -200,14 +223,14 @@ Rules:
 6. Writes `archive/directory.json`: current names for every person and conversation, plus every name seen with first and last capture dates.
 7. Writes `archive/history.json`: every imported capture's run record.
 8. With `--markdown`, writes `archive/conversations/<name>_<id>/conversation.md`, threads nested. A reply posted on a later day than its parent shows its own date. Attachment links start from that folder (`attachments/...`). Also writes the two files for AI assistants (below).
-9. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (newest top-level message), `lastSavedAt` and `threads` (thread `ts` to newest reply `ts`). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
+9. Writes `archive/restore-watchlist.json` (format `chat-export-watchlist`, the same format as the panel's watch-list export): one item per archived conversation with `channel`, `label`, `attachments` (from its latest run), `lastLatestTs` (the end of the unbroken part, or null, because panels before v1.5.4 read only this and would skip a gap), `lastSavedAt`, `saved` (the periods that were saved), `from` (the earliest moment asked for), `accounts` (`<workspace>/<person>` of each capture), `threads` (thread `ts` to newest reply `ts`) and `missing_threads` (thread `ts` to why its replies are missing). The copy for the extension (`extension/restore-watchlist.json`) also carries `viewer`, the `file:` address of `viewer.html`, when there is one.
 10. Writes `archive/viewer.html` unless `--no-viewer`; `--open` opens it.
 
 **Copying.** Every file goes into the archive as `~<name>.part`, is checked, and is then renamed. A copied file is compared with the original; a file from a zip is checked against the zip's checksum. A file with its real name is therefore always whole. If the archive already holds a shorter file that matches the start of the original, it is taken for an interrupted copy and replaced, which loses nothing. Any other file already there is left as it is, and the new one stays in the save folder. A zip that holds the same name twice is not used.
 
 **Deleting.** With `--move`, files are deleted last, after the transcripts, the viewer and the restore file are written. A file is deleted only when the archive holds the same bytes, compared at that moment. A zip is deleted only when every entry in it is in the archive. Anything else stays, and the merge prints `kept <file>: <reason>`. This covers captures merged on an earlier run that are still in the inbox.
 
-**Whose files.** A capture's attachments and zip are read, copied or deleted only when their names carry that capture's ID, as the panel writes them. Any other name in a capture is left alone and reported.
+**Whose files.** A capture's attachments and zip are read, copied or deleted only when their names are ones the panel gives attachments of the same conversation. Any other name in a capture is left alone and reported.
 
 Batch files (`chatexport-batch_*.zip`, v1.3.0) are unpacked into a temporary folder and their captures merged exactly like loose files. Only entries named like the tool's own files, with no folder in the name, are read. With `--move` a batch file is deleted once the archive has every capture and attachment in it; one that cannot be read, or lacks something, is kept.
 

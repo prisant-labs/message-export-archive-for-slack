@@ -1,6 +1,6 @@
 # How it reads Slack, and the risks
 
-Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.5.3 and is not legal advice.
+Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.5.4 and is not legal advice.
 
 ## The short version
 
@@ -66,8 +66,9 @@ A file Slack only links to, such as a Google Drive document, is listed with its 
 
 ### What is kept in your browser
 
-The extension's own storage holds your settings, watch list, run history, names of people and conversations, and where each conversation left off. It is not encrypted.
+The extension's own storage holds your settings, watch list, run history, names of people and conversations, which periods of each conversation were saved, and which threads are missing. All but the settings and the daily call count is kept apart for each workspace and person. It is not encrypted.
 
+- **Settings > Export everything** writes all of it to one file in your downloads folder, for every workspace. Treat that file like the storage itself: it holds names, and message text if a save is unfinished.
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
 - **Other code in the Slack tab can reach this storage.** The extension answers requests from the Slack page so that the panel can work, and it cannot tell the panel from other code there. Such code could read or change the items above, or ask for a file to be saved into your downloads. It could also read the list made by your last merge (which conversations you have archived, and where each left off), and open your viewer in a new tab. It cannot read your saved messages, or any other file on your computer.
 - This link is present on every Slack page while the extension is on, even before you press the button. A planned change (P2.12) limits it to tabs where you have pressed it.

@@ -97,14 +97,22 @@ export const closeBrowser = async (chrome, profile) => {
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch (e) { console.log(`note: left ${profile} behind (${e.code})`); }
 };
 
-// Runs a suite once for each part, each on its own port, and prints the results in order.
+// Runs a suite once for each part, each on its own port, and prints the results in order. At most four browsers run
+// at once (BROWSERS sets another number): with more, some never answer.
 export const runParts = async (file, parts, port) => {
-  const runs = await Promise.all(parts.map(async (part, i) => { await sleep(i * 1500); return new Promise((done) => {
+  const most = Math.max(1, Number(process.env.BROWSERS) || 4);
+  const runs = [];
+  let next = 0;
+  const one = (part, i) => new Promise((done) => {
     const p = spawn(process.execPath, [file], { env: { ...process.env, PART: part, PORT: String(port + i) }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     p.stdout.on('data', (d) => { text += d; }); p.stderr.on('data', (d) => { text += d; });
     p.on('close', (code) => done({ part, code, text }));
-  }); }));
+  });
+  await Promise.all(Array.from({ length: Math.min(most, parts.length) }, async (_, k) => {
+    await sleep(k * 1500);
+    while (next < parts.length) { const i = next++; runs[i] = await one(parts[i], i); }
+  }));
   for (const r of runs) console.log(r.text.trimEnd());
   const passed = runs.reduce((n, r) => n + (r.text.match(/^PASS /gm) || []).length, 0);
   const bad = runs.filter((r) => r.code !== 0).map((r) => r.part);

@@ -2,7 +2,8 @@
 //
 //   node tests/test_completeness.mjs     (from the tool folder; needs Node 18+, Python 3 and Google Chrome)
 //
-// The parts run side by side, each with its own browser and fake Slack, on PORT and the ports after it.
+// The parts run side by side, each with its own browser and fake Slack, on PORT and the ports after it. At most
+// four run at once; BROWSERS=2 is kinder to a busy computer.
 // PART=accounts runs one.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -151,7 +152,7 @@ const PARTS = {
       const at = (x) => day(times[Math.floor(times.length * x)]);
       const cut = { a: at(0.25), b: at(0.5), c: at(0.75) };
       const conv = async () => (await rig.store())[`${SAM}conv:${C}`];
-      let tab = await rig.open(`/client/T0MOCK/${C}`);
+      const tab = await rig.open(`/client/T0MOCK/${C}`);
 
       await tab.save({ range: 'dates', from: cut.c, to: day(Date.now() / 1000) });
       let r = await conv();
@@ -168,7 +169,7 @@ const PARTS = {
       check('4. an update asks once about the gap, and leaves it out when told to', u.asked.length === 1 && /never saved/.test(u.asked[0]) && r.leftOut.length === 1 && /left out/.test(await tab.show('watch')), u.asked);
       u = await tab.update([false]);
       check('5. it does not ask again', !u.asked.length, u.asked);
-      let have = found(rig, C);
+      const have = found(rig, C);
       check('6. nothing in the gap was fetched', truth.messages.some((ts) => Number(ts) > Number(r.saved[0][1]) && Number(ts) < Number(r.saved[1][0]) && !have.tops.has(ts)));
 
       await rig.mock('/mock/post', { channel: C, ts: `${Math.floor(times.at(-1)) + 5}.000100`, text: 'something new' });
@@ -176,50 +177,56 @@ const PARTS = {
       await tab.run(`$('[data-wget=${C}]').click(); return begun();`);
       await tab.until(`!window.__chatExport.isRunning() && !$('[data-act=b-stop]') && !$('[data-wget=${C}]')`, 'the gap to be saved');
       r = await conv();
-      let miss = lost(rig, C, await rig.mock(`/mock/truth?channel=${C}`), Number(r.saved[0][0]));
+      const miss = lost(rig, C, await rig.mock(`/mock/truth?channel=${C}`), Number(r.saved[0][0]));
       check('7. Get them fills the gap: one period, and every message and reply since the first day is saved', r.saved.length === 1 && !gaps(r).length && !miss.length, { r, miss: miss.slice(0, 5) });
-      await tab.close();
+    } finally { await rig.stop(); }
+  },
 
-      // The message limit, on a first save and on the updates after it
-      await rig.put({ settings: { delayMs: 5, jitter: 0, maxMessages: 10, pageSize: 5 } });
-      const D = 'C0SUPPORT', all = await rig.mock(`/mock/truth?channel=${D}`);
-      tab = await rig.open(`/client/T0MOCK/${D}`);
+  // ------------------------------------------------------------ the message limit, on a first save and on the updates after it
+  async limits(check) {
+    const rig = await startRig(PORT);
+    try {
+      const D = 'C0RANDOM', all = await rig.mock(`/mock/truth?channel=${D}`);
+      const tab = await rig.open(`/client/T0MOCK/${D}`);
       await rig.put({ settings: { delayMs: 5, jitter: 0, maxMessages: Math.max(3, Math.ceil(all.messages.length / 3)), pageSize: 2 } });
-      await tab.close(); tab = await rig.open(`/client/T0MOCK/${D}`);
+      await tab.pageSays('location.reload(), true'); await sleep(1500); await tab.panel();
       await tab.save({ range: 'all' });
-      r = (await rig.store())[`${SAM}conv:${D}`];
-      check('8. a save that reaches the message limit records only what it reached', r && r.saved.length === 1 && Number(r.saved[0][0]) > Number(all.messages.map(Number).sort((a, b) => a - b)[0]) && gaps(r).length === 1 && gaps(r)[0][0] === '0', r);
+      let r = (await rig.store())[`${SAM}conv:${D}`];
+      check('1. a save that reaches the message limit records only what it reached', r && r.saved.length === 1 && Number(r.saved[0][0]) > Number(all.messages.map(Number).sort((a, b) => a - b)[0]) && gaps(r).length === 1 && gaps(r)[0][0] === '0', r);
       await tab.run(`$('[data-act=watch-add]').click(); await wait(400); return true;`);
       let rounds = 0, asked = 0;
-      while (rounds++ < 8) { u = await tab.update(); asked += u.asked.length; r = (await rig.store())[`${SAM}conv:${D}`]; if (!gaps(r).length) break; }
-      miss = lost(rig, D, all, 0);
-      check('9. updates finish the job without asking, and nothing is missing', !gaps(r).length && r.saved[0][0] === '0' && !asked && !miss.length, { rounds, asked, r, miss: miss.slice(0, 5) });
-      await tab.close();
+      while (rounds++ < 8) { const u = await tab.update(); asked += u.asked.length; r = (await rig.store())[`${SAM}conv:${D}`]; if (!gaps(r).length) break; }
+      const miss = lost(rig, D, all, 0);
+      check('2. updates finish the job without asking, and nothing is missing', !gaps(r).length && r.saved[0][0] === '0' && !asked && !miss.length, { rounds, asked, r, miss: miss.slice(0, 5) });
+    } finally { await rig.stop(); }
+  },
 
-      // The order the ranges are saved in makes no difference, and files inside a gap are saved too
-      await rig.put({ settings: { delayMs: 5, jitter: 0 } });
+  // ------------------------------------------------------------ files just inside a gap, and single threads
+  async edges(check) {
+    const rig = await startRig(PORT);
+    try {
       const E = 'C0MOCK2', real = await rig.mock(`/mock/truth?channel=${E}`), ts2 = real.messages.map(Number).sort((a, b) => a - b);
       const mid = day(ts2[Math.floor(ts2.length / 2)]);
       const late = local(mid, 1) + 60; // two minutes into the day after
       await rig.mock('/mock/post', { channel: E, ts: `${late}.000100`, text: 'a file just before the later period', file: 'what the file holds' });
-      tab = await rig.open(`/client/T0MOCK/${E}`);
+      let tab = await rig.open(`/client/T0MOCK/${E}`);
       await tab.save({ range: 'dates', from: day(ts2[0]), to: mid, attachments: 'all' });
       await tab.save({ range: 'dates', from: day(local(mid, 2) + 10), to: day(Date.now() / 1000), attachments: 'all' });
-      r = (await rig.store())[`${SAM}conv:${E}`];
+      const r = (await rig.store())[`${SAM}conv:${E}`];
       const had = rig.captures().length;
       await tab.save({ range: 'since_last', attachments: 'all' });
       const c = rig.captures().slice(had)[0];
-      check('10. an update never reads back into a gap', c.capture.range.mode === 'since_last' && Number(c.capture.range.oldest) >= Number(r.saved[1][0]), c.capture.range);
+      check('1. an update never reads back into a gap', c.capture.range.mode === 'since_last' && Number(c.capture.range.oldest) >= Number(r.saved[1][0]), c.capture.range);
       await tab.run(`await hush(); $('[data-gap="0"]').click(); return begun();`); await tab.settle();
       const last = rig.captures().at(-1);
-      check('11. Save this on the Save tab saves the gap, with its file', !gaps((await rig.store())[`${SAM}conv:${E}`]).length && last.files.some((f) => /^f0post/.test(f.name) && f.status === 'downloaded'), last.files.map((f) => [f.name, f.status]));
+      check('2. Save this on the Save tab saves the gap, with its file', !gaps((await rig.store())[`${SAM}conv:${E}`]).length && last.files.some((f) => /^f0post/.test(f.name) && f.status === 'downloaded'), last.files.map((f) => [f.name, f.status]));
 
       // One thread is not a conversation
-      const F = 'C0RANDOM', parent = Object.keys((await rig.mock(`/mock/truth?channel=${F}`)).replies)[0];
+      const F = 'C0SUPPORT', parent = Object.keys((await rig.mock(`/mock/truth?channel=${F}`)).replies)[0];
       await tab.close(); tab = await rig.open(`/client/T0MOCK/${F}/thread/${F}-${parent}`);
       await tab.run(`const r = $('input[name=scope][value=thread]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); $('[data-act=start]').click(); return true;`);
       await tab.settle();
-      check('12. saving one thread sets no starting point', !((await rig.store())[`${SAM}conv:${F}`] || {}).lastLatestTs && rig.captures().at(-1).capture.saved === null);
+      check('3. saving one thread sets no starting point', !((await rig.store())[`${SAM}conv:${F}`] || {}).lastLatestTs && rig.captures().at(-1).capture.saved === null);
     } finally { await rig.stop(); }
   },
 

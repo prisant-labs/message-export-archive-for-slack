@@ -108,6 +108,22 @@ PROMPT=1 node tests/test_extension.mjs
 
 It starts the mock, loads `extension/` into a throwaway headless Chrome profile and checks that the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `<downloads>/chat-export/` with no dialog and keeps its since-last-save point, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, an empty watch list offers the restore copy only once it exists and restores in one click, the list draws at once when that check never answers, docking leaves nothing of the page under the panel, and the panel says when the extension needs reloading. It also covers one batch file per update and a failed save of it, **Open viewer** with and without file access, and updates that catch first replies, edits and deletions on messages already saved, and a second copy of the tool loaded in the same browser, that the session token goes to Slack addresses only, and that a save counts only once the extension confirms its file, and that a capture never names an attachment that is not there (59 checks). It loads a temporary copy of `extension/`, so a real restore copy is never touched. `PROMPT=1` runs it as a browser that asks where to save and cancels the dialog, and checks that nothing is recorded (32 checks). Needs Node 18 or later and Google Chrome (`CHROME` sets another path, and `PYTHON` another Python). Run it after any change to `extension/`. It runs in four parts side by side, on port 8765 and the next three, and takes about 80 seconds. `PART=save`, `update`, `reread` or `panel` runs one part. Run one suite at a time: more than four browsers at once can leave some that never answer.
 
+### The completeness test
+
+```bash
+node tests/test_completeness.mjs
+```
+
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It then compares what was saved with everything the test workspace holds (47 checks, about four minutes, in six parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads` and `archive`. Run it after any change to how the panel decides what to fetch, or to what it stores.
+
+At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
+
+The merge side has its own test, which needs only Python (16 tests):
+
+```bash
+python3 tests/test_merge_periods.py
+```
+
 ### The attachment test
 
 ```bash

@@ -165,8 +165,10 @@ Questions that come up:
 - **Can I rename a zip, or move it to another folder?** No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and `merge.py` looks for it there. If the browser adds ` (1)` to a name, the same run was saved twice: delete the copy with ` (1)`.
 - **Do I need to put the zips together?** No. Merge them all at once; each attachment ends up once in `archive/conversations/<name>_<id>/attachments/`.
 - **When can I delete files?** After `merge.py` has imported them (`--move` does it for you). The archive then holds everything.
-- **A file from a run went missing before I merged it.** **Since last save** starts from the last run the panel recorded, not from the files on your computer, so it will not fetch that period again. Save that period again with **From / to** dates covering it, then merge.
-- **A run stopped part way (limit, cancel, error).** The starting point does not move, so the next **Since last save** covers the same period again.
+- **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
+- **A run stopped part way (cancel, error, too many threads or calls).** The starting point does not move, so the next **Since last save** covers the same period again.
+- **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update asks once whether to save it too. **Get them** saves it whenever you like.
+- **Another workspace, or someone else in this browser?** Each has a watch list, history and starting points of their own.
 - **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, use **From / to** dates for the first save.
 
 ## Limits, pacing and the daily budget
@@ -174,7 +176,7 @@ Questions that come up:
 - The bar at the top shows Slack calls used today against the daily cap (2,000 by default), shared by all tabs.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
 - If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
-- If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. Save the older part with a date range that ends where it stopped.
+- If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. The next update of the watch list saves the rest, as many messages at a time. Without a watch list, press **Save this** under **Not saved yet** on the Save tab.
 
 All limits are in **Settings**.
 
@@ -368,6 +370,9 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **... was not saved** | A Save dialog was cancelled or the download failed. Nothing was recorded; save again. |
 | **The extension did not confirm that ... was saved** | The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then **Resume** or **Save what was collected**. If the file is in `chat-export` after all, that does no harm: merging removes the overlap. |
 | **The extension stopped answering** | The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then **Resume**. |
+| **Whose are these?** | Data stored by a version before 1.5.4 does not say which workspace it belongs to. Tick the conversations of the workspace on the screen. The rest are offered when you open the panel in another one. Nothing is deleted. |
+| **This browser is not signed in to the workspace in the address** | You signed out of it, perhaps in another tab. Sign in again in Slack, then press **Test connection** in Settings. |
+| **The replies of ... threads could not be fetched** | Slack refused them this time. The next three updates try again. After that, press **Get them** on the watch-list card. |
 | The watch list is empty after loading the extension | A new extension, or one loaded from a different folder, starts empty. Press **Restore from your last merge** on the Watch list tab, or import `archive/restore-watchlist.json` (One-time setup, step 5). |
 | The panel never appears, or appears unstyled | Slack's page security rules may be blocking it. Check the Slack tab's DevTools Console for a **TrustedHTML** or **Content Security Policy** message and include it in an issue. |
 
