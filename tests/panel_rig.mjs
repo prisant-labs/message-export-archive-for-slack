@@ -18,7 +18,9 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = `const root = () => document.getElementById('chat-export-host').shadowRoot; const $ = (q) => root().querySelector(q), $$ = (q) => [...root().querySelectorAll(q)];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const said = () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); return x ? x.closest('.banner').textContent.replace(/\\s+/g, ' ') : ''; };
-  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); await wait(150); } }; const text = () => (root().querySelector('.body:not(.hidden)') || root()).textContent.replace(/\\s+/g, ' ');`;
+  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); await wait(150); } }; // Waits for a run to begin, so that waiting for its end does not see the quiet before it
+  const begun = async () => { for (let k = 0; k < 300 && !window.__chatExport.isRunning(); k++) await wait(10); return true; };
+  const text = () => (root().querySelector('.body:not(.hidden)') || root()).textContent.replace(/\\s+/g, ' ');`;
 
 export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
   const origin = `http://127.0.0.1:${port}`;
@@ -120,7 +122,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
         async update(confirms = []) {
           await tab.show('watch');
           await tab.run(`window.__asked = []; const answers = ${JSON.stringify(confirms)}; window.confirm = (q) => { window.__asked.push(q); return answers.length ? answers.shift() : true; };
-            $('[data-act=update-all]').click(); return true;`);
+            $('[data-act=update-all]').click(); return begun();`);
           await tab.until(`(() => { const c = $('[data-est=continue]'); if (c) { c.click(); return null; } return !window.__chatExport.isRunning() && !$('[data-act=b-stop]'); })()`, 'the update to finish', 60000);
           await sleep(250);
           return { asked: await tab.run('return window.__asked;'), text: await tab.run('return text();'), rows: await tab.run(`return $$('[data-bitem]').map((n) => n.dataset.bitem + ':' + n.dataset.state);`) };
