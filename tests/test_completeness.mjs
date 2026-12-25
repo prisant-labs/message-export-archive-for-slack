@@ -418,7 +418,7 @@ const PARTS = {
         await start(before);
         tab = await rig.open('/client/T0MOCK/C0MOCK2');
         await tab.show('watch');
-        await tab.hold('/^(history|conv:C0MOCK1)$/', `$('[data-act=legacy-mine]').click()`);
+        await tab.hold('/^conv:C0MOCK1$/', `$('[data-act=legacy-mine]').click()`);
         await tab.becomes('bea'); await tab.release(); await sleep(1200);
         s = await rig.store(); await tab.close();
         return [of(s, SAM).includes('conv:C0MOCK1') && channels(s[`${SAM}watch`]) === 'C0EXTMAPS,C0MOCK1' && !of(s, BEA).some((k) => /^(conv:|watch|history|checkpoint)/.test(k)), { sam: of(s, SAM), bea: of(s, BEA) }];

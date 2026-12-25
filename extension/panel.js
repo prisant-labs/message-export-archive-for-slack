@@ -1712,8 +1712,8 @@
       const j = await Session.connect();
       const moved = !me || me.user_id !== j.user_id || me.team_id !== j.team_id;
       me = { user_id: j.user_id, user: j.user, team: j.team, team_id: j.team_id, url: j.url };
-      who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`;
-      if (moved) { await ownerChanged(); render(true); }
+      if (moved) { await ownerChanged(); await render(true); }
+      who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`; // once what the panel shows is theirs
       await refreshBudget();
       return true;
     } catch (e) {
