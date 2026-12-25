@@ -99,10 +99,9 @@ const PARTS = {
       await tab.close();
 
       // Someone else signs in between opening the panel and pressing Save
-      const signIn = (who) => `(() => { const c = JSON.parse(localStorage.getItem('localConfig_v2')); c.teams.T0MOCK.token = '${{ bea: 'xoxc-mock-1111-not-a-real-token', sam: 'xoxc-mock-0000-not-a-real-token' }[who]}'; localStorage.setItem('localConfig_v2', JSON.stringify(c)); return true; })()`;
       tab = await rig.open('/client/T0MOCK/C0MOCK2');
       const before = (await rig.store())[`${SAM}history`].length;
-      await tab.pageSays(signIn('bea'));
+      await tab.signIn('bea');
       await tab.save({ range: 'all' });
       s = await rig.store(); c = rig.captures().at(-1).capture;
       check('10. a save after someone else signed in is credited to them', c.captured_by.user_id === 'U01BBB' && s[`${BEA}history`][0].id === c.id && s[`${SAM}history`].length === before, c.captured_by);
@@ -111,7 +110,7 @@ const PARTS = {
       // ... and in the middle of a save
       tab = await rig.open('/client/T0MOCK/C0MOCK2');
       await tab.save({ range: 'all', finish: false });
-      await tab.pageSays(signIn('bea'));
+      await tab.signIn('bea');
       await tab.settle();
       s = await rig.store(); c = rig.captures().at(-1).capture;
       check('11. a save that was already running stays with the person who started it', c.captured_by.user_id === 'U01SELF' && s[`${SAM}history`][0].id === c.id, c.captured_by);
@@ -363,6 +362,107 @@ const PARTS = {
       await tab.show('watch'); await tab.until(`/Not saved:/.test($('[data-pane=watch]').textContent)`, 'the archive to settle it');
       html = await tab.show('watch');
       check('7. the archive then settles it, and the gap shows', !/not known here/.test(html) && !/Not in your archive/.test(html), html.slice(0, 500));
+    } finally { await rig.stop(); }
+  },
+
+  // ------------------------------------------------------------ whose data it is, when that changes at a bad moment
+  async people(check) {
+    const rig = await startRig(PORT);
+    const settings = { delayMs: 5, jitter: 0 };
+    const W = (c) => ({ channel: c, label: `#${c}`, attachments: 'none' });
+    const start = async (items) => { await rig.inWorker('chrome.storage.local.clear().then(() => true)'); await rig.put({ settings, ...items }); };
+    const step = async (name, body) => { try { const [ok, detail] = await body(); check(name, ok, detail); } catch (e) { check(name, false, e.message); } };
+    const of = (s, who) => Object.keys(s).filter((k) => k.startsWith(who)).map((k) => k.slice(who.length)).sort();
+    const run = (c) => ({ id: `run-${c}`, at: '2026-11-01T00:00:00Z', status: 'complete', channel: c, label: `#${c}`, kind: 'conversation', range: { mode: 'all' }, counts: { messages: 1 }, file: `${c}.json` });
+    const T = '1700000000.000100';
+    const before = { // what version 1.5.3 stored, with a save that was not finished
+      watch: [W('C0MOCK1'), W('C0EXTMAPS')], history: [run('C0EXTMAPS'), run('C0MOCK1')], 'conv:C0MOCK1': { lastLatestTs: T }, 'conv:C0EXTMAPS': { lastLatestTs: T }, 'user:U01CCC': { name: 'cam', looked_up_at: '2026-11-01T00:00:00Z' },
+      checkpoint: { captureId: 'an-old-save', job: { kind: 'conversation', channel: 'C0RANDOM', threads: true, attachments: 'none' }, range: { mode: 'all', oldest: null, latest: null }, label: '#random', startedAt: '2026-11-01T00:00:00Z',
+        sourceUrl: 'https://app.slack.com/client/T0MOCK/C0RANDOM', phase: 'scan', cursor: '1', pageTop: Number(T), messages: [{ type: 'message', ts: T, user: 'U01CCC', text: 'private' }], threads: {}, parents: [], rechecks: [], doneThreads: [],
+        conversation: { id: 'C0RANDOM', name: 'random' }, members: null, users: {}, files: [], filesDone: [], counts: {}, errors: [], skipThreads: false },
+    };
+    try {
+      let tab, s;
+      await step('1. an unfinished save from an earlier version is asked about, not given to whoever comes first', async () => {
+        const first = await rig.open('/client/T0MOCK/C0MOCK2?as=bea'); await first.close(); // the rig puts its settings in with the first tab
+        await start(before);
+        tab = await rig.open('/client/T0MOCK/C0MOCK2?as=bea');
+        const asked = await tab.show('watch'), taken = of(await rig.store(), BEA).includes('checkpoint');
+        await tab.run(`$('[data-act=legacy-none]').click(); await wait(600); return true;`);
+        s = await rig.store();
+        const hers = of(s, BEA).filter((k) => /^(checkpoint|user:U01CCC|conv:)/.test(k));
+        await tab.close();
+        return [/Unfinished save of #random/.test(asked) && !taken && !hers.length && s.checkpoint, { taken, hers, asked: asked.slice(0, 300) }];
+      });
+      await step('2. it is then offered to the next person, and says from then on whose it is', async () => {
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.show('watch');
+        await tab.run(`for (const x of $$('[data-legacy-pick]')) x.checked = x.dataset.legacyPick === 'checkpoint'; $('[data-act=legacy-mine]').click(); await wait(600); return true;`);
+        const cp = (await rig.store())[`${SAM}checkpoint`], text = await tab.show('save');
+        await tab.close();
+        return [cp && cp.who && cp.who.captured_by.user_id === 'U01SELF' && /Unfinished capture/.test(text), { who: cp && cp.who, text: text.slice(0, 200) }];
+      });
+      await step('3. two tabs ask two people about the same conversation: the first answer counts', async () => {
+        await start(before);
+        const one = await rig.open('/client/T0MOCK/C0MOCK2'), other = await rig.open('/client/T0TIDE/C0TIDEHQ');
+        await one.show('watch'); await other.show('watch');
+        for (const x of [one, other]) await x.run(`$('[data-act=legacy-mine]').click(); await wait(700); return true;`);
+        s = await rig.store();
+        const said = await other.run('return said();');
+        await one.close(); await other.close();
+        return [of(s, SAM).includes('conv:C0EXTMAPS') && !of(s, TOMAS).some((k) => /^conv:/.test(k)) && !(s[`${TOMAS}watch`] || []).length && s.assigned.C0EXTMAPS === 'T0MOCK/U01SELF' && /someone else/.test(said), { tomas: of(s, TOMAS), assigned: s.assigned, said }];
+      });
+      await step('4. someone else signs in while old data is taken over: it goes to the person who was asked', async () => {
+        await start(before);
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.show('watch');
+        await tab.hold('/^(history|conv:C0MOCK1)$/', `$('[data-act=legacy-mine]').click()`);
+        await tab.becomes('bea'); await tab.release(); await sleep(1200);
+        s = await rig.store(); await tab.close();
+        return [of(s, SAM).includes('conv:C0MOCK1') && channels(s[`${SAM}watch`]) === 'C0EXTMAPS,C0MOCK1' && !of(s, BEA).some((k) => /^(conv:|watch|history|checkpoint)/.test(k)), { sam: of(s, SAM), bea: of(s, BEA) }];
+      });
+      await step('5. the same during an import: nobody else’s watch list or starting point changes', async () => {
+        const hers = { [`${BEA}watch`]: [W('C0SUPPORT')], [`${BEA}conv:C0GENERAL`]: { lastLatestTs: '1600000000.000100', saved: [['0', '1600000000.000100']], asked: [['0', '1600000000.000100']], leftOut: [] } };
+        await start({ [`${SAM}watch`]: [W('C0MOCK1')], ...hers });
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.show('watch');
+        const list = { items: [{ channel: 'C0GENERAL', label: '#general', accounts: ['T0MOCK/U01SELF'], lastLatestTs: T, saved: [['0', T]], from: '0', threads: {}, missing_threads: {} }] };
+        await tab.hold('/conv:C0GENERAL$/', `const inp = $('[data-act=w-import]'), dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(list))}], 'x.json', { type: 'application/json' })); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }))`);
+        await tab.becomes('bea'); await tab.release(); await sleep(1000);
+        s = await rig.store(); await tab.close();
+        return [Object.entries(hers).every(([k, v]) => same(s[k], v)) && channels(s[`${SAM}watch`]) === 'C0GENERAL,C0MOCK1' && s[`${SAM}conv:C0GENERAL`].lastLatestTs === T, { watch: channels(s[`${BEA}watch`]), bea: s[`${BEA}conv:C0GENERAL`], sam: channels(s[`${SAM}watch`]) }];
+      });
+      await step('6. a name that was being looked up is kept for the person who saw it', async () => {
+        await start({});
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.show('save');
+        await tab.hold('/:user:/', `history.pushState(null, '', '/client/T0MOCK/D0MOCKIM')`);
+        await tab.run(`history.pushState(null, '', '/client/T0MOCK/C0MOCK2'); await wait(1300); return true;`); // so that the other person has no reason to look it up
+        await tab.becomes('bea'); await tab.release(); await sleep(1000);
+        s = await rig.store(); await tab.close();
+        return [!of(s, BEA).includes('conv-name:D0MOCKIM') && of(s, SAM).includes('conv-name:D0MOCKIM'), { bea: of(s, BEA), sam: of(s, SAM) }];
+      });
+      await step('7. the tab moved to another workspace during a save: the panel follows once the save is done', async () => {
+        await start({});
+        tab = await rig.open('/client/T0MOCK/C0MOCK2?teams=both');
+        await tab.save({ range: 'all', finish: false });
+        await tab.run(`history.pushState(null, '', '/client/T0TIDE/C0TIDEHQ'); await wait(1500); return true;`);
+        await tab.settle();
+        await tab.until(`/tomas/.test($('[data-id=who]').textContent)`, 'the panel to follow', 6000).catch(() => {});
+        const who = await tab.who(), c = rig.captures().at(-1).capture;
+        await tab.close();
+        return [/tomas/.test(who) && c.captured_by.user_id === 'U01SELF', { who, by: c.captured_by }];
+      });
+      await step('8. Undo does not outlive the person who removed something', async () => {
+        await start({ [`${SAM}watch`]: [W('C0MOCK1')], [`${BEA}watch`]: [W('C0SUPPORT')] });
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.show('watch');
+        await tab.run(`$('[data-wdel=C0MOCK1]').click(); await wait(500); return true;`);
+        await tab.becomes('bea'); await tab.show('watch');
+        const undo = await tab.run(`const b = $('.body:not(.hidden) [data-act=flash-act]'); if (b) { b.click(); await wait(500); } return !!b;`);
+        s = await rig.store(); await tab.close();
+        return [!undo && channels(s[`${BEA}watch`]) === 'C0SUPPORT', { undo, bea: channels(s[`${BEA}watch`]) }];
+      });
     } finally { await rig.stop(); }
   },
 

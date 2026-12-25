@@ -28,7 +28,7 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
   const downloads = path.join(profile, 'Downloads'), ext = path.join(profile, 'extension');
   mkdirSync(path.join(profile, 'Default'), { recursive: true });
   mkdirSync(downloads);
-  cpSync(path.resolve(HERE, '..', 'extension'), ext, { recursive: true });
+  cpSync(process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), ext, { recursive: true });
   rmSync(path.join(ext, 'restore-watchlist.json'), { force: true });
   for (const f of ['manifest.json', 'background.js']) writeFileSync(path.join(ext, f), readFileSync(path.join(ext, f), 'utf8').replaceAll(':8765', `:${port}`));
   writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
@@ -136,6 +136,23 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           return tab.until('said()', 'the import to answer');
         },
         async pageSays(code) { return evalIn(sid, code); },
+        // Holds back what the panel asks the extension about these records until release(), so that something else can
+        // happen at that very moment. Resolves once something is held.
+        async hold(keys, start) {
+          await evalIn(sid, `window.__held = []; window.__post = window.__post || window.postMessage.bind(window);
+            window.postMessage = (m, o) => { if (m && m.chatExportBridge === 'req2' && ${keys}.test(m.key || '')) window.__held.push([m, o]); else window.__post(m, o); }; true`);
+          await tab.run(`${start}; return true;`);
+          await tab.until('window.__held.length > 0', 'the panel to ask for the record');
+        },
+        release: () => evalIn(sid, 'window.postMessage = window.__post; window.__held.splice(0).forEach((x) => window.__post(...x)); true'),
+        // Someone else signs in to the workspace, in another tab, and this panel connects again
+        async signIn(who) {
+          await evalIn(sid, `(() => { const c = JSON.parse(localStorage.getItem('localConfig_v2')); c.teams.T0MOCK.token = '${{ bea: 'xoxc-mock-1111-not-a-real-token', sam: 'xoxc-mock-0000-not-a-real-token' }[who]}'; localStorage.setItem('localConfig_v2', JSON.stringify(c)); return true; })()`);
+        },
+        async becomes(who) {
+          await tab.signIn(who); await tab.run(`$('[data-act=connect]').click(); return true;`);
+          await tab.until(`/as ${who} /.test($('[data-id=who]').textContent)`, `the panel to connect as ${who}`);
+        },
         close: () => send('Target.closeTarget', { targetId }),
       };
       if (panel) await tab.panel();
