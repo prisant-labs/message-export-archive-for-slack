@@ -44,12 +44,17 @@ This version is about knowing what was not saved. The panel now remembers which 
 - **Fix: a conversation saved by several people has one item for each in the restore file.** Before, one person's starting point could come from what another had saved.
 - **Fix: two captures with the same ID both count.** Before, the archive forgot the period of the first. The next merge brings it back from the archive's own copies.
 - **Fix: a batch file is no longer taken for merged when it was not.** This could happen after an interrupted merge, when an earlier capture had the same ID. The merge page and automatic merging make the same check.
-- **Fix: a copy in the archive that cannot be read for a moment is tried again at the next merge.** Before, its period was lost for good.
+- **Fix: a copy in the archive that cannot be read, or is damaged, is tried again at the next merge.** Before, its period was lost for good. Until it is put right, what it was asked for shows as a gap.
+- **Fix: a capture that an interrupted merge had only copied into the archive is merged from there.** The same goes for one that 1.5.2 or 1.5.3 forgot because a later capture had its ID.
+- **Fix: a capture that takes the place of half a copy is not lost when the merge is stopped there.**
+- **Fix: one odd record or message in an old archive no longer stops every merge.** Version 1.5.2 checked nothing before it merged. What cannot be used counts as not known.
+- **Fix: a zip or batch file is deleted only after every byte in it was compared with the archive.** Before, the length and the checksum were enough.
+- A file that was renamed between two merges no longer shows as two captures. A cancelled save never counts as a saved period.
 
 **Tests**
 
-- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (35 tests) covers the merge side.
-- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in (56 tests).
+- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (41 tests) covers the merge side.
+- The merge safety test also stops a merge at every file operation while a second capture with the same ID comes in, and on archives that 1.5.2 and 1.5.3 wrote (70 tests).
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 
 ## v1.5.3 - your files are safe

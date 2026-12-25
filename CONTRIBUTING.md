@@ -71,7 +71,7 @@ Separate tests cover batch files, folder names (old archives, renamed channels, 
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
-The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once (56 tests, about 40 seconds). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (70 tests, about a minute and a half, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
 
 ```bash
 python3 tests/test_merge_safety.py
@@ -118,7 +118,7 @@ It saves in awkward ways: two ranges with a gap between them, a save cut off by 
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
-The merge side has its own test, which needs only Python (35 tests):
+The merge side has its own test, which needs only Python (41 tests):
 
 ```bash
 python3 tests/test_merge_periods.py

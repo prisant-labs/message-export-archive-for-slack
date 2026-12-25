@@ -167,7 +167,7 @@ class Periods(unittest.TestCase):
 
     def test_a_period_that_ends_in_the_future_proves_nothing(self):
         far = f"{int(time.time()) + 5 * 86400}.000000"
-        data = {"capture": {"target": {"kind": "conversation"}, "saved": {"from": "0", "to": at(9)}}}
+        data = {"capture": {"target": {"kind": "conversation"}, "status": "complete", "saved": {"from": "0", "to": at(9)}}}
         self.assertEqual(merge.saved_period(data), ["0", at(9)])
         data["capture"]["saved"]["to"] = far
         self.assertIsNone(merge.saved_period(data))
@@ -373,18 +373,87 @@ class Periods(unittest.TestCase):
 
     def test_a_copy_that_proves_nothing_is_read_once(self):
         self.save([1, 3], status="cancelled")
-        self.save([5], "dates", oldest=at(4, 0), latest=at(6, 0))
         self.item()
         self.empty_inbox()
+        self.before_1_5_4()
+        seen = self.reading("chatexport_a_")
+        self.expect([], None, None)
+        self.assertEqual(len(seen), 1)
+        self.expect([], None, None)
+        self.assertEqual(len(seen), 1, "read once, then left alone")
+
+    def before_1_5_4(self):
+        """Take out of the history what earlier versions did not write. Returns its runs."""
         h = merge.load_json(self.archive / "history.json", {})
         h["runs"] = [{k: v for k, v in r.items() if k not in ("saved", "threads_read")} for r in h["runs"]]
         merge.write_json(self.archive / "history.json", h)
-        (self.archive / h["runs"][1]["raw_path"]).write_text("{half", encoding="utf-8")
-        seen = self.reading("chatexport_a_")
-        self.expect([], None, None)
-        self.assertEqual(len(seen), 2)
-        self.expect([], None, None)
-        self.assertEqual(len(seen), 2, "read once, then left alone")
+        return h["runs"]
+
+    def test_a_record_cannot_claim_what_no_capture_can(self):
+        """The period is worked out again from the copy when the history gives one that cannot be right."""
+        self.save([1, 9])
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        for wrong in (["0", f"{int(time.time()) + 5 * DAY}.000000"], [at(9), at(1)], ["0"], ["0", at(9), at(9)], ["0", 5], "x"):
+            with self.subTest(wrong):
+                h["runs"][0]["saved"] = wrong
+                merge.write_json(self.archive / "history.json", h)
+                self.expect([["0", at(9)]], at(9), "0")
+
+    def test_a_damaged_copy_leaves_a_gap_until_it_is_put_right(self):
+        self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))
+        self.save([30, 33], "dates", oldest=at(28, 0), latest=at(35, 0))
+        self.item()
+        self.empty_inbox()
+        copy = self.archive / self.before_1_5_4()[0]["raw_path"]
+        whole = copy.read_bytes()
+        for damage in (b"{half", b"[]", whole.replace(b'"C0AAAAA"', b'"nothing"')):
+            with self.subTest(damage[:9]):
+                copy.write_bytes(damage)
+                self.expect([[at(28, 0), at(35, 0)]], None, at(0, 0))
+        copy.write_bytes(whole)
+        self.expect([[at(0, 0), at(5, 0)], [at(28, 0), at(35, 0)]], at(5, 0), at(0, 0))
+
+    def test_a_damaged_copy_without_a_run_is_tried_again(self):
+        self.two_with_one_id(("early", "late"))
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        copy = self.archive / h["runs"].pop(0)["raw_path"]
+        merge.write_json(self.archive / "history.json", h)
+        whole = copy.read_bytes()
+        copy.write_text("{half", encoding="utf-8")
+        self.item()
+        copy.write_bytes(whole)
+        self.expect(*self.BOTH)
+
+    def test_a_run_whose_copy_holds_another_capture(self):
+        """1.5.2 kept the first of two files with one name, and its history named that file for the second too."""
+        self.save([1, 3], "dates", cid="same-id", run=20, oldest=at(0, 0), latest=at(5, 0))
+        self.item()
+        self.empty_inbox()
+        h = {"runs": self.before_1_5_4()}
+        h["runs"][0].update(finished_at=iso(36), range={"mode": "dates", "oldest": at(28, 0), "latest": at(35, 0)})
+        merge.write_json(self.archive / "history.json", h)
+        merge.write_json(self.archive / "state.json", {"imported": {"same-id": {"file": "x"}}})
+        self.expect([[at(0, 0), at(5, 0)]], at(5, 0), at(0, 0))
+        self.assertEqual(sorted((r["finished_at"][:10], "saved" in r) for r in self.runs()), [(iso(20)[:10], True), (iso(36)[:10], False)])
+
+    def test_only_a_finished_or_partial_save_proves_a_period(self):
+        for status in ("cancelled", "failed", "", None):
+            with self.subTest(status):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1, 9], status=status, saved={"from": "0", "to": at(9)})
+                self.expect([], None, None)
+
+    def test_a_message_deleted_later_stays_marked_when_an_older_capture_comes_late(self):
+        for days, run in (([1, 2], 3), ([1, 2], 7), ([1], 9)):
+            self.save(days, run=run)
+        self.item()
+        self.save([1], run=5)
+        self.item()
+        self.assertEqual((merge.gone(self.conversation()[at(2)]) or "")[:10], iso(9)[:10])
 
     # ------------------------------------------------------------ older captures merged late, and missing first messages
     def conversation(self):
