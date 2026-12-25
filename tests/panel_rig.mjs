@@ -38,6 +38,7 @@ export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
     return r.result.value;
   };
+  await mockReady(origin);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null;
 
