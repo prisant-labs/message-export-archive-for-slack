@@ -68,7 +68,12 @@
   const fmtMB = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0)} MB`;
   const scrub = (s) => String(s == null ? '' : s).replace(/xox[a-z]-[A-Za-z0-9-]+/g, 'xox?-[hidden]');
   const slug = (s) => (String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)) || 'conversation';
-  const safeFile = (s) => String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, ''); // not half an emoji at the end
+  // A name that has to be cut keeps its ending (.docx), and never ends in half an emoji
+  const safeFile = (s) => {
+    const name = String(s || 'file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
+    const end = name.length > 120 ? (name.match(/\.[A-Za-z0-9]{1,10}$/) || [''])[0] : '';
+    return name.slice(0, 120 - end.length).replace(/[\ud800-\udbff]$/, '') + end;
+  };
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   class CancelError extends Error { constructor() { super('Cancelled'); this.kind = 'cancel'; } }
@@ -1378,8 +1383,9 @@
   input[type=number] { width: 90px; }
   .btn { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #c8c8c8; background: #fff; cursor: pointer; color: #191919; }
   .btn:hover { background: #f3f3f3; }
-  .btn.primary { background: #257de0; border-color: #257de0; color: #fff; }
-  .btn.primary:hover { background: #1b64be; }
+  .btn.primary { background: #1b64be; border-color: #1b64be; color: #fff; }
+  .btn.primary:hover { background: #164f99; }
+  :is(button, input, select, a, [tabindex]):focus-visible { outline: 2px solid #1b64be; outline-offset: 1px; }
   .btn.danger { color: #b42828; border-color: #e3b4b4; }
   .btn:disabled { opacity: .5; cursor: default; }
   .muted { color: #666; font-size: 12px; }
@@ -1454,7 +1460,7 @@
   .copen .muted { overflow-wrap: anywhere; }
   .fchips { display: flex; flex-wrap: wrap; gap: 4px; }
   .fchip { border: 1px solid #d9d9d9; background: #fff; border-radius: 12px; padding: 1px 9px; font: inherit; font-size: 12px; cursor: pointer; color: #444; }
-  .fchip.on { background: #257de0; border-color: #257de0; color: #fff; }
+  .fchip.on { background: #1b64be; border-color: #1b64be; color: #fff; }
   .batch { border-color: #b9d3f3; }
   .blist { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; max-height: 520px; overflow: auto; }
   .bitem { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 0 8px; align-items: baseline; padding: 5px 2px; border-top: 1px solid #f0f0f0; }
@@ -1482,23 +1488,27 @@
     <div class="head" data-drag>
       <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
       ${BRIDGE ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
-      <button class="iconbtn" data-act="dock" title="Dock on the right">&#8677;</button>
-      <button class="iconbtn" data-act="min" title="Minimise">&#8211;</button>
-      <button class="iconbtn" data-act="close" title="Close (keeps any run going)">&#215;</button>
+      <button class="iconbtn" data-act="dock" title="Dock on the right" aria-label="Dock on the right">&#8677;</button>
+      <button class="iconbtn" data-act="min" title="Minimise" aria-label="Minimise">&#8211;</button>
+      <button class="iconbtn" data-act="close" title="Close (keeps any run going)" aria-label="Close, keeping any run going">&#215;</button>
     </div>
     <div class="meta">
       <div class="row"><span data-id="who">Not connected</span><span class="sp" style="flex:1"></span><button class="btn" data-act="connect">Test connection</button></div>
       <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">Requests today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
       ${staleExtension() ? `<div class="stale" data-id="stale"><b>Reload the extension to finish updating.</b> The browser is still running version ${esc(staleExtension())}; this panel is ${TOOL_VERSION}. Open <code>${EXT_PAGE}</code>, press <b>Reload</b> on Message Export &amp; Archive for Slack, then reload this tab and click the toolbar button.</div>` : ''}
     </div>
-    <div class="tabs">
-      <button class="on" data-tab="save">Save</button><button data-tab="watch">Watch list</button><button data-tab="convs">Conversations</button><button data-tab="history">History</button><button data-tab="settings">Settings</button>
+    <div class="tabs" role="tablist" aria-label="Message Archive">
+      <button role="tab" id="tab-save" aria-controls="pane-save" aria-selected="true" class="on" data-tab="save">Save</button>
+      <button role="tab" id="tab-watch" aria-controls="pane-watch" aria-selected="false" tabindex="-1" data-tab="watch">Watch list</button>
+      <button role="tab" id="tab-convs" aria-controls="pane-convs" aria-selected="false" tabindex="-1" data-tab="convs">Conversations</button>
+      <button role="tab" id="tab-history" aria-controls="pane-history" aria-selected="false" tabindex="-1" data-tab="history">History</button>
+      <button role="tab" id="tab-settings" aria-controls="pane-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
     </div>
-    <div class="body" data-pane="save"></div>
-    <div class="body hidden" data-pane="watch"></div>
-    <div class="body hidden" data-pane="convs"></div>
-    <div class="body hidden" data-pane="history"></div>
-    <div class="body hidden" data-pane="settings"></div>
+    <div class="body" role="tabpanel" id="pane-save" aria-labelledby="tab-save" data-pane="save"></div>
+    <div class="body hidden" role="tabpanel" id="pane-watch" aria-labelledby="tab-watch" data-pane="watch"></div>
+    <div class="body hidden" role="tabpanel" id="pane-convs" aria-labelledby="tab-convs" data-pane="convs"></div>
+    <div class="body hidden" role="tabpanel" id="pane-history" aria-labelledby="tab-history" data-pane="history"></div>
+    <div class="body hidden" role="tabpanel" id="pane-settings" aria-labelledby="tab-settings" data-pane="settings"></div>
   </div>
   <div class="tip" data-id="tip"></div>`;
   document.documentElement.appendChild(host);
@@ -1635,11 +1645,19 @@
   const setTab = (t) => {
     currentTab = t;
     if (t === 'watch') restoreOffer.at = 0; // look for a newer restore file each time the tab is opened
-    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === t));
+    $$('.tabs button').forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     $$('[data-pane]').forEach((p) => p.classList.toggle('hidden', p.dataset.pane !== t));
     render(true);
   };
   $$('.tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('.tabs').addEventListener('keydown', (e) => {
+    const all = $$('.tabs button'), at = all.indexOf(e.target);
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (at < 0 || to === undefined) return;
+    e.preventDefault();
+    const b = all[(to + all.length) % all.length];
+    b.click(); b.focus();
+  });
 
   $('[data-act=min]').addEventListener('click', () => { panel.classList.toggle('min'); applyLayout(); });
   // Open the archive's viewer.html. Only the extension can: a web page may not open a local file.
@@ -1898,12 +1916,12 @@
     } else {
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
-    html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
+    html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" aria-label="Slack message or thread link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
       <button class="btn" data-act="paste-link" title="Paste the link from the clipboard (Chrome may ask to allow clipboard access)">Paste</button>
       ${saveForm.link ? '<button class="btn" data-act="clear-link">Clear</button>' : ''}</div>`;
     html += `<div class="row"><button class="btn" data-act="find">${finder.open ? 'Close Find' : 'Find a conversation'}</button></div>`;
     if (finder.open) {
-      html += `<div class="finder"><input type="text" data-in="find" placeholder="Type 2+ letters: a channel, a person or group DM members" value="${esc(finder.q)}" autocomplete="off">
+      html += `<div class="finder"><input type="text" data-in="find" aria-label="Find a conversation" placeholder="Type 2+ letters: a channel, a person or group DM members" value="${esc(finder.q)}" autocomplete="off">
         <div data-id="finder-results"></div></div>`;
     }
     if (t && t.kind === 'conversation') {
@@ -1916,7 +1934,7 @@
         <label><input type="radio" name="range" value="since_last" ${saveForm.range === 'since_last' ? 'checked' : ''} ${convState && convState.lastLatestTs ? '' : 'disabled'}>
           Since last save ${convState && convState.lastLatestTs ? `<span class="muted">(${fmtDateTime(tsDate(convState.lastLatestTs))})</span>` : '<span class="muted">(not saved yet)</span>'}</label>
         <label><input type="radio" name="range" value="dates" ${saveForm.range === 'dates' ? 'checked' : ''}> From
-          <input type="date" data-in="from" value="${esc(saveForm.from)}"> to <input type="date" data-in="to" value="${esc(saveForm.to)}"></label>
+          <input type="date" data-in="from" aria-label="From date" value="${esc(saveForm.from)}"> to <input type="date" data-in="to" aria-label="To date" value="${esc(saveForm.to)}"></label>
         <div class="row muted">Quick: <button class="btn" data-preset="7">7 days</button><button class="btn" data-preset="30">30 days</button><button class="btn" data-preset="90">90 days</button><button class="btn" data-preset="365">1 year</button></div>
         <label><input type="radio" name="range" value="all" ${saveForm.range === 'all' ? 'checked' : ''}> Everything</label>
         ${holes.length ? `<div data-holes><b>Not saved yet:</b>${holes.map((g, i) => `<div class="row"><span>${esc(periodText(g))}</span><button class="btn sm" data-gap="${i}" ${busy ? 'disabled' : ''}>Save this</button></div>`).join('')}</div>` : ''}
@@ -2734,14 +2752,14 @@
           ${noReplies.length ? `<div data-noreplies="${ch}"><b>Without their replies:</b> ${nf(noReplies.length)} thread${noReplies.length === 1 ? '' : 's'}${retried ? ` (the next update tries ${nf(retried)} again)` : ''}</div>` : ''}
           ${holes.length || noReplies.length > retried ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
           <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Files to save with updates</span>
-            <select data-watt="${ch}">
+            <select data-watt="${ch}" aria-label="Attachments">
               <option value="none" ${w.attachments === 'none' ? 'selected' : ''}>Details only</option>
               <option value="images" ${w.attachments === 'images' ? 'selected' : ''}>Images</option>
               <option value="all" ${w.attachments === 'all' ? 'selected' : ''}>All files</option></select></label>
           <div class="row">
             <button class="btn sm primary" data-wsave="${ch}" ${isBusy() ? 'disabled' : ''}>${newest ? 'Save new messages' : 'Save whole history'}</button>
             <button class="btn sm" data-open="${ch}" data-label="${esc(w.label)}" title="Show this conversation in Slack, in this tab">Open in Slack</button>
-            <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">New tab &#8599;</button>
+            <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)" aria-label="Open in a new browser tab">New tab &#8599;</button>
             <span style="flex:1"></span>
             <button class="btn sm danger" data-wdel="${ch}">Remove</button>
           </div>
@@ -2896,7 +2914,7 @@
       const ch = esc(o.channel);
       rows += `<div class="crow" data-cat="${cat}" data-watched="${watched ? 1 : 0}" data-q="${esc(`${o.label} ${o.channel}`.toLowerCase())}">
         <button class="copen" data-open="${ch}" data-label="${esc(o.label)}" title="Open in Slack, in this tab"><b>${esc(o.label)}</b><span class="muted">${esc(bits.join(' · '))}</span></button>
-        <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">&#8599;</button>
+        <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)" aria-label="Open in a new browser tab">&#8599;</button>
         ${watched ? '<span class="wtag blue" title="On the watch list">Watched</span>' : `<button class="btn sm" data-cadd="${ch}" title="Add to the watch list">+ Watch</button>`}
       </div>`;
     }
@@ -2904,7 +2922,7 @@
     const chip = (f, label) => `<button class="fchip" data-f="${f}">${label} (${counts[f]})</button>`;
     pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Conversations (${list.length})</h4>
       <div class="muted">Every conversation saved or scanned from this browser, newest run first. Click a name to open it in Slack in this tab; &#8599; opens a new tab, where the panel is not loaded.</div>
-      <input type="text" data-in="convq" placeholder="Filter by name or ID" value="${esc(convFilter.q)}">
+      <input type="text" data-in="convq" aria-label="Filter by name or ID" placeholder="Filter by name or ID" value="${esc(convFilter.q)}">
       <div class="fchips">${chip('all', 'All')}${chip('channels', 'Channels')}${chip('dms', 'DMs')}${chip('groups', 'Group DMs')}${chip('unwatched', 'Not watched')}</div>
       ${list.length ? `<div>${rows}</div><div class="muted hidden" data-id="conv-none">Nothing matches.</div>` : '<div class="muted">Nothing saved from this browser yet.</div>'}
       ${addable.length ? `<div class="row"><button class="btn" data-act="c-addall">Add the ${addable.length} saved conversation${addable.length === 1 ? '' : 's'} not on the watch list</button></div>` : ''}

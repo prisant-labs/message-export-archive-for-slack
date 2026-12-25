@@ -621,6 +621,55 @@ class Safety(unittest.TestCase):
             self.assertEqual(merge.capture_problem(data), "a message in it is from the future")
         self.assertIsNone(merge.capture_problem(capture(messages=[{**msg(0), "ts": f"{int(time.time()) + 86400}.000100"}])))
 
+    def test_a_long_file_name_keeps_its_ending(self):
+        """Without its ending, a double-click cannot open the file."""
+        for name, ending in (("notes-" * 30 + "end.docx", ".docx"), ("a" * 200, ""), ("b" * 130 + ".not an ending at all", "")):
+            with self.subTest(name[-20:]):
+                f = loose(name=name, saved_as="chatexport-file_aaaaaaaa_F1_long")
+                self.put(capture(files=[f]))
+                (self.inbox / f["downloaded_as"]).write_bytes(DOC)
+                self.merge("--move")
+                kept = [p.name for p in self.archive.rglob("attachments/*")]
+                self.assertEqual(len(kept), 1)
+                self.assertEqual(kept[0], "F1_" + name[:120 - len(ending)] + ending)
+                shutil.rmtree(self.archive)
+
+    def test_a_long_name_merged_by_an_older_version_is_found_again(self):
+        name = "notes-" * 30 + "end.docx"
+        f = loose(name=name, saved_as="chatexport-file_aaaaaaaa_F1_long")
+        self.put(capture(files=[f]))
+        self.merge()
+        old = next(self.archive.rglob("messages.json")).parent / "attachments" / f"F1_{name[:120]}"
+        old.parent.mkdir()
+        old.write_bytes(DOC)
+        (self.inbox / f["downloaded_as"]).write_bytes(DOC)
+        self.merge("--move")
+        self.assertEqual([p.name for p in self.archive.rglob("attachments/*")], [old.name])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    @unittest.skipUnless(os.name == "nt", "a limit of Windows")
+    def test_a_path_too_long_for_windows_says_what_to_do(self):
+        """Some computers allow longer paths, so the refusal is made here."""
+        self.archive = self.archive / ("d" * 60) / ("e" * 60) / ("f" * 60)
+        f = loose(name="n" * 110 + ".txt", saved_as="chatexport-file_aaaaaaaa_F1_long")
+        self.put(capture(files=[f]))
+        (self.inbox / f["downloaded_as"]).write_bytes(DOC)
+        real = merge.whole_file
+
+        def limited(dest, attachment=False):
+            if attachment and len(str(dest)) > 259:
+                raise FileNotFoundError(2, "No such file or directory", str(dest))
+            return real(dest, attachment)
+
+        merge.whole_file = limited
+        self.addCleanup(setattr, merge, "whole_file", real)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", "--move"])
+        self.assertEqual(code, 1)
+        self.assertIn("shorter path", out.getvalue())
+        self.assertIn(f["downloaded_as"], [p.name for p in self.inbox.iterdir()])
+
     def test_an_archive_that_holds_an_impossible_date_recovers(self):
         """Before these dates were refused, one could be merged, and every later merge then failed on it."""
         for when in ("9999-12-31T23:59:59Z", "9999-12-31T23:59:59-12:00", "3500-01-01T00:00:00Z", "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+12:00", "soon"):

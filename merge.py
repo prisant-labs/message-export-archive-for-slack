@@ -126,6 +126,13 @@ def safe_name(s):
     return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "file"))[:120]
 
 
+def short_name(s):
+    """The same, but a name that has to be cut keeps its ending (.docx), without which a double-click cannot open it."""
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "file"))
+    ending = re.search(r"\.[A-Za-z0-9]{1,10}$", name)
+    return name[:120] if len(name) <= 120 or not ending else name[:120 - len(ending[0])] + ending[0]
+
+
 # ---- conversation folders: conversations/<readable name>_<conversation id>/
 # The ID at the end says which conversation it is and is the only part ever looked up, so a renamed
 # channel keeps one folder. The name in front is for people (and tools) reading the folder list.
@@ -468,7 +475,10 @@ def downloads_of(data, conv_dir):
     for f in data.get("files") or []:
         name = f.get("downloaded_as")
         if name:
-            yield f, name if own_file(name, data["capture"], f) else None, conv_dir / "attachments" / f"{f['file_id']}_{safe_name(f.get('name'))}"
+            dest, before = (conv_dir / "attachments" / f"{f['file_id']}_{make(f.get('name'))}" for make in (short_name, safe_name))
+            if dest != before and before.exists():
+                dest = before  # merged by a version that cut the ending off
+            yield f, name if own_file(name, data["capture"], f) else None, dest
 
 
 # ---------------------------------------------------------------- discovery
@@ -886,6 +896,8 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                     put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
                 print(f"  could not copy {f.get('zip_entry') or 'the file'} from {name}: {e}")
+                if os.name == "nt" and len(str(dest)) > 250:
+                    print("    Its place in the archive is longer than Windows may allow. Move the archive to a folder with a shorter path, then merge again.")
                 if isinstance(e, OSError):
                     failed.append(name)
         if name and dest.exists():

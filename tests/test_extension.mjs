@@ -649,6 +649,32 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await press('resume'); r = await ended(); c = claims(had);
       check('20g. a tab reloaded during that save: resuming writes a capture with another ID, so merging reads both', c.length === 2 && c.every((x) => !x.wrong.length) && c[0].id !== c[1].id && c.some((x) => x.status === 'complete' && x.got === 1), tell(c, r));
 
+      // 24. For people who use a keyboard or a screen reader, or cannot read faint text
+      const faults = () => evalIn(page, `(() => { ${ROOT}
+        const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+        const rgba = (s) => (s.match(/[\\d.]+/g) || [0, 0, 0, 0]).map(Number);
+        const behind = (e) => { for (let n = e; n; n = n.parentElement) { const c = rgba(getComputedStyle(n).backgroundColor); if (c.length < 4 || c[3] === 1) return c.slice(0, 3); } return [255, 255, 255]; };
+        const seen = [...root().querySelectorAll('.panel *')].filter((e) => e.getClientRects().length && !e.closest('svg'));
+        const faint = seen.filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && !e.closest(':disabled, [aria-hidden=true]')).map((e) => {
+          const a = lum(rgba(getComputedStyle(e).color).slice(0, 3)), b = lum(behind(e)); return [(Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), e.textContent.trim().slice(0, 30)]; }).filter(([r]) => r < 4.5).map(([r, x]) => r.toFixed(1) + ' ' + x);
+        const nameless = seen.filter((e) => e.matches('button, input, select, a[href], [tabindex="0"]') && !/[a-z0-9]/i.test(e.getAttribute('aria-label') || e.textContent || (e.closest('label') || {}).textContent || '')).map((e) => e.outerHTML.slice(0, 80));
+        return { faint: [...new Set(faint)], nameless }; })()`);
+      const bad = { faint: [], nameless: [] };
+      for (const name of ['save', 'watch', 'convs', 'history', 'settings']) {
+        await evalIn(page, `(async () => { ${ROOT} root().querySelector('[data-tab=${name}]').click(); await new Promise((r) => setTimeout(r, 700)); })()`);
+        const f = await faults(); bad.faint.push(...f.faint.map((x) => `${name}: ${x}`)); bad.nameless.push(...f.nameless.map((x) => `${name}: ${x}`));
+      }
+      check('24a. all text is readable: at least 4.5 to 1 against what is behind it', !bad.faint.length, bad.faint.slice(0, 8).join(' | '));
+      check('24b. every button and field has a name that can be read aloud', !bad.nameless.length, bad.nameless.slice(0, 5).join(' | '));
+      const keys = await evalIn(page, `(async () => { ${ROOT} const tabs = () => [...root().querySelectorAll('[role=tablist] [role=tab]')], on = () => tabs().filter((x) => x.getAttribute('aria-selected') === 'true').map((x) => x.dataset.tab).join();
+        if (!tabs().length) return { got: ['no tabs'] };
+        const key = async (k) => { const e = new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true }); (root().activeElement || tabs()[0]).dispatchEvent(e); await new Promise((r) => setTimeout(r, 500)); return on(); };
+        tabs()[0].click(); tabs()[0].focus(); await new Promise((r) => setTimeout(r, 500));
+        const got = [on(), await key('ArrowRight'), await key('End'), await key('ArrowRight'), await key('ArrowLeft')];
+        const pane = root().getElementById(tabs()[4].getAttribute('aria-controls'));
+        return { got, focus: root().activeElement && root().activeElement.dataset.tab, stops: tabs().filter((x) => x.tabIndex === 0).length, pane: !!pane && pane.getAttribute('role') === 'tabpanel' && !pane.classList.contains('hidden') }; })()`);
+      check('24c. the arrow keys move between the tabs', keys.got.join('>') === 'save>watch>settings>save>settings' && keys.focus === 'settings' && keys.stops === 1 && keys.pane, JSON.stringify(keys));
+
       // 23. The path and the merge command it copies work on this kind of computer
       await setSetting({ toolDir: process.platform === 'win32' ? 'C:\\my tools\\archive\\' : '~/my tools/archive/' });
       await send('Page.reload', {}, page); await sleep(1500); await open();

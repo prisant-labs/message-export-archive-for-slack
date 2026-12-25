@@ -5,6 +5,9 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 ## Unreleased
 
 - **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
+- **Easier to use without a mouse or with a screen reader.** The tabs work with the arrow keys, every button and field has a name that is read aloud, the focus is always visible, and all text on the panel has a contrast of at least 4.5 to 1.
+- **Fix: a file name over 120 characters keeps its ending,** such as `.docx`. Before, it was cut off, and a double-click could not open the file. Files merged before keep the name they have.
+- When a path in the archive is too long for Windows, the merge says so and what to do.
 - **Windows:** double-click `Merge chat exports.cmd` to open the merge page. The panel and the guide now copy commands and paths that work on Windows, and USAGE.md says how to get the tool and Python.
 - **The daily limit counts every request to Slack.** Attachments and failed requests were left out before. A save that reaches the limit while it downloads attachments stops as partial, and **Resume** gets the rest.
 - **The extension has no standing access to Slack any more.** It gets a Slack tab only when you press its button there, and the browser takes that back when the tab leaves Slack. Installing it now warns about managing downloads and nothing else. Before, it also said "Read and change your data on 127.0.0.1 and app.slack.com".

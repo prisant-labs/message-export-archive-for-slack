@@ -127,8 +127,8 @@ const PARTS = {
       await tab.run(`$('[data-act=s-backup]').click(); return true;`);
       await tab.until(`/records to/.test(said())`, 'the export');
       const file = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((f) => f.startsWith('chatexport-everything_'))), 'utf8'));
-      const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:)/.test(k)).sort());
-      check('13. Export everything holds every record of everyone', same(skip(Object.fromEntries(file.items)), skip(full)), `${file.items.length} records, ${Object.keys(full).length} stored`);
+      const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:|agreed$)/.test(k)).sort());
+      check('13. Export everything holds every record of everyone, but not the answer to the first question', same(skip(Object.fromEntries(file.items)), skip(full)) && !file.items.some(([k]) => k === 'agreed'), `${file.items.length} records, ${Object.keys(full).length} stored`);
       await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); await wait(500); return true;`);
       check('14. Forget all local data clears everyone', !Object.keys(await rig.store()).some((k) => k !== 'owners' && !k.startsWith('calls:')), Object.keys(await rig.store()).join(' '));
       const said = await tab.importJson('s-restore', file);
