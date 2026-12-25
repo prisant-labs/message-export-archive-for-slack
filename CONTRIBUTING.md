@@ -71,7 +71,7 @@ Separate tests cover batch files, folder names (old archives, renamed channels, 
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
-The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, zips that cannot be trusted, damaged settings, and two merges at once (31 tests, about 30 seconds). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once (52 tests, about 40 seconds). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
 
 ```bash
 python3 tests/test_merge_safety.py
@@ -97,7 +97,7 @@ node tests/make_captures.mjs
 node tests/test_viewer.mjs
 ```
 
-It merges the test workspace, uses every part of the viewer, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page (102 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
+It merges the test workspace, uses every part of the viewer, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page, days on which the clock changes at midnight, very long messages, and saved web pages (111 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
 
 ### The extension test
 
@@ -126,7 +126,7 @@ It saves in awkward ways: two ranges with a gap between them, a save cut off by 
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
-The merge side has its own test, which needs only Python (16 tests):
+The merge side has its own test, which needs only Python (17 tests):
 
 ```bash
 python3 tests/test_merge_periods.py
@@ -151,7 +151,7 @@ There is no build step: the files in `extension/` are what runs.
 | What happens when the toolbar button is pressed, saving files, opening the viewer | `extension/background.js` |
 | Messages between the panel and the extension's storage | `extension/bridge.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
-| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else |
+| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()` |
 | The viewer | `viewer-template.html`, filled in by `merge.py` |
 
 `extension/panel.js` is one file, split by comment headings. Search for the heading. In order:

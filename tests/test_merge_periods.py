@@ -13,6 +13,7 @@ import json
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -124,6 +125,13 @@ class Periods(unittest.TestCase):
     def test_the_panels_own_word_is_used(self):
         self.save([3, 9], saved={"from": at(2, 0), "to": at(9)}, mode="dates", oldest=at(2, 0))
         self.expect([[at(2, 0), at(9)]], at(9), at(2, 0))
+
+    def test_a_period_that_ends_in_the_future_proves_nothing(self):
+        far = f"{int(time.time()) + 5 * 86400}.000000"
+        data = {"capture": {"target": {"kind": "conversation"}, "saved": {"from": "0", "to": at(9)}}}
+        self.assertEqual(merge.saved_period(data), ["0", at(9)])
+        data["capture"]["saved"]["to"] = far
+        self.assertIsNone(merge.saved_period(data))
 
     def test_an_archive_from_before_is_worked_out_from_its_own_copies(self):
         self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))

@@ -182,7 +182,8 @@ def run_once(quiet_when_idle=True):
     convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
-        summary = "The merge stopped with an error. See _local/auto-merge.log."
+        problem = next((ln for ln in out.splitlines() if ln.startswith("Not everything was ")), "The merge stopped with an error.")
+        summary = f"{problem} See _local/auto-merge.log."
     elif merged:
         summary = (f"{len(merged)} capture{'s' if len(merged) != 1 else ''} merged, {new_msgs:,} new message{'s' if new_msgs != 1 else ''}"
                    + (f" ({', '.join(convs[:3])}{'...' if len(convs) > 3 else ''})" if convs else "") + ".")
