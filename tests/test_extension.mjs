@@ -648,6 +648,17 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await press('resume'); r = await ended(); c = claims(had);
       check('20g. a tab reloaded during that save: resuming writes a capture with another ID, so merging reads both', c.length === 2 && c.every((x) => !x.wrong.length) && c[0].id !== c[1].id && c.some((x) => x.status === 'complete' && x.got === 1), tell(c, r));
 
+      // 23. The path and the merge command it copies work on this kind of computer
+      await setSetting({ toolDir: process.platform === 'win32' ? 'C:\\my tools\\archive\\' : '~/my tools/archive/' });
+      await send('Page.reload', {}, page); await sleep(1500); await open();
+      const copied = await evalIn(page, `(async () => { ${ROOT} const got = []; navigator.clipboard.writeText = async (t) => { got.push(t); };
+        root().querySelector('[data-tab=history]').click(); await new Promise((r) => setTimeout(r, 800));
+        for (const b of [root().querySelector('[data-copy=merge]'), root().querySelector('[data-copy$=":capture"]')]) { b.click(); await new Promise((r) => setTimeout(r, 300)); }
+        return got; })()`);
+      const [cmd, file] = copied, win = process.platform === 'win32';
+      check('23. the merge command and the path it copies suit this computer', win ? cmd === 'py "C:\\my tools\\archive/merge.py" --inbox ~/Downloads/chat-export --open' && /^%USERPROFILE%\\Downloads\\chat-export\\chatexport_[^\\/]+\.json$/.test(file)
+        : cmd === "python3 ~/'my tools/archive/merge.py' --inbox ~/Downloads/chat-export --open" && /^~\/Downloads\/chat-export\/chatexport_[^/]+\.json$/.test(file), copied.join(' | '));
+
       await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
     }

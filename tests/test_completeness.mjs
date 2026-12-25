@@ -198,6 +198,28 @@ const PARTS = {
       while (rounds++ < 8) { const u = await tab.update(); asked += u.asked.length; r = (await rig.store())[`${SAM}conv:${D}`]; if (!gaps(r).length) break; }
       const miss = lost(rig, D, all, 0);
       check('2. updates finish the job without asking, and nothing is missing', !gaps(r).length && r.saved[0][0] === '0' && !asked && !miss.length, { rounds, asked, r, miss: miss.slice(0, 5) });
+      await tab.close();
+
+      // The daily limit counts every request to Slack, and stops a save that has got as far as its attachments
+      const G = 'C0MOCK2', today = async () => Object.entries(await rig.store()).filter(([k]) => k.startsWith('calls:')).reduce((a, [, n]) => a + n, 0);
+      await rig.put({ settings: { delayMs: 5, jitter: 0 } });
+      const t2 = await rig.open(`/client/T0MOCK/${G}`);
+      await t2.pageSays(`window.__sent = 0; { const real = window.fetch; window.fetch = (...a) => { window.__sent++; return real(...a); }; } true`);
+      const before = await today(); await t2.save({ range: 'all', attachments: 'all' });
+      const used = await today() - before, sent = await t2.pageSays('window.__sent'), all1 = rig.captures().at(-1);
+      const files = all1.files.filter((f) => f.status === 'downloaded').length;
+      check('3. every request to Slack is counted, attachments too', used === sent && files > 5 && used > files, { used, sent, files });
+      await t2.close();
+      await rig.put({ settings: { delayMs: 5, jitter: 0, maxCallsDay: await today() + used - 3 } });
+      const t3 = await rig.open(`/client/T0MOCK/${G}`); // one request to sign in, so four are missing
+      const said = await t3.save({ range: 'all', attachments: 'all' }), part = rig.captures().at(-1);
+      const got = part.files.filter((f) => f.status === 'downloaded').length;
+      check('4. the daily limit stops at the attachments, and the save says what is missing', /per day limit/.test(said) && part.capture.status === 'partial' && got > 0 && got < files, { said, got, files });
+      await rig.put({ settings: { delayMs: 5, jitter: 0 } });
+      await t3.close(); const t4 = await rig.open(`/client/T0MOCK/${G}`);
+      await t4.run(`$('.body:not(.hidden) [data-act=resume]').click(); return begun();`); await t4.settle();
+      const last = rig.captures().at(-1);
+      check('5. Resume gets the rest', last.capture.status === 'complete' && last.files.filter((f) => f.status === 'downloaded').length === files, { got: last.files.map((f) => f.status) });
     } finally { await rig.stop(); }
   },
 

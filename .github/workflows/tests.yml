@@ -33,3 +33,5 @@ jobs:
         run: python tests/test_merge_safety.py
       - name: Saved periods test
         run: python tests/test_merge_periods.py
+      - name: Launcher test
+        run: python tests/test_launcher.py

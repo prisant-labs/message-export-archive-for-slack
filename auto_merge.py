@@ -215,7 +215,7 @@ def launchctl(*args):
 
 def install():
     if sys.platform != "darwin":
-        print("Automatic merging uses a macOS LaunchAgent. On other systems, schedule `python3 auto_merge.py` yourself.")
+        print("Automatic merging uses a macOS LaunchAgent. On other systems, schedule `python3 auto_merge.py` (on Windows, `py auto_merge.py`) yourself.")
         return 1
     inbox, archive = settings()
     if not inbox.is_dir():

@@ -2,7 +2,7 @@
 
 Save Slack conversations from Chrome (or another Chromium browser) into JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. What it does and why is in [SPEC.md](SPEC.md); the panel and viewer are described screen by screen in [UI.md](UI.md). The same guide with copy buttons and ticks is [user-guide.html](user-guide.html).
 
-Commands below are run from the tool folder (the folder holding `merge.py`). Keyboard shortcuts are given as macOS / Windows and Linux.
+Commands below are run from the tool folder (the folder holding `merge.py`). **On Windows, write `py` where they say `python3`**; the rest is the same, in PowerShell or the command prompt. Keyboard shortcuts are given as macOS / Windows and Linux.
 
 The tool runs as an unpacked browser extension (since v1.1.0). The DevTools Snippet and the bookmark were retired: they kept the watch list in the page's own storage for app.slack.com, which the browser erases whenever it clears site data, for example on close.
 
@@ -12,13 +12,18 @@ The tool runs as an unpacked browser extension (since v1.1.0). The DevTools Snip
 |---|---|
 | `extension/` | The capture tool, as a browser extension you load once (Load unpacked). `extension/panel.js` is the panel itself. |
 | `merge.py` | Turns the downloaded capture files into the archive, writes the restore file and builds the viewer. |
-| `merge_ui.py`, `Merge chat exports.command` | A local page for merging without a terminal; on macOS, double-click the `.command` file to open it (see Merging without a terminal). |
+| `merge_ui.py`, `Merge chat exports.cmd` (Windows), `Merge chat exports.command` (macOS) | A local page for merging without a terminal; double-click the file for your computer to open it (see Merging without a terminal). |
 | `auto_merge.py`, `Automatic merging on or off.command` | macOS: merges new captures by themselves whenever they land in the save folder (see Merging automatically). |
 | `viewer-template.html` | The viewer page `merge.py` fills in. Do not open it directly. |
 | `archive/` | Created by `merge.py`: the merged archive, `restore-watchlist.json`, `viewer.html` and the files for AI assistants. |
 | `tests/` | A mock Slack for trying the tool without touching real Slack, and the tests (see the end of this file). |
 
 Requirements: Google Chrome, Microsoft Edge or another Chromium browser that can load unpacked extensions; Python 3 (standard library only).
+
+## Get the tool and Python
+
+1. **The tool.** On its GitHub page, press **Code**, then **Download ZIP**. Extract the whole zip: on Windows, right-click it and choose **Extract All**. Put the folder somewhere it can stay, because the browser loads the extension from it. On Windows a short path is best, such as `C:\Users\you\chat-export-tool`.
+2. **Python 3.8 or later**, for merging. Check whether you have it: `py --version` on Windows, `python3 --version` elsewhere. If not, get it from [python.org](https://www.python.org/downloads/). If `py` is not found but Python is installed, use `python` instead.
 
 ## Before the first run
 
@@ -173,7 +178,7 @@ Questions that come up:
 
 ## Limits, pacing and the daily budget
 
-- The bar at the top shows Slack calls used today against the daily cap (2,000 by default), shared by all tabs.
+- The bar at the top shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
 - If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
 - If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. The next update of the watch list saves the rest, as many messages at a time. Without a watch list, press **Save this** under **Not saved yet** on the Save tab.
@@ -196,7 +201,7 @@ All limits are in **Settings**.
 
 ## Merging without a terminal: the merge page
 
-On macOS, double-click **Merge chat exports.command** in the tool folder. Elsewhere, run from the tool folder:
+Double-click **Merge chat exports.cmd** (Windows) or **Merge chat exports.command** (macOS) in the tool folder. Windows may ask first, because the file came from the internet: press **More info**, then **Run anyway**, if you trust where you got it. On Linux, run from the tool folder:
 
 ```bash
 python3 merge_ui.py
@@ -220,7 +225,7 @@ Double-click **Automatic merging on or off.command** in the tool folder, or run 
 - A capture whose zip has not arrived is kept and finished when the zip lands.
 - Only one merge writes to the archive at a time, so the merge page, a Terminal run and the job never collide.
 - Turn it off with the same `.command` file or `python3 auto_merge.py --uninstall`. After changing folders on the merge page, turn it off and on again so it watches the new folder.
-- On other systems, schedule `python3 auto_merge.py` yourself: it merges once and exits.
+- On other systems, schedule `python3 auto_merge.py` (Windows: `py auto_merge.py`) yourself: it merges once and exits.
 
 ## Merging into the archive
 
@@ -331,7 +336,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | Messages per run | 10,000 | |
 | Threads per run | 400 | |
 | API calls per run | 800 | |
-| API calls per day | 2,000 | Shared by all tabs |
+| Requests to Slack per day | 2,000 | API calls, attachments and sign-in checks, in all tabs |
 | Max size per file | 25 MB | |
 | Max files per run | 250 MB | |
 | Re-check the N days before the last save | 14 | Each update reads them again for new threads, replies, edits and deletions; 0 turns it off |

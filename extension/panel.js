@@ -301,8 +301,9 @@
           try {
             const fd = new FormData();
             fd.append('token', base.token);
-            const res = await fetch(...tokenCall(apiBase, 'auth.test', fd));
+            const call = tokenCall(apiBase, 'auth.test', fd);
             await Budget.add(1);
+            const res = await fetch(...call);
             const j = await res.json();
             if (j.ok) {
               const owner = `${j.team_id}/${j.user_id}`;
@@ -321,8 +322,8 @@
         if (tried.length && tried.every((t) => /Failed to fetch|NetworkError|Load failed/i.test(t))) {
           const first = candidates(base.team)[0];
           try {
-            const r = await fetch(first + 'api.test', { method: 'POST', credentials: 'omit' });
             await Budget.add(1);
+            const r = await fetch(first + 'api.test', { method: 'POST', credentials: 'omit' });
             probe = ` Check without cookies (${first}api.test): answered ${r.status}, so the connection works and Slack refused the cookie request.`;
           } catch (e) {
             probe = ` Check without cookies (${first}api.test): also failed, so something is blocking the connection itself.`;
@@ -335,11 +336,14 @@
   })();
 
   // ------------------------------------------------------------------
-  // Call budget (daily, shared by all tabs through IndexedDB)
+  // Requests to Slack today, shared by all tabs. Each one is counted just before it is sent, also when it fails:
+  // API calls, attachments and sign-in checks. Reading stops at the limit. A sign-in check does not, because
+  // without it the panel could not show or finish what it already has.
   // ------------------------------------------------------------------
   const Budget = {
     key: () => `calls:${localDay()}`,
     today: async () => (await DB.get(Budget.key())) || 0,
+    check: async () => { if ((await Budget.today()) >= settings.maxCallsDay) throw new LimitError(`Requests per day limit (${settings.maxCallsDay}) reached`); },
     add: async (n = 1) => { const k = Budget.key(); const v = ((await DB.get(k)) || 0) + n; await DB.set(k, v); return v; },
     lastDays: async (days = 14) => {
       const out = [];
@@ -378,7 +382,7 @@
     for (let attempt = 0; attempt < 6; attempt++) {
       if (ctx.cancelled) throw new CancelError();
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
-      if ((await Budget.today()) >= settings.maxCallsDay) throw new LimitError(`API calls per day limit (${settings.maxCallsDay}) reached`);
+      await Budget.check();
       await pace(ctx);
       const fd = new FormData();
       fd.append('token', sess.token);
@@ -386,6 +390,8 @@
       const call = tokenCall(sess.apiBase, method, fd); // outside the try: a refused address is not retried
       let res;
       ctx.lastCall = Date.now();
+      ctx.calls++;
+      await Budget.add(1);
       try {
         res = await fetch(...call);
       } catch (e) {
@@ -393,8 +399,6 @@
         await sleepCancellable(2000 * 2 ** attempt, ctx);
         continue;
       }
-      ctx.calls++;
-      await Budget.add(1);
       ctx.onTick();
       if (res.status === 429) {
         const ra = Number(res.headers.get('Retry-After')) || 30;
@@ -942,8 +946,10 @@
           const url = f.url_private_download || f.url_private;
           try {
             if (ctx.cancelled) throw new CancelError();
+            await Budget.check();
             await pace(ctx);
             ctx.lastCall = Date.now();
+            await Budget.add(1);
             // 'manual': a redirect is reported, not followed, so the request cannot end up at another site.
             const res = await fetch(url, { credentials: 'include', redirect: 'manual' });
             if (res.type === 'opaqueredirect') throw new Error('the address redirects, and was not followed');
@@ -964,7 +970,7 @@
             }
             runBytes += blob.size;
           } catch (e) {
-            if (e.kind === 'cancel' || e.unsure) throw e; // the extension does not answer: stop, so Resume can fetch this one again
+            if (e.kind === 'cancel' || e.kind === 'limit' || e.unsure) throw e; // stop here, so Resume can fetch this one again
             rec.status = `failed: ${e.kind === 'save' ? `not saved (${e.why})` : scrub(e.message)}`;
           }
         }
@@ -1482,7 +1488,7 @@
     </div>
     <div class="meta">
       <div class="row"><span data-id="who">Not connected</span><span class="sp" style="flex:1"></span><button class="btn" data-act="connect">Test connection</button></div>
-      <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">API calls today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
+      <div class="row" style="gap:6px"><span class="muted" style="min-width:120px" data-id="budgetText">Requests today: -</span><div class="meter" style="flex:1" data-id="budget"><i style="width:0"></i></div></div>
       ${staleExtension() ? `<div class="stale" data-id="stale"><b>Reload the extension to finish updating.</b> The browser is still running version ${esc(staleExtension())}; this panel is ${TOOL_VERSION}. Open <code>${EXT_PAGE}</code>, press <b>Reload</b> on Message Export &amp; Archive for Slack, then reload this tab and click the toolbar button.</div>` : ''}
     </div>
     <div class="tabs">
@@ -1759,7 +1765,7 @@
     m.firstElementChild.style.width = `${pct}%`;
     m.classList.toggle('warn', pct >= 75 && pct < 100);
     m.classList.toggle('full', pct >= 100);
-    $('[data-id=budgetText]').textContent = `API calls today: ${used} / ${cap}`;
+    $('[data-id=budgetText]').textContent = `Requests today: ${used} / ${cap}`;
   };
 
   let flashMsg = null;
@@ -2067,7 +2073,7 @@
   };
 
   const estimateHtml = (e) => {
-    const over = e.calls > Math.min(e.runLeft, e.dayLeft);
+    const over = e.calls - e.filesWanted > e.runLeft || e.calls > e.dayLeft; // attachments count for the day, not for the run
     return `<div class="card" style="border-color:#257de0"><h4>Estimate</h4>
       <div class="stats">
         <div class="stat"><b>${e.messages}</b><span>messages</span></div>
@@ -2076,10 +2082,10 @@
         <div class="stat"><b>${e.filesWanted}</b><span>files${e.filesWanted ? ' (' + fmtMB(e.filesBytes) + ')' : ''}</span></div>
       </div>
       ${histogramSvg(e.days)}
-      <div>About <b>${e.calls}</b> more API calls (${e.replyCountHint} replies in ${e.threads} threads, ${e.names} new names), roughly <b>${Math.max(1, Math.round(e.minutes))} min</b>.</div>
+      <div>About <b>${e.calls}</b> more requests to Slack (${e.replyCountHint} replies in ${e.threads} threads, ${e.names} new names), roughly <b>${Math.max(1, Math.round(e.minutes))} min</b>.</div>
       ${e.reread ? `<div class="muted">Also read again: ${nf(e.reread)} message${e.reread === 1 ? '' : 's'} from the ${esc(settings.recheckDays)} days before the last save, to catch first replies, edits and deletions.</div>` : ''}
       ${e.filesSeen && !e.filesWanted ? `<div class="muted">${e.filesSeen} files found; details only will be saved.</div>` : ''}
-      ${over ? `<div class="banner">This is more than the calls left (${Math.min(e.runLeft, e.dayLeft)}). It will stop at the limit and save a partial file you can resume.</div>` : ''}
+      ${over ? `<div class="banner">This is more than what is left (${nf(e.runLeft)} API calls for this run, ${nf(e.dayLeft)} requests today). It will stop at the limit and save a partial file you can resume.</div>` : ''}
       <div class="row"><button class="btn primary" data-est="continue">Continue</button>
         ${e.threads + e.rechecks ? '<button class="btn" data-est="skip_threads">Save without threads</button>' : ''}
         <button class="btn danger" data-est="cancel">Cancel</button></div></div>`;
@@ -2932,7 +2938,7 @@
       bars += `<rect x="${(i * bw + 1).toFixed(1)}" y="${(h - 14 - bh).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${d.calls >= cap ? '#dc3c3d' : '#257de0'}"></rect>
         <rect x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${h - 14}" fill="transparent" data-tip="${esc(`${d.day}: ${d.calls} calls`)}"></rect>`;
     });
-    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="API calls per day">
+    return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Requests to Slack per day">
       <line x1="0" y1="${h - 14}" x2="${w}" y2="${h - 14}" stroke="#ddd"></line>
       <line x1="0" y1="${capY.toFixed(1)}" x2="${w}" y2="${capY.toFixed(1)}" stroke="#999" stroke-dasharray="3 3"></line>
       <text x="${w}" y="${(capY - 3).toFixed(1)}" text-anchor="end">daily cap ${cap}</text>${bars}
@@ -2942,15 +2948,18 @@
 
   // Paths and copying for files the tool or the user saved. A web page cannot open files on the computer,
   // so the History tab offers paths and Terminal commands to copy instead of links.
-  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/\/+$/, '') + (BRIDGE ? '/chat-export' : '');
-  const dlPath = (name) => `${dlDir()}/${name}`;
   const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
-  const toolDir = () => String(settings.toolDir || '').trim().replace(/\/+$/, '');
+  const IS_WIN = /Win/i.test(navigator.platform || navigator.userAgent || '');
+  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/[\\/]+$/, '') + (BRIDGE ? '/chat-export' : '');
+  // On Windows, a path that opens when it is pasted into the address bar of a folder window
+  const dlPath = (name) => (IS_WIN ? `${dlDir()}/${name}`.replace(/^~(?=[\\/])/, '%USERPROFILE%').replace(/\//g, '\\') : `${dlDir()}/${name}`);
+  const toolDir = () => String(settings.toolDir || '').trim().replace(/[\\/]+$/, '');
   const mergeCommand = () => {
     const t = toolDir();
-    return `python3 ${t ? shq(`${t}/merge.py`) : 'merge.py'} --inbox ${shq(dlDir())} --open`;
+    return `${IS_WIN ? 'py' : 'python3'} ${t ? shq(`${t}/merge.py`) : 'merge.py'} --inbox ${shq(dlDir())} --open`;
   };
   const shq = (p) => {
+    if (IS_WIN) return /^[\w~\/\\.\-+@:]+$/.test(p) ? p : `"${p.replace(/"/g, '')}"`; // for both PowerShell and the older command prompt. merge.py reads ~ itself
     const q = (x) => `'${x.replace(/'/g, `'\\''`)}'`;
     if (/^[\w~\/.\-+@:]+$/.test(p)) return p;
     return p.startsWith('~/') ? `~/${q(p.slice(2))}` : q(p);
@@ -3016,7 +3025,7 @@
     };
     const exportsHtml = exportsList.length ? `<div class="card"><h4>Your exports (${nf(exportsList.length)})</h4>
         ${exportsList.slice(0, 20).map((e, k) => `<div class="file"><span>${esc(e.file)}</span><i class="tag">${esc(e.kind)}, ${esc(fmtDateTime(new Date(e.at)))}</i><button class="btn sm" data-copy="x:${k}">Copy path</button></div>`).join('')}</div>` : '';
-    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>API calls, last 14 days</h4>${usageSvg(days, Number(settings.maxCallsDay))}</div>
+    pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Requests to Slack, last 14 days</h4>${usageSvg(days, Number(settings.maxCallsDay))}</div>
       <div class="card"><h4>Runs${hist.length ? ` (${nf(hist.length)})` : ''}</h4>
         ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
         ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
@@ -3073,7 +3082,7 @@
     ['maxMessages', 'Messages per run', ''],
     ['maxThreads', 'Threads per run', ''],
     ['maxCallsRun', 'API calls per run', ''],
-    ['maxCallsDay', 'API calls per day', 'Shared by all tabs.'],
+    ['maxCallsDay', 'Requests to Slack per day', 'API calls, attachments and sign-in checks, in all tabs.'],
     ['maxFileMB', 'Max size per file (MB)', ''],
     ['maxRunMB', 'Max files per run (MB)', ''],
     ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],

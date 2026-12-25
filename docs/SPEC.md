@@ -98,7 +98,7 @@ For each conversation the panel keeps three lists of periods, in Slack's times: 
 | Messages per run | 10,000 | Run stops as partial; the next updates save the rest |
 | Threads per run | 400 | Run stops as partial |
 | API calls per run | 800 | Run stops as partial |
-| API calls per day (all tabs) | 2,000 | Run stops as partial; resume tomorrow |
+| Requests to Slack per day: API calls, attachments and sign-in checks, in all tabs | 2,000 | Run stops as partial; resume tomorrow. Checking who is signed in still works |
 | Size per attachment | 25 MB | File skipped and listed |
 | Attachment total per run | 250 MB | Remaining files skipped and listed |
 
