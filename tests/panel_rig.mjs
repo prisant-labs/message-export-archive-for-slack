@@ -76,7 +76,6 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
     // A Slack tab, with the panel opened in it as the toolbar button does
     async open(where, { panel = true } = {}) {
       const { targetId, sid } = await openTab(send, `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1`);
-      for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
       if (!worker) {
         const w = await attachWorker(send, extId, sid);
         // A worker that has only just started has no chrome.* yet

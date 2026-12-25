@@ -130,14 +130,19 @@ export const attachWorker = async (send, extId, page, mark = 'chatExportBridge')
 };
 
 // Opens a tab. Now and then the browser opens one that never answers, and a test that keeps asking it seems to hang
-// for hours. So each new tab has to answer a small question soon, or another one takes its place.
+// for hours. So each new tab has to show its page soon, or another one takes its place. The blank page that a tab
+// starts with counts as loaded too, and the button pressed there does nothing.
 export const openTab = async (send, url) => {
   for (let attempt = 1; ; attempt++) {
     const { targetId } = await send('Target.createTarget', { url });
     try {
       const sid = (await send('Target.attachToTarget', { targetId, flatten: true }, undefined, 10000)).sessionId;
       await send('Page.enable', {}, sid, 10000);
-      await send('Runtime.evaluate', { expression: '1' }, sid, 20000);
+      const loaded = `location.href !== 'about:blank' && document.readyState === 'complete'`;
+      for (const end = Date.now() + 30000; !(await send('Runtime.evaluate', { expression: loaded }, sid, 20000)).result.value;) {
+        if (Date.now() > end) throw new Error(`the tab did not load ${url}`);
+        await sleep(100);
+      }
       return { targetId, sid };
     } catch (e) {
       send('Target.closeTarget', { targetId }).catch(() => {});
@@ -157,6 +162,7 @@ export const closeBrowser = async (chrome, profile) => {
 
 // Runs a suite once for each part, each on its own port, and prints the results in order. At most four browsers run
 // at once (BROWSERS sets another number): with more, some never answer.
+// The result of each is said on the way, and one that takes longer than 15 minutes is stopped.
 export const runParts = async (file, parts, port) => {
   const most = Math.max(1, Number(process.env.BROWSERS) || 4);
   const runs = [];
@@ -165,7 +171,12 @@ export const runParts = async (file, parts, port) => {
     const p = spawn(process.execPath, [file], { env: { ...process.env, PART: part, PORT: String(port + i) }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     p.stdout.on('data', (d) => { text += d; }); p.stderr.on('data', (d) => { text += d; });
-    p.on('close', (code) => done({ part, code, text }));
+    const began = Date.now(), limit = setTimeout(() => { text += `\nFAIL  part ${part} was stopped: it took longer than 15 minutes`; p.kill(); }, 15 * 60000);
+    p.on('close', (code) => {
+      clearTimeout(limit);
+      console.log(`(${part}: ${code === 0 ? 'passed' : 'failed'} after ${Math.round((Date.now() - began) / 1000)} s)`);
+      done({ part, code, text });
+    });
   });
   await Promise.all(Array.from({ length: Math.min(most, parts.length) }, async (_, k) => {
     await sleep(k * 1500);
