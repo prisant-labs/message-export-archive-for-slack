@@ -614,6 +614,13 @@ class Safety(unittest.TestCase):
         for when in ("2000-01-02T00:00:00Z", at(1)):  # a clock can be a little fast
             self.assertIsNone(merge.capture_problem(capture(at=when)), when)
 
+    def test_a_message_from_the_future_is_refused(self):
+        """Its time would become the point where the next update starts, and that update would find nothing."""
+        later = {**msg(0), "ts": f"{int(time.time()) + 3 * 86400}.000100"}
+        for data in (capture(messages=[later]), capture(threads={msg(0)["ts"]: [later]})):
+            self.assertEqual(merge.capture_problem(data), "a message in it is from the future")
+        self.assertIsNone(merge.capture_problem(capture(messages=[{**msg(0), "ts": f"{int(time.time()) + 86400}.000100"}])))
+
     def test_an_archive_that_holds_an_impossible_date_recovers(self):
         """Before these dates were refused, one could be merged, and every later merge then failed on it."""
         for when in ("9999-12-31T23:59:59Z", "9999-12-31T23:59:59-12:00", "3500-01-01T00:00:00Z", "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+12:00", "soon"):

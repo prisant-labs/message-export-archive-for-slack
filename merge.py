@@ -429,6 +429,8 @@ def capture_problem(data):
                 or not all(words(f, "id", "name", "title", "mimetype", "permalink") for f in msg.get("files") or []) \
                 or not all(words(r, "name") for r in msg.get("reactions") or []):
             return "a message in it is not in the expected form"
+        if ts_float(msg["ts"]) > time.time() + 2 * 86400:  # the next update would start there, and find nothing
+            return "a message in it is from the future"
     if not all(text(ID, f.get("file_id")) and maybe(str, f.get("downloaded_as")) and maybe(str, f.get("zip_entry")) and maybe(str, f.get("name"))
                for f in data.get("files") or []):
         return "a file in it is not in the expected form"

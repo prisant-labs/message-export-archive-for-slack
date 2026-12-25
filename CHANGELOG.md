@@ -58,7 +58,7 @@ This version is about never losing a file and never claiming one that is not the
 
 - New: extension checks 18 to 20, for the test function, saves that are not confirmed, and lost attachments (59; 32 with `PROMPT=1`).
 - New: the viewer has a test in a real browser (111 checks). It puts hostile values into one field at a time, and opens the viewer in five time zones on the day the clock changes.
-- New: a merge safety test (51 tests). It stops and kills a merge at many points, fills the disk at many others, and damages captures one value at a time.
+- New: a merge safety test (52 tests). It stops and kills a merge at many points, fills the disk at many others, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
 - The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.
