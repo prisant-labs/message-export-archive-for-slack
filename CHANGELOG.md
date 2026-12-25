@@ -46,7 +46,7 @@ This version is about knowing what was not saved. The panel now remembers which 
 
 **Tests**
 
-- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (16 tests) covers the merge side.
+- New: `tests/test_completeness.mjs` (47 checks) compares what was saved with everything the test workspace holds. `tests/test_merge_periods.py` (17 tests) covers the merge side.
 - The browser suites never run more than four browsers at once. `BROWSERS=2` sets another number.
 
 ## v1.5.3 - your files are safe
@@ -76,18 +76,31 @@ This version is about never losing a file and never claiming one that is not the
 - **Fix: an old temporary download no longer blocks automatic merging.** One that has not changed for 10 minutes is ignored.
 - Two merges at once are now prevented on Windows too.
 - When a file stays in the save folder, the merge and the merge page say which one and why.
+- **Fix: a capture with an impossible date no longer stops every later merge.** One saved in the year 9999, for example, was merged, and each merge after it failed, even with the file deleted. A capture dated before 2000 or more than two days in the future is now refused. An archive that already holds such a date works again: the date counts as not known.
+- **Fix: one capture that cannot be merged no longer stops the others.** A capture that is nested too deeply, or whose conversation is named like a Windows device (`NUL`), is refused. When a file cannot be read or written, because the disk is full or another program has it open, the merge goes on with the others, names the file and the reason, and ends with an error (exit code 1). The file stays in the save folder. If the merge cannot record its progress, or cannot write the transcripts or the viewer, it deletes nothing.
+- **Fix: a small zip can no longer fill the disk.** A file in a zip is refused when it would unpack to more than 5 GB, or to more than 1 GB and 200 times its packed size. Unpacking also stops at the size the zip gives. The zip is kept.
+- **On Windows, attachments keep the mark that says they came from the internet.** Windows and Office use it to warn before a file is opened. It was lost when a file was copied into the archive. Attachments merged before this version do not get it, and on macOS the mark is still lost.
 
 **Viewer and merge page**
 
 - **Fix: nothing in a capture can run code in the viewer.** A made-up capture could, through a reaction count or a file's link. The viewer now gives every value the type it expects, and allows only web and mail links, and files inside the archive.
 - The viewer and the merge page carry a content security policy. It allows only the page's own script, and stops every request to another place.
 - **Fix: a name such as `<!--<script>` no longer leaves the viewer blank.**
+- **Fix: the viewer is no longer blank where the clock changes at midnight.** This hit time zones such as Santiago, Beirut, Havana and Cairo, when a message was posted on the day of the change. The **to** date now also includes the last hour of a day in which that hour comes twice.
+- **The viewer no longer links to saved web pages, XML files and SVG pictures.** Opening one ran the script in it. Its card now shows the file's real name and says to open it from the attachments folder. SVG pictures still show in the message.
+- Very long messages made of one repeated character no longer make the viewer or the merge slow.
+
+**Transcripts and files for AI assistants**
+
+- **Fix: only web and mail addresses become links.** Other addresses, such as `file:` and `javascript:`, are shown as text.
+- **Fix: a message can no longer put a picture or HTML into `conversation.md`.** A picture is loaded as soon as the page is opened, which tells its owner. `<` is written as `&lt;` where it would start a tag, and text such as `a < b` stays as it is.
+- **Fix: a name can no longer forge a message.** A line break in a person's name, a channel name or a file name started a new line, which could look like a message from someone else.
 
 **Tests**
 
 - New: extension checks 18 to 20, for the test function, saves that are not confirmed, and lost attachments (59; 32 with `PROMPT=1`).
-- New: the viewer has a test in a real browser (102 checks). It puts hostile values into one field at a time.
-- New: a merge safety test (31 tests). It stops and kills a merge at many points, and damages captures one value at a time.
+- New: the viewer has a test in a real browser (111 checks). It puts hostile values into one field at a time, and opens the viewer in five time zones on the day the clock changes.
+- New: a merge safety test (52 tests). It stops and kills a merge at many points, fills the disk at many others, and damages captures one value at a time.
 - The merge test passes on Windows as well as macOS, with no check skipped. Transcripts can be written in a chosen time zone, which the tests use; what you see does not change.
 - The browser tests find Chrome and Python on macOS, Windows and Linux. The extension test runs in four parts side by side, so it takes about 80 seconds instead of four minutes.
 - The merge test is set up to run on every push, on Windows, macOS and Linux.

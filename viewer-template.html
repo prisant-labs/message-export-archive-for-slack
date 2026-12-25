@@ -310,8 +310,8 @@ td.files a{white-space:nowrap}
   // ------------------------------------------------------------ prep
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = (n) => String(n).padStart(2, '0');
-  const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const fmtDT = (d) => `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const fmtDate = (d) => Number.isNaN(d.getTime()) ? 'date not known' : `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fmtDT = (d) => Number.isNaN(d.getTime()) ? fmtDate(d) : `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
 
@@ -367,8 +367,9 @@ td.files a{white-space:nowrap}
   const filtered = () => {
     const q = F.q.trim().toLowerCase();
     const lo = F.from ? new Date(`${F.from}T00:00:00`).getTime() : -Infinity;
-    const hi = F.to ? new Date(`${F.to}T23:59:59.999`).getTime() : Infinity;
-    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms <= hi && (!F.person || m.u === F.person) && (!q || m.lower.includes(q) || nameOf(m.u).toLowerCase().includes(q)));
+    const [y, mo, d] = (F.to || '').split('-').map(Number);
+    const end = F.to ? new Date(y, mo - 1, d + 1).getTime() : Infinity; // the next day's start: the last hour of a day can come twice
+    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || m.lower.includes(q) || nameOf(m.u).toLowerCase().includes(q)));
   };
 
   // ------------------------------------------------------------ tooltip
@@ -447,7 +448,9 @@ td.files a{white-space:nowrap}
   };
 
   // ------------------------------------------------------------ activity (stacked bars)
-  const startOfWeek = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return d; };
+  // Always from the year, month and day in one step: where the clock changes at midnight, a day starts at 01:00, and
+  // setting the hours first would carry that 01:00 to the start of the week, where no bar is.
+  const startOfWeek = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); };
   const startOfMonth = (ms) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), 1); };
 
   const activity = (list) => {
@@ -564,7 +567,8 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ threads + conversations tables
   const snippet = (m, n = 90) => { const t = plain(m.x); return t.length > n ? t.slice(0, n - 1) + '...' : t || '(no text)'; };
-  const plain = (text) => (text || '').replace(/<@([UW][A-Z0-9]+)(?:\|[^>]*)?>/g, (_, u) => '@' + nameOf(u)).replace(/<#[A-Z0-9]+\|([^>]*)>/g, '#$1').replace(/<([^|>]+)\|([^>]+)>/g, '$2').replace(/<([^>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+  // What sits between < and > never holds a "<" itself. Saying so in each pattern keeps a long run of them quick.
+  const plain = (text) => (text || '').replace(/<@([UW][A-Z0-9]+)(?:\|[^<>]*)?>/g, (_, u) => '@' + nameOf(u)).replace(/<#[A-Z0-9]+\|([^<>]*)>/g, '#$1').replace(/<([^|<>]+)\|([^<>]+)>/g, '$2').replace(/<([^<>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
   const threadsTable = (list) => {
     const keys = new Map();
@@ -671,7 +675,7 @@ td.files a{white-space:nowrap}
     // Slack text: entities for & < >, and <...> tokens for links and mentions
     const parts = [];
     let last = 0;
-    const re = /<([^>\n]+)>/g;
+    const re = /<([^<>\n]+)>/g;
     let mt;
     const fmt = (s) => {
       let h = esc(s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
@@ -711,6 +715,11 @@ td.files a{white-space:nowrap}
   // Attachment paths can hold spaces, # or ?: encode each part so the link opens the right file.
   const fileUrl = (p) => String(p).split('/').map(encodeURIComponent).join('/');
   const isImage = (mime, p) => /^image\/(png|jpe?g|gif|webp|bmp|svg\+xml|heic)/i.test(mime || '') || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(p || '');
+  // A saved web page or SVG picture runs its own script when it is opened, with this archive's other files next to it.
+  // So none is linked. The file's real name decides: the name in the message can say something else. The list holds
+  // the names Chrome was seen to run a script from, with and without help from Windows, and close relatives.
+  const isPage = (p) => /\.([xse]?html?|xht|mht(ml?)?|xml|xslt?|xbl|xsd|wsdl|rss|atom|rdf|config|resx|svgz?)[. ]*$/i.test(p || '');
+  const isSvg = (p) => /\.svgz?[. ]*$/i.test(p || '');
   const fmtSize = (b) => !b ? '' : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
   const fileIcon = (name, mime) => {
     const x = `${mime || ''} ${name || ''}`.toLowerCase();
@@ -779,14 +788,15 @@ td.files a{white-space:nowrap}
     if (m.d) meta.push(`<span class="tag warn" title="Not seen when this conversation was saved on ${esc(fmtDate(new Date(m.d)))}; it may have been deleted in Slack">Possibly deleted</span>`);
     const imgs = [], cards = [];
     for (const [name, local, size, mime, link] of (m.f || [])) {
-      if (local && isImage(mime, local)) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${esc(local.split(/[\\/]/).pop())}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
       else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
       else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
       else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
-    const text = String(m.x || '').replace(/^\s*\n|\s+$/g, '').replace(/\n{3,}/g, '\n\n');
+    const text = String(m.x || '').replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
     const extra = o.after || '';
     if (o.cont) return `<div class="msg cont" id="${msgId(m)}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
@@ -831,8 +841,8 @@ td.files a{white-space:nowrap}
 
   // Details rail: the conversation's facts, its shape over time, who is in it, its biggest threads and latest files
   let railOn = innerWidth >= 1400;
-  const plainText = (x) => String(x || '').replace(/<@([A-Z0-9]+)(\|[^>]*)?>/g, (_, u) => `@${nameOf(u)}`).replace(/<#[^|>]*\|?([^>]*)>/g, '#$1')
-    .replace(/<[^|>]+\|([^>]+)>/g, '$1').replace(/<([^>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
+  const plainText = (x) => String(x || '').replace(/<@([A-Z0-9]+)(\|[^<>]*)?>/g, (_, u) => `@${nameOf(u)}`).replace(/<#[^|<>]*\|?([^<>]*)>/g, '#$1')
+    .replace(/<[^|<>]+\|([^<>]+)>/g, '$1').replace(/<([^<>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
   const renderRail = (c, s, inConv, tops, months, threads, people, nFiles) => {
     const rail = $('rail');
     rail.hidden = !railOn;
@@ -992,7 +1002,7 @@ td.files a{white-space:nowrap}
   const lbShow = () => {
     const b = lbList[lbAt]; if (!b) return;
     $('lb-img').src = b.dataset.img; $('lb-img').alt = b.dataset.name;
-    $('lb-cap').innerHTML = `${esc(b.dataset.name)}<br>${esc(b.dataset.who)}, ${esc(b.dataset.when)} &middot; ${lbAt + 1} of ${lbList.length} &middot; <a href="${esc(b.dataset.img)}" target="_blank">Open full size</a>`;
+    $('lb-cap').innerHTML = `${esc(b.dataset.name)}<br>${esc(b.dataset.who)}, ${esc(b.dataset.when)} &middot; ${lbAt + 1} of ${lbList.length}${b.dataset.page ? '' : ` &middot; <a href="${esc(b.dataset.img)}" target="_blank">Open full size</a>`}`;
     $('lb-prev').style.visibility = lbAt > 0 ? '' : 'hidden';
     $('lb-next').style.visibility = lbAt < lbList.length - 1 ? '' : 'hidden';
   };
