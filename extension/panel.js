@@ -3,7 +3,8 @@
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
- * https://app.slack.com tab when its toolbar button is clicked. Inside the extension the panel keeps
+ * https://app.slack.com tab when its toolbar button is clicked. It runs in the extension's own world there
+ * (Chrome's "isolated world"), so Slack's own code cannot reach it. The panel keeps
  * its data in the extension's own storage and saves files through the browser's downloads, into a
  * chat-export subfolder of the downloads folder. Run any other way (for example as a DevTools
  * Snippet, for development), it falls back to page storage and ordinary downloads.
@@ -41,6 +42,17 @@
       if (old) old.remove();
       delete window.__chatExport;
       console.info(`Message Archive: replaced v${prior.version || '?'} with v${TOOL_VERSION}. Reloading the Slack tab clears anything left from the old version.`);
+    }
+  }
+  // A panel this one cannot see into, because it runs somewhere else in this tab. One that was left behind when the
+  // extension was loaded again makes room when it is asked (see "Losing the extension"). background.js has dealt with
+  // those of 1.5.4 and before. What is still here is another copy of the extension, and two would work against each other.
+  const HOST_ID = 'chat-export-host', MAKE_ROOM = 'chat-export-make-room';
+  if (document.getElementById(HOST_ID)) {
+    document.getElementById(HOST_ID).dispatchEvent(new Event(MAKE_ROOM));
+    if (document.getElementById(HOST_ID)) {
+      alert('Message Archive: another copy of this panel is open in this tab. Use that one, or reload the tab and press the button again.');
+      return;
     }
   }
 
@@ -83,37 +95,78 @@
   class ApiError extends Error { constructor(method, code) { super(`${method}: ${code}`); this.kind = 'api'; this.code = code; this.method = method; } }
 
   // ------------------------------------------------------------------
-  // Storage. Inside the extension: the extension's own storage, reached through its bridge content
-  // script (it survives the browser clearing site data on close). Otherwise: an IndexedDB key-value
-  // store on the page (separate database from Slack's).
+  // Storage. Inside the extension: the extension's own storage (it survives the browser clearing site data on
+  // close). Otherwise: an IndexedDB key-value store on the page (separate database from Slack's).
   // ------------------------------------------------------------------
-  const BRIDGE = (() => {
-    if (document.documentElement.dataset.chatExportBridge !== '2') return null; // message format 2 (bridge.js)
-    let n = 0;
-    const wait = new Map();
-    window.addEventListener('message', (e) => {
-      if (e.source !== window || !e.data || e.data.chatExportBridge !== 'res2') return;
-      const w = wait.get(e.data.id);
-      if (!w) return;
-      wait.delete(e.data.id);
-      if (e.data.error) w.rej(new Error(e.data.error)); else w.res(e.data.value);
+  // Inside the extension the panel runs in the extension's own world: it shares the page's elements with Slack's code,
+  // and none of its variables. This is settled once, here. A panel whose extension was loaded again has no chrome.*
+  // any more, and must not take itself for one outside the extension: that one counts an ordinary download as saved.
+  const EXT = typeof chrome === 'object' && !!chrome && !!chrome.runtime && !!chrome.runtime.id && !!chrome.storage;
+  const RUNNING = EXT ? chrome.runtime.getManifest().version : ''; // the version the browser has loaded
+  // Version 1.5.4 and before, still loaded after its files were replaced, starts this file among the page's own scripts.
+  // It leaves its version on the page first. Going on would use page storage, where nothing that was saved is known.
+  const before = document.documentElement.dataset.chatExportExtension;
+  if (!EXT && before) {
+    alert(`Message Archive: reload the extension to finish updating. The browser is still running version ${before}; the files are ${TOOL_VERSION}. Open the browser's extensions page, press Reload on Message Export & Archive for Slack, then reload this tab and press the toolbar button.`);
+    return;
+  }
+  const extensionGone = () => EXT && !(chrome.runtime && chrome.runtime.id);
+
+  const Ext = EXT ? (() => {
+    const P = 'kv:';
+    const GONE = 'the extension was reloaded or updated';
+    const seen = new Map(); // what each record held last, for finishing up after the extension has gone
+    const waiting = new Set();
+    // Every call to the extension: it fails when no answer comes in time, or when the extension goes away meanwhile.
+    const call = (op, work, ms = 20000) => new Promise((res, rej) => {
+      const done = (f) => (v) => { clearTimeout(timer); waiting.delete(stop); f(v); };
+      const stop = done(rej);
+      const timer = setTimeout(() => stop(new Error(`the extension did not answer (${op})`)), ms);
+      waiting.add(stop);
+      (async () => work())().then(done(res), (e) => stop(extensionGone() ? new Error(GONE) : e));
     });
-    const call = (op, args = {}) => new Promise((res, rej) => {
-      const id = `${Date.now()}-${++n}`;
-      wait.set(id, { res, rej });
-      window.postMessage({ chatExportBridge: 'req2', id, op, ...args }, location.origin);
-      setTimeout(() => { if (wait.delete(id)) rej(new Error(`the extension did not answer (${op})`)); }, op === 'download' ? 600000 : 20000);
-    });
-    return { call };
-  })();
+    const put = (op, items) => call(op, () => chrome.storage.local.set(Object.fromEntries(items.map(([k, v]) => [P + k, v])))).then(() => { for (const [k, v] of items) seen.set(k, v); });
+    const allKeys = async () => Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith(P));
+    const ask = (msg) => (async () => chrome.runtime.sendMessage(msg))().catch(() => null); // null: nobody answered
+    return {
+      get: async (k) => {
+        if (extensionGone()) return seen.get(k);
+        const v = await call('get', async () => (await chrome.storage.local.get(P + k))[P + k]);
+        seen.set(k, v);
+        return v;
+      },
+      set: (k, v) => put('set', [[k, v]]),
+      setMany: (items) => put('setMany', items),
+      del: (k) => call('del', () => chrome.storage.local.remove(P + k)).then(() => { seen.delete(k); }),
+      keys: () => call('keys', async () => (await allKeys()).map((k) => k.slice(P.length))),
+      wipe: () => call('wipe', async () => chrome.storage.local.remove(await allKeys())).then(() => seen.clear()),
+      restore: () => call('restore', async () => (await chrome.runtime.sendMessage({ op: 'restore' })) || { value: null, why: 'no answer from the extension' }),
+      viewer: (settings) => call('viewer', async () => (await chrome.runtime.sendMessage({ op: 'viewer', settings: !!settings })) || { why: 'no answer from the extension' }),
+      // Ends well only once the browser has written the file
+      download: (name, blob) => call('download', async () => {
+        const url = URL.createObjectURL(blob);
+        try {
+          let r = await ask({ op: 'download', url, name });
+          // The browser may stop the background worker while a download runs, for example behind a Save dialog, and
+          // then no answer comes. The download itself goes on, so ask how it ended.
+          for (let lost = r ? 0 : 1; !r || r.state === 'in_progress';) {
+            if (lost > 5) throw new Error('no answer from the extension');
+            await sleep(1000);
+            r = await ask({ op: 'downloaded', url });
+            lost = r ? 0 : lost + 1;
+          }
+          if (r.state !== 'complete') throw new Error(r.error || 'no answer from the extension');
+        } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+      }, 600000),
+      // The extension has gone: everything still waiting for it fails now
+      gone: () => { for (const stop of [...waiting]) stop(new Error(GONE)); },
+    };
+  })() : null;
 
   // The browser reads this file fresh from disk on every click, but keeps running the rest of the
   // extension (background.js) as it was when last loaded. After an update, the two differ until the
   // extension is reloaded on the browser's extensions page. Returns the version still running, or ''.
-  const staleExtension = () => {
-    const v = document.documentElement.dataset.chatExportExtension || '';
-    return BRIDGE && v && v !== TOOL_VERSION ? v : '';
-  };
+  const staleExtension = () => (RUNNING !== TOOL_VERSION ? RUNNING : '');
   const EXT_PAGE = /\bEdg\//.test(navigator.userAgent) ? 'edge://extensions' : 'chrome://extensions';
 
   const PAGE_DB = (() => {
@@ -152,14 +205,7 @@
 
   // Everything stored, whoever it belongs to. Only the upgrade, the full export and import, and Forget all
   // local data use this directly.
-  const RAW = BRIDGE ? {
-    get: (k) => BRIDGE.call('get', { key: k }),
-    set: (k, v) => BRIDGE.call('set', { key: k, value: v }),
-    setMany: (items) => BRIDGE.call('setMany', { items }),
-    del: (k) => BRIDGE.call('del', { key: k }),
-    keys: () => BRIDGE.call('keys'),
-    wipe: () => BRIDGE.call('wipe'),
-  } : PAGE_DB;
+  const RAW = Ext || PAGE_DB;
 
   // Stored data belongs to one person in one workspace. Conversation IDs do not say which: a channel two
   // companies share has the same ID in both. The owner is part of every key, added here and nowhere else.
@@ -182,13 +228,13 @@
   // First run inside the extension: move anything the page store still holds (watch list, history,
   // since-last-save points) into the extension's storage. The page copy is left as it was.
   const moveIntoExtension = async () => {
-    if (!BRIDGE) return 0;
+    if (!EXT) return 0;
     if ((await RAW.keys()).some((k) => k !== 'agreed')) return 0;
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
     for (const k of keys) if (k !== 'checkpoint') items.push([k, await PAGE_DB.get(k)]);
-    if (items.length) await BRIDGE.call('setMany', { items });
+    if (items.length) await RAW.setMany(items);
     return items.length;
   };
 
@@ -1222,12 +1268,12 @@
   };
 
   const saveDownload = async (name, blob) => {
-    if (BRIDGE) {
+    if (EXT) {
       // Saved by the extension into <downloads>/chat-export/, with no Save dialog. It answers once the file is
       // written. Anything else stops the save here, so nothing is recorded for messages that may not be on disk.
       try {
-        await BRIDGE.call('get', { key: 'settings' }); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
-        await BRIDGE.call('download', { name, blob });
+        await RAW.get('settings'); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
+        await Ext.download(name, blob);
         return;
       } catch (e) {
         const why = scrub(e.message).replace(/^download /, '');
@@ -1235,7 +1281,10 @@
         throw new SaveError(`The extension did not confirm that ${name} was saved (${why}). Nothing was recorded; save again. If the extension was just updated or reloaded, press its toolbar button first.`, why, true);
       }
     }
-    // Outside the extension (the mock page, development): an ordinary download, with no way to know how it ended.
+    pageDownload(name, blob); // outside the extension: the mock page, development
+  };
+  // An ordinary download from the page, with no way to know how it ended
+  const pageDownload = (name, blob) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = name; a.style.display = 'none';
@@ -1480,14 +1529,15 @@
   `;
 
   const host = document.createElement('div');
-  host.id = 'chat-export-host';
-  const root = host.attachShadow({ mode: 'open' });
+  host.id = HOST_ID;
+  // Closed, so that the page's code cannot walk from the host to the buttons in it. On the mock page it stays open for the tests.
+  const root = host.attachShadow({ mode: EXT ? 'closed' : 'open' });
   root.innerHTML = `<style>${CSS}</style>
   <div class="panel" part="panel">
     <div class="grip" data-grip title="Drag to change the panel's width"></div>
     <div class="head" data-drag>
       <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
-      ${BRIDGE ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
+      ${EXT ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
       <button class="iconbtn" data-act="dock" title="Dock on the right" aria-label="Dock on the right">&#8677;</button>
       <button class="iconbtn" data-act="min" title="Minimise" aria-label="Minimise">&#8211;</button>
       <button class="iconbtn" data-act="close" title="Close (keeps any run going)" aria-label="Close, keeping any run going">&#215;</button>
@@ -1522,7 +1572,8 @@
   const KEY_EVENTS = ['keydown', 'keypress', 'keyup', 'paste', 'copy', 'cut', 'beforeinput', 'input', 'compositionstart', 'compositionupdate', 'compositionend'];
   KEY_EVENTS.forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
   // Listeners Slack adds in the capture phase below the window never see an event typed into a panel field.
-  const fieldGuard = (e) => { const path = e.composedPath ? e.composedPath() : []; if (path.includes(host) && isField(path[0])) e.stopImmediatePropagation(); };
+  // Outside a closed root an event names the host only, so the root is asked which field has the focus.
+  const fieldGuard = (e) => { if (e.target === host && isField(root.activeElement)) e.stopImmediatePropagation(); };
   const GUARD_EVENTS = ['keydown', 'keypress', 'keyup', 'paste'];
   GUARD_EVENTS.forEach((t) => window.addEventListener(t, fieldGuard, true));
 
@@ -1590,6 +1641,7 @@
     setTimeout(fitToRoom, 300); // and fit what it drew after re-measuring
   };
   const applyLayout = () => {
+    if (lost) return;
     const docked = settings.panelMode === 'dock';
     const shown = host.style.display !== 'none';
     const min = panel.classList.contains('min');
@@ -1665,12 +1717,12 @@
     const say = (text, act) => { if (panel.classList.contains('min')) { panel.classList.remove('min'); applyLayout(); } flash(text, 'err', act || null); };
     if (staleExtension()) { say(`Reload the extension first (see the note at the top): the version still running, ${staleExtension()}, cannot open the viewer.`); return; }
     let r;
-    try { r = await BRIDGE.call('viewer'); } catch (e) { r = { why: e.message }; }
+    try { r = await Ext.viewer(); } catch (e) { r = { why: e.message }; }
     if (r.ok) { if (flashMsg && flashMsg.viewer) { flashMsg = null; render(true); } return; }
     if (r.why === 'merge') say('There is no viewer to open yet. It appears after the next merge with merge.py 1.4.0 or later.');
     else if (r.why === 'access') {
       say('The browser does not let this extension open files on your computer yet. In its settings, turn on "Allow access to file URLs", then come back here, click the Message Archive toolbar button and try again.',
-        { label: 'Open its settings', fn: () => BRIDGE.call('viewer', { settings: true }).catch(() => {}) });
+        { label: 'Open its settings', fn: () => Ext.viewer(true).catch(() => {}) });
     } else say(`Could not open the viewer: ${r.why}.`);
     if (flashMsg) flashMsg.viewer = true;
   };
@@ -2216,7 +2268,7 @@
       await DB.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${BRIDGE ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
+      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2417,23 +2469,26 @@
     return fresh.size;
   };
 
-  // Write everything held into one zip: each capture file and attachments zip, as it would have been
+  // One zip with everything held: each capture file and attachments zip, as it would have been
   // saved on its own, plus batch.json saying what is inside. merge.py opens it.
+  const batchFile = async (held) => {
+    const id = uuid();
+    const entries = [];
+    for (const h of held) for (const [n, blob] of h.files) entries.push([n, await zipEntry(blob)]);
+    entries.push(['batch.json', await zipEntry(new Blob([JSON.stringify({
+      format: 'chat-export-batch', format_version: 1, id, saved_at: nowIso(), tool_version: TOOL_VERSION,
+      captures: held.map((h) => ({ id: h.built.capture.capture.id, channel: h.st.job.channel, label: h.built.label, status: h.status, files: h.files.map(([n]) => n) })),
+    }, null, 1)]))]);
+    return [`chatexport-batch_${stamp()}_${id.slice(0, 8)}.zip`, buildZip(entries)];
+  };
   const saveBatch = async () => {
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
     b.saving = true; b.error = ''; render(true);
     try {
       const held = b.held.slice();
-      const id = uuid();
-      const name = `chatexport-batch_${stamp()}_${id.slice(0, 8)}.zip`;
-      const entries = [];
-      for (const h of held) for (const [n, blob] of h.files) entries.push([n, await zipEntry(blob)]);
-      entries.push(['batch.json', await zipEntry(new Blob([JSON.stringify({
-        format: 'chat-export-batch', format_version: 1, id, saved_at: nowIso(), tool_version: TOOL_VERSION,
-        captures: held.map((h) => ({ id: h.built.capture.capture.id, channel: h.st.job.channel, label: h.built.label, status: h.status, files: h.files.map(([n]) => n) })),
-      }, null, 1)]))]);
-      await saveDownload(name, buildZip(entries));
+      const [name, zip] = await batchFile(held);
+      await saveDownload(name, zip);
       for (const h of held) {
         await recordSaved(h.st, h.built, h.status, h.reason, name);
         if (h.item && h.item.state === 'held') h.item.state = 'saved';
@@ -2691,14 +2746,13 @@
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
   const checkRestore = () => {
-    if (!BRIDGE || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
+    if (!EXT || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
     restoreOffer.busy = true;
-    Promise.race([BRIDGE.call('restore'), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
+    Promise.race([Ext.restore(), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
       .catch((e) => ({ value: null, why: `the extension could not be asked (${e.message})` }))
       .then((r) => {
         restoreOffer.busy = false; restoreOffer.at = Date.now();
-        // An older bridge answers with the list itself; this one answers { value, why }.
-        const v = r && Array.isArray(r.items) ? r : r && r.value;
+        const v = r && r.value;
         const before = JSON.stringify([restoreOffer.value && restoreOffer.value.exported_at, restoreOffer.why]);
         restoreOffer.value = v && Array.isArray(v.items) ? v : null;
         restoreOffer.why = restoreOffer.value ? '' : staleExtension() ? `the browser is still running version ${staleExtension()} of the extension (see the note at the top)` : ((r && r.why) || 'nothing to restore');
@@ -2798,7 +2852,7 @@
       ${unwatchedN ? `<div class="muted">${unwatchedN} saved conversation${unwatchedN === 1 ? ' is' : 's are'} not on this list. <button class="linkbtn" data-act="to-unwatched">Show in Conversations</button></div>` : ''}</div>
       <div class="card"><h4>Back up the list</h4><div class="row"><button class="btn" data-act="w-export">Export JSON</button>
       <label class="btn">Import JSON<input type="file" accept="application/json" data-act="w-import" style="display:none"></label></div>
-      ${!n && BRIDGE && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
+      ${!n && EXT && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
     bindBanners(pane);
     bindLegacy(pane);
     bindArchive(pane, lost);
@@ -2851,8 +2905,8 @@
     if (rb) rb.addEventListener('click', async () => {
       rb.disabled = true;
       try {
-        const a = restoreOffer.value ? null : await BRIDGE.call('restore');
-        const j = restoreOffer.value || (a && (Array.isArray(a.items) ? a : a.value));
+        const a = restoreOffer.value ? null : await Ext.restore();
+        const j = restoreOffer.value || (a && a.value);
         if (!j) throw new Error('the restore file is gone; run a merge, or use Import JSON');
         const r = await importWatchItems(j.items);
         flash(`Restored ${importedText(r)}.`, 'ok');
@@ -2968,7 +3022,7 @@
   // so the History tab offers paths and Terminal commands to copy instead of links.
   const IS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent || '');
   const IS_WIN = /Win/i.test(navigator.platform || navigator.userAgent || '');
-  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/[\\/]+$/, '') + (BRIDGE ? '/chat-export' : '');
+  const dlDir = () => String(settings.downloadsDir || '~/Downloads').replace(/[\\/]+$/, '') + (EXT ? '/chat-export' : '');
   // On Windows, a path that opens when it is pasted into the address bar of a folder window
   const dlPath = (name) => (IS_WIN ? `${dlDir()}/${name}`.replace(/^~(?=[\\/])/, '%USERPROFILE%').replace(/\//g, '\\') : `${dlDir()}/${name}`);
   const toolDir = () => String(settings.toolDir || '').trim().replace(/[\\/]+$/, '');
@@ -3115,7 +3169,7 @@
       <div class="card"><h4>Connection</h4>
         <div class="muted">Workspace: ${info ? esc(`${info.name || ''} ${info.teamId}`) : 'not connected'}${info ? `<br>API address in use: ${esc(info.apiBase)}` : ''}</div>
         <label>API address override (Slack addresses only) <input type="text" data-set-text="apiBase" placeholder="blank = automatic" value="${esc(settings.apiBase)}"></label>
-        <label>Browser downloads folder (for copied paths${BRIDGE ? '; the extension saves into its chat-export subfolder' : ''}) <input type="text" data-set-text="downloadsDir" placeholder="~/Downloads" value="${esc(settings.downloadsDir || '~/Downloads')}"></label>
+        <label>Browser downloads folder (for copied paths${EXT ? '; the extension saves into its chat-export subfolder' : ''}) <input type="text" data-set-text="downloadsDir" placeholder="~/Downloads" value="${esc(settings.downloadsDir || '~/Downloads')}"></label>
         <label>Tool folder, where merge.py is (for the copied merge command) <input type="text" data-set-text="toolDir" placeholder="blank = run it from the tool folder" value="${esc(settings.toolDir || '')}"></label>
         <label><input type="checkbox" data-set-check="sendCookies" ${settings.sendCookies ? 'checked' : ''}> Send Slack cookies with API calls (leave on)</label>
         <label><input type="checkbox" data-set-check="zipAttachments" ${settings.zipAttachments !== false ? 'checked' : ''}> Save downloaded attachments as one zip per capture (off: one download per file)</label>
@@ -3194,10 +3248,80 @@
     });
   };
 
+  // ---------------- Losing the extension ----------------
+  // When the extension is loaded again, updated or removed, this panel stays in the tab without it: it can store nothing
+  // and learn of no download. It stops, says so, and offers what only this tab may hold as an ordinary file. That file is
+  // never counted as saved, because nobody can tell this panel how the download ended. The next press of the toolbar
+  // button opens a new panel, which offers what was stored of an unfinished save.
+  let lost = null; // then { pane, name }: the note on the screen, and the file the browser was last asked to save
+  const heldHere = () => {
+    const st = (running && running.st) || resumeOffer || afterCancel;
+    return { st: st && (st.messages.length || Object.keys(st.threads).length) ? st : null, captures: batch ? batch.held : [] };
+  };
+  const holdsNothing = () => { const h = heldHere(); return !h.st && !h.captures.length; };
+  const loseExtension = () => {
+    lost = { pane: document.createElement('div'), name: '' };
+    clearInterval(pathTimer);
+    setRoom(0);
+    lost.pane.className = 'body'; lost.pane.dataset.lost = '';
+    [...$$('.body'), $('[data-act=dock]')].forEach((b) => b.remove());
+    panel.classList.remove('min', 'docked'); panel.classList.add('asking'); panel.style.width = ''; panel.appendChild(lost.pane);
+    batchStop = true;
+    if (running) cancelRun();
+    Ext.gone();
+    renderLost();
+  };
+  const renderLost = () => {
+    const { st, captures } = heldHere();
+    const what = [...captures.map((h) => `${h.built.label}: ${plural(h.built.counts.messages, 'message')}`),
+      ...(st ? [`${st.label || st.job.channel}: ${plural(st.messages.length, 'message')} and ${plural(Object.keys(st.threads).length, 'thread')}, not finished`] : [])];
+    const busy = isBusy();
+    lost.pane.innerHTML = `<div class="card" style="gap:10px"><h4>The extension was reloaded or updated</h4>
+      <div>This panel can no longer store or save anything through it. Press the extension's toolbar button for a new panel.</div>
+      ${busy ? '<div class="muted">Stopping what was running...</div>' : !what.length ? '<div class="muted">Nothing here was left unsaved.</div>' : `<div>It still holds what it collected and did not save:</div>
+      <ul style="margin:0;padding-left:18px">${what.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div>${st ? 'The new panel offers the unfinished save as far as it was stored. ' : ''}${captures.length ? 'The next update of the watch list collects its conversations again. ' : ''}To keep what is here too, save it as an ordinary download.</div>
+      <div class="muted">The browser does not tell this panel how that download ends. So it does not count as saved, and the next save reads the same messages again; merging removes what comes twice.</div>
+      ${lost.name ? `<div class="banner" data-lost-name>Asked the browser to save <code>${esc(lost.name)}</code>. Look for it in your downloads folder, and move it into the chat-export folder there before you merge.</div>` : ''}
+      <button class="btn primary" data-act="lost-save">Save to the downloads folder${lost.name ? ' again' : ''}</button>`}
+      <button class="btn" data-act="lost-close" ${busy ? 'disabled' : ''}>Close this panel</button></div>`;
+    const s = $('[data-act=lost-save]', lost.pane); if (s) s.addEventListener('click', saveFromHere);
+    $('[data-act=lost-close]', lost.pane).addEventListener('click', () => {
+      if (holdsNothing() || confirm(`Close this panel? What it holds is lost, unless ${lost.name ? `${lost.name} is in your downloads folder` : 'you save it first'}.`)) unload();
+    });
+  };
+  const saveFromHere = async (e) => {
+    e.target.disabled = true;
+    try {
+      const { st, captures } = heldHere();
+      const all = captures.slice();
+      if (st) {
+        renewId(st); // the new panel may finish the stored copy, and that fuller file needs an ID merge.py has not read yet
+        const status = 'cancelled', built = await buildCapture(st, makeCtx(), status, 'Saved from the tab after the extension was reloaded');
+        all.push({ st, built, status, files: captureFiles(st, built) });
+      }
+      const [name, zip] = await batchFile(all);
+      pageDownload(name, zip);
+      lost.name = name;
+      renderLost();
+    } catch (err) { console.error('Message Archive: could not save what was left:', err); e.target.disabled = false; e.target.textContent = `Could not save: ${scrub(err.message)}`; }
+  };
+  // The next panel asks for its place. Only a panel without an extension gives it up, so nothing on the page can close a
+  // working one this way, and one that still holds something moves aside instead.
+  host.addEventListener(MAKE_ROOM, () => {
+    if (!extensionGone()) return;
+    if (!lost) loseExtension();
+    if (holdsNothing()) { unload(); return; }
+    host.id = `${HOST_ID}-old`;
+    host.style.display = '';
+    Object.assign(panel.style, { left: '16px', right: 'auto', top: 'auto', bottom: '16px', width: 'max(260px, min(400px, calc(100vw - 456px)))' }); // beside the new one
+  });
+
   // ---------------- Render loop ----------------
   let rendering = false;
   let renderAgain = false;
   const render = async (force) => {
+    if (lost) { renderLost(); return; }
     if (!agreed) return; // only the first question is on the screen
     if (rendering) { renderAgain = true; return; }
     rendering = true;
@@ -3228,6 +3352,7 @@
   // Follow Slack navigation (it is a single-page app)
   let lastPath = location.pathname;
   const pathTimer = setInterval(() => {
+    if (extensionGone()) { loseExtension(); return; }
     if (location.pathname !== lastPath) {
       lastPath = location.pathname;
       saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
@@ -3275,14 +3400,18 @@
     stop: () => {
       if (isBusy()) { alert('Message Archive: Cancel the running capture first.'); return false; }
       if (batch && batch.held.length) { alert('Message Archive: the last update is collected but not saved. On the Watch list tab, save the file again or discard it first.'); return false; }
-      clearInterval(pathTimer);
-      GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
-      window.removeEventListener('resize', onResize);
-      setRoom(0); // give Slack its full width back
-      host.remove();
-      delete window.__chatExport;
+      unload();
       return true;
     },
+  };
+  const unload = () => {
+    clearInterval(pathTimer);
+    GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('beforeunload', keepTabOpen);
+    if (!lost) setRoom(0); // give Slack its full width back. A panel that lost its extension did so then; the room may be the next one's now
+    host.remove();
+    delete window.__chatExport;
   };
 
   (async () => {

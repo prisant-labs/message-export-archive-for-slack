@@ -40,11 +40,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Starts a headless Chrome on this profile and talks to it over the DevTools pipe. A busy computer can leave a
 // new browser that never answers, so it is asked a question first and started again if it stays silent.
 // Every call has a time limit, so a stuck browser fails the test by name instead of holding it for ever.
+// worlds holds, for each page, the places code runs in that belong to an extension, oldest first (see inPanel).
 export const startBrowser = async (profile, flags = [], onEvent = () => {}) => {
   for (let attempt = 1; ; attempt++) {
     const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-pipe', ...flags, `--user-data-dir=${profile}`,
       '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
-    const waiting = new Map();
+    const waiting = new Map(), worlds = new Map();
+    const onWorld = ({ method, params, sessionId }) => {
+      const list = worlds.get(sessionId) || [];
+      if (method === 'Runtime.executionContextCreated' && params.context.auxData.type === 'isolated') worlds.set(sessionId, [...list, { id: params.context.uniqueId, origin: params.context.origin }]);
+      if (method === 'Runtime.executionContextDestroyed') worlds.set(sessionId, list.filter((w) => w.id !== params.executionContextUniqueId));
+      if (method === 'Runtime.executionContextsCleared') worlds.delete(sessionId);
+    };
     let id = 0, buf = '';
     const send = (method, params = {}, sessionId, ms = method === 'Runtime.evaluate' ? 150000 : 30000) => new Promise((res, rej) => {
       const n = ++id;
@@ -60,12 +67,12 @@ export const startBrowser = async (profile, flags = [], onEvent = () => {}) => {
       let i;
       while ((i = buf.indexOf('\0')) >= 0) {
         const msg = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
-        if (msg.id) waiting.get(msg.id)?.(msg); else onEvent(msg, send);
+        if (msg.id) waiting.get(msg.id)?.(msg); else { onWorld(msg); onEvent(msg, send); }
       }
     });
     try {
       await send('Browser.getVersion', {}, undefined, 60000); // 30 s has been seen while another program kept the disk busy
-      return { chrome, send };
+      return { chrome, send, worlds };
     } catch (e) {
       chrome.kill();
       if (attempt === 3) throw e;
@@ -74,6 +81,37 @@ export const startBrowser = async (profile, flags = [], onEvent = () => {}) => {
     }
   }
 };
+
+// Runs code in a page as the page's own scripts do, or in another world of it when one is named.
+export const evaluate = async (send, sid, expression, uniqueContextId) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, ...(uniqueContextId ? { uniqueContextId } : {}) }, sid);
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
+  return r.result.value;
+};
+
+// The panel runs in the extension's own world of the page: the elements are the page's, the variables are not. A world
+// gets a new ID with every page load and every load of the extension. Newest first.
+export const extensionWorlds = async ({ send, worlds }, extId, sid) => {
+  await send('Runtime.enable', {}, sid); // from here on the browser reports them
+  return (worlds.get(sid) || []).filter((w) => w.origin === `chrome-extension://${extId}`).map((w) => w.id).reverse();
+};
+// Those that hold a panel. There can be two: one left behind when the extension was loaded again, and the new one.
+export const panelWorlds = async (browser, extId, sid) => {
+  const found = [];
+  for (const id of await extensionWorlds(browser, extId, sid)) {
+    if (await evaluate(browser.send, sid, '!!window.__chatExport', id).catch(() => false)) found.push(id);
+  }
+  return found;
+};
+// Runs code where the newest panel is. Versions up to 1.5.4 kept it among the page's own scripts, so that is the last
+// place to look: EXT_DIR can then point a test at an older version.
+export const inPanel = async (browser, extId, sid, expression) => {
+  const [newest] = await panelWorlds(browser, extId, sid);
+  if (!newest && !await evaluate(browser.send, sid, '!!window.__chatExport')) throw new Error('there is no panel in this page');
+  return evaluate(browser.send, sid, expression, newest);
+};
+// For code that runs where the panel is: what is inside it. Its root is closed, and only an extension may open one.
+export const ROOT = `const rootOf = (host) => host && (host.shadowRoot || chrome.dom.openOrClosedShadowRoot(host)); const root = () => rootOf(document.getElementById('chat-export-host'));`;
 
 // A copy of the extension that takes the fake Slack at this address for the real one. Only this one line differs from
 // what people install, so everything else is tested as it ships.
@@ -115,14 +153,14 @@ export const pressButton = async (send, extId, page) => {
 export const AGREE = `{ const yes = root().querySelector('[data-act=agree]'); if (yes) { yes.click(); return false; } }`;
 
 // Attaches to an extension's background worker. Chrome puts an idle worker to sleep, and a sleeping worker is not
-// listed, so a page with the extension's bridge (there is one once the button was pressed) asks it something until it shows up.
+// listed, so what the extension has in this page (once its button was pressed) asks it something until it shows up.
 // Attaching keeps it awake.
-export const attachWorker = async (send, extId, page, mark = 'chatExportBridge') => {
-  const ask = `window.postMessage({ ${mark}: 'req2', id: 'wake', op: 'restore' }, location.origin); true`;
+export const attachWorker = async (browser, extId, page) => {
+  const { send } = browser;
   for (let k = 0; k < 120; k++) {
     const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
     if (sw) return (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
-    if (k % 4 === 3) await send('Runtime.evaluate', { expression: ask }, page).catch(() => {});
+    if (k % 4 === 3) for (const w of await extensionWorlds(browser, extId, page)) await evaluate(send, page, `chrome.runtime.sendMessage({ op: 'restore' }).then(() => true)`, w).catch(() => {});
     await sleep(250);
   }
   const seen = (await send('Target.getTargets')).targetInfos.map((x) => `${x.type} ${x.url.slice(0, 70)}`).join('; ');

@@ -11,39 +11,51 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT as OPEN, attachWorker, closeBrowser, copyExtension, evaluate, inPanel, mockReady, panelWorlds, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const ROOT = `const root = () => document.getElementById('chat-export-host').shadowRoot; const $ = (q) => root().querySelector(q), $$ = (q) => [...root().querySelectorAll(q)];
+const ROOT = `${OPEN} const $ = (q) => root().querySelector(q), $$ = (q) => [...root().querySelectorAll(q)];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const said = () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); return x ? x.closest('.banner').textContent.replace(/\\s+/g, ' ') : ''; };
   const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); await wait(150); } }; // Waits for a run to begin, so that waiting for its end does not see the quiet before it
   const begun = async () => { for (let k = 0; k < 300 && !window.__chatExport.isRunning(); k++) await wait(10); return true; };
   const text = () => (root().querySelector('.body:not(.hidden)') || root()).textContent.replace(/\\s+/g, ' ');`;
 
-export const startRig = async (port, { settings = {}, stored = {} } = {}) => {
+export const startRig = async (port, { settings = {}, stored = {}, from = process.env.EXT_DIR || path.resolve(HERE, '..', 'extension'), apiPort } = {}) => {
   const origin = `http://127.0.0.1:${port}`;
   const profile = mkdtempSync(path.join(tmpdir(), 'sb-rig-'));
   const downloads = path.join(profile, 'Downloads'), ext = path.join(profile, 'extension');
   mkdirSync(path.join(profile, 'Default'), { recursive: true });
   mkdirSync(downloads);
-  copyExtension(path.resolve(HERE, '..', 'extension'), ext, origin);
+  copyExtension(from, ext, origin);
   writeFileSync(path.join(profile, 'Default', 'Preferences'), JSON.stringify({ download: { default_directory: downloads, prompt_for_download: false, directory_upgrade: true } }));
-  const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(port), '--out', path.join(profile, 'out')], { stdio: 'ignore', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  const mock = spawn(PYTHON, [path.join(HERE, 'mock_slack_server.py'), String(port), '--out', path.join(profile, 'out'), ...(apiPort ? ['--api-port', String(apiPort)] : [])], { stdio: 'ignore', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
   process.once('exit', () => mock.kill()); // also when the browser never starts
-  const { chrome, send } = await startBrowser(profile, ['--enable-unsafe-extension-debugging', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows']);
-  const evalIn = async (sid, expression) => {
-    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sid);
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception ? r.exceptionDetails.exception.description : r.exceptionDetails.text);
-    return r.result.value;
-  };
+  // Questions the browser itself puts on the screen, and how to answer the next ones. Yes, unless told otherwise
+  const dialogs = [], answers = [];
+  const browser = await startBrowser(profile, ['--enable-unsafe-extension-debugging', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], (e, reply) => {
+    if (e.method !== 'Page.javascriptDialogOpening') return;
+    dialogs.push(e.params.message);
+    reply('Page.handleJavaScriptDialog', { accept: answers.length ? answers.shift() : true }, e.sessionId).catch(() => {});
+  });
+  const { chrome, send } = browser;
+  const evalIn = (sid, expression, world) => evaluate(send, sid, expression, world);
   await mockReady(origin);
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null;
+  const findWorker = async (sid) => {
+    const w = await attachWorker(browser, extId, sid);
+    // A worker that has only just started has no chrome.* yet
+    for (let k = 0; !(await evalIn(w, `typeof chrome !== 'undefined' && !!chrome.storage`).catch(() => false)); k++) {
+      if (k === 100) throw new Error('the extension background worker started but never became ready');
+      await sleep(100);
+    }
+    worker = w;
+  };
 
   const rig = {
-    origin, profile, ext, downloads,
+    origin, profile, ext, downloads, dialogs, answers,
     async mock(where, body) {
       const r = await fetch(origin + where, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
       return r.json();
@@ -76,18 +88,28 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
       const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
       await send('Page.enable', {}, sid);
       for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
-      if (!worker) {
-        const w = await attachWorker(send, extId, sid);
-        // A worker that has only just started has no chrome.* yet
-        for (let k = 0; !(await evalIn(w, `typeof chrome !== 'undefined' && !!chrome.storage`).catch(() => false)); k++) {
-          if (k === 100) throw new Error('the extension background worker started but never became ready');
-          await sleep(100);
-        }
-        worker = w;
-      }
+      if (!worker) await findWorker(sid);
       if (!rig.ready) { rig.ready = true; await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings }, ...stored }); }
       const tab = {
-        run: (code) => evalIn(sid, `(async () => { ${ROOT} ${code} })()`),
+        // In the panel's world: run in the newest panel, inOld in one left behind by an extension that was loaded again
+        run: (code) => inPanel(browser, extId, sid, `(async () => { ${ROOT} ${code} })()`),
+        async inOld(code) {
+          const all = await panelWorlds(browser, extId, sid);
+          if (!tab.old || !all.includes(tab.old)) return null;
+          return evalIn(sid, `(async () => { const root = () => window.__oldRoot; const $ = (q) => root().querySelector(q); ${code} })()`, tab.old);
+        },
+        // Loads the extension again while this tab stays as it is, as an update does. from: another version of it
+        async reloadExtension({ from: next } = {}) {
+          [tab.old] = await panelWorlds(browser, extId, sid);
+          if (tab.old) await evalIn(sid, `(() => { ${ROOT} window.__oldRoot = root(); return true; })()`, tab.old); // chrome.* ends with the extension
+          if (next) copyExtension(next, ext, origin);
+          await send('Extensions.loadUnpacked', { path: ext }); await sleep(1000);
+          await findWorker(sid);
+        },
+        press: () => pressButton(send, extId, sid),
+        // A person's mouse and keyboard, as the browser sees them
+        async mouse(x, y) { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }, sid); await sleep(300); },
+        type: (words) => send('Input.insertText', { text: words }, sid),
         async until(code, what, ms = 45000) {
           const end = Date.now() + ms;
           while (Date.now() < end) { const v = await tab.run(`return ${code};`).catch(() => null); if (v) return v; await sleep(80); }

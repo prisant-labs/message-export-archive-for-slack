@@ -204,9 +204,9 @@ const PARTS = {
       const G = 'C0MOCK2', today = async () => Object.entries(await rig.store()).filter(([k]) => k.startsWith('calls:')).reduce((a, [, n]) => a + n, 0);
       await rig.put({ settings: { delayMs: 5, jitter: 0 } });
       const t2 = await rig.open(`/client/T0MOCK/${G}`);
-      await t2.pageSays(`window.__sent = 0; { const real = window.fetch; window.fetch = (...a) => { window.__sent++; return real(...a); }; } true`);
+      await t2.run(`window.__sent = 0; const real = window.fetch; window.fetch = (...a) => { window.__sent++; return real(...a); }; return true;`);
       const before = await today(); await t2.save({ range: 'all', attachments: 'all' });
-      const used = await today() - before, sent = await t2.pageSays('window.__sent'), all1 = rig.captures().at(-1);
+      const used = await today() - before, sent = await t2.run('return window.__sent;'), all1 = rig.captures().at(-1);
       const files = all1.files.filter((f) => f.status === 'downloaded').length;
       check('3. every request to Slack is counted, attachments too', used === sent && files > 5 && used > files, { used, sent, files });
       await t2.close();

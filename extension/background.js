@@ -5,7 +5,7 @@
 // browser takes that back when the tab leaves Slack. Nothing of it is in a Slack page before the button is pressed.
 const SLACK = 'https://app.slack.com';
 const onSlack = (url) => { try { return new URL(url).origin === SLACK; } catch (e) { return false; } };
-// Requests come from bridge.js in a Slack tab. origin stays readable after the lent access has ended, tab.url does not.
+// Requests come from the panel in a Slack tab. The page's own code cannot send any: it is not part of this extension. origin stays readable after the lent access has ended, tab.url does not.
 const fromSlack = (sender) => sender.id === chrome.runtime.id && !!sender.tab && sender.origin === SLACK;
 
 chrome.action.onClicked.addListener(async (tab) => {
@@ -18,11 +18,40 @@ chrome.action.onClicked.addListener(async (tab) => {
   await openPanel(tab.id);
 });
 
-// The bridge goes in first: without it the panel would fall back to Slack's own storage, which the browser
-// may erase. bridge.js ignores a second copy.
+// The panel runs in the extension's own world of the tab, where Slack's code and its variables do not reach.
 async function openPanel(tabId) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['bridge.js'] });
-  await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: ['panel.js'] });
+  if (await oldPanelStays(tabId)) return;
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['panel.js'] });
+}
+
+// Up to version 1.5.4 the panel ran among the page's own scripts. One may still be in a tab that was open during the
+// update, and only a script that runs there can ask it what it is doing, or stop it. Slack's code could change what it
+// answers; that can keep a panel from opening, or close an old one, and nothing else.
+async function oldPanelStays(tabId) {
+  const inPage = async (func) => (await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func }))[0].result;
+  const say = async (func, text) => (await chrome.scripting.executeScript({ target: { tabId }, func, args: [text] }))[0].result;
+  const old = await inPage(() => {
+    const p = window.__chatExport, host = document.getElementById('chat-export-host');
+    if (!p || !host) return null;
+    const running = !!(p.isRunning && p.isRunning());
+    if (running && p.show) p.show();
+    return { version: String(p.version), running };
+  });
+  if (!old) return false;
+  const name = /^[\d.]{1,12}$/.test(old.version) ? `version ${old.version}` : 'an earlier version';
+  if (old.running) {
+    await say((text) => alert(text), `Message Archive was updated, and the panel in this tab is still from ${name}. It is working, or holds an update that is not saved. Finish or cancel that first, then press the button again.\n\nIf it says that the extension stopped answering, it can no longer save: reload this tab. Nothing was marked as saved that is not, and an unfinished save is offered again.`);
+    return true;
+  }
+  // It stored an unfinished save as it went. What it holds itself can be one step ahead of that, so the person decides.
+  const unfinished = Object.keys(await chrome.storage.local.get(null)).some((k) => /^kv:(o:[^:]+:)?checkpoint$/.test(k));
+  if (unfinished && !await say((text) => confirm(text), `Message Archive was updated, and the panel in this tab is still from ${name}. There is an unfinished save.\n\nReplace the old panel with the new one? The new one offers the unfinished save as far as it was stored, which can be one step less than the old panel holds.`)) return true;
+  await inPage(() => {
+    const p = window.__chatExport;
+    if (p.stop) p.stop();
+    else { document.getElementById('chat-export-host').remove(); delete window.__chatExport; } // before 1.0.2
+  });
+  return false;
 }
 
 // Wait for a download to finish so the panel only records files that were really written.
@@ -47,7 +76,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   // Answers { value, why }: why says what was wrong when there is nothing to offer.
   fetch(chrome.runtime.getURL('restore-watchlist.json'), { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'no restore file in the extension folder yet (run a merge)' : `reading it failed (HTTP ${r.status})`))))
-    // The viewer's address stays here: the page has no use for a path on this computer.
+    // The viewer's address stays here: the panel has no use for a path on this computer.
     .then((j) => { if (j) delete j.viewer; reply(j && Array.isArray(j.items) ? { value: j } : { value: null, why: 'the restore file has no list in it' }); })
     // A file that is not there fails like a network error ("Failed to fetch"), not as a 404.
     .catch((e) => reply({ value: null, why: /restore file|HTTP/.test(e.message) ? e.message
@@ -56,7 +85,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 });
 
 // The panel's Viewer button: open the archive's viewer.html in a new tab. merge.py writes its address
-// into the same file as the restore copy. The page only asks; it can neither choose nor learn the address.
+// into the same file as the restore copy. The panel only asks; it can neither choose nor learn the address.
 // Opening a local file needs "Allow access to file URLs", which the browser may have off for this extension:
 // then this answers { why: 'access' }, and asking again with settings opens the page with that switch.
 async function openViewer(tab, settings) {
@@ -79,8 +108,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
-// How a download the bridge asked for ended, for when the browser stopped this worker before it could answer.
-// The address is the bridge's own and is used once, so it names one download.
+// How a download the panel asked for ended, for when the browser stopped this worker before it could answer.
+// The address is the panel's own and is used once, so it names one download.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'downloaded' || !fromSlack(sender)) return false;
   chrome.downloads.search({}).then((all) => {
