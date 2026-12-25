@@ -21,7 +21,7 @@ Read this before you use the tool. The short version is first; the detail follow
 
 ## What happens when you save a conversation
 
-1. You press the toolbar button on a Slack tab. The panel's code starts inside that page. The first time, it explains itself and waits for you to agree.
+1. You press the toolbar button on a Slack tab. The panel's code starts in that tab, in a space of its own that Slack's code cannot enter. The first time, it explains itself and waits for you to agree.
 2. It reads the session token: the piece of text that proves to Slack that you are signed in. Slack's page already keeps it in the browser.
 3. It sends the token to Slack with each request, along with your Slack cookies, the way Slack's page does.
 4. Slack returns the messages your account can see.
@@ -45,14 +45,16 @@ These are all the Slack methods the panel calls. Every one reads; none can post,
 
 What the tool does about it:
 
-- Keeps the token in the page's memory, until you unload the panel or reload the tab. It is never written to storage, a saved file, the history or an error message.
+- Keeps the token in the tab's memory, until you unload the panel or reload the tab. It is never written to storage, a saved file, the history or an error message.
 - Sends it only to `https` addresses on `slack.com` or its subdomains, or to the Slack page's own address. This is checked before every call that carries it, and those calls stop if they are redirected.
 - Uses no outside libraries and no build step, so the code you can read is the code that runs.
 
 What remains:
 
 - **A bad copy or a bad update.** Install only from a source you trust. A store installs updates by itself, so if the publisher's account were taken over, a harmful version could reach everyone.
-- **Other code in the Slack tab.** Slack's own code, and any other extension you allow on Slack, runs in the same page and can already reach the session. It could also make the panel believe a file was saved when it was not.
+- **Other code in the Slack tab.** Slack's own code, and any other extension you allow on Slack, can already reach the session: Slack's page keeps it in the browser. This tool cannot change that.
+- **What Slack answers.** The panel saves what comes back from Slack. Slack's own page code can stand between the tab and the network, so it could change what those answers look like.
+- **What is on the screen.** The panel is drawn on Slack's page. Code there can remove it, cover it, or draw something that looks like it. It could trick you into pressing a button of the panel.
 - **Don't use versions before 1.5.3.** Before 1.5.3 the panel could record a save whose file was never written, a merge stopped at the wrong moment could lose a file, and a made-up capture file could run code in the viewer. All three were found by testing. Before 1.5.1 nothing limited where the token could go, though no leak has been seen. Before 1.5.2 saving attachments could send a request, without the token, to another site a file was linked from.
 
 ### What leaves your computer
@@ -70,8 +72,11 @@ The extension's own storage holds your settings, watch list, run history, names 
 
 - **Settings > Export everything** writes all of it to one file in your downloads folder, for every workspace. Treat that file like the storage itself: it holds names, and message text if a save is unfinished.
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
-- **Other code in the Slack tab can reach this storage.** The extension answers requests from the Slack page so that the panel can work, and it cannot tell the panel from other code there. Such code could read or change the items above, or ask for a file to be saved into your downloads. It could also read the list made by your last merge (which conversations you have archived, and where each left off), and open your viewer in a new tab. It cannot read your saved messages, or any other file on your computer.
-- This link is in a Slack tab only after you press the extension's button there, and is gone when the page is loaded again.
+- **Other code in the Slack tab cannot reach this storage.** The panel runs apart from the page's own code, and the extension answers the panel only. Code in the page cannot read or change the items above. It cannot make the extension save a file or open your viewer, and it cannot make a save count that was not written. Tests with a fake Slack try each of these. In version 1.5.4 and before, all of them were possible.
+- **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings or a false history there. It cannot do that again once anything is stored.
+- **Another extension with access to Slack** is not kept out of the page, but it has no access to this storage either.
+
+**When the extension is reloaded or updated while a Slack tab is open**, the panel in that tab loses its access to this storage. It stops, says so, and offers what it still holds as an ordinary download. It never counts that download as saved. The next panel offers the unfinished save as far as it was stored.
 
 **Settings > Forget all local data** clears this storage. It does not remove saved files.
 
@@ -103,7 +108,7 @@ If Slack says your organisation restricts this kind of access, stop.
 2. Save only the conversations you need, and choose **Details only** for files unless you need them.
 3. Keep the folder on an encrypted disk, outside any synced folder.
 4. Leave direct messages out unless the people in them are happy with it.
-5. When you finish, press **Settings > Unload panel**, or reload the Slack tab. The **x** only hides the panel: its code, and the token it holds, stay in the page.
+5. When you finish, press **Settings > Unload panel**, or reload the Slack tab. The **x** only hides the panel: its code, and the token it holds, stay in the tab.
 6. Delete copies you no longer need.
 
 **If you think a bad copy ran:** remove the extension, then sign out of Slack in every browser and device and sign in again, so that the old session stops working. For a work Slack, tell your security team.

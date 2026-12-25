@@ -23,7 +23,7 @@ Conversations hold decisions, context and history you may need later, but they l
 This tool is for one person who wants to keep **chosen** conversations, not the whole workspace, with as little setup as possible:
 
 - **Nothing to install in Slack.** No Slack app and no token to create: it runs in the Slack tab you are already signed in to. That also means nobody is asked to approve it, so checking that it is allowed is up to you.
-- **No server and no tracking.** The panel talks only to Slack. The session stays in the page's memory and is never written anywhere.
+- **No server and no tracking.** The panel talks only to Slack. The session stays in the tab's memory and is never written anywhere.
 - **No dependencies, no build step.** Plain JavaScript and the Python 3 standard library, so what you read is what runs.
 - **Polite by default.** It estimates before it starts, paces its calls, honours Slack's slow-down signals and stays under per-run and per-day limits.
 
@@ -146,7 +146,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 | File | What it is |
 |---|---|
-| `extension/` | The browser extension: the capture panel (`panel.js`), its storage bridge and service worker. Load it unpacked. |
+| `extension/` | The browser extension: the capture panel (`panel.js`) and its service worker. Load it unpacked. |
 | `merge.py` | Merges captures into `archive/`, writes the restore file, the viewer and, with `--markdown`, the transcripts and the files for AI assistants |
 | `merge_ui.py`, `Merge chat exports.cmd`, `Merge chat exports.command` | A local page for merging without a terminal (double-click the `.cmd` file on Windows, the `.command` file on macOS) |
 | `auto_merge.py`, `Automatic merging on or off.command` | macOS: merges new captures by themselves when they land in the save folder, with a notification |
@@ -154,6 +154,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 | `tests/mock_slack_server.py` | A mock Slack page and API serving the fictional test workspace (`tests/workspace/`) |
 | `tests/test_merge.py` | Merge test against frozen captures (`tests/fixtures/`) and expected results (`tests/expected/`) |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock (Node and Chrome) |
+| `tests/test_isolation.mjs` | Checks that code in the page cannot reach the panel or its storage, and that a reload of the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |
 
 ## Alternatives

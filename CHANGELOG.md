@@ -14,6 +14,11 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - Nothing of the extension is in a Slack page before you press the button. Before, its storage link was on every Slack page.
 - Changed: pressing the button on another site goes to a Slack tab only if you pressed it there before. Otherwise it opens a new one.
 - The address of the test workspace is no longer in the extension. `node tests/extension_for_mock.mjs` makes a copy for trying it by hand.
+- **Other code in the Slack tab can no longer reach what the extension stores.** The panel now runs apart from the page's own code. Before, that code could read and change the watch list, the history and the starting points, and have files saved to your downloads. It could also make the panel record a save whose file was never written. We know of no case where this happened.
+- What remains: Slack's own page code can still reach your session, and can change what Slack's answers look like.
+- **Reloading or updating the extension during a save loses nothing.** The panel in the tab stops and says so. The next panel offers to resume. What the old panel still holds can be saved as an ordinary download, which does not count as saved.
+- **When you update, finish running saves first, then reload the extension and the Slack tab.** A panel of version 1.5.4 that is still working stays open, but it can no longer save. The message says to finish or reload the tab. Its unfinished save is offered again.
+- Tested with a fake Slack only, not yet on a real one.
 - New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect with the first public release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 

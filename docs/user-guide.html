@@ -141,7 +141,7 @@ aside.ok{background:var(--ok-soft)}
   <table>
     <thead><tr><th>File</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td><code>extension/</code></td><td>The capture tool, as an unpacked browser extension: <code>manifest.json</code>, <code>background.js</code>, <code>bridge.js</code> and <code>panel.js</code> (the panel itself). You load this folder into the browser once (see One-time setup).</td></tr>
+      <tr><td><code>extension/</code></td><td>The capture tool, as an unpacked browser extension: <code>manifest.json</code>, <code>background.js</code> and <code>panel.js</code> (the panel itself). You load this folder into the browser once (see One-time setup).</td></tr>
       <tr><td><code>merge.py</code></td><td>Turns the downloaded capture files into the archive and builds the viewer.</td></tr>
       <tr><td><code>merge_ui.py</code>, <code>Merge chat exports.cmd</code>, <code>Merge chat exports.command</code></td><td>A local page for merging without a terminal. Double-click the <code>.cmd</code> file on Windows, the <code>.command</code> file on macOS.</td></tr>
       <tr><td><code>auto_merge.py</code>, <code>Automatic merging on or off.command</code></td><td>macOS: merges new captures by themselves when they land in the save folder.</td></tr>
@@ -449,7 +449,7 @@ aside.ok{background:var(--ok-soft)}
       <tr><td>The archive</td><td><code>archive/</code> next to <code>merge.py</code>, or the <code>--archive</code> folder; original captures kept unchanged in <code>archive/raw/</code></td></tr>
       <tr><td>Panel settings, history, watch list, names cache, unfinished run</td><td>The extension's own storage, which survives the browser clearing site data on close (Settings &gt; <b>Forget all local data</b> clears it)</td></tr>
       <tr><td>Watch list backup with where each conversation left off</td><td><code>archive/restore-watchlist.json</code>, written by every merge; restore it with <b>Import JSON</b> on the Watch list tab</td></tr>
-      <tr><td>The Slack session token</td><td>Only in the Slack page's memory, until you unload the panel or reload the tab. Never saved anywhere.</td></tr>
+      <tr><td>The Slack session token</td><td>Only in the Slack tab's memory, until you unload the panel or reload the tab. Never saved anywhere.</td></tr>
     </tbody>
   </table>
 </section>
@@ -504,6 +504,7 @@ aside.ok{background:var(--ok-soft)}
       <tr><td><b>Load unpacked</b> missing or greyed out</td><td>Developer mode is off, or a policy blocks unpacked extensions (<code>chrome://policy</code>); the tool cannot be loaded here.</td></tr>
       <tr><td>The toolbar button does nothing on a Slack tab</td><td>Reload the extension in <code>chrome://extensions</code>, then reload the Slack tab. (A Slack tab opened before the extension was loaded is fine.)</td></tr>
       <tr><td><b>... was not saved</b> after a capture</td><td>A Save dialog was cancelled or the disk refused the file. Nothing was recorded; save again. To stop the dialogs, turn off <b>Ask where to save each file</b> in the browser's download settings.</td></tr>
+      <tr><td><b>The extension was reloaded or updated</b></td><td>The panel in this tab stopped, because it can no longer store anything. Press the toolbar button for a new panel, which offers the unfinished save. To keep what the old panel still holds, press <b>Save to the downloads folder</b> in it and move that file into <code>chat-export</code>. It does not count as saved.</td></tr>
       <tr><td><b>The extension did not confirm that ... was saved</b></td><td>The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then <b>Resume</b> or <b>Save what was collected</b>.</td></tr>
       <tr><td>The panel never appears, or appears unstyled</td><td>Slack's page security rules may be blocking it. Check the DevTools Console for a <b>TrustedHTML</b> or <b>Content Security Policy</b> message and include it in an issue (template below).</td></tr>
     </tbody>

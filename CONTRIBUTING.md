@@ -132,6 +132,16 @@ The merge side has its own test, which needs only Python (17 tests):
 python3 tests/test_merge_periods.py
 ```
 
+### The isolation test
+
+```bash
+node tests/test_isolation.mjs
+```
+
+It plays Slack's own code and tries to read and change what is stored, to have files saved, to make a failed save count, and to reach the panel's buttons. It also reloads the extension in the middle of a save, updates from version 1.5.4 with a tab open, and checks that nothing collected is lost (28 checks, about two minutes, in four parts). The parts are `reload`, `api`, `page` and `older`. Run it after any change to how the panel starts, stores or saves. `EXT_DIR=<folder>` checks another copy of the extension: `EXT_DIR=tests/fixtures/extension-1.5.4 PART=page` shows the checks failing on the last version without this wall.
+
+In the browser tests, code that looks inside the panel must run where the panel is: `inPanel()` in `tests/browser_tools.mjs` finds that place. Code run in the page sees only the panel's outer element. A change made to `fetch` or `confirm` in the page does not reach the panel either, so a check that relies on one would pass without testing anything.
+
 ### The attachment test
 
 ```bash
@@ -148,8 +158,7 @@ There is no build step: the files in `extension/` are what runs.
 
 | To change | Look in |
 |---|---|
-| What happens when the toolbar button is pressed, saving files, opening the viewer | `extension/background.js` |
-| Messages between the panel and the extension's storage | `extension/bridge.js` |
+| What happens when the toolbar button is pressed, saving files, opening the viewer, a panel left over from version 1.5.4 | `extension/background.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
 | Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()` |
 | The viewer | `viewer-template.html`, filled in by `merge.py` |
@@ -158,7 +167,7 @@ There is no build step: the files in `extension/` are what runs.
 
 | Heading | What it holds |
 |---|---|
-| Storage | The extension's own storage, or page storage on the mock |
+| Storage | `Ext`, every call to the extension: its storage and its service worker. Page storage on the mock |
 | Slack session (memory only) | Finding the session, and `isSlackAddress`, which decides where the token and file requests may go |
 | Call budget, API caller | Daily limits, pacing and retries. Calls to Slack's API go through `api()`, apart from the sign-in check when the panel connects |
 | Names cache | People and conversation names |
@@ -166,6 +175,7 @@ There is no build step: the files in `extension/` are what runs.
 | Zip of attachments, Cross-tab lock | One zip for each save; one running save across tabs |
 | UI | Styles, the frame, docking and `connect()` |
 | Save tab, Watch list, Watch list tab, Conversations tab, History, Settings | One `render...()` function for each tab. `execute()` runs one save, `runWatch()` runs an update |
+| Losing the extension | What an open panel does when the extension is reloaded or updated |
 | Render loop, Start | Redrawing, and what happens when the panel opens |
 
 A change to the screens should stay below the UI heading. The sections above it do the collecting and hold the safety rules.
@@ -176,14 +186,14 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 
 The name people see and the names in the code are kept apart, so the first can change without touching the second.
 
 - **Shown to people:** two forms. The full name, "Message Export & Archive for Slack", is in the manifest (so on the extension's card and in the pin menu), the page titles of the README and user guide, and any step that tells someone to find the extension in the browser. The short name, "Message Archive", is everywhere else: the panel, the merge page, notifications, the viewer and running text. `grep -rnE "Message (Export (&|&amp;) )?Archive" .` finds both. In HTML write the full name with `&amp;`.
-- **In the code and on disk:** `chat-export` (downloads subfolder, file formats, page element IDs, the background job's label), `chatexport` (file name prefixes) and `chatExport` (page globals and the tag on messages between the panel and the extension, which keeps two differently named copies apart). They name the job, not the product, so leave them alone when the name changes.
+- **In the code and on disk:** `chat-export` (downloads subfolder, file formats, page element IDs, the background job's label), `chatexport` (file name prefixes) and `chatExport` (the name of the panel's own global). They name the job, not the product, so leave them alone when the name changes.
 - **Older names:** before v1.5.0 files were called `slackbackup_*` with formats starting `slack-backup-`. `PREFIXES` and `CAPTURE_FORMATS` in `merge.py` keep them readable. The frozen test captures still carry the old names on purpose. If the names on disk ever change again, add to those two lists rather than replacing them.
 
 ## Principles

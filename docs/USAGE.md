@@ -325,7 +325,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | The archive | `archive/` next to `merge.py`, or the `--archive` folder; original captures kept unchanged in `archive/raw/` |
 | Panel settings, history, watch list, since-last-save points, names cache, unfinished run | The extension's own storage, which survives the browser clearing site data (Settings > **Forget all local data** clears it) |
 | Restore file | `archive/restore-watchlist.json`, rewritten by every merge: the watch list and where each conversation left off, for **Import JSON** |
-| The Slack session token | Only in the Slack page's memory, until you unload the panel or reload the tab. Never saved anywhere. |
+| The Slack session token | Only in the Slack tab's memory, until you unload the panel or reload the tab. Never saved anywhere. |
 
 ## Settings
 
@@ -373,6 +373,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **Load unpacked** is missing or greyed out | Developer mode is off, or blocked by policy (see Before the first run, step 2). |
 | The toolbar button does nothing on a Slack tab | Reload the Slack tab and click again. If you just reloaded the extension, Slack tabs need reloading too. |
 | **... was not saved** | A Save dialog was cancelled or the download failed. Nothing was recorded; save again. |
+| **The extension was reloaded or updated** | The panel in this tab stopped, because it can no longer store anything. Press the toolbar button for a new panel, which offers the unfinished save: press **Resume** there. To keep what the old panel still holds, press **Save to the downloads folder** in it, and move that file into `chat-export` before you merge. That file does not count as saved, so the next save reads the same messages again. |
 | **The extension did not confirm that ... was saved** | The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then **Resume** or **Save what was collected**. If the file is in `chat-export` after all, that does no harm: merging removes the overlap. |
 | **The extension stopped answering** | The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then **Resume**. |
 | **Whose are these?** | Data stored by a version before 1.5.4 does not say which workspace it belongs to. Tick the conversations of the workspace on the screen. The rest are offered when you open the panel in another one. Nothing is deleted. |
