@@ -375,6 +375,8 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const updateAll = () => atPanel(page, `(async () => { ${ROOT} window.confirm = () => true;
       root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 800));
       root().querySelector('[data-act=update-all]').click();
+      // The card of the update before this one stays on the screen until this one begins
+      for (let k = 0; k < 1000 && !window.__chatExport.isRunning(); k++) await new Promise((r) => setTimeout(r, 10));
       const seen = []; const end = Date.now() + 110000;
       while (Date.now() < end) {
         await new Promise((r) => setTimeout(r, 60));
