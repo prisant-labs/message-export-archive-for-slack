@@ -1577,9 +1577,8 @@ def write_restore(archive, history):
         groups = {}
         for r in runs.get(ch) or []:
             groups.setdefault(account_of(r), []).append(r)
-        people = sorted(who for who in groups if who)
-        if len(people) < 2:  # captures that do not say whose they are go with the only person known
-            groups = {people[0] if people else "": runs.get(ch) or []}
+        # Captures that do not say whose they are stay apart, also when only one person is known: they can be another's
+        groups = groups or {"": []}
         mine = []
         for who, own in groups.items():
             run = max(own, key=lambda r: real_date(r.get("finished_at")), default={})
