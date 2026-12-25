@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
+import { PYTHON, attachWorker, closeBrowser, copyExtension, mockReady, openTab, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,9 +75,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
     },
     // A Slack tab, with the panel opened in it as the toolbar button does
     async open(where, { panel = true } = {}) {
-      const { targetId } = await send('Target.createTarget', { url: `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1` });
-      const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-      await send('Page.enable', {}, sid);
+      const { targetId, sid } = await openTab(send, `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1`);
       for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
       if (!worker) {
         const w = await attachWorker(send, extId, sid);

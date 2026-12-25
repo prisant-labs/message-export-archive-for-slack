@@ -284,7 +284,8 @@ class Periods(unittest.TestCase):
     def test_captures_that_do_not_say_whose_they_are(self):
         self.save([1, 5], "dates", run=7, who="T1/UANN", oldest=at(0, 0), latest=at(6, 0))
         self.save([8, 9], "dates", run=12, who="", oldest=at(7, 0), latest=at(10, 0))
-        self.assertEqual(self.item()["accounts"], ["T1/UANN"], "one person: one item, as before")
+        found = {tuple(i["accounts"]): i["saved"] for i in self.items()}
+        self.assertEqual(found, {("T1/UANN",): [[at(0, 0), at(6, 0)]], (): [[at(7, 0), at(10, 0)]]}, "nothing shows that they are this person's")
         self.save([20], "dates", run=30, who="T1/UBEN", oldest=at(19, 0), latest=at(21, 0))
         found = {tuple(i["accounts"]): i["saved"] for i in self.items()}
         self.assertEqual(found, {("T1/UANN",): [[at(0, 0), at(6, 0)]], ("T1/UBEN",): [[at(19, 0), at(21, 0)]], (): [[at(7, 0), at(10, 0)]]})
