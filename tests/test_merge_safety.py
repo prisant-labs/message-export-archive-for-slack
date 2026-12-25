@@ -10,6 +10,7 @@ stopped. Python 3 standard library only; no browser needed.
 import contextlib
 import copy
 import errno
+import importlib.util
 import io
 import json
 import os
@@ -22,6 +23,7 @@ import time
 import unittest
 import warnings
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,6 +62,18 @@ def _watch(event, args):
 
 
 sys.addaudithook(_watch)
+os.fsync = lambda f: None  # these tests make thousands of files, and stop a merge in ways that do not reach the disk
+
+
+def earlier(version):
+    """merge.py as it was in an earlier version, to make archives with."""
+    spec = importlib.util.spec_from_file_location(f"merge_{version}", HERE / "older" / f"merge_{version}.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return tool
+
+
+EARLIER = {v: earlier(v) for v in ("1_5_2", "1_5_3")}
 
 
 def msg(i, text="hi", **more):
@@ -107,10 +121,10 @@ class Safety(unittest.TestCase):
                 z.writestr(name, text)
         return path
 
-    def merge(self, *more, inbox=None, archive=None, viewer=False, code=0):
+    def merge(self, *more, inbox=None, archive=None, viewer=False, code=0, tool=None):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            ended = merge.main(["--inbox", str(inbox or self.inbox), "--archive", str(archive or self.archive), *([] if viewer else ["--no-viewer"]), *more])
+            ended = (tool or merge).main(["--inbox", str(inbox or self.inbox), "--archive", str(archive or self.archive), *([] if viewer else ["--no-viewer"]), *more])
         self.assertEqual(ended, code, out.getvalue())
         return out.getvalue()
 
@@ -516,6 +530,427 @@ class Safety(unittest.TestCase):
         raw.write_bytes(second.read_bytes())  # the merge got this far
         self.merge("--move")
         self.assertEqual(self.texts(), ["first", "second"])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    def one_id_twice(self, box, how):
+        """An archive that holds one capture, and a save folder with another of the same ID and another name."""
+        (box / "in").mkdir(parents=True)
+        self.put(capture(messages=[msg(0, "first")]), "chatexport_a_one.json", box / "in")
+        self.merge("--move", inbox=box / "in", archive=box / "ar")
+        second = capture(messages=[msg(5, "second")], at="2026-12-02T00:00:00.000Z")
+        if how == "batch":
+            with zipfile.ZipFile(box / "in" / "chatexport-batch_1.zip", "w") as z:
+                z.writestr("chatexport_a_two.json", json.dumps(second))
+        else:
+            self.put(second, "chatexport_a_two.json", box / "in")
+        if how == "loose, into an old archive":  # before v1.5.3 the state did not say which copies were merged
+            state = merge.load_json(box / "ar" / "state.json", {})
+            del state["imported"]["aaaaaaaa-1"]["copies"]
+            merge.write_json(box / "ar" / "state.json", state)
+
+    def everything(self, archive):
+        runs = merge.load_json(archive / "history.json", {})["runs"]
+        items = merge.load_json(archive / "restore-watchlist.json", {})["items"]
+        return self.contents(archive), [{k: v for k, v in r.items() if k != "imported_at"} for r in runs], items
+
+    def test_a_second_capture_with_one_id_stopped_anywhere(self):
+        """The first capture's ID is in the archive already, so the ID says nothing about whether the second was merged."""
+        for how in ("loose", "batch", "loose, into an old archive"):
+            ref = self.tmp / how / "ref"
+            self.one_id_twice(ref, how)
+            self.merge("--move", inbox=ref / "in", archive=ref / "ar")
+            want, stops = self.everything(ref / "ar"), 0
+            self.assertEqual(len(want[1]), 2)
+            for at in range(1, 200):
+                for move in ("--move", "--markdown"):  # the second merge cleans up, whether or not the first was to
+                    box = self.tmp / how / f"stop{at}{move}"
+                    self.one_id_twice(box, how)
+                    STOP.update(at=at, n=0, root=str(box))
+                    try:
+                        self.merge(move, inbox=box / "in", archive=box / "ar")
+                        stopped = False
+                    except Stopped:
+                        stopped = True
+                    finally:
+                        STOP["at"] = None
+                    self.merge("--move", inbox=box / "in", archive=box / "ar")
+                    got = self.everything(box / "ar")
+                    self.assertEqual({k: v for k, v in got[0].items() if ".md" not in k}, want[0], f"{how}, stopped at operation {at}")
+                    self.assertEqual(got[1:], want[1:], f"{how}, stopped at operation {at}")
+                    self.assertEqual(list((box / "in").iterdir()), [], f"{how}, stopped at operation {at}")
+                    shutil.rmtree(box)
+                    stops += stopped
+                if not stopped:
+                    break
+            self.assertGreater(stops, 15)
+
+    # ------------------------------------------------------------ archives that an earlier version wrote
+    def stop_at(self, at, box, *more, tool=None):
+        """Merge the save folder of `box`, and stop at a file operation. False when the merge got to its end first."""
+        STOP.update(at=at, n=0, root=str(box))
+        try:
+            self.merge(*more, inbox=box / "in", archive=box / "ar", tool=tool)
+            return False
+        except Stopped:
+            return True
+        finally:
+            STOP["at"] = None
+
+    def outcome(self, archive):
+        runs = merge.load_json(archive / "history.json", {})["runs"]
+        rows = sorted(({k: v for k, v in r.items() if k != "imported_at"} for r in runs), key=lambda r: (r["finished_at"], r.get("raw_path", "")))
+        files = {k: v for k, v in self.contents(archive).items() if not k.endswith(".part")}  # 1.5.2 can leave half a file under this name
+        return files, rows, merge.load_json(archive / "restore-watchlist.json", {})["items"]
+
+    def two_at_once(self, box):
+        """Two captures with one ID that are merged together. The first names an attachment."""
+        box.mkdir(parents=True, exist_ok=True)
+        f = zipped()
+        self.put(capture(messages=[msg(0, "first")], files=[f]), "chatexport_a_one.json", box)
+        self.put_zip(f, folder=box)
+        self.put(capture(messages=[msg(5, "second")], at="2026-12-02T00:00:00.000Z", mode="dates"), "chatexport_a_two.json", box)
+
+    def test_an_earlier_version_stopped_anywhere(self):
+        """The archive is what 1.5.2 or 1.5.3 left when it was stopped. This version finishes it."""
+        for fill in (self.fill, self.two_at_once):
+            ref = self.tmp / fill.__name__
+            fill(ref / "in") if fill == self.two_at_once else (ref.mkdir(), fill(ref / "in"))
+            self.merge("--move", inbox=ref / "in", archive=ref / "ar")
+            want = self.outcome(ref / "ar")
+            for version, tool in EARLIER.items():
+                stops = 0
+                for at in range(1, 400):
+                    box = self.tmp / f"{fill.__name__}{version}{at}"
+                    box.mkdir()
+                    fill(box / "in")
+                    stopped = self.stop_at(at, box, "--move", tool=tool)
+                    self.merge("--move", inbox=box / "in", archive=box / "ar")
+                    for got, right, what in zip(self.outcome(box / "ar"), want, ("files", "history", "restore file")):
+                        self.assertEqual(got, right, f"{what}: {fill.__name__}, {version} stopped at operation {at}")
+                    self.assertEqual(list((box / "in").iterdir()), [], f"{fill.__name__}, {version} stopped at operation {at}")
+                    shutil.rmtree(box)
+                    stops += stopped
+                    if not stopped:
+                        break  # and this archive was finished by the earlier version
+                self.assertGreater(stops, 12)
+
+    def test_an_upgrade_stopped_anywhere(self):
+        """An earlier version merged everything. This version is stopped while it takes the archive over."""
+        for version, tool in EARLIER.items():
+            old = self.tmp / f"old{version}"
+            self.two_at_once(old / "in")
+            self.merge("--move", inbox=old / "in", archive=old / "ar", tool=tool)
+            self.put(capture("bbbbbbbb-2", messages=[msg(9, "third")], at="2026-12-03T00:00:00.000Z"), folder=old / "in")
+            ref = self.tmp / f"ref{version}"
+            shutil.copytree(old, ref)
+            self.merge("--move", inbox=ref / "in", archive=ref / "ar")
+            want = self.outcome(ref / "ar")
+            self.assertEqual([r["raw_path"][-8:-5] for r in want[1]], ["one", "two", "bbb"])
+            for at in range(1, 200):
+                box = self.tmp / f"up{version}{at}"
+                shutil.copytree(old, box)
+                stopped = self.stop_at(at, box, "--move")
+                self.merge("--move", inbox=box / "in", archive=box / "ar")
+                self.assertEqual(self.outcome(box / "ar"), want, f"{version}, stopped at operation {at}")
+                self.assertEqual(list((box / "in").iterdir()), [])
+                shutil.rmtree(box)
+                if not stopped:
+                    break
+            self.assertGreater(at, 10)
+
+    def test_a_short_copy_that_another_capture_replaces(self):
+        """1.5.2 could leave half a copy and count the capture as merged. Another capture of that ID and name takes its place."""
+        first, second = capture(messages=[msg(0, "first")]), capture(messages=[msg(5, "second")], at="2026-12-02T00:00:00.000Z")
+        same = len(os.path.commonprefix([json.dumps(first), json.dumps(second)]))
+        self.assertGreater(same, 60)
+        for version, tool in {**EARLIER, "this": merge}.items():
+            for at in range(1, 200):
+                box = self.tmp / f"{version}{at}"
+                (box / "in").mkdir(parents=True)
+                self.put(first, folder=box / "in")
+                self.merge("--move", inbox=box / "in", archive=box / "ar", tool=tool)
+                raw = next((box / "ar" / "raw").rglob("*.json"))
+                raw.write_bytes(raw.read_bytes()[:same])
+                self.put(second, folder=box / "in")
+                stopped = self.stop_at(at, box, "--move")
+                self.merge("--move", inbox=box / "in", archive=box / "ar")
+                texts = {r["msg"]["text"] for p in (box / "ar").rglob("messages.json") for r in merge.load_json(p, {})["messages"].values()}
+                self.assertEqual((texts, list((box / "in").iterdir())), ({"first", "second"}, []), f"{version}, stopped at operation {at}")
+                rows = self.outcome(box / "ar")[1]
+                self.assertEqual([r["finished_at"][:10] for r in rows if r.get("raw_path")], ["2026-12-02"], f"{version}, stopped at operation {at}")
+                shutil.rmtree(box)
+                if not stopped:
+                    break
+            self.assertGreater(at, 8)
+
+    def reads_of_raw(self):
+        """Count which copies in the archive are read from now on."""
+        seen = []
+
+        def fake(path, mode="r", *a, **k):
+            if "raw" in Path(path).parts and not set(mode) & set("wa+"):
+                seen.append(Path(path).name)
+            return open(path, mode, *a, **k)
+        merge.open = fake
+        self.addCleanup(lambda: merge.__dict__.pop("open", None))
+        return seen
+
+    def test_a_copy_that_no_record_names_is_merged(self):
+        for version, tool in EARLIER.items():
+            with self.subTest(version):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                self.two_at_once(self.inbox)
+                self.merge("--move", tool=tool)
+                if version == "1_5_3":  # what an earlier build of it left
+                    state = merge.load_json(self.archive / "state.json", {})
+                    del state["imported"]["aaaaaaaa-1"]["copies"]
+                    merge.write_json(self.archive / "state.json", state)
+                self.assertEqual(len(merge.load_json(self.archive / "history.json", {})["runs"]), 1)
+                copies = self.contents(self.archive)
+                out = self.merge("--move")
+                self.assertNotIn("not here yet", out, "its attachment is in the archive")
+                self.assertEqual(len(self.outcome(self.archive)[1]), 2)
+                self.assertEqual({k: v for k, v in self.contents(self.archive).items() if k.startswith("raw/")}, {k: v for k, v in copies.items() if k.startswith("raw/")})
+                seen = self.reads_of_raw()
+                self.assertNotIn("  + ", self.merge("--move"))
+                self.assertEqual(seen, [], "the next merge has no need to read them")
+                merge.__dict__.pop("open", None)
+
+    def test_a_copy_left_by_a_merge_that_never_went_on_is_merged(self):
+        path = self.put(capture(messages=[msg(0, "only here")]))
+        raw = self.archive / "raw" / "2026-12" / path.name
+        raw.parent.mkdir(parents=True)
+        path.replace(raw)
+        self.put(capture("bbbbbbbb-2", "C0BBBBB"))
+        (raw.parent / "chatexport_half.json").write_text("{half", encoding="utf-8")
+        (raw.parent / "chatexport_other.json").write_text("{}", encoding="utf-8")
+        out = self.merge("--move")
+        self.assertEqual(self.texts(), ["hi", "only here"])
+        self.assertIn("chatexport_half.json", out, "a copy that cannot be used is named")
+        self.assertEqual(sorted(p.name for p in raw.parent.iterdir()), sorted([raw.name, "chatexport_bbbbbbbb.json".replace("t_b", "t_a_b"), "chatexport_half.json", "chatexport_other.json"]))
+
+    def test_a_copy_under_a_second_name_is_read_once(self):
+        path = self.put(capture())
+        self.merge()
+        raw = next(self.archive.rglob("raw/*/*.json"))
+        raw.with_name("chatexport_a_again.json").write_bytes(raw.read_bytes())
+        self.assertNotIn("  + ", self.merge())
+        seen = self.reads_of_raw()
+        path.unlink()
+        self.assertNotIn("  + ", self.merge())
+        self.assertEqual((seen, len(self.outcome(self.archive)[1])), ([], 1))
+
+    def test_a_copy_kept_under_another_name_makes_no_second_copy(self):
+        self.put(capture())
+        self.merge("--move")
+        self.put(capture(), "chatexport_a_aaaaaaaa (1).json")
+        self.merge("--move")
+        self.assertEqual((len(list(self.archive.rglob("raw/*/*.json"))), list(self.inbox.iterdir())), (1, []))
+
+    def test_a_file_renamed_after_a_stop_is_one_run(self):
+        for part in ("directory.json", "history.json", "state.json"):
+            with self.subTest(part):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                path = self.put(capture())
+                end = self.refuse(part)
+                self.merge("--move", code=1)
+                end()
+                path.rename(path.with_name("chatexport_a_renamed.json"))
+                self.merge("--move")
+                self.assertEqual((len(self.outcome(self.archive)[1]), self.texts(), list(self.inbox.iterdir())), (1, ["hi"], []))
+                self.merge()
+                self.assertEqual((len(self.outcome(self.archive)[1]), self.imported()), (1, {"aaaaaaaa-1"}))
+
+    def test_a_file_renamed_after_its_copy_was_lost_is_one_run(self):
+        for damage in (lambda raw: raw.unlink(), lambda raw: raw.write_text("{half", encoding="utf-8")):
+            shutil.rmtree(self.archive, ignore_errors=True)
+            self.put(capture())
+            self.merge("--move")
+            damage(next(self.archive.rglob("raw/*/*.json")))
+            self.put(capture(), "chatexport_a_renamed.json")
+            self.merge("--move")
+            self.assertEqual((len(self.outcome(self.archive)[1]), list(self.inbox.iterdir())), (1, []))
+
+    def test_a_file_with_the_same_length_and_checksum_is_not_the_same_file(self):
+        other = bytearray(PIC)
+        for i, bit in enumerate("100000100110000010001110110110111"):  # adding this pattern leaves a CRC-32 as it was
+            other[i // 8] ^= int(bit) << i % 8
+        other = bytes(other)
+        self.assertEqual((len(other), zlib.crc32(other), other == PIC), (len(PIC), zlib.crc32(PIC), False))
+        for how in ("zip", "batch"):
+            with self.subTest(how):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                self.put(capture(files=[zipped()]))
+                self.put_zip(zipped())
+                self.merge("--move")
+                f = zipped("bbbbbbbb-2")
+                second = capture("bbbbbbbb-2", files=[f], at="2026-12-02T00:00:00.000Z")
+                if how == "zip":
+                    self.put(second)
+                    path = self.put_zip(f, other)
+                else:
+                    path = self.inbox / "chatexport-batch_1.zip"
+                    inner = self.put_zip(f, other, folder=self.tmp)
+                    with zipfile.ZipFile(path, "w") as z:
+                        z.writestr("chatexport_a_bbbbbbbb.json", json.dumps(second))
+                        z.write(inner, inner.name)
+                self.assertIn("kept", self.merge("--move"))
+                self.assertTrue(path.exists(), "the only copy of that file")
+                self.assertEqual(self.held("F2_pic.png"), [PIC])
+                for p in self.inbox.iterdir():
+                    p.unlink()
+
+    # ------------------------------------------------------------ records that are not in the expected form
+    WRONG = [None, [], {}, 5, -1.5, True, "", "x", [None], [[]], [5, 6], ["x", "y"], {"x": []}, {"x": {"last": 5}}, {"x": None}]
+
+    def with_bad_record(self, name, change):
+        """Merge, change a record, and merge something else. Nothing may stop that merge, and its own work must be right."""
+        shutil.rmtree(self.archive, ignore_errors=True)
+        for p in self.inbox.iterdir():
+            p.unlink()
+        r = msg(1, thread_ts=msg(0)["ts"])
+        self.put(capture(messages=[msg(0, reply_count=1, latest_reply=r["ts"], thread_ts=msg(0)["ts"])], threads={msg(0)["ts"]: [r]}))
+        self.merge("--move")
+        data = merge.load_json(self.archive / name, {})
+        data = change(data) or data
+        (self.archive / name).write_text(json.dumps(data), encoding="utf-8")
+        self.put(capture("cccccccc-3", "C0CCCCC", at="2026-12-09T00:00:00.000Z"))
+        self.put(capture("dddddddd-4", messages=[msg(7)], at="2026-12-10T00:00:00.000Z"))
+        self.assertTrue(merge_ui.scan(self.inbox, self.archive)["captures"])
+        self.assertTrue(auto_merge.work_waiting(self.inbox, self.archive)[0])
+        for _ in range(2):
+            self.merge("--move", "--markdown", viewer=True)
+            self.assertEqual(list(self.inbox.iterdir()), [])
+            self.assertTrue((self.archive / "viewer.html").exists())
+            items = {i["channel"]: i for i in merge.load_json(self.archive / "restore-watchlist.json", {})["items"]}
+            self.assertEqual(sorted(items), ["C0AAAAA", "C0CCCCC"])
+            self.assertEqual(items["C0CCCCC"]["saved"], [["0", msg(0)["ts"]]])
+
+    def test_a_bad_record_never_stops_a_merge(self):
+        def put_at(*at):
+            def change(value):
+                def apply(data):
+                    spot = data
+                    for k in at[:-1]:
+                        spot = spot[k] if not isinstance(spot, dict) else spot.setdefault(k, {})
+                    if isinstance(at[-1], int) and at[-1] == len(spot):
+                        spot.append(value)
+                    else:
+                        spot[at[-1]] = value
+                return apply
+            return change
+        cid = "aaaaaaaa-1"
+        run = lambda *k: ("history.json", ("runs", 0) + k)
+        places = [("history.json", ("runs",)), run(), ("history.json", ("runs", 1)),
+                  *(run(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "workspace", "captured_by", "target", "range", "options", "counts", "errors",
+                                     "threads_missing", "saved", "threads_read", "file", "raw_path", "label", "msg_min_ts", "imported_at")),
+                  run("workspace", "team_id"), run("captured_by", "user_id"), run("target", "channel"), run("target", "kind"), run("range", "mode"), run("range", "oldest"), run("range", "since"),
+                  run("options", "attachments"),
+                  ("state.json", ("imported",)), ("state.json", ("imported", cid)), ("state.json", ("imported", cid, "copies")), ("state.json", ("imported", "other")),
+                  *(("directory.json", k) for k in (("users",), ("bots",), ("conversations",), ("users", "U1"), ("users", "U1", "current"), ("users", "U1", "names_seen"), ("users", "U1", "names_seen", 0),
+                                                    ("users", "U1", "names_seen", 0, "first_seen"), ("users", "U1", "current", "as_of"), ("users", "U1", "current", "name"), ("conversations", "C0AAAAA")))]
+        def every_value(*at):
+            """The good run, and a copy of it for each wrong value."""
+            def apply(data):
+                for value in self.WRONG:
+                    data["runs"].append(copy.deepcopy(data["runs"][0]))
+                    put_at("runs", len(data["runs"]) - 1, *at)(value)(data)
+            return apply
+        few = [5, "x", [None], {"x": [5]}]
+        for name, at in places:
+            if at[:2] == ("runs", 0):
+                with self.subTest(name, at="/".join(map(str, at)), value="each"):
+                    self.with_bad_record(name, every_value(*at[2:]) if at[2:] else lambda data: data["runs"].extend(self.WRONG))
+            for value in few[:2] if at[:2] == ("runs", 0) else few:
+                with self.subTest(name, at="/".join(map(str, at)), value=repr(value)):
+                    self.with_bad_record(name, put_at(*at)(value))
+        for name in ("history.json", "state.json", "directory.json"):
+            for value in few:
+                with self.subTest(name, value=repr(value)):
+                    self.with_bad_record(name, lambda data, value=value: value if value is not None else None)
+
+    def test_a_message_that_1_5_2_let_through_never_stops_a_merge(self):
+        for change in ({"reactions": 7}, {"files": "x"}, {"text": ["x"]}, {"files": [{"id": []}]}, {"ts": "x"}, {"thread_ts": 5}, {"bot_profile": "x"}, {"username": {}}):
+            with self.subTest(change):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                self.put(capture(messages=[msg(0, "good"), {**msg(1, "odd"), **change}]))
+                self.merge("--move", tool=EARLIER["1_5_2"])
+                saved = self.contents(self.archive)
+                self.put(capture("bbbbbbbb-2", "C0BBBBB"))
+                out = self.merge("--move", "--markdown", viewer=True)
+                self.assertIn("1 message in a_C0AAAAA not shown", out)
+                self.assertEqual(list(self.inbox.iterdir()), [])
+                self.assertEqual({i["channel"] for i in merge.load_json(self.archive / "restore-watchlist.json", {})["items"]}, {"C0AAAAA", "C0BBBBB"})
+                name = "conversations/a_C0AAAAA/messages.json"
+                self.assertEqual(self.contents(self.archive)[name], saved[name], "the message stays in the archive")
+
+    def test_a_copy_that_is_gone_makes_room_for_no_other(self):
+        """A record still names a copy that somebody deleted, and another capture with that ID and name comes in."""
+        for at in range(1, 200):
+            box = self.tmp / f"gone{at}"
+            (box / "in").mkdir(parents=True)
+            self.put(capture(messages=[msg(0, "first")]), folder=box / "in")
+            self.merge("--move", inbox=box / "in", archive=box / "ar")
+            next((box / "ar" / "raw").rglob("*.json")).unlink()
+            self.put(capture(messages=[msg(5, "second")]), folder=box / "in")
+            stopped = self.stop_at(at, box, "--move")
+            self.merge("--move", inbox=box / "in", archive=box / "ar")
+            texts = {r["msg"]["text"] for p in (box / "ar").rglob("messages.json") for r in merge.load_json(p, {})["messages"].values()}
+            self.assertEqual((texts, list((box / "in").iterdir())), ({"first", "second"}, []), f"stopped at operation {at}")
+            shutil.rmtree(box)
+            if not stopped:
+                break
+        self.assertGreater(at, 8)
+
+    def test_a_record_never_names_a_file_outside_the_copies(self):
+        """A record that names the file in the save folder itself would make it look like the archive's copy."""
+        path = self.put(capture(messages=[msg(0, "first")]), "chatexport_a_one.json")
+        self.merge("--move")
+        path = self.inbox / "chatexport-batch_1.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("chatexport_a_two.json", json.dumps(capture(messages=[msg(5, "second")])))
+        outside = self.tmp / "two.json"
+        outside.write_text(json.dumps(capture(messages=[msg(5, "second")])), encoding="utf-8")
+        state = merge.load_json(self.archive / "state.json", {})
+        state["imported"]["aaaaaaaa-1"]["copies"] += ["../two.json", "raw/../../two.json", str(outside)]
+        merge.write_json(self.archive / "state.json", state)
+        self.merge("--move")
+        self.assertEqual((self.texts(), list(self.inbox.iterdir())), (["first", "second"], []))
+
+    def test_a_copy_in_the_archive_is_no_proof_that_it_was_merged(self):
+        for how in ("loose", "batch", "loose, into an old archive"):
+            with self.subTest(how):
+                box = self.tmp / how
+                self.one_id_twice(box, how)
+                path = next((box / "in").iterdir())
+                raw = box / "ar" / "raw" / "2026-12" / "chatexport_a_two.json"
+                if how == "batch":
+                    with zipfile.ZipFile(path) as z:
+                        raw.write_bytes(z.read(raw.name))
+                else:
+                    raw.write_bytes(path.read_bytes())  # the merge got this far
+                self.merge("--move", inbox=box / "in", archive=box / "ar")
+                texts = {r["msg"]["text"] for p in (box / "ar").rglob("messages.json") for r in merge.load_json(p, {})["messages"].values()}
+                self.assertEqual((texts, list((box / "in").iterdir())), ({"first", "second"}, []))
+
+    def test_only_the_capture_that_was_merged_is_shown_as_merged(self):
+        self.put(capture(messages=[msg(0, "first")]), "chatexport_a_one.json")
+        self.batch(capture("bbbbbbbb-2", "C0BBBBB"))
+        self.merge()
+        second = self.put(capture(messages=[msg(5, "second")]), "chatexport_a_two.json")
+        (self.archive / "raw" / "2026-12" / second.name).write_bytes(second.read_bytes())  # a merge was stopped after this
+        shown = {c["file"]: c["imported"] for c in merge_ui.scan(self.inbox, self.archive)["captures"]}
+        self.assertEqual(shown, {"chatexport_a_one.json": True, "chatexport_a_two.json": False, "chatexport_b_bbbbbbbb.json": True})
+        new, left = auto_merge.work_waiting(self.inbox, self.archive)
+        self.assertEqual(([p.name for p in new], sorted(p.name for p in left)), (["chatexport_a_two.json"], ["chatexport-batch_20261203-000000_dddddddd.zip", "chatexport_a_one.json"]))
+
+    def test_a_batch_whose_capture_was_merged_under_another_name_goes(self):
+        data = capture()
+        self.put(data, "chatexport_a_loose.json")
+        self.merge("--move")
+        with zipfile.ZipFile(self.inbox / "chatexport-batch_1.zip", "w") as z:
+            z.writestr("chatexport_a_aaaaaaaa.json", json.dumps(data))
+        self.assertNotIn("  + ", self.merge("--move"))
         self.assertEqual(list(self.inbox.iterdir()), [])
 
     def test_merging_twice_takes_nothing_as_new(self):
@@ -1101,7 +1536,24 @@ def die_at():
     return merge.main(["--inbox", str(box / "in"), "--archive", str(box / "ar"), "--move", "--markdown"])
 
 
+def side_by_side(names):
+    """Run many tests in four processes. The ones that stop a merge again and again each have a part of their own."""
+    slow = [n for n in names if "anywhere" in n or "never_stops" in n or "replaces" in n or "no_damaged" in n]
+    parts = [[n] for n in slow] + [[n for n in names if n not in slow]]
+    start = time.time()
+    with ThreadPoolExecutor(4) as pool:
+        ran = list(pool.map(lambda part: subprocess.run([sys.executable, __file__, *part], env={**os.environ, "SAFETY_PART": "1"}, capture_output=True, text=True, encoding="utf-8", errors="replace"), parts))
+    bad = [r for r in ran if r.returncode]
+    print(f"Ran {len(names)} tests in {time.time() - start:.0f}s\n\n{'FAILED' if bad else 'OK'}", file=sys.stderr)
+    for r in bad:
+        print(r.stderr, file=sys.stderr)
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--die-at"]:
         sys.exit(die_at())
+    chosen = sys.argv[1:] or [f"Safety.{n}" for n in unittest.TestLoader().getTestCaseNames(Safety)]
+    if len(chosen) > 3 and "SAFETY_PART" not in os.environ and all(n.startswith("Safety.") for n in chosen):
+        sys.exit(side_by_side(chosen))
     unittest.main(verbosity=2)
