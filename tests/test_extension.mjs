@@ -170,6 +170,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
   // What code in the page can leave where an early version kept its records, for check 2b
   await evalIn(page, `new Promise((res, rej) => { const r = indexedDB.open('chat-export', 1); r.onerror = () => rej(r.error); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), st = t.objectStore('kv');
     st.put({ captureId: 'planted', job: { channel: 'C0MOCK1', kind: 'conversation' }, phase: 'threads', messages: [{ ts: '1700000000.000100', text: 'planted' }], threads: {}, counts: {} }, 'o:T0MOCK/U01SELF:checkpoint');
+    if (${PART === 'panel'}) st.put({ lastLatestTs: '1700000000.000100', lastSavedAt: '2026-01-01T00:00:00Z', saved: [['0', '1700000000.000100']], asked: [['0', '1700000000.000100']], leftOut: [] }, 'conv:C0RANDOM');
     st.put({ text: 99, at: 'planted' }, 'agreed'); st.put({ T0MOCK: 'T0MOCK/U0PLANTED' }, 'owners'); t.oncomplete = () => { r.result.close(); res(true); }; }; })`);
   if (PART === 'panel') {
     // 22. The question before the first use. The page tells who reads Slack's sign-in from it.
@@ -210,6 +211,9 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     await until(page, ready, 'the panel to connect');
     const yes = (await store())['kv:agreed'], counted = await atPanel(page, 'window.__signIn');
     check('22c. after agreeing it reads the sign-in and connects, and remembers which words were agreed to', !!yes && yes.text >= 1 && !!yes.at && await asked() > 0 && counted > 0, `${JSON.stringify(yes)}, read ${counted} times`);
+    const took = (await store())['kv:conv:C0RANDOM'];
+    check('2c. an early starting point comes along, and a claim of which periods were saved does not', !!took && took.lastLatestTs === '1700000000.000100' && !took.saved && !took.asked && !took.leftOut, JSON.stringify(took));
+    await evalIn(swSid, `chrome.storage.local.remove('kv:conv:C0RANDOM').then(() => true)`);
     await atPanel(page, 'window.__chatExport.stop()'); await click(); await sleep(1500);
     const again = await atPanel(page, asking);
     await atPanel(page, 'window.__chatExport.stop()'); await evalIn(swSid, `chrome.storage.local.set({ 'kv:agreed': { text: ${yes ? yes.text - 1 : 0}, at: '2026-01-01T00:00:00Z' } }).then(() => true)`);
@@ -759,6 +763,14 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
         const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
         await wait(2500); const typing = [shown() === was, l.isConnected].join(); l.blur(); await wait(1200); const got = [typing, shown() !== was, root().querySelector('[data-in=link]').value].join(); history.replaceState(null, '', at); await wait(1500); return got; })()`);
       check('25e. another conversation opened while somebody types is shown as soon as they stop, and what they typed stays', late === 'true,true,true,http', late);
+      // Slack that always says there is another page, so the list is still being read when the panel is unloaded
+      const fault = (body) => fetch(`${ORIGIN}/mock/fault`, { method: 'POST', body: JSON.stringify(body) });
+      await setSetting({ delayMs: 300, jitter: 0 }); await openOn('C0MOCK1'); await fault({ method: 'users.conversations', match: {}, kind: 'same_cursor', times: -1 });
+      const askedNow = async () => (await (await fetch(`${ORIGIN}/mock/calls`)).json()).length; await askedNow(); // since the last time it was asked
+      await atPanel(page, `(() => { ${ROOT} root().querySelector('[data-act=find]').click(); return true; })()`); await sleep(1300);
+      await atPanel(page, 'window.__chatExport.stop(); true'); await sleep(200); const atStop = await askedNow(); await sleep(2000); const later = await askedNow();
+      check('25f. after Unload nothing more is asked of Slack, also when the list of conversations was being read', atStop > 1 && !later, `${atStop} before, ${later} after`);
+      await fault({}); await openOn('C0MOCK1');
       await setSetting({ delayMs: 5, jitter: 0, confirmMinutes: 2 });
       check('24f. during a save the numbers move on and the keyboard stays on Cancel', stays.same && stays.moved > 1, JSON.stringify(stays));
 

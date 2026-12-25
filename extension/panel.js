@@ -243,7 +243,11 @@
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
-    for (const k of keys) if (k !== 'checkpoint' && (OWNED.test(k) || /^(settings|exports|calls:[\d-]+)$/.test(k))) items.push([k, await PAGE_DB.get(k)]);
+    for (const k of keys) if (k !== 'checkpoint' && (OWNED.test(k) || /^(settings|exports|calls:[\d-]+)$/.test(k))) {
+      const v = await PAGE_DB.get(k);
+      if (v && k.startsWith('conv:')) ['saved', 'asked', 'leftOut', 'unsure'].forEach((x) => delete v[x]); // which periods were saved is worked out from the history
+      items.push([k, v]);
+    }
     if (items.length) await RAW.setMany(items);
     return items.length;
   };
@@ -300,7 +304,9 @@
   };
   // Every call that carries the token gets its address and options here. It throws before anything is sent,
   // and a redirect is an error, because following one could pass the token on to another site.
+  let unloaded = false; // then whatever was still being looked up ends here
   const tokenCall = (apiBase, method, body) => {
+    if (unloaded) throw new CancelError();
     const url = apiBase + method;
     if (!isSlackAddress(url)) throw new Error('Stopped: the session token is only sent to Slack addresses.');
     return [url, { method: 'POST', body, credentials: settings.sendCookies ? 'include' : 'omit', redirect: 'error' }];
@@ -3371,9 +3377,9 @@
       settings.sendCookies = $('[data-set-check=sendCookies]', pane).checked;
       settings.zipAttachments = $('[data-set-check=zipAttachments]', pane).checked;
       settings.batchZip = $('[data-set-check=batchZip]', pane).checked;
+      taken(pane); // before the wait: what is typed from here on is new
       await saveSettings();
       await refreshBudget();
-      taken(pane);
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
       else flash('Settings saved.', 'ok');
     });
@@ -3503,7 +3509,7 @@
 
   // What the person changed in a field and the panel has not taken over yet. Read after the drawing, from the old fields:
   // they keep their value. It is put back unless what the panel itself shows there has changed.
-  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check]')).map((el) => ({ el, find: spotOf(pane, el) }));
+  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check], [data-legacy-pick]')).map((el) => ({ el, find: spotOf(pane, el) }));
   const keepUnsaved = (list) => list.forEach(({ el, find }) => {
     const box = el.type === 'checkbox', [now, first] = box ? ['checked', 'defaultChecked'] : ['value', 'defaultValue'];
     const to = el.isConnected || el[now] === el[first] ? null : find();
@@ -3515,8 +3521,8 @@
   let mouse = null;
   root.addEventListener('mousedown', () => {
     let done;
-    mouse = new Promise((r) => { done = r; });
-    const up = () => { window.removeEventListener('mouseup', up, true); clearTimeout(late); setTimeout(() => { mouse = null; done(); }, 0); };
+    const press = mouse = new Promise((r) => { done = r; });
+    const up = () => { window.removeEventListener('mouseup', up, true); clearTimeout(late); setTimeout(() => { if (mouse === press) mouse = null; done(); }, 0); };
     const late = setTimeout(up, 1500);
     window.addEventListener('mouseup', up, true);
   }, true);
@@ -3628,6 +3634,7 @@
     },
   };
   const unload = () => {
+    unloaded = true;
     clearInterval(pathTimer);
     GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
     window.removeEventListener('resize', onResize);

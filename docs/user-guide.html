@@ -525,7 +525,7 @@ aside.ok{background:var(--ok-soft)}
   <ol start="3"><li>Merge the mock captures into a test archive and open its viewer:</li></ol>
   <div class="code" data-cmd="mockMerge" data-label="Run from the tool folder"></div>
   <p>The extension itself works on Slack only. To try it by hand on the mock, run <code>node tests/extension_for_mock.mjs</code>, load the folder it names, open <code>http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1</code> and click the toolbar button; captures then go to <code>chat-export</code> in your downloads folder, like real ones. Use a separate browser profile, so the two copies do not get mixed up.</p>
-  <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 84 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 43 checks:</p>
+  <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 86 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 45 checks:</p>
   <div class="code" data-cmd="extTest" data-lang="bash" data-label="Run from the tool folder"></div>
   <div class="code" data-cmd="extTestPrompt" data-lang="bash" data-label="Run from the tool folder: browser that asks where to save"></div>
   <p><a href="../CONTRIBUTING.md">CONTRIBUTING.md</a> lists the mock's options for testing specific behaviour.</p>

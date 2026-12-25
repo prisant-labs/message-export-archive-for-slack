@@ -11,6 +11,8 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
 - Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
 - Fix: a save that ended wiped a setting or link you had typed but not saved.
+- Fix: in **Whose are these?**, a conversation you had unticked was ticked again when the tab was drawn again, and could be filed under your name.
+- Fix: after **Unload panel**, a list of conversations that was still being read went on asking Slack. Now nothing more is sent.
 - While a save runs, only its numbers are drawn again, so a click on **Cancel** is not lost.
 - **Windows:** double-click `Merge chat exports.cmd` to open the merge page. The panel and the guide now copy commands and paths that work on Windows, and USAGE.md says how to get the tool and Python. The panel warns when a folder name has a character that the Windows command line can change.
 - **The daily limit counts every request to Slack.** Attachments and failed requests were left out before. A save that reaches the limit while it downloads attachments stops as partial, and **Resume** gets the rest.
