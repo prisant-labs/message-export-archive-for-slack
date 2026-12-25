@@ -167,6 +167,10 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const b = [...root().querySelectorAll('.body:not(.hidden) .banner')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()); if (window.__chatExport.isRunning() || !b.length || (${JSON.stringify(old)} && b.join().includes(${JSON.stringify(old)}))) return null;
     return { said: b.join(' | '), offer: !!root().querySelector('.body:not(.hidden) [data-act=resume]') }; })()`, 'the save to end', 60000); };
   const marksBefore = await evalIn(page, `[...Object.keys(document.documentElement.dataset), ...[...document.documentElement.children].slice(2).map((n) => n.id || n.tagName)].join()`) + (await extensionWorlds(browser, extId, page)).join();
+  // What code in the page can leave where an early version kept its records, for check 2b
+  await evalIn(page, `new Promise((res, rej) => { const r = indexedDB.open('chat-export', 1); r.onerror = () => rej(r.error); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), st = t.objectStore('kv');
+    st.put({ captureId: 'planted', job: { channel: 'C0MOCK1', kind: 'conversation' }, phase: 'threads', messages: [{ ts: '1700000000.000100', text: 'planted' }], threads: {}, counts: {} }, 'o:T0MOCK/U01SELF:checkpoint');
+    st.put({ text: 99, at: 'planted' }, 'agreed'); st.put({ T0MOCK: 'T0MOCK/U0PLANTED' }, 'owners'); t.oncomplete = () => { r.result.close(); res(true); }; }; })`);
   if (PART === 'panel') {
     // 22. The question before the first use. The page tells who reads Slack's sign-in from it.
     const asked = async () => (await fetch(`${ORIGIN}/mock/calls`)).json().then((c) => c.length);
@@ -220,6 +224,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
 
   let s = await store();
   check('2. page settings moved into extension storage', !!(s['kv:settings'] && s['kv:settings'].delayMs === 200));
+  check('2b. nothing else comes along that an early version never stored there, such as an unfinished save', !JSON.stringify(s).toLowerCase().includes('planted'), Object.entries(s).filter(([, v]) => /planted/i.test(JSON.stringify(v))).map(([k]) => k).join());
 
   if (PART === 'panel') {
     // 21. What the extension may do, and when
@@ -717,6 +722,43 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
         for (let k = 0; k < 20; k++) { await new Promise((r) => setTimeout(r, 150)); seen.add(calls()); }
         return { same: c.isConnected && root().activeElement === c, moved: seen.size, from }; })()`, 'the running save');
       await press('cancel'); await ended(); await press('discard'); await sleep(500);
+
+      // 25. Drawing a tab again while somebody types, in the panel or in Slack
+      await openOn('C0MOCK1');
+      const est = `(() => { ${ROOT} return !!root().querySelector('.body:not(.hidden) [data-est=continue]'); })()`;
+      await atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-act=find]').click(); await new Promise((r) => setTimeout(r, 1500)); return true; })()`);
+      await startSave();
+      await atPanel(page, `(async () => { ${ROOT} const f = root().querySelector('[data-in=find]'); f.focus(); f.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true })); f.value = 'zz'; f.setSelectionRange(1, 1); f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      const seenIt = await until(page, est, 'the estimate', 20000).catch(() => false);
+      const inFind = await atPanel(page, `(() => { ${ROOT} const a = root().activeElement; return a ? [a.dataset.in, a.value, a.selectionStart].join() : 'nothing'; })()`);
+      check('25a. an estimate appears while somebody types in Find, and the typing goes on where it was', seenIt && inFind === 'find,zz,1', `estimate ${!!seenIt}; ${inFind}`);
+      // Slack's own message box has the keyboard, and the Save tab is drawn again
+      await evalIn(page, `(() => { const i = document.createElement('input'); i.id = 'composer-test'; document.body.appendChild(i); i.focus(); return true; })()`);
+      await atPanel(page, `(async () => { ${ROOT} const c = root().querySelector('[data-est=cancel], [data-act=cancel]'); c.click(); await new Promise((r) => setTimeout(r, 1500)); return true; })()`);
+      const slackHas = await evalIn(page, `(() => { const a = document.activeElement; document.getElementById('composer-test').remove(); return a ? a.id : 'nothing'; })()`);
+      check('25b. with Find open, drawing the Save tab again leaves the keyboard in Slack', slackHas === 'composer-test', slackHas);
+      await press('discard'); await sleep(300);
+      // A setting that is typed and not saved, while a save ends
+      await setSetting({ delayMs: 200, jitter: 0, confirmMinutes: 60 }); await openOn('C0MOCK1'); await startSave();
+      await until(page, est, 'the estimate'); await atPanel(page, `(() => { ${ROOT} root().querySelector('[data-est=continue]').click(); return true; })()`);
+      const typedOver = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); root().querySelector('[data-tab=settings]').click(); await wait(500);
+        const at = () => ['[data-set=maxThreads]', '[data-set-text=toolDir]', '[data-set-check=batchZip]'].map((q) => root().querySelector(q)); const [n, d, b] = at(), was = b.checked;
+        n.value = '123'; b.click(); d.focus(); d.value = 'half a na'; const during = window.__chatExport.isRunning();
+        for (let k = 0; k < 200 && window.__chatExport.isRunning(); k++) await wait(100); await wait(800);
+        const [n2, d2, b2] = at(), got = [during, n2 !== n, n2.value, d2.value, b2.checked !== was, root().activeElement === d2].join();
+        n2.value = '-5'; root().querySelector('[data-act=s-save]').click(); await wait(900); const kept = at()[1].value, back = at()[0].value;
+        at()[0].value = '77'; window.confirm = () => true; root().querySelector('[data-act=s-reset]').click(); await wait(900); return { got, kept, back, reset: at()[0].value }; })()`);
+      check('25c. a save that ends leaves unsaved settings on the screen, and Save settings and Restore defaults still work', typedOver.got === 'true,true,123,half a na,true,true' && typedOver.kept === 'half a na' && typedOver.back === '400' && typedOver.reset === '400', JSON.stringify(typedOver));
+      // A mouse that presses a button just as the tab is drawn again
+      await atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 700)); return true; })()`);
+      const slow = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const l = root().querySelector('[data-in=link]'), b = root().querySelector('[data-act=find]');
+        b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true })); l.value = 'x'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); const there = b.isConnected;
+        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); return [there, b.isConnected].join(); })()`);
+      check('25d. a button is not replaced between pressing the mouse and letting it go', slow === 'true,false', slow);
+      const late = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = () => root().querySelector('[data-pane=save] .target').textContent, was = shown(), at = location.href;
+        const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
+        await wait(2500); const typing = [shown() === was, l.isConnected].join(); l.blur(); await wait(1200); const got = [typing, shown() !== was, root().querySelector('[data-in=link]').value].join(); history.replaceState(null, '', at); await wait(1500); return got; })()`);
+      check('25e. another conversation opened while somebody types is shown as soon as they stop, and what they typed stays', late === 'true,true,true,http', late);
       await setSetting({ delayMs: 5, jitter: 0, confirmMinutes: 2 });
       check('24f. during a save the numbers move on and the keyboard stays on Cancel', stays.same && stays.moved > 1, JSON.stringify(stays));
 

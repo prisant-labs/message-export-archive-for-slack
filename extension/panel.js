@@ -1,5 +1,5 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.5.4)
+ * Message Export & Archive for Slack - capture panel (v1.7.0)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
@@ -22,7 +22,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.5.4';
+  const TOOL_VERSION = '1.7.0';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the
@@ -235,14 +235,15 @@
   const DB = storeOf({ id: null, sure: false, ids: [] }); // only what everyone shares
 
   // First run inside the extension: move anything the page store still holds (watch list, history,
-  // since-last-save points) into the extension's storage. The page copy is left as it was.
+  // since-last-save points) into the extension's storage. The page copy is left as it was. Only what those early versions
+  // stored there is taken: code in the page can put anything there, such as an unfinished save filed under a person.
   const moveIntoExtension = async () => {
     if (!EXT) return 0;
     if ((await RAW.keys()).some((k) => k !== 'agreed')) return 0;
     let keys = [];
     try { keys = await PAGE_DB.keys(); } catch (e) { return 0; }
     const items = [];
-    for (const k of keys) if (k !== 'checkpoint') items.push([k, await PAGE_DB.get(k)]);
+    for (const k of keys) if (k !== 'checkpoint' && (OWNED.test(k) || /^(settings|exports|calls:[\d-]+)$/.test(k))) items.push([k, await PAGE_DB.get(k)]);
     if (items.length) await RAW.setMany(items);
     return items.length;
   };
@@ -2098,7 +2099,7 @@
     const cl = $('[data-act=clear-link]', pane); if (cl) cl.addEventListener('click', () => { saveForm.link = ''; saveForm.range = null; render(true); });
     const up = $('[data-act=unpick]', pane); if (up) up.addEventListener('click', () => { saveForm.pick = null; saveForm.range = null; render(true); });
     const fb = $('[data-act=find]', pane); if (fb) fb.addEventListener('click', async () => {
-      finder.open = !finder.open; render(true);
+      finder.open = !finder.open; finder.focus = finder.open; render(true);
       if (finder.open) { await loadConversations(); paintFinder(); }
     });
     const fq = $('[data-in=find]', pane);
@@ -2125,7 +2126,7 @@
     if (fq) {
       fq.addEventListener('input', () => { finder.q = fq.value; paintFinder(); });
       paintFinder();
-      if (root.activeElement !== fq) { fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
+      if (finder.focus) { finder.focus = false; fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
     }
     const fi = $('[data-in=from]', pane); if (fi) fi.addEventListener('change', () => { saveForm.from = fi.value; saveForm.range = 'dates'; render(true); });
     const ti = $('[data-in=to]', pane); if (ti) ti.addEventListener('change', () => { saveForm.to = ti.value; saveForm.range = 'dates'; render(true); });
@@ -2345,7 +2346,7 @@
         lastEstimate = est;
         progress.phase = 'Waiting for your go-ahead';
         announce('The estimate is ready. The save waits for your go-ahead.');
-        render();
+        render(true);
         const from = currentTab;
         if (currentTab !== 'save') setTab('save');
         return new Promise((res) => { estimateResolver = res; }).then((v) => { if (item && from === 'watch' && currentTab === 'save') setTab(from); return v; });
@@ -2409,7 +2410,7 @@
       estimateResolver = null; lastEstimate = null;
       Lock.release();
       await refreshBudget().catch(() => {});
-      render();
+      render(true);
     }
     return outcome;
   };
@@ -3372,10 +3373,12 @@
       settings.batchZip = $('[data-set-check=batchZip]', pane).checked;
       await saveSettings();
       await refreshBudget();
+      taken(pane);
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
       else flash('Settings saved.', 'ok');
     });
     $('[data-act=s-reset]', pane).addEventListener('click', async () => {
+      taken(pane);
       const keep = { panelMode: settings.panelMode, dockPush: settings.dockPush, dockWidth: settings.dockWidth, downloadsDir: settings.downloadsDir, toolDir: settings.toolDir };
       settings = { ...DEFAULTS, ...keep }; await saveSettings(); flash('Defaults restored (the panel position and folders are kept).', 'ok');
     });
@@ -3498,18 +3501,44 @@
   let putBack = null;
   ['keydown', 'mousedown', 'input'].forEach((k) => root.addEventListener(k, () => { putBack = null; }, true));
 
+  // What the person changed in a field and the panel has not taken over yet. Read after the drawing, from the old fields:
+  // they keep their value. It is put back unless what the panel itself shows there has changed.
+  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check]')).map((el) => ({ el, find: spotOf(pane, el) }));
+  const keepUnsaved = (list) => list.forEach(({ el, find }) => {
+    const box = el.type === 'checkbox', [now, first] = box ? ['checked', 'defaultChecked'] : ['value', 'defaultValue'];
+    const to = el.isConnected || el[now] === el[first] ? null : find();
+    if (to && to[first] === el[first]) to[now] = el[now];
+  });
+  const taken = (pane) => $$('input', pane).forEach((i) => { i.defaultValue = i.value; i.defaultChecked = i.checked; }); // a button took all of it over, or threw it away
+
+  // A click counts only when the button is still there as the mouse goes up, so a drawing waits for that
+  let mouse = null;
+  root.addEventListener('mousedown', () => {
+    let done;
+    mouse = new Promise((r) => { done = r; });
+    const up = () => { window.removeEventListener('mouseup', up, true); clearTimeout(late); setTimeout(() => { mouse = null; done(); }, 0); };
+    const late = setTimeout(up, 1500);
+    window.addEventListener('mouseup', up, true);
+  }, true);
+
+  let owed = false; // a drawing was left out because somebody was typing
+  root.addEventListener('focusout', () => { if (owed) setTimeout(() => render(), 0); });
+
   let rendering = false;
-  let renderAgain = false;
+  let renderAgain = null; // then { force }
   const render = async (force) => {
     if (lost) { renderLost(); return; }
     if (!agreed) return; // only the first question is on the screen
-    if (rendering) { renderAgain = true; return; }
+    if (rendering) { renderAgain = { force: !!force || !!(renderAgain && renderAgain.force) }; return; }
     rendering = true;
     try {
+      while (mouse) await mouse;
       // Background refreshes do not re-draw over a field you are typing in
       const active = root.activeElement;
       const typing = !force && active && active !== putBack && /INPUT|SELECT/.test(active.tagName) && active.type !== 'radio' && active.type !== 'checkbox';
       const pane = $(`[data-pane=${currentTab}]`), spot = !typing && active && pane.contains(active) ? spotOf(pane, active) : null;
+      const fields = typing ? [] : unsaved(pane);
+      owed = typing;
       if (!typing) {
         if (currentTab === 'save') await renderSave(pane);
         else if (currentTab === 'watch') await renderWatch(pane);
@@ -3517,10 +3546,12 @@
         else if (currentTab === 'history') await renderHistory(pane);
         else await renderSettings(pane);
       }
+      keepUnsaved(fields);
       // Not when the person has gone elsewhere meanwhile, in the panel or in Slack
       if (spot && !root.activeElement && (!document.activeElement || document.activeElement === document.body)) {
         putBack = spot() || $(`#tab-${currentTab}`);
         putBack.focus({ preventScroll: true });
+        if (putBack.type === 'text' && active.type === 'text') putBack.setSelectionRange(active.selectionStart, active.selectionEnd);
       }
     } catch (e) {
       console.error('Message Archive: could not draw the tab:', e);
@@ -3530,7 +3561,7 @@
       if (pane) bindBanners(pane);
     } finally {
       rendering = false;
-      if (renderAgain) { renderAgain = false; render(); }
+      if (renderAgain) { const { force: f } = renderAgain; renderAgain = null; render(f); }
     }
   };
 

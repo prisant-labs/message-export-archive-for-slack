@@ -35,7 +35,9 @@ async function oldPanelStays(tabId) {
     if (!p || !host) return null;
     const running = !!(p.isRunning && p.isRunning());
     if (running && p.show) p.show();
-    return { version: String(p.version), running };
+    // Messages of a cancelled save that it still offers to save. They can be the only copy, when the storage was cleared since.
+    const holds = !!(host.shadowRoot && host.shadowRoot.querySelector('[data-act=save-collected]'));
+    return { version: String(p.version), running, holds };
   });
   if (!old) return false;
   const name = /^[\d.]{1,12}$/.test(old.version) ? `version ${old.version}` : 'an earlier version';
@@ -45,7 +47,7 @@ async function oldPanelStays(tabId) {
   }
   // It stored an unfinished save as it went. What it holds itself can be one step ahead of that, so the person decides.
   const unfinished = Object.keys(await chrome.storage.local.get(null)).some((k) => /^kv:(o:[^:]+:)?checkpoint$/.test(k));
-  if (unfinished && !await say((text) => confirm(text), `Message Archive was updated, and the panel in this tab is still from ${name}. There is an unfinished save.\n\nReplace the old panel with the new one? The new one offers the unfinished save as far as it was stored, which can be one step less than the old panel holds.`)) return true;
+  if ((unfinished || old.holds) && !await say((text) => confirm(text), `Message Archive was updated, and the panel in this tab is still from ${name}. There is an unfinished save.\n\nReplace the old panel with the new one? The new one offers the unfinished save as far as it was stored, which can be one step less than the old panel holds.`)) return true;
   await inPage(() => {
     const p = window.__chatExport;
     if (p.stop) p.stop();

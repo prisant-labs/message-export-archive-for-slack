@@ -2,12 +2,15 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
-## Unreleased
+## v1.7.0 - it asks first, and Slack's page cannot reach it (not released yet)
 
 - **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
 - **Easier to use without a mouse or with a screen reader.** The tabs work with the arrow keys, every button and field has a name that is read aloud, the focus is always visible, and all text on the panel has a contrast of at least 4.5 to 1. Messages and results are read aloud. The keyboard stays where it was when the panel is drawn again; before, the next key could go to Slack.
 - **Fix: a file name over 120 characters keeps its ending,** such as `.docx`. Before, it was cut off, and a double-click could not open the file. Files merged before keep the name they have.
 - When a path in the archive is too long for Windows, the merge says so and what to do.
+- **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
+- Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
+- Fix: a save that ended wiped a setting or link you had typed but not saved.
 - While a save runs, only its numbers are drawn again, so a click on **Cancel** is not lost.
 - **Windows:** double-click `Merge chat exports.cmd` to open the merge page. The panel and the guide now copy commands and paths that work on Windows, and USAGE.md says how to get the tool and Python. The panel warns when a folder name has a character that the Windows command line can change.
 - **The daily limit counts every request to Slack.** Attachments and failed requests were left out before. A save that reaches the limit while it downloads attachments stops as partial, and **Resume** gets the rest.

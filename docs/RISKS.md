@@ -1,6 +1,6 @@
 # How it reads Slack, and the risks
 
-Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.5.4 and is not legal advice.
+Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.7.0 and is not legal advice.
 
 ## The short version
 
@@ -23,7 +23,7 @@ Read this before you use the tool. The short version is first; the detail follow
 
 1. You press the toolbar button on a Slack tab. The panel's code starts in that tab, in a space of its own that Slack's code cannot enter. The first time, it explains itself and waits for you to agree.
 2. It reads the session token: the piece of text that proves to Slack that you are signed in. Slack's page already keeps it in the browser.
-3. It sends the token to Slack with each request, along with your Slack cookies, the way Slack's page does.
+3. It sends the token to Slack with each request for messages, names or lists, along with your Slack cookies, the way Slack's page does. Pictures and files are asked for with the cookies only.
 4. Slack returns the messages your account can see.
 5. The panel saves them through the browser's normal downloads. The merge and viewer then work on those files, with no contact with Slack.
 
@@ -45,7 +45,7 @@ These are all the Slack methods the panel calls. Every one reads; none can post,
 
 What the tool does about it:
 
-- Keeps the token in the tab's memory, until you unload the panel or reload the tab. It is never written to storage, a saved file, the history or an error message.
+- Keeps its own copy of the token in the tab's memory, until you unload the panel or reload the tab. The panel never writes it to storage, a saved file, the history or an error message.
 - Sends it only to `https` addresses on `slack.com` or its subdomains, or to the Slack page's own address. This is checked before every call that carries it, and those calls stop if they are redirected.
 - Uses no outside libraries and no build step, so the code you can read is the code that runs.
 
@@ -61,8 +61,9 @@ What remains:
 
 | Goes to | What | When |
 |---|---|---|
-| Slack | Your token, your Slack cookies and the request | Every time the panel reads messages, names or lists |
+| Slack | Your token, your Slack cookies and the request | Every time the panel reads messages, names or lists. A setting can leave the cookies out |
 | Slack | Your Slack cookies and the request, without the token | Every picture or file you ask for |
+| Slack | A request with neither | Once when the connection fails, to find out why |
 | Anyone else | Nothing | There is no online service behind the tool, no usage tracking and no account |
 
 A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. If Slack redirects a file's address somewhere else, the panel stops there, records the file as failed and says so. This has been tested on a fake Slack, not yet on a real one.
@@ -75,10 +76,10 @@ The extension's own storage holds your settings, watch list, run history, names 
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
 - **An update that saves several conversations as one file** holds the finished ones in the tab's memory until the file is written. If the tab closes first, that copy is gone. Nothing of it counts as saved, so the next update reads it again.
 - **Other code in the Slack tab cannot reach this storage.** The panel runs apart from the page's own code, and the extension answers the panel only. Code in the page cannot read or change the items above. It cannot make the extension save a file or open your viewer, and it cannot make a save count that was not written. Tests with a fake Slack try each of these. In version 1.5.4 and before, all of them were possible.
-- **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings, a false history or false starting points there. A false starting point can make **Since last save** leave out messages. Once anything is stored this cannot happen, until you press **Forget all local data**.
+- **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings, a false watch list, a false history or false starting points there. An unfinished save is never taken over. A false starting point can make **Since last save** leave out messages. Once the panel has stored anything besides your agreement this cannot happen, until you press **Forget all local data**.
 - **Another extension that you allow on Slack** may be able to press the panel's buttons, because browsers give extensions more reach than pages. It cannot open this storage itself. Neither was tested.
 
-**When the extension is reloaded or updated while a Slack tab is open**, the panel in that tab loses its access to this storage. It stops, says so, and offers what it still holds as an ordinary download. It never counts that download as saved. The next panel offers the unfinished save as far as it was stored.
+**When the extension is reloaded or updated while a Slack tab is open**, the panel in that tab loses its access to this storage. It stops, says so, and offers what it still holds as an ordinary download. It never counts that download as saved. The next panel offers the unfinished save as far as it was stored. A panel of version 1.5.4 or before does not say so by itself: press the toolbar button, and the extension tells you what to do.
 
 **Settings > Forget all local data** clears this storage. It does not remove saved files.
 

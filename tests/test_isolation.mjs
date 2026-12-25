@@ -237,6 +237,18 @@ const PARTS = {
       const n = three.dialogs.length; await replaced(tab);
       check('7. an idle old panel is replaced without a question', !await tab.pageSays('!!window.__chatExport') && await tab.pageSays(hosts) === 1 && three.dialogs.length === n, three.dialogs.slice(n));
     } finally { await three.stop(); }
+    // One that was cancelled and still offers what it collected, after the stored copy was cleared
+    const four = await startRig(PORT, { ...SLOW, from: OLD });
+    try {
+      const tab = await four.open(`/client/T0MOCK/${C}`);
+      await halfway(tab);
+      await tab.run(`$('.body:not(.hidden) [data-act=cancel]').click(); return true;`);
+      await tab.until(`!!$('.body:not(.hidden) [data-act=save-collected]')`, 'the old panel to offer what it has');
+      await four.inWorker('chrome.storage.local.clear().then(() => true)');
+      await tab.reloadExtension({ from: NEW });
+      const n = four.dialogs.length; four.answers.push(false); await tab.press(); await sleep(1500);
+      check('8. an old panel that holds a cancelled save is replaced only after a yes, also when nothing is stored', !!await tab.pageSays('!!window.__chatExport') && four.dialogs.length === n + 1 && /unfinished save/.test(four.dialogs[n]), four.dialogs.slice(n));
+    } finally { await four.stop(); }
   },
 };
 

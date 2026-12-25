@@ -1,6 +1,6 @@
 # Message Archive - spec
 
-What the tool does (v1.5.4), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
+What the tool does (v1.7.0), the file formats it writes, and the rules it keeps. How to use it is in [USAGE.md](USAGE.md); the screens are described in [UI.md](UI.md).
 
 ## Goal
 
@@ -184,7 +184,7 @@ File name: `chatexport_<slug>_<conversationid>_<YYYYMMDD-HHMMSS>_<capture8>.json
     "id": "uuid",
     "resumed_from": "capture id this run resumed after a partial save, or null",
     "tool": "panel.js",
-    "tool_version": "1.5.4",
+    "tool_version": "1.7.0",
     "status": "complete | partial | cancelled",
     "partial_reason": null,
     "started_at": "ISO-8601", "finished_at": "ISO-8601", "duration_ms": 0,
