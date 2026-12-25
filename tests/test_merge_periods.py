@@ -35,23 +35,40 @@ class Periods(unittest.TestCase):
         self.inbox, self.archive, self.n = self.tmp / "in", self.tmp / "ar", 0
         self.inbox.mkdir()
 
-    def save(self, days, mode="all", run=40, status="complete", reason=None, kind="conversation", threads=None, saved="old", errors=(), replies=None, **rng):
-        """One capture holding a message for each of `days`, made on day `run`."""
+    def save(self, days, mode="all", run=40, status="complete", reason=None, kind="conversation", threads=None, saved="old", errors=(), replies=None, who="T1/U1", cid=None, extra=(), lacks=None, **rng):
+        """One capture holding a message for each of `days`, made on day `run`. `replies` names the days whose message
+        has replies, or gives the time of the newest reply for each. `lacks` is the capture's own list of missing threads."""
         self.n += 1
-        cid = f"{self.n:08d}-x"
-        msgs = [{"type": "message", "ts": at(d), "user": "U1", "text": f"day {d}", **({"reply_count": 2, "thread_ts": at(d)} if d in (replies or ()) else {})} for d in days]
-        cap = {"id": cid, "status": status, "partial_reason": reason, "started_at": iso(run), "finished_at": iso(run + self.n / 1000), "workspace": {"team_id": "T1"}, "captured_by": {"user_id": "U1"},
+        name, cid = f"chatexport_a_{self.n:08d}.json", cid or f"{self.n:08d}-x"
+        newest = lambda d: {"latest_reply": replies[d]} if isinstance(replies, dict) else {}
+        msgs = [{"type": "message", "ts": at(d), "user": "U1", "text": f"day {d}", **({"reply_count": 2, "thread_ts": at(d), **newest(d)} if d in (replies or ()) else {})} for d in days] + list(extra)
+        team, _, user = who.partition("/")
+        cap = {"id": cid, "status": status, "partial_reason": reason, "started_at": iso(run), "finished_at": iso(run + self.n / 1000), "workspace": {"team_id": team or None}, "captured_by": {"user_id": user} if user else None,
                "target": {"kind": kind, "channel": "C0AAAAA", "thread_ts": None}, "range": {"mode": mode, "oldest": None, "latest": None, **rng}, "options": {"attachments": "none"}, "counts": {}, "errors": list(errors)}
         if saved != "old":
             cap["saved"] = saved
+        if lacks is not None:
+            cap["threads_missing"] = lacks
         data = {"format": "chat-export-capture", "format_version": 1, "capture": cap, "conversation": {}, "messages": msgs, "threads": threads or {}, "files": [],
                 "directory": {"users": {}, "bots": {}, "conversations": {"C0AAAAA": {"label": "#a", "type": "channel"}}}}
-        (self.inbox / f"chatexport_a_{cid[:8]}.json").write_text(json.dumps(data), encoding="utf-8")
+        (self.inbox / name).write_text(json.dumps(data), encoding="utf-8")
+
+    def items(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer"]), 0, out.getvalue())
+        return merge.load_json(self.archive / "restore-watchlist.json", {})["items"]
 
     def item(self):
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer"]), 0)
-        return merge.load_json(self.archive / "restore-watchlist.json", {})["items"][0]
+        items = self.items()
+        self.assertEqual(len(items), 1)
+        return items[0]
+
+    def empty_inbox(self):
+        for p in self.inbox.iterdir():
+            p.unlink()
+
+    def runs(self):
+        return merge.load_json(self.archive / "history.json", {})["runs"]
 
     def expect(self, saved, left_off, asked):
         i = self.item()
@@ -122,6 +139,28 @@ class Periods(unittest.TestCase):
         self.save([1, 20, 30], "dates", oldest=None, latest=at(30))
         self.expect([["0", at(39)]], at(39), "0")
 
+    def test_an_update_that_hits_the_limit_remembers_where_it_was_to_start(self):
+        limit = dict(status="partial", reason="Messages per run limit (2) reached; older messages in the range were not saved")
+        for how in ({}, {"saved": {"from": at(20), "to": at(30)}}):
+            with self.subTest(how):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([20, 30], "since_last", oldest=at(-4), since=at(10), **limit, **how)
+                self.expect([[at(20), at(30)]], None, at(10))
+                self.save([15], "dates", oldest=at(10), latest=at(20))
+                self.expect([[at(10), at(30)]], at(30), at(10))
+
+    def test_a_save_stopped_by_the_request_limit_leaves_a_gap(self):
+        """It proves no period. What it was asked for must not be forgotten when a later save covers less."""
+        self.save([20, 30], "all", status="partial", reason="API calls per run limit (5) reached", saved=None)
+        self.save([35, 38], "dates", oldest=at(33, 0), latest=at(39, 0), saved={"from": at(33, 0), "to": at(39, 0)})
+        self.expect([[at(33, 0), at(39, 0)]], None, "0")
+
+    def test_a_cancelled_save_asks_for_nothing(self):
+        self.save([20, 30], "all", status="cancelled", reason="Saved after cancel or interruption", saved=None)
+        self.save([35, 38], "dates", oldest=at(33, 0), latest=at(39, 0), saved={"from": at(33, 0), "to": at(39, 0)})
+        self.expect([[at(33, 0), at(39, 0)]], at(39, 0), at(33, 0))
+
     def test_the_panels_own_word_is_used(self):
         self.save([3, 9], saved={"from": at(2, 0), "to": at(9)}, mode="dates", oldest=at(2, 0))
         self.expect([[at(2, 0), at(9)]], at(9), at(2, 0))
@@ -157,6 +196,195 @@ class Periods(unittest.TestCase):
         self.assertEqual(self.item()["missing_threads"], {at(2): "failed: fatal_error", at(3): "left out"})
         self.save([4], "since_last", oldest=at(4), since=at(4), threads={at(2): reply(2)})
         self.assertEqual(self.item()["missing_threads"], {at(3): "left out"})
+
+    # ------------------------------------------------------------ when a thread is complete
+    @staticmethod
+    def reply(day, n, **more):
+        """Reply number n to the message of a day, n minutes after it."""
+        return {"type": "message", "ts": at(day, 60 * n), "thread_ts": at(day), "user": "U1", "text": f"reply {n}", **more}
+
+    def test_one_reply_does_not_make_a_thread_complete(self):
+        r = self.reply
+        self.save([1], run=2, replies={1: r(1, 1)["ts"]}, threads={at(1): [r(1, 1)]}, lacks={})
+        self.assertEqual(self.item()["missing_threads"], {})
+        self.save([1, 5], run=6, replies={1: r(1, 3)["ts"]}, errors=[f"replies {at(1)}: fatal_error"], lacks={at(1): "failed: fatal_error"})
+        self.assertEqual(self.item()["missing_threads"], {at(1): "failed: fatal_error"})
+        self.assertEqual(self.item()["threads"], {at(1): r(1, 1)["ts"]}, "what is known of it is still there")
+        self.save([5, 8], "since_last", run=9, oldest=at(5), since=at(5), threads={at(1): [r(1, 1), r(1, 2), r(1, 3)]}, lacks={})
+        self.assertEqual(self.item()["missing_threads"], {}, "a later capture has all of it")
+
+    def test_a_capture_without_a_list_shows_newer_replies(self):
+        r = self.reply
+        self.save([1], run=2, replies={1: r(1, 1)["ts"]}, threads={at(1): [r(1, 1)]})
+        self.save([1, 5], run=6, replies={1: r(1, 3)["ts"]})
+        self.assertEqual(self.item()["missing_threads"], {at(1): "left out"})
+
+    def test_a_reply_posted_to_the_conversation_does_not_make_a_thread_complete(self):
+        r = self.reply(1, 4, subtype="thread_broadcast")
+        self.save([1, 5], run=6, replies={1: r["ts"]}, extra=[r])
+        self.assertEqual(self.item()["missing_threads"], {at(1): "left out"})
+        self.save([1, 5], run=7, replies={1: r["ts"]}, extra=[r], threads={at(1): [self.reply(1, 1), r]})
+        self.assertEqual(self.item()["missing_threads"], {})
+        later = self.reply(1, 9, subtype="thread_broadcast")
+        self.save([5], "since_last", run=8, oldest=at(5), since=at(5), extra=[later])
+        self.assertEqual(self.item()["missing_threads"], {at(1): "left out"}, "a newer reply came to light")
+
+    def test_part_of_one_thread_does_not_make_it_complete(self):
+        r = self.reply
+        for lacks in ({at(1): "partly saved"}, None):  # None: a panel from before the list
+            with self.subTest(lacks):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1, 5], run=6, replies={1: r(1, 3)["ts"]}, lacks={at(1): "left out"} if lacks else None)
+                self.save([1], "thread", run=7, kind="thread", status="cancelled", replies={1: r(1, 3)["ts"]}, threads={at(1): [r(1, 1)]}, lacks=lacks)
+                self.assertEqual(self.item()["missing_threads"], {at(1): "partly saved" if lacks else "left out"})
+                self.save([1], "thread", run=8, kind="thread", replies={1: r(1, 3)["ts"]}, threads={at(1): [r(1, 1), r(1, 2), r(1, 3)]}, lacks={} if lacks else None)
+                self.assertEqual(self.item()["missing_threads"], {})
+
+    def test_an_older_capture_merged_late_does_not_reopen_a_thread(self):
+        r = self.reply
+        self.save([1, 5], run=9, replies={1: r(1, 1)["ts"]}, threads={at(1): [r(1, 1)]}, lacks={})
+        self.item()
+        self.save([1, 5], run=6, replies={1: r(1, 2)["ts"]}, lacks={at(1): "failed: fatal_error"})  # its newest reply was deleted since
+        self.assertEqual(self.item()["missing_threads"], {})
+
+    def test_an_odd_list_of_threads_stops_nothing(self):
+        self.save([1], lacks={"x": "failed: y", at(1): 5, at(3): "failed: line\nbreak"})
+        self.assertEqual(self.item()["missing_threads"], {at(1): "left out", at(3): "failed: line break"})
+        self.save([1], lacks=["x"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer"])
+        self.assertIn("skip chatexport_a_00000002.json", out.getvalue())
+
+    # ------------------------------------------------------------ several people, one conversation
+    def test_each_person_has_an_item(self):
+        r = self.reply
+        self.save([29, 33], "dates", run=36, who="T1/UANN", oldest=at(28, 0), latest=at(35, 0), replies={29: r(29, 2)["ts"]}, lacks={at(29): "left out"})
+        self.save([1, 29, 38], run=39, who="T1/UBEN", replies={29: r(29, 2)["ts"]}, threads={at(29): [r(29, 1), r(29, 2)]}, lacks={})
+        items = {i["accounts"][0]: i for i in self.items()}
+        self.assertEqual(sorted(items), ["T1/UANN", "T1/UBEN"])
+        ann, ben = items["T1/UANN"], items["T1/UBEN"]
+        self.assertEqual([i["channel"] for i in (ann, ben)], ["C0AAAAA"] * 2)
+        self.assertEqual((ann["saved"], ann["from"], ann["threads"], ann["missing_threads"]), ([[at(28, 0), at(35, 0)]], at(28, 0), {}, {at(29): "left out"}))
+        self.assertEqual((ben["saved"], ben["from"], ben["threads"], ben["missing_threads"]), ([["0", at(38)]], "0", {at(29): r(29, 2)["ts"]}, {}))
+        self.assertEqual((ann["lastSavedAt"][:10], ben["lastSavedAt"][:10]), (iso(36)[:10], iso(39)[:10]))
+
+    def test_a_panel_that_reads_only_one_starting_point_gets_the_earliest(self):
+        """A panel from before v1.5.4 does not know whose an item is, and keeps the highest starting point it finds."""
+        self.save([29, 33], "dates", run=36, who="T1/UANN", oldest=at(28, 0), latest=at(35, 0))
+        self.save([1, 29, 38], run=39, who="T1/UBEN")
+        items = self.items()
+        self.assertEqual({i["lastLatestTs"] for i in items}, {at(35, 0)})
+        self.assertEqual([i["accounts"] for i in items], [["T1/UBEN"], ["T1/UANN"]], "the earliest comes last")
+        self.save([33], "thread", run=39, who="T2/UCAT", kind="thread")
+        items = self.items()
+        self.assertEqual({i["lastLatestTs"] for i in items}, {None}, "one of them has to start at the beginning")
+        self.assertEqual(items[-1]["accounts"], ["T2/UCAT"])
+
+    def test_captures_that_do_not_say_whose_they_are(self):
+        self.save([1, 5], "dates", run=7, who="T1/UANN", oldest=at(0, 0), latest=at(6, 0))
+        self.save([8, 9], "dates", run=12, who="", oldest=at(7, 0), latest=at(10, 0))
+        self.assertEqual(self.item()["accounts"], ["T1/UANN"], "one person: one item, as before")
+        self.save([20], "dates", run=30, who="T1/UBEN", oldest=at(19, 0), latest=at(21, 0))
+        found = {tuple(i["accounts"]): i["saved"] for i in self.items()}
+        self.assertEqual(found, {("T1/UANN",): [[at(0, 0), at(6, 0)]], ("T1/UBEN",): [[at(19, 0), at(21, 0)]], (): [[at(7, 0), at(10, 0)]]})
+
+    # ------------------------------------------------------------ two captures with one ID
+    def two_with_one_id(self, order):
+        """An early and a late period, saved under one ID and merged one after the other."""
+        for how in order:
+            if how == "early":
+                self.save([1, 3], "dates", cid="same-id", run=20, oldest=at(0, 0), latest=at(5, 0))
+            else:
+                self.save([30, 33], "dates", cid="same-id", run=36, oldest=at(28, 0), latest=at(35, 0))
+            self.items()
+
+    BOTH = ([[at(0, 0), at(5, 0)], [at(28, 0), at(35, 0)]], at(5, 0), at(0, 0))
+
+    def test_two_captures_with_one_id_keep_both_periods(self):
+        for order in (("early", "late"), ("late", "early")):
+            with self.subTest(order):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.two_with_one_id(order)
+                self.expect(*self.BOTH)
+                runs = self.runs()
+                self.assertEqual(([r["id"] for r in runs], len({r["raw_path"] for r in runs})), (["same-id"] * 2, 2))
+                self.assertEqual(len(merge.viewer_data(self.archive, {"bots": {}}, runs)["runs"]), 2)
+
+    def test_an_archive_that_lost_one_of_them_gets_it_back(self):
+        self.two_with_one_id(("early", "late"))
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        h["runs"] = [r for r in h["runs"] if "saved" in r][-1:]  # what an earlier version kept
+        merge.write_json(self.archive / "history.json", h)
+        self.expect(*self.BOTH)
+        self.assertEqual(len(self.runs()), 2)
+        early = next(r for r in self.runs() if r["range"]["oldest"] == at(0, 0))
+        self.assertEqual((early["label"], early["file"]), ("#a", "chatexport_a_00000001.json"))
+
+    def test_the_same_capture_under_two_names_is_one_run(self):
+        self.save([1, 3])
+        first = next(self.inbox.iterdir())
+        first.with_name(first.stem + " (1).json").write_bytes(first.read_bytes())
+        self.item()
+        self.item()
+        self.assertEqual(len(self.runs()), 1)
+
+    # ------------------------------------------------------------ a copy that cannot be read for a moment
+    def reading(self, part, error=None):
+        """Count how often the archive's copies whose name holds `part` are read, and make each attempt fail with `error`."""
+        seen = []
+
+        def fake(path, mode="r", *a, **k):
+            if part in str(path) and "raw" in Path(path).parts and "w" not in mode:
+                seen.append(str(path))
+                if error:
+                    raise error
+            return open(path, mode, *a, **k)
+        merge.open = fake
+        self.addCleanup(lambda: merge.__dict__.pop("open", None))
+        return seen
+
+    def test_a_copy_that_cannot_be_read_is_tried_again(self):
+        self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))
+        self.save([30, 33], "dates", oldest=at(28, 0), latest=at(35, 0))
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        h["runs"] = [{k: v for k, v in r.items() if k not in ("saved", "threads_read")} for r in h["runs"]]  # from before v1.5.4
+        merge.write_json(self.archive / "history.json", h)
+        for error in (PermissionError(13, "in use"), FileNotFoundError(2, "the disk is not there")):
+            with self.subTest(type(error).__name__):
+                self.reading("00000001", error)
+                self.expect([[at(28, 0), at(35, 0)]], None, at(0, 0))  # what that capture was asked for is known, and not proven
+        merge.__dict__.pop("open", None)
+        self.expect([[at(0, 0), at(5, 0)], [at(28, 0), at(35, 0)]], at(5, 0), at(0, 0))
+
+    def test_a_period_that_was_proven_outlives_a_damaged_copy(self):
+        self.save([1, 3], "dates", oldest=at(0, 0), latest=at(5, 0))
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        del h["runs"][0]["threads_read"]
+        merge.write_json(self.archive / "history.json", h)
+        (self.archive / h["runs"][0]["raw_path"]).write_text("{half", encoding="utf-8")
+        self.expect([[at(0, 0), at(5, 0)]], at(5, 0), at(0, 0))
+
+    def test_a_copy_that_proves_nothing_is_read_once(self):
+        self.save([1, 3], status="cancelled")
+        self.save([5], "dates", oldest=at(4, 0), latest=at(6, 0))
+        self.item()
+        self.empty_inbox()
+        h = merge.load_json(self.archive / "history.json", {})
+        h["runs"] = [{k: v for k, v in r.items() if k not in ("saved", "threads_read")} for r in h["runs"]]
+        merge.write_json(self.archive / "history.json", h)
+        (self.archive / h["runs"][1]["raw_path"]).write_text("{half", encoding="utf-8")
+        seen = self.reading("chatexport_a_")
+        self.expect([], None, None)
+        self.assertEqual(len(seen), 2)
+        self.expect([], None, None)
+        self.assertEqual(len(seen), 2, "read once, then left alone")
 
     # ------------------------------------------------------------ older captures merged late, and missing first messages
     def conversation(self):
