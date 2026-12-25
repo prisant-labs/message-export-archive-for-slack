@@ -129,8 +129,13 @@ def safe_name(s):
 def short_name(s):
     """The same, but a name that has to be cut keeps its ending (.docx), without which a double-click cannot open it."""
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "_", str(s or "file"))
+    units = name.encode("utf-16-le", "surrogatepass")  # two bytes for each character, as the panel and Windows count them
+    if len(units) <= 240:
+        return name
     ending = re.search(r"\.[A-Za-z0-9]{1,10}$", name)
-    return name[:120] if len(name) <= 120 or not ending else name[:120 - len(ending[0])] + ending[0]
+    ending = ending[0] if ending else ""
+    cut = units[:240 - 2 * len(ending)].decode("utf-16-le", "surrogatepass")
+    return re.sub("[\ud800-\udbff]$", "", cut) + ending  # not half an emoji at the end
 
 
 # ---- conversation folders: conversations/<readable name>_<conversation id>/

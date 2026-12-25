@@ -1069,6 +1069,15 @@ class Safety(unittest.TestCase):
                 self.assertEqual(kept[0], "F1_" + name[:120 - len(ending)] + ending)
                 shutil.rmtree(self.archive)
 
+    def test_a_long_name_is_cut_where_the_panel_cuts_it(self):
+        """The panel and Windows count an emoji as two characters. Counted as one, the path can get too long for Windows."""
+        party = "\U0001F389"
+        for name, kept in ((party * 110 + ".png", party * 58 + ".png"), ("a" + party * 110 + ".png", "a" + party * 57 + ".png"),
+                           (party * 60, party * 60), (party * 61, party * 60), ("a" + party * 60, "a" + party * 59)):
+            with self.subTest(len(name)):
+                self.assertEqual(merge.short_name(name), kept)
+                self.assertLessEqual(len(merge.short_name(name).encode("utf-16-le")) // 2, 120)
+
     def test_a_long_name_merged_by_an_older_version_is_found_again(self):
         name = "notes-" * 30 + "end.docx"
         f = loose(name=name, saved_as="chatexport-file_aaaaaaaa_F1_long")
