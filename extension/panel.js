@@ -575,15 +575,23 @@
     return all.length && rec.saved.length ? without([[all[0][0], rec.saved[rec.saved.length - 1][1]]], rec.saved) : [];
   };
   const savedStart = (rec, ts) => tsNum((rec.saved.find(([a, b]) => tsNum(a) <= tsNum(ts) && tsNum(ts) <= tsNum(b)) || ['0'])[0]);
+  // The first moment a save was asked for. For an update that is its starting point, not the days read again before it
+  const askedFrom = (r) => (r.mode === 'since_last' ? r.since || r.oldest : r.mode === 'dates' ? r.oldest : null) || '0';
+  const overlap = ([a, b], [x, y]) => Math.min(tsNum(b), tsNum(y)) - Math.max(tsNum(a), tsNum(x)) > 0.0000015;
+
+  // A time from a file can be wrong, and one in the future would make every update start after messages still to
+  // come. An hour is left for a clock that is slow.
+  const goodTime = (v) => typeof v === 'string' && /^\d{1,10}(\.\d+)?$/.test(v) && tsNum(v) <= Date.now() / 1000 + 3600;
+  const goodPeriods = (x) => Array.isArray(x) && x.every((g) => Array.isArray(g) && g.length === 2 && g.every(goodTime));
 
   // Versions before 1.5.4 kept only the starting point. Work the periods out from the history of saves. When that does
   // not reach back to the first save, unsure is true: the record then claims nothing before what the history shows.
   const fromHistory = (cs, hist, channel) => {
-    const runs = hist.filter((h) => h.channel === channel && h.kind === 'conversation' && h.range && h.status === 'complete' && h.file).reverse();
+    const all = hist.filter((h) => h.channel === channel && h.kind === 'conversation' && h.range && h.file).reverse();
+    const runs = all.filter((h) => h.status === 'complete');
     const saved = [];
     runs.forEach((h, i) => {
       const r = h.range;
-      const lo = (r.mode === 'since_last' ? r.since || r.oldest : r.mode === 'dates' ? r.oldest : null) || '0';
       const ended = new Date(h.at).getTime() / 1000;
       let hi = r.latest && tsNum(r.latest) < ended - (h.duration_ms || 0) / 1000 - 3600 ? r.latest : null;
       if (!hi) { // it ran up to the present: the next update started where it ended
@@ -591,13 +599,18 @@
         hi = next ? next.range.since : cs.lastLatestTs;
         if (tsNum(hi) > ended) hi = (ended - 3600).toFixed(6); // that is where a later save ended
       }
-      if (hi) saved.push([lo, hi]);
+      if (hi) saved.push([askedFrom(r), hi]);
     });
     const joined = joinPeriods(saved);
+    // A save that stopped part way does not say how far it got, but it does say what was asked for
+    const cut = all.filter((h) => h.status === 'partial' && new Date(h.at) > 0)
+      .map((h) => [askedFrom(h.range), Math.min(tsNum(h.range.latest) || Infinity, new Date(h.at).getTime() / 1000).toFixed(6)]);
+    const asked = joinPeriods([...joined, ...cut]);
+    const open = gapsOf({ saved: joined, asked });
     const first = runs[0];
     const unsure = !joined.length || (tsNum(joined[0][0]) > 0 && (first.range.mode === 'since_last' || hist.length >= 500))
-      || tsNum(cs.lastLatestTs) > tsNum(joined[joined.length - 1][1]) + 0.0000015;
-    return { ...cs, saved: joined, asked: joined.map((x) => [...x]), leftOut: [], unsure };
+      || tsNum(cs.lastLatestTs) > tsNum(joined[joined.length - 1][1]) + 0.0000015 || open.some((g) => cut.some((c) => overlap(g, c)));
+    return { ...cs, saved: joined, asked, leftOut: [], unsure };
   };
   const savedOf = async (db, channel) => {
     const cs = (await db.get(`conv:${channel}`)) || {};
@@ -605,13 +618,15 @@
     if (!cs.lastLatestTs) return { ...cs, saved: [], asked: [], leftOut: [] };
     return fromHistory(cs, (await db.get('history')) || [], channel);
   };
-  const putSaved = async (db, channel, rec) => {
-    const end = rec.saved.length ? rec.saved[rec.saved.length - 1][1] : null;
-    if (end && tsNum(end) > tsNum(rec.lastLatestTs)) rec.lastLatestTs = end;
-    if (rec.saved.length && !tsNum(rec.saved[0][0])) rec.unsure = false;
-    await db.set(`conv:${channel}`, rec);
-    return rec;
+  // The record as it is stored. Here the starting point only moves forward: going back is said where it is meant.
+  const settled = (rec) => {
+    const end = rec.saved.length ? rec.saved[rec.saved.length - 1][1] : null, out = { ...rec };
+    if (end && tsNum(end) > tsNum(rec.lastLatestTs)) out.lastLatestTs = end;
+    // Known from the very start up to the starting point. With a starting point past what is known, it stays unsure
+    if (end && !tsNum(rec.saved[0][0]) && tsNum(end) >= tsNum(out.lastLatestTs)) out.unsure = false;
+    return out;
   };
+  const putSaved = (db, channel, rec) => db.set(`conv:${channel}`, settled(rec));
 
   // The period a finished run proves was saved in full, or null. The same rules as saved_period() in merge.py.
   // The end is the newest message found, not the computer's clock, which can be wrong.
@@ -620,7 +635,7 @@
     const times = st.messages.map((m) => m.ts).sort((a, b) => tsNum(a) - tsNum(b));
     const newest = times[times.length - 1] || null;
     const r = st.range;
-    let from = (r.mode === 'since_last' ? r.since || r.oldest : r.mode === 'dates' ? r.oldest : null) || '0';
+    let from = askedFrom(r);
     let to = r.latest && tsNum(r.latest) <= new Date(st.startedAt).getTime() / 1000 - 3600 ? r.latest : newest;
     if (st.partialReason) {
       if (!newest) return null;
@@ -637,11 +652,18 @@
   // Threads in this capture whose replies are not saved, here or before: { time of the first message: why }.
   // missing:<id> keeps them as { why, tries, want }. Failed ones are tried again by the next updates.
   const MAX_TRIES = 3;
-  const tryAgain = (m) => !!m && (m.want || (/^failed/.test(m.why) && m.tries < MAX_TRIES));
+  const PARTLY = 'partly saved'; // some of its replies, because the save stopped half way
+  const tryAgain = (m) => !!m && (m.want || (/^(failed|partly)/.test(m.why) && m.tries < MAX_TRIES));
+  // Only a thread that was read to its end counts as saved. A conversation's save keeps no half threads.
+  const readToEnd = (st, ts) => st.job.kind !== 'thread' || st.doneThreads.includes(ts);
   const missingThreads = async (db, st) => {
     const failed = st.failedThreads || {};
     const out = Object.fromEntries(Object.entries(failed).map(([ts, code]) => [ts, `failed: ${code}`]));
-    if (st.job.kind !== 'conversation') return out;
+    if (st.job.kind !== 'conversation') {
+      const ts = st.job.threadTs;
+      if (!readToEnd(st, ts) && (st.messages.length || st.threads[ts])) out[ts] = PARTLY;
+      return out;
+    }
     const known = (await db.get(`threads:${st.job.channel}`)) || {};
     const before = (await db.get(`missing:${st.job.channel}`)) || {};
     for (const m of st.messages) {
@@ -1282,50 +1304,57 @@
     for (const r of st.files) if (r.downloaded_as === was && held.has(r.zip_entry)) r.downloaded_as = now;
   };
 
-  // After a save: history, per-conversation state, known threads, watch list
+  // After a save: history, per-conversation state, known threads, watch list. All in one write: a starting point that
+  // moved without the threads still missing before it would leave them behind for good.
   const recordSaved = async (db, st, built, status, reason, batchName = null) => {
     const { capture, name, label, counts } = built;
-    const proven = capture.capture.saved;
-    const rec = await savedOf(db, st.job.channel); // before this run is in the history
+    const { channel } = st.job, proven = capture.capture.saved;
+    const savedAt = nowIso(); // the file is on disk now. In a one-file update that can be long after the capture finished
+    const rec = await savedOf(db, channel); // before this run is in the history
     const hist = (await db.get('history')) || [];
+    const missing = (await db.get(`missing:${channel}`)) || {};
+    const known = (await db.get(`threads:${channel}`)) || {};
+    const watch = (await db.get('watch')) || [];
     hist.unshift({
       id: capture.capture.id, at: capture.capture.finished_at, status, reason: reason || null,
-      channel: st.job.channel, label, kind: st.job.kind, range: capture.capture.range,
+      channel, label, kind: st.job.kind, range: capture.capture.range,
       counts, duration_ms: capture.capture.duration_ms, file: name, errors: capture.capture.errors.length,
       attachments: [...new Set(capture.files.filter((f) => f.downloaded_as).map((f) => f.downloaded_as))],
       ...(batchName ? { batch: batchName } : {}),
     });
-    await db.set('history', hist.slice(0, 500));
-    if (proven) {
-      const r = st.range;
-      const asked = (r.mode === 'since_last' ? r.since || r.oldest : r.mode === 'dates' ? r.oldest : null) || '0';
-      await putSaved(db, st.job.channel, {
-        ...rec, lastSavedAt: capture.capture.finished_at,
-        saved: joinPeriods([...rec.saved, [proven.from, proven.to]]), asked: joinPeriods([...rec.asked, [asked, proven.to]]),
-      });
+    const items = [['history', hist.slice(0, 500)]];
+    // A save that a limit stopped can prove nothing, and was still asked for. Without that on record, a later save of
+    // other dates would leave no gap before it. One that the person cancelled has the status cancelled: they called it off.
+    const stopped = status === 'partial' && st.job.kind === 'conversation';
+    if (proven || stopped) {
+      const r = st.range, from = askedFrom(r), began = new Date(st.startedAt).getTime() / 1000;
+      const until = Math.max(tsNum(from), Math.min(tsNum(r.latest) || Infinity, began)).toFixed(6);
+      const asked = [from, stopped ? until : proven.to];
+      items.push([`conv:${channel}`, settled({
+        ...rec, ...(proven ? { lastSavedAt: savedAt, saved: joinPeriods([...rec.saved, [proven.from, proven.to]]) } : {}),
+        asked: joinPeriods([...rec.asked, asked]),
+        leftOut: without(rec.leftOut, [asked]), // what is asked for now is no longer left out
+      })]);
     }
-    const missing = (await db.get(`missing:${st.job.channel}`)) || {};
     for (const [ts, why] of Object.entries(capture.capture.threads_missing)) {
       if (/^failed/.test(why) && (st.failedThreads || {})[ts]) missing[ts] = { why, tries: ((missing[ts] || {}).tries || 0) + 1 };
+      else if (why === PARTLY) missing[ts] = { why, tries: 0 };
       else if (proven && !missing[ts]) missing[ts] = { why, tries: 0 };
     }
-    for (const ts of Object.keys(capture.threads)) delete missing[ts];
-    await db.set(`missing:${st.job.channel}`, missing);
-    const known = (await db.get(`threads:${st.job.channel}`)) || {};
     for (const [ts, list] of Object.entries(capture.threads)) {
+      if (!readToEnd(st, ts)) continue;
+      delete missing[ts];
       const last = list.length ? list[list.length - 1].ts : ts;
       known[ts] = tsNum(last) > tsNum(known[ts]) ? last : (known[ts] || last);
     }
-    await db.set(`threads:${st.job.channel}`, known);
-    const watch = (await db.get('watch')) || [];
-    const w = watch.find((x) => x.channel === st.job.channel);
+    items.push([`missing:${channel}`, missing], [`threads:${channel}`, known]);
+    const w = watch.find((x) => x.channel === channel);
     if (w) {
-      w.label = label;
-      w.lastSavedAt = capture.capture.finished_at;
+      Object.assign(w, { label, lastSavedAt: savedAt, runs: (w.runs || 0) + 1 });
       if (proven && tsNum(proven.to) > tsNum(w.lastLatestTs)) w.lastLatestTs = proven.to;
-      w.runs = (w.runs || 0) + 1;
-      await db.set('watch', watch);
+      items.push(['watch', watch]);
     }
+    await db.setMany(items);
   };
 
   // ------------------------------------------------------------------
@@ -2361,61 +2390,91 @@
   // when this browser has no starting point for it yet).
   const sinceLastJob = (channel, attachments, cs) => ({
     kind: 'conversation', channel, threadTs: null,
-    range: cs && cs.lastLatestTs ? 'since_last' : 'all',
+    // Asked for, and nothing of it saved: everything since the first moment that was asked for
+    ...(startsOver(cs) ? { range: 'gap', gap: [cs.asked[0][0], null] } : { range: cs && cs.lastLatestTs ? 'since_last' : 'all' }),
     from: '', to: '', threads: true, attachments: attachments || 'none',
   });
+  const startsOver = (cs) => !!cs && !cs.lastLatestTs && cs.asked.length > 0 && tsNum(cs.asked[0][0]) > 0;
 
   const gapJob = (channel, attachments, gap, threads = true) => ({
     kind: 'conversation', channel, threadTs: null, range: 'gap', gap, from: '', to: '', threads, attachments: attachments || 'none',
   });
-  // The periods an update has to fill. One inside a range that was asked for, such as the rest of a save that reached
-  // the message limit, is simply finished. One between two ranges was never asked for, so the person says once.
+  // The periods an update has to fill. What was asked for before, such as the rest of a save that reached the message
+  // limit, is simply finished. What nobody ever asked for, the person says once. A gap can hold some of both.
   const gapsToFill = async (db, w, rec) => {
     const open = without(gapsOf(rec), rec.leftOut);
-    const fresh = open.filter((g) => without([g], rec.asked).length);
+    const fresh = without(open, rec.asked);
     if (!fresh.length) return open.reverse();
     const yes = confirm(`${w.label}: these messages were never saved:\n\n${fresh.map((g) => `- ${periodText(g)}`).join('\n')}\n\nSave them with this update?\n(Cancel leaves them out. The watch list keeps a button to get them later.)`);
     rec[yes ? 'asked' : 'leftOut'] = joinPeriods([...rec[yes ? 'asked' : 'leftOut'], ...fresh]);
     await putSaved(db, w.channel, rec);
-    return (yes ? open : open.filter((g) => !fresh.includes(g))).reverse();
+    return (yes ? open : without(open, fresh)).reverse();
   };
   // Get what was left out: the periods and the threads
   const wantAll = async (db, channel) => {
     const rec = await savedOf(db, channel);
-    await putSaved(db, channel, { ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] });
     const missing = (await db.get(`missing:${channel}`)) || {};
     for (const m of Object.values(missing)) m.want = true;
-    await db.set(`missing:${channel}`, missing);
+    await db.setMany([[`conv:${channel}`, settled({ ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] })], [`missing:${channel}`, missing]]);
   };
 
   // ---------------- Does the archive agree? ----------------
   // The panel knows what it saved; the last merge knows what arrived. When the merge is newer than the last save and
   // lacks a period, the file was lost or never merged. The panel offers to go by the archive, which can only make it read more.
+  //
+  // An archive can hold captures of several people, with one item for each. Whose an item is:
+  //   mine     it names this person and nobody else, or it was written before v1.5.4, when nothing said whose it was
+  //   unsaid   its captures do not say who saved them, or it puts several people's together
+  //   others   it names only other people
+  // Slack shows people different messages, so what an unsaid item holds is never taken as saved here. A period in it is
+  // not reported as lost either: it may well be this person's.
+  const whose = (db, it) => {
+    if (!Array.isArray(it.accounts)) return 'mine';
+    const n = it.accounts.filter((a) => db.ids.includes(a)).length;
+    return n && n === it.accounts.length ? 'mine' : n || !it.accounts.length ? 'unsaid' : 'others';
+  };
+  // The parts of these periods that the others lack. Unlike without(), also a period that is a single moment
+  const lacking = (list, others) => [...without(list, others),
+    ...joinPeriods(list).filter(([a, b]) => tsNum(b) - tsNum(a) <= 0.0000015 && !others.some(([x, y]) => tsNum(x) <= tsNum(a) && tsNum(b) <= tsNum(y)))].sort(byTime);
   const archiveSays = async (db, watch) => {
-    const r = restoreOffer.value;
-    const out = [];
-    for (const it of r && r.exported_at ? r.items : []) {
-      if (!it || !it.channel || !isMine(db, it) || !Array.isArray(it.saved) || !watch.some((w) => w.channel === it.channel)) continue;
-      const rec = await savedOf(db, it.channel);
-      if (!rec.lastLatestTs || !(new Date(r.exported_at) > new Date(rec.lastSavedAt || 0))) continue;
-      const lacks = without(rec.saved, it.saved);
+    const r = restoreOffer.value, out = [];
+    if (!r || !r.exported_at) return out;
+    const items = r.items.filter((it) => it && it.channel && whose(db, it) !== 'others');
+    // An archive that names this person nowhere says nothing about what they saved
+    const namesMe = items.some((it) => (it.accounts || []).some((a) => db.ids.includes(a)));
+    for (const w of watch) {
+      const here = items.filter((it) => it.channel === w.channel);
+      if (here.length ? !here.every((it) => goodPeriods(it.saved)) : !namesMe) continue;
+      const rec = await savedOf(db, w.channel);
+      if (!rec.lastLatestTs || !(new Date(r.exported_at) > new Date(rec.lastSavedAt || 0))) continue; // saved since that merge
+      const own = here.filter((it) => whose(db, it) === 'mine');
+      const saved = joinPeriods(own.flatMap((it) => it.saved)), any = joinPeriods(here.flatMap((it) => it.saved)), asked = own.flatMap(askedIn);
+      // A record without periods still claims everything up to its starting point, and here is an archive with nothing
+      const lacks = rec.saved.length || any.length ? lacking(rec.saved, any) : [['0', rec.lastLatestTs]];
       if (rec.unsure && !lacks.length) { // the record claims nothing it would have to give up: simply learn from the archive
-        await putSaved(db, it.channel, { ...rec, saved: joinPeriods([...rec.saved, ...it.saved]), asked: joinPeriods([...rec.asked, ...askedIn(it)]), unsure: false });
-      } else if (lacks.length && rec.keepMine !== JSON.stringify(lacks)) out.push({ it, rec, lacks });
+        if (!saved.length) continue;
+        // ... also where the next update starts. The old starting point was only a guess, and the archive ends before it
+        const all = joinPeriods([...rec.saved, ...saved]);
+        await putSaved(db, w.channel, { ...rec, saved: all, asked: joinPeriods([...rec.asked, ...asked]), lastLatestTs: all[all.length - 1][1], unsure: false });
+      } else if (lacks.length && rec.keepMine !== JSON.stringify(lacks)) out.push({ channel: w.channel, label: w.label, lacks, saved, asked });
     }
     return out;
   };
   // What somebody asked for, as far as the archive knows: its periods, and what is missing before the first
-  const askedIn = (it) => [...it.saved, ...(it.saved.length && it.from != null && tsNum(it.from) < tsNum(it.saved[0][0]) ? [[String(it.from), it.saved[0][0]]] : [])];
+  const askedIn = (it) => {
+    const from = String(it.from), first = it.saved.length ? it.saved[0][0] : from;
+    return [...it.saved, ...(goodTime(from) && tsNum(from) <= tsNum(first) ? [[from, first]] : [])];
+  };
   const archiveHtml = (list) => (!list.length ? '' : `<div class="card" data-archive><h4>Not in your archive</h4>
     <div>These were saved, but your last merge (${esc(fmtDateTime(new Date(restoreOffer.value.exported_at)))}) did not have them. The file may have been deleted, moved, or left out of the merge.</div>
-    <ul>${list.map(({ it, lacks }) => `<li><b>${esc(it.label || it.channel)}</b>: ${lacks.map((g) => esc(periodText(g))).join('; ')}</li>`).join('')}</ul>
+    <ul>${list.map(({ label, channel, lacks }) => `<li><b>${esc(label || channel)}</b>: ${lacks.map((g) => esc(periodText(g))).join('; ')}</li>`).join('')}</ul>
     <div class="row"><button class="btn primary" data-act="arch-use">Save them again with the next update</button><button class="btn" data-act="arch-keep">They are fine</button></div></div>`);
   const bindArchive = (db, pane, list) => {
     const go = (use) => async () => {
-      for (const { it, rec, lacks } of list) {
-        if (use) await db.set(`conv:${it.channel}`, { ...rec, saved: joinPeriods(it.saved), asked: joinPeriods([...rec.asked, ...rec.saved, ...askedIn(it)]), leftOut: [], unsure: false, lastLatestTs: it.saved.length ? joinPeriods(it.saved).pop()[1] : null });
-        else await db.set(`conv:${it.channel}`, { ...rec, keepMine: JSON.stringify(lacks) });
+      for (const { channel, lacks, saved, asked } of list) {
+        const rec = await savedOf(db, channel);
+        if (use) await db.set(`conv:${channel}`, { ...rec, saved, asked: joinPeriods([...rec.asked, ...rec.saved, ...lacks, ...asked]), leftOut: [], unsure: false, lastLatestTs: saved.length ? saved[saved.length - 1][1] : null });
+        else await db.set(`conv:${channel}`, { ...rec, keepMine: JSON.stringify(lacks) });
       }
       flash(use ? 'The next update saves them again.' : 'Left as they are.', 'ok');
     };
@@ -2433,6 +2492,7 @@
   let batch = null;
   let batchStop = false;
   const isBusy = () => !!running || !!(batch && batch.live);
+  const notWhileSaving = () => { if (isBusy()) throw new Error('A capture is running. Wait for it to finish'); };
   const keepTabOpen = (e) => { e.preventDefault(); e.returnValue = ''; };
 
   // Messages and replies this capture has that were not saved before
@@ -2487,7 +2547,7 @@
       const cs = await savedOf(db, w.channel);
       const item = { channel: w.channel, label: w.label, attachments: w.attachments, cs, state: 'waiting', note: '', gaps: await gapsToFill(db, w, cs) };
       // Asked for all of them before starting, so an update never stops halfway to ask
-      if (!(cs && cs.lastLatestTs) && !confirm(`${w.label} has not been saved in this browser yet. Save its whole history now?${list.length > 1 ? ' (Cancel skips it.)' : ''}`)) {
+      if (!(cs && cs.lastLatestTs) && !confirm(`${w.label} has not been saved in this browser yet. Save ${startsOver(cs) ? `everything since ${fmtDateTime(tsDate(cs.asked[0][0]))}` : 'its whole history'} now?${list.length > 1 ? ' (Cancel skips it.)' : ''}`)) {
         item.state = 'skipped'; item.note = 'Never saved; you chose to skip it.';
       }
       items.push(item);
@@ -2673,48 +2733,49 @@
   // ---------------- Watch list tab ----------------
   // Adds watch-list items (from Import JSON or the restore file merge.py writes) and, where an item
   // says where its conversation left off, uses that only where this browser knows less.
-  // An item can say whose it is ("<workspace>/<person>"). One that belongs only to others is left out.
-  const isMine = (db, it) => {
-    const all = Array.isArray(it.accounts) ? it.accounts : [];
-    return !all.length || all.some((a) => db.ids.includes(a));
-  };
-  const importWatchItems = async (db, items) => {
-    const list = (await db.get('watch')) || [];
-    let added = 0, restored = 0, others = 0;
-    const goodPeriods = (x) => Array.isArray(x) && x.every((g) => Array.isArray(g) && g.length === 2 && g.every((v) => typeof v === 'string' && /^\d{1,10}(\.\d+)?$/.test(v)));
-    for (const it of items || []) {
-      if (!it || !it.channel) continue;
-      if (!isMine(db, it)) { others++; continue; }
-      if (!list.some((x) => x.channel === it.channel)) { list.push({ channel: it.channel, label: it.label || it.channel, attachments: it.attachments || 'none', addedAt: nowIso(), lastSavedAt: it.lastSavedAt || null, runs: 0 }); added++; }
-      if (goodPeriods(it.saved) && it.saved.length) { // written since v1.5.4: which periods were saved
-        const rec = await savedOf(db, it.channel);
-        const more = without(it.saved, rec.saved).length > 0;
-        await putSaved(db, it.channel, { ...rec, saved: joinPeriods([...rec.saved, ...it.saved]), asked: joinPeriods([...rec.asked, ...askedIn(it)]), lastSavedAt: rec.lastSavedAt || it.lastSavedAt || null, unsure: !!rec.unsure });
-        if (more) restored++;
-      } else if (it.lastLatestTs) {
-        const cs = (await db.get(`conv:${it.channel}`)) || {};
-        if (!cs.lastLatestTs || tsNum(it.lastLatestTs) > tsNum(cs.lastLatestTs)) {
-          const rec = await savedOf(db, it.channel);
-          await db.set(`conv:${it.channel}`, { ...rec, lastLatestTs: it.lastLatestTs, lastSavedAt: it.lastSavedAt || cs.lastSavedAt || null, unsure: true });
-          restored++;
+  // A conversation can have several items, one for each person who saved it (see whose()). One that belongs only to
+  // others is left out. One that does not say whose it is only puts the conversation on the list: with someone else's
+  // starting point the messages before it would be skipped for good, and reading them again costs only requests.
+  const importWatchItems = async (db, items, writtenAt) => {
+    const list = (await db.get('watch')) || [], put = [];
+    let added = 0, restored = 0, others = 0, unsaid = 0, odd = 0;
+    const rows = (items || []).filter((it) => it && it.channel);
+    for (const channel of new Set(rows.map((it) => it.channel))) {
+      const here = rows.filter((it) => it.channel === channel && whose(db, it) !== 'others');
+      if (!here.length) { others++; continue; }
+      const own = here.filter((it) => whose(db, it) === 'mine'), first = own[0] || here[0];
+      const was = await savedOf(db, channel);
+      const known = (await db.get(`threads:${channel}`)) || {}, missing = (await db.get(`missing:${channel}`)) || {};
+      if (!list.some((x) => x.channel === channel)) { list.push({ channel, label: first.label || channel, attachments: first.attachments || 'none', addedAt: nowIso(), lastSavedAt: first.lastSavedAt || null, runs: 0 }); added++; }
+      if (!own.length && !was.lastLatestTs) unsaid++;
+      let rec = was;
+      for (const it of own) {
+        if (it.saved != null ? !goodPeriods(it.saved) : it.lastLatestTs && !goodTime(it.lastLatestTs)) { odd++; continue; }
+        const lastSavedAt = rec.lastSavedAt || (new Date(it.lastSavedAt) <= Date.now() ? it.lastSavedAt : null);
+        if (it.saved != null) { // written since v1.5.4: which periods were saved. lastLatestTs beside them is for earlier versions, and can be another person's
+          const asked = askedIn(it);
+          if (asked.length) rec = settled({ ...rec, saved: joinPeriods([...rec.saved, ...it.saved]), asked: joinPeriods([...rec.asked, ...asked]), lastSavedAt, unsure: !!rec.unsure });
+        } else if (it.lastLatestTs && tsNum(it.lastLatestTs) > tsNum(rec.lastLatestTs)) {
+          const asked = goodTime(it.from) && tsNum(it.from) <= tsNum(it.lastLatestTs) ? [[it.from, it.lastLatestTs]] : [];
+          rec = { ...rec, asked: joinPeriods([...rec.asked, ...asked]), lastLatestTs: it.lastLatestTs, lastSavedAt, unsure: true };
         }
+        // A thread can be missing replies although some are known. Only a save made here after the file was written, with
+        // newer replies than the file knows, says otherwise.
+        const threads = it.threads && typeof it.threads === 'object' ? it.threads : {}, savedSince = new Date(was.lastSavedAt) > new Date(writtenAt);
+        for (const [ts, why] of Object.entries(it.missing_threads && typeof it.missing_threads === 'object' ? it.missing_threads : {})) {
+          if (goodTime(ts) && !missing[ts] && !(savedSince && tsNum(known[ts]) > tsNum(threads[ts]))) missing[ts] = { why: String(why), tries: 0 };
+        }
+        for (const [ts, last] of Object.entries(threads)) if (goodTime(ts) && goodTime(last) && tsNum(last) > tsNum(known[ts])) known[ts] = last;
       }
-      if (it.threads && typeof it.threads === 'object') {
-        const known = (await db.get(`threads:${it.channel}`)) || {};
-        for (const [ts, last] of Object.entries(it.threads)) if (!known[ts] || tsNum(last) > tsNum(known[ts])) known[ts] = last;
-        await db.set(`threads:${it.channel}`, known);
-      }
-      if (it.missing_threads && typeof it.missing_threads === 'object') {
-        const known = (await db.get(`threads:${it.channel}`)) || {};
-        const missing = (await db.get(`missing:${it.channel}`)) || {};
-        for (const [ts, why] of Object.entries(it.missing_threads)) if (!known[ts] && !missing[ts]) missing[ts] = { why: String(why), tries: 0 };
-        await db.set(`missing:${it.channel}`, missing);
-      }
+      if (rec !== was) put.push([`conv:${channel}`, rec]);
+      if (rec.lastLatestTs && (tsNum(rec.lastLatestTs) > tsNum(was.lastLatestTs) || without(rec.saved, was.saved).length)) restored++;
+      if (own.length) put.push([`threads:${channel}`, known], [`missing:${channel}`, missing]);
     }
-    await db.set('watch', list);
-    return { added, restored, others };
+    await db.setMany([...put, ['watch', list]]); // a starting point without the threads missing before it would skip them
+    return { added, restored, others, unsaid, odd };
   };
-  const importedText = ({ added, restored, others }) => `${added} conversation${added === 1 ? '' : 's'}${restored ? `; since last save restored for ${restored}` : ''}${others ? `. Left out ${others} from another workspace or account` : ''}`;
+  const importedText = ({ added, restored, others, unsaid, odd }) => `${added} conversation${added === 1 ? '' : 's'}${restored ? `; since last save restored for ${restored}` : ''}${others ? `. Left out ${others} from another workspace or account` : ''}${
+    unsaid ? `. ${unsaid} without a starting point, because the file does not say who saved ${unsaid === 1 ? 'it' : 'them'}: the first update saves everything` : ''}${odd ? `. Left out the starting point of ${odd}: it has a date that cannot be right` : ''}`;
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
   const checkRestore = () => {
@@ -2785,7 +2846,7 @@
               <option value="images" ${w.attachments === 'images' ? 'selected' : ''}>Images</option>
               <option value="all" ${w.attachments === 'all' ? 'selected' : ''}>All files</option></select></label>
           <div class="row">
-            <button class="btn sm primary" data-wsave="${ch}" ${isBusy() ? 'disabled' : ''}>${newest ? 'Save new messages' : 'Save whole history'}</button>
+            <button class="btn sm primary" data-wsave="${ch}" ${isBusy() ? 'disabled' : ''}>${newest ? 'Save new messages' : startsOver(cs) ? `Save from ${fmtDate(tsDate(cs.asked[0][0]))}` : 'Save whole history'}</button>
             <button class="btn sm" data-open="${ch}" data-label="${esc(w.label)}" title="Show this conversation in Slack, in this tab">Open in Slack</button>
             <button class="btn sm" data-opentab="${ch}" title="Open in a new browser tab (the panel is not loaded there)">New tab &#8599;</button>
             <span style="flex:1"></span>
@@ -2803,7 +2864,7 @@
     // folder. Asked in the background (never holds up drawing the list); the tab redraws when it answers.
     if (!n || Date.now() - restoreOffer.at > 30000) checkRestore();
     const restore = !n ? restoreOffer.value : null;
-    const rn = restore ? restore.items.filter((it) => it && it.channel && isMine(db, it)).length : 0;
+    const rn = restore ? new Set(restore.items.filter((it) => it && it.channel && whose(db, it) !== 'others').map((it) => it.channel)).size : 0;
     const restoreCard = rn ? `<div class="card"><h4>Restore from your last merge</h4>
       <div class="muted">Your last merge${restore.exported_at ? ` (${esc(fmtDateTime(new Date(restore.exported_at)))})` : ''} lists ${rn} conversation${rn === 1 ? '' : 's'} and where each one left off. Restoring adds them to this list, so <b>Update all since last save</b> carries on from there instead of saving whole histories again.</div>
       <div class="row"><button class="btn primary" data-act="w-restore">Restore ${rn} conversation${rn === 1 ? '' : 's'}</button></div></div>` : '';
@@ -2871,8 +2932,10 @@
         const rec = await savedOf(db, w.channel);
         const from = [...rec.saved, ...rec.asked].sort(byTime).map((g) => g[0])[0];
         // lastLatestTs alone is what earlier versions read, so there it is the end of the unbroken part
-        const whole = rec.saved.length && !rec.unsure ? { saved: rec.saved, from, lastLatestTs: tsNum(rec.saved[0][0]) <= tsNum(from) ? rec.saved[0][1] : null } : {};
-        return { ...w, ...whole, accounts: [db.owner] };
+        const whole = rec.unsure ? { lastLatestTs: rec.lastLatestTs || null }
+          : { saved: rec.saved, lastLatestTs: rec.saved.length && tsNum(rec.saved[0][0]) <= tsNum(from) ? rec.saved[0][1] : null };
+        const missing = Object.entries((await db.get(`missing:${w.channel}`)) || {}).map(([ts, m]) => [ts, m.why]);
+        return { ...w, ...whole, from, lastSavedAt: rec.lastSavedAt || null, accounts: [db.owner], threads: (await db.get(`threads:${w.channel}`)) || {}, missing_threads: Object.fromEntries(missing) };
       })) });
     });
     const rb = $('[data-act=w-restore]', pane);
@@ -2882,15 +2945,18 @@
         const a = restoreOffer.value ? null : await BRIDGE.call('restore');
         const j = restoreOffer.value || (a && (Array.isArray(a.items) ? a : a.value));
         if (!j) throw new Error('the restore file is gone; run a merge, or use Import JSON');
-        const r = await importWatchItems(db, j.items);
+        notWhileSaving();
+        const r = await importWatchItems(db, j.items, j.exported_at);
         flash(`Restored ${importedText(r)}.`, 'ok');
       } catch (err) { flash(`Could not restore: ${err.message}`, 'err'); }
     });
     $('[data-act=w-import]', pane).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
+        notWhileSaving();
         const j = JSON.parse(await f.text());
-        const r = await importWatchItems(db, Array.isArray(j) ? j : j.items);
+        notWhileSaving(); // one can have started while the file was read
+        const r = await importWatchItems(db, Array.isArray(j) ? j : j.items, j.exported_at);
         flash(`Imported ${importedText(r)}.`, 'ok');
       } catch (err) { flash(`Could not read that file: ${err.message}`, 'err'); }
     });
@@ -3133,6 +3199,31 @@
     ['confirmMinutes', 'Ask before runs longer than (min)', 'Watch-list updates only. Manual saves always show the estimate.'],
   ];
 
+  // Everything stored, as it was at one moment. Records are read one by one, and a save can write in between: then a
+  // starting point could be newer than the threads missing before it. So it is all read again until nothing changed
+  // from one time to the next. Only the count of API calls may: it changes all the time.
+  const everything = async () => {
+    const read = async () => { const out = []; for (const k of (await RAW.keys()).sort()) out.push([k, await RAW.get(k)]); return out; };
+    const mark = (items) => JSON.stringify(items.filter(([k]) => !/^calls:/.test(k)));
+    let last = await read();
+    for (let i = 0; i < 5; i++) {
+      const next = await read();
+      if (mark(next) === mark(last)) return next;
+      last = next;
+    }
+    throw new Error('Something is being saved right now, and the export would hold only half of it. Wait for it to finish, then export again.');
+  };
+  // A record from a file as it may be stored, or undefined when a time in it cannot be right. Without its record a
+  // conversation counts as not saved, and is read from the start.
+  const soundRecord = (k, v) => {
+    const maybe = (t) => t == null || goodTime(t);
+    if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
+    if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
+    if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
+    if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
+    return v;
+  };
+
   const renderSettings = async (pane) => {
     const info = Session.info();
     pane.innerHTML = `${bannersHtml()}<div class="card"><h4>Pacing and limits</h4><div class="grid2">
@@ -3196,8 +3287,7 @@
     });
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
-        const items = [];
-        for (const k of await RAW.keys()) items.push([k, await RAW.get(k)]);
+        const items = await everything();
         const name = `chatexport-everything_${stamp()}.json`;
         await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
         await recordExport('Everything', name);
@@ -3207,15 +3297,17 @@
     $('[data-act=s-restore]', pane).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
-        if (isBusy()) throw new Error('A capture is running. Wait for it to finish');
+        notWhileSaving();
         const j = JSON.parse(await f.text());
-        const items = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
-        if (!items || !items.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
+        const all = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
+        if (!all || !all.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
+        const items = all.map(([k, v]) => [k, soundRecord(k.replace(/^o:[^:]+:/, ''), v)]).filter(([, v]) => v !== undefined), odd = all.length - items.length;
         if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
+        notWhileSaving(); // one can have started while the file was read
         await RAW.setMany(items);
         await loadSettings(); applyLayout(); await refreshBudget();
         if (Owner.sure) await ownerChanged();
-        flash(`Put back ${items.length} records.`, 'ok');
+        flash(`Put back ${items.length} records.${odd ? ` Left out ${odd} with a date that cannot be right.` : ''}`, odd ? 'info' : 'ok');
       } catch (err) { flash(`Could not import that file: ${scrub(err.message)}.`, 'err'); }
     });
   };

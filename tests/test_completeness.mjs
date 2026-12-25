@@ -43,6 +43,11 @@ const skipped = (rig, channel, truth, rec) => {
   const inGap = (t) => gaps({ saved: rec.saved, asked: rec.asked || [] }).some(([a, b]) => Number(a) <= t && t <= Number(b));
   return truth.messages.filter((ts) => !have.tops.has(ts) && Number(ts) >= first && Number(ts) < Number(rec.lastLatestTs) && !inGap(Number(ts)));
 };
+const W = (c) => ({ channel: c, label: `#${c}`, attachments: 'none' });
+// Nothing stored but these records
+const afresh = async (rig, items = {}) => { await rig.inWorker('chrome.storage.local.clear().then(() => true)'); await rig.put({ settings: { delayMs: 5, jitter: 0 }, ...items }); };
+// Checks that go on after one that stops: body gives [ok, detail]
+const stepper = (check) => async (name, body) => { try { const [ok, detail] = await body(); check(name, ok, detail); } catch (e) { check(name, false, e.message); } };
 const channels = (list) => (list || []).map((w) => w.channel).sort().join(',');
 
 const PARTS = {
@@ -368,10 +373,7 @@ const PARTS = {
   // ------------------------------------------------------------ whose data it is, when that changes at a bad moment
   async people(check) {
     const rig = await startRig(PORT);
-    const settings = { delayMs: 5, jitter: 0 };
-    const W = (c) => ({ channel: c, label: `#${c}`, attachments: 'none' });
-    const start = async (items) => { await rig.inWorker('chrome.storage.local.clear().then(() => true)'); await rig.put({ settings, ...items }); };
-    const step = async (name, body) => { try { const [ok, detail] = await body(); check(name, ok, detail); } catch (e) { check(name, false, e.message); } };
+    const start = (items) => afresh(rig, items), step = stepper(check);
     const of = (s, who) => Object.keys(s).filter((k) => k.startsWith(who)).map((k) => k.slice(who.length)).sort();
     const run = (c) => ({ id: `run-${c}`, at: '2026-11-01T00:00:00Z', status: 'complete', channel: c, label: `#${c}`, kind: 'conversation', range: { mode: 'all' }, counts: { messages: 1 }, file: `${c}.json` });
     const T = '1700000000.000100';
@@ -517,6 +519,237 @@ const PARTS = {
       r = await conv(c);
       check('3. a scan that an earlier version had started again claims nothing past its first page', r && !skipped(rig, c, all, r).length, { r, skipped: r && skipped(rig, c, all, r) });
       await tab.close();
+
+      const step = stepper(check), ME = 'T0MOCK/U01SELF', BEAS = 'T0MOCK/U01BBB', soon = () => new Date(Date.now() + 1000).toISOString();
+      const list = (items, more = {}) => ({ format: 'chat-export-watchlist', format_version: 1, exported_at: soon(), items, ...more });
+      const item = (ch, saved, more = {}) => ({ channel: ch, label: `#${ch}`, attachments: 'none', saved, from: saved.length ? saved[0][0] : null, lastLatestTs: saved.length ? saved[0][1] : null, accounts: [ME], threads: {}, missing_threads: {}, ...more });
+      const rec = (saved, more = {}) => ({ lastLatestTs: saved.length ? saved.at(-1)[1] : null, lastSavedAt: '2026-11-01T00:00:00Z', saved, asked: saved, leftOut: [], ...more });
+      const archive = (file) => { const f = path.join(rig.ext, 'restore-watchlist.json'); if (file) writeFileSync(f, JSON.stringify(file)); else rmSync(f, { force: true }); };
+      const open = async (where, name = 'watch') => { const t = await rig.open(`/client/T0MOCK/${where}`); await t.show(name); return t; };
+      // Opens the watch list with this restore file in place, and gives it time to be compared
+      const compare = async (where, file) => { archive(file); const t = await open(where); await sleep(1500); return [t, await t.show('watch')]; };
+      const noFiles = () => rmSync(rig.folder, { recursive: true, force: true });
+      const T = '1700000000.000100', FUTURE = '4102444800.000000', E = 'C0ENGBE', G = 'C0GENERAL', P = 'C0SUPPORT';
+
+      // -------- the starting point follows what is proven
+      await step('4. a starting point that the archive disproves goes back to where the proven part ends', async () => {
+        noFiles(); await afresh(rig); archive(null);
+        const t = (await truth(E)).messages;
+        tab = await open(E);
+        await tab.importJson('w-import', { items: [{ channel: E, label: '#eng-backend', lastLatestTs: t[8], lastSavedAt: '2026-11-01T00:00:00Z' }] }); // a list from an earlier version
+        const guess = await conv(E);
+        await tab.close(); [tab] = await compare(E, list([item(E, [['0', t[4]]])]));
+        const learnt = await conv(E);
+        await tab.update(); await tab.close();
+        const miss = lost(rig, E, await truth(E), Number(t[5]));
+        return [guess.unsure && guess.lastLatestTs === t[8] && learnt.lastLatestTs === t[4] && !miss.length, { guess, learnt, miss }];
+      });
+      await step('5. a list that proves less than the starting point leaves the record unsure', async () => {
+        await afresh(rig, { [`${SAM}watch`]: [W(E)], [`${SAM}conv:${E}`]: rec([], { lastLatestTs: T, unsure: true }) });
+        archive(null); tab = await open(E);
+        await tab.importJson('w-import', { items: [item(E, [['0', '1600000000.000100']])] });
+        const x = await conv(E), text = await tab.show('watch'); await tab.close();
+        return [x.unsure === true && x.lastLatestTs === T && /not known here/.test(text), x];
+      });
+      await step('6. a conversation the archive does not have at all is named, and can be saved again from its first day', async () => {
+        noFiles();
+        const t = (await truth(E)).messages, mine = rec([[t[5], t[9]]]);
+        await afresh(rig, { [`${SAM}watch`]: [W(E), W(G)], [`${SAM}conv:${E}`]: mine, [`${SAM}conv:${G}`]: rec([['0', T]]) });
+        let quiet, text;
+        [tab, quiet] = await compare(E, list([item(G, [['0', T]], { accounts: [BEAS] })])); await tab.close(); // another person's archive
+        [tab, text] = await compare(E, list([item(G, [['0', T]])]));
+        await tab.run(`const b = $('[data-act=arch-use]'); if (b) b.click(); await wait(500); return true;`);
+        const u = await tab.update(); await tab.close();
+        const have = found(rig, E).tops;
+        return [!/Not in your archive/.test(quiet) && /Not in your archive[^]*#C0ENGBE/.test(text) && u.asked.length === 1 && /everything since/.test(u.asked[0]) && t.slice(5).every((x) => have.has(x)) && !have.has(t[4]) && (await conv(E)).lastLatestTs === t.at(-1),
+          { quiet: quiet.slice(0, 200), text: text.slice(0, 300), asked: u.asked, conv: await conv(E) }];
+      });
+      await step('7. also when what is missing is one single message', async () => {
+        const t = (await truth(E)).messages;
+        await afresh(rig, { [`${SAM}watch`]: [W(E)], [`${SAM}conv:${E}`]: rec([[t[2], t[2]], [t[5], t[9]]]) });
+        let text; [tab, text] = await compare(E, list([item(E, [[t[5], t[9]]])])); await tab.close();
+        return [/Not in your archive/.test(text), text.slice(0, 300)];
+      });
+      await step('8. a save written after the last merge is not reported, also when it was collected before it', async () => {
+        noFiles(); await afresh(rig, { [`${SAM}watch`]: [W(G)], [`${SAM}conv:${G}`]: rec([['0', T]], { lastSavedAt: null }) });
+        archive(null); tab = await open(G);
+        await tab.update(); await tab.close();
+        const c1 = rig.captures().at(-1).capture;
+        let text; [tab, text] = await compare(G, list([item(G, [['0', T]])], { exported_at: new Date(new Date(c1.finished_at).getTime() + 1).toISOString() })); await tab.close();
+        return [c1.target.channel === G && !/Not in your archive/.test(text), text.slice(0, 300)];
+      });
+      await step('9. a save that 1.5.3 stopped at a limit: what it was asked for is saved by the next update', async () => {
+        noFiles();
+        const t = (await truth(E)).messages, now = new Date(Date.now() - 1000).toISOString();
+        const run = (id, status, range) => ({ id, at: now, status, channel: E, label: '#eng-backend', kind: 'conversation', range, counts: { messages: 1 }, duration_ms: 1000, file: `${id}.json`, errors: 0 });
+        await afresh(rig, { watch: [W(E)], [`conv:${E}`]: { lastLatestTs: t.at(-1), lastSavedAt: now }, history: [run('b', 'complete', { mode: 'dates', oldest: t[7], latest: null }), run('a', 'partial', { mode: 'all', oldest: null, latest: null })] });
+        archive(null); tab = await open(E);
+        await tab.run(`$('[data-act=legacy-mine]').click(); await wait(600); return true;`);
+        const text = await tab.show('watch'), u = await tab.update(); await tab.close();
+        const have = found(rig, E).tops;
+        return [/Not saved: everything before/.test(text) && /not known here/.test(text) && !u.asked.length && t.slice(0, 7).every((x) => have.has(x)), { text: text.slice(0, 500), asked: u.asked, conv: await conv(E) }];
+      });
+      await step('10. a save that the limit on calls stopped leaves a gap before a later save of other dates, and one that the person cancelled does not', async () => {
+        noFiles();
+        const t = (await truth(E)).messages;
+        await afresh(rig, { settings: { ...FAST, maxCallsRun: 4 }, [`${SAM}watch`]: [W(E)] });
+        archive(null); tab = await open(E, 'save');
+        const said = await tab.save({ range: 'all' }), cut = rig.captures().at(-1).capture; await tab.close();
+        await rig.put({ settings: FAST });
+        tab = await open(E, 'save');
+        await tab.save({ range: 'dates', from: day(Number(t[8])), to: day(Date.now() / 1000) });
+        const x = await conv(E), u = await tab.update(); await tab.close();
+        const filled = !lost(rig, E, await truth(E), 0).length;
+        await afresh(rig);
+        tab = await open(E, 'save');
+        await tab.save({ range: 'all', answer: 'cancel' });
+        await press(tab, 'save-collected'); await tab.until('/Saved what was collected/.test(said())', 'the cancelled save to be kept');
+        const none = await conv(E);
+        await tab.save({ range: 'dates', from: day(Number(t[8])), to: day(Date.now() / 1000) });
+        const y = await conv(E); await tab.close();
+        return [cut.status === 'partial' && !cut.saved && gaps(x).length === 1 && gaps(x)[0][0] === '0' && !u.asked.length && filled && !none && !gaps(y).length, { said, x, asked: u.asked, filled, none, y }];
+      });
+      await step('11. declining a question leaves out only what was never asked for', async () => {
+        noFiles();
+        const t = (await truth(E)).messages, first = ['0', t[2]], last = [t[8], t.at(-1)];
+        await afresh(rig, { [`${SAM}watch`]: [W(E)], [`${SAM}conv:${E}`]: rec([first, last], { asked: [first, [t[5], t.at(-1)]] }) });
+        tab = await open(E);
+        const u = await tab.update([false]); await tab.close();
+        const have = found(rig, E).tops, x = await conv(E);
+        return [u.asked.length === 1 && [t[5], t[6], t[7]].every((y) => have.has(y)) && !have.has(t[3]) && !have.has(t[4]) && same(x.leftOut, [[t[2], t[5]]]), { x, asked: u.asked }];
+      });
+      await step('12. what was left out and is asked for later is no longer left out', async () => {
+        noFiles();
+        const t = (await truth(E)).messages, first = ['0', t[2]], last = [t[8], t.at(-1)];
+        await afresh(rig, { settings: { ...FAST, maxMessages: 4, pageSize: 2 }, [`${SAM}watch`]: [W(E)], [`${SAM}conv:${E}`]: rec([first, last], { leftOut: [[t[2], t[8]]] }) });
+        tab = await open(E, 'save');
+        await tab.save({ range: 'all' });
+        let n = 0; do await tab.update([false, false]); while (gaps(await conv(E)).length && ++n < 5);
+        await tab.close();
+        const have = found(rig, E).tops;
+        return [t.slice(3).every((x) => have.has(x)) && !gaps(await conv(E)).length, { conv: await conv(E), have: have.size }];
+      });
+
+      // -------- threads
+      const big = Object.entries((await truth(P)).replies).sort((a, b) => b[1].length - a[1].length)[0][0];
+      const [pa, kids] = Object.entries((await truth(E)).replies).sort((a, b) => b[1].length - a[1].length)[0];
+      const missing = async (ch) => (await rig.store())[`${SAM}missing:${ch}`] || {};
+      const saveThread = async (t) => {
+        await t.run(`const r = $('input[name=scope][value=thread]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); window.confirm = () => true; $('[data-act=start]').click(); return true;`);
+        return t.settle();
+      };
+      await step('13. half a thread does not count as saved: the file says so, and the next update gets the rest', async () => {
+        noFiles(); await afresh(rig, { settings: { ...FAST, pageSize: 50 }, [`${SAM}watch`]: [W(P)] });
+        archive(null); tab = await open(P, 'save');
+        await tab.save({ range: 'all', threads: false }); await tab.close();
+        tab = await open(`${P}/thread/${P}-${big}`, 'save');
+        await rig.mock('/mock/fault', { method: 'conversations.replies', match: { ts: big, cursor: '50' }, kind: 'error', code: 'internal_error', times: 1 });
+        await saveThread(tab); await press(tab, 'save-collected'); await tab.until('/Saved what was collected/.test(said())', 'the half thread to be saved');
+        const half = rig.captures().at(-1), m = await missing(P), known = (await rig.store())[`${SAM}threads:${P}`] || {};
+        await tab.update(); await tab.close();
+        const all = (await truth(P)).replies[big], have = found(rig, P).replies;
+        const rest = all.every((x) => have.has(x)) && !(await missing(P))[big];
+        // One that Slack cut short on its first page has no place to carry on from either. Resume reads it to its end
+        noFiles(); await afresh(rig, { settings: { ...FAST, pageSize: 50 } });
+        tab = await open(`${P}/thread/${P}-${big}`, 'save');
+        await rig.mock('/mock/fault', { method: 'conversations.replies', match: { ts: big }, kind: 'no_cursor', times: 1 });
+        await saveThread(tab); await press(tab, 'resume'); await tab.settle(); await tab.close();
+        const whole = rig.captures().at(-1);
+        return [half.threads[big].length === 50 && half.capture.threads_missing[big] === 'partly saved' && m[big] && !known[big] && rest && whole.threads[big].length === all.length && whole.capture.status === 'complete' && !whole.capture.threads_missing[big],
+          { inFile: half.capture.threads_missing, listed: m[big], known: known[big], rest, whole: whole.threads[big].length, of: all.length }];
+      });
+      await step('14. a restore keeps a thread on the missing list although some of its replies are known', async () => {
+        noFiles(); await afresh(rig);
+        tab = await open(E);
+        await tab.importJson('w-import', list([item(E, [['0', T]], { threads: { [pa]: kids[0] }, missing_threads: { [pa]: 'partly saved' } })]));
+        const m = await missing(E);
+        await tab.update(); await tab.close();
+        const have = found(rig, E).replies;
+        return [m[pa] && kids.every((x) => have.has(x)), m];
+      });
+
+      // -------- records that belong together
+      await step('15. a save writes its starting point, history and missing threads in one go, and so does an import', async () => {
+        noFiles(); await afresh(rig, { [`${SAM}watch`]: [W(E)] });
+        tab = await open(E, 'save'); await rig.follow();
+        await tab.save({ range: 'all', threads: false });
+        const together = async (ch) => (await rig.written()).filter((x) => `${SAM}conv:${ch}` in x).map((x) => Object.keys(x).map((k) => k.replace(SAM, '').replace(/:.*/, '')).sort().join());
+        const save = await together(E);
+        await tab.show('watch');
+        await tab.importJson('w-import', list([item(G, [['0', T]], { threads: { [T]: T }, missing_threads: { [pa]: 'left out' } })]));
+        const imported = await together(G); await tab.close();
+        return [same(save, ['conv,history,missing,threads,watch']) && same(imported, ['conv,missing,threads,watch']), { save, imported }];
+      });
+
+      // -------- out and in
+      const exported = (kind) => { const f = rig.files().find((x) => x.startsWith(`chatexport-${kind}_`)); return f && JSON.parse(readFileSync(path.join(rig.folder, f), 'utf8')); };
+      await step('16. an exported watch list brings back the missing threads, and what was asked for and is saved nowhere', async () => {
+        noFiles(); await afresh(rig, { [`${SAM}watch`]: [W(E), W(G)], [`${SAM}conv:${G}`]: rec([], { asked: [['1600000000.000100', T]] }) });
+        tab = await open(E, 'save');
+        await tab.save({ range: 'all', threads: false });
+        await tab.show('watch'); await tab.run(`await hush(); $('[data-act=w-export]').click(); return true;`);
+        for (let k = 0; k < 60 && !exported('watchlist'); k++) await sleep(100);
+        const file = exported('watchlist'), m = await missing(E); await tab.close();
+        await afresh(rig); tab = await open(E);
+        await tab.importJson('w-import', file); await tab.close();
+        const back = await conv(G);
+        return [Object.keys(m).length > 3 && same(Object.keys(await missing(E)).sort(), Object.keys(m).sort()) && back && back.asked[0][0] === '1600000000.000100' && !back.lastLatestTs, { back, before: Object.keys(m).length, after: Object.keys(await missing(E)).length }];
+      });
+      await step('17. Export everything during a save holds a starting point only with the threads missing before it', async () => {
+        noFiles(); await afresh(rig, { [`${SAM}watch`]: [W(E)], [`${SAM}conv:${E}`]: rec([['0', T]]) });
+        tab = await open(E, 'settings');
+        await tab.hold(`/conv:${E}$/`, `$('[data-act=s-backup]').click()`);
+        await rig.put({ [`${SAM}conv:${E}`]: rec([['0', '1750000000.000100']]), [`${SAM}missing:${E}`]: { [pa]: { why: 'left out', tries: 0 } } }); // another tab finishes a save
+        await tab.release();
+        await tab.until('/records to/.test(said())', 'the export'); await tab.close();
+        const o = Object.fromEntries(exported('everything').items);
+        return [o[`${SAM}conv:${E}`].lastLatestTs === T || !!(o[`${SAM}missing:${E}`] || {})[pa], Object.keys(o)];
+      });
+      await step('18. a save that begins while an import reads its file stops the import', async () => {
+        await afresh(rig, { [`${SAM}watch`]: [W(E)] });
+        const slow = 'window.__text = window.__text || Blob.prototype.text; Blob.prototype.text = function () { return new Promise((r) => { window.__read = () => { Blob.prototype.text = window.__text; r(window.__text.call(this)); }; }); };';
+        const pick = (act, data) => `const inp = $('[data-act=${act}]'), dt = new DataTransfer(); dt.items.add(new File([${JSON.stringify(JSON.stringify(data))}], 'x.json', { type: 'application/json' })); inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));`;
+        const said = [];
+        for (const [name, act, data] of [['watch', 'w-import', list([item(G, [['0', T]])])], ['settings', 's-restore', { format: 'chat-export-everything', format_version: 1, exported_at: soon(), items: [[`${SAM}conv:${G}`, rec([['0', T]])]] }]]) {
+          tab = await open(E, name);
+          await tab.run(`window.confirm = () => true; ${slow} ${pick(act, data)} return true;`);
+          await tab.save({ range: 'all', finish: false });
+          await tab.run('window.__read(); await wait(500); return true;');
+          said.push(await tab.run('return said();'));
+          await tab.close(); await sleep(300);
+        }
+        const x = await conv(G);
+        return [!x && said.every((y) => /A capture is running/.test(y)), { said, x }];
+      });
+      await step('19. a file cannot set a starting point in the future', async () => {
+        await afresh(rig); archive(null); tab = await open(E);
+        const said = await tab.importJson('w-import', list([item(E, [['0', FUTURE]]), { channel: G, label: '#general', lastLatestTs: FUTURE }, item('C0RANDOM', [['0', T]], { threads: { [T]: FUTURE } })]));
+        let s = await rig.store();
+        const first = [s[`${SAM}conv:${E}`], s[`${SAM}conv:${G}`], (s[`${SAM}threads:C0RANDOM`] || {})[T]];
+        await afresh(rig); await tab.show('settings');
+        const put = await tab.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, exported_at: soon(), items: [[`${SAM}conv:${E}`, rec([['0', FUTURE]])], [`${SAM}conv:${G}`, { lastLatestTs: FUTURE }], [`${SAM}conv:C0RANDOM`, rec([['0', T]])]] });
+        s = await rig.store(); await tab.close();
+        return [first.every((x) => !x) && /cannot be right/.test(said) && !s[`${SAM}conv:${E}`] && !s[`${SAM}conv:${G}`] && s[`${SAM}conv:C0RANDOM`] && /Left out 2/.test(put), { said, first, put }];
+      });
+
+      // -------- an archive that several people saved into: one item for each, all with the same lastLatestTs
+      const L = { lastLatestTs: '1690000000.000100' };
+      const three = [item(E, [['0', '1690000000.000100']], { ...L, accounts: [BEAS] }), item(E, [['1650000000.000100', T]], L), item(E, [['0', '1660000000.000100']], { ...L, accounts: [] })];
+      await step('20. a restore takes what this person saved, and nobody else’s periods', async () => {
+        await afresh(rig); archive(null); tab = await open(E);
+        const said = await tab.importJson('w-import', list([...three, item(G, [['0', T]], { accounts: [] }), item('C0RANDOM', [['0', T]], { accounts: [ME, BEAS] }), item('C0MOCK2', [['0', T]], { accounts: [BEAS] }), item('C0MOCK2', [], L)]));
+        const s = await rig.store(); await tab.close();
+        const none = [G, 'C0RANDOM', 'C0MOCK2'].map((x) => s[`${SAM}conv:${x}`]);
+        return [same(s[`${SAM}conv:${E}`].saved, [['1650000000.000100', T]]) && channels(s[`${SAM}watch`]) === 'C0ENGBE,C0GENERAL,C0MOCK2,C0RANDOM' && none.every((x) => !x) && /2 without a starting point/.test(said), { said, mine: s[`${SAM}conv:${E}`], none }];
+      });
+      await step('21. the comparison takes together what concerns this person, and learns nothing from an item that names nobody', async () => {
+        await afresh(rig, { [`${SAM}watch`]: [W(E), W(G)], [`${SAM}conv:${E}`]: rec([['0', T]]), [`${SAM}conv:${G}`]: rec([], { lastLatestTs: T, unsure: true }) });
+        let text; [tab, text] = await compare(E, list([...three, item(G, [['0', '1690000000.000100']], { accounts: [] })])); await tab.close();
+        const calm = !/Not in your archive/.test(text), g = await conv(G);
+        [tab, text] = await compare(E, list(three.slice(0, 2))); await tab.close(); // what the other person has does not count
+        return [calm && g.unsure && !g.saved.length && /Not in your archive[^]*everything before/.test(text), { calm, g, text: text.slice(0, 300) }];
+      });
+      archive(null);
     } finally { await rig.stop(); }
   },
 };
