@@ -1825,6 +1825,7 @@
     const old = await findLegacy(db), cp = (await db.get('checkpoint')) || null;
     if (db.owner !== Owner.id) return; // it changed again meanwhile, and that change does the rest
     legacy = old;
+    if (legacy) legacy.unticked = new Set(); // kept here, because the Save and the Watch list tab each draw this card
     if (!isBusy()) resumeOffer = cp;
   };
 
@@ -1884,12 +1885,12 @@
 
   const legacyHtml = () => {
     if (!legacy) return '';
-    const n = legacy.channels.length, u = legacy.unfinished;
+    const n = legacy.channels.length, u = legacy.unfinished, ticked = (id) => (legacy.unticked.has(id) ? '' : 'checked');
     return `<div class="card" data-legacy><h4>Whose are these?</h4>
       <div>This browser holds a watch list, history and starting points from an earlier version, for ${n} conversation${n === 1 ? '' : 's'}${u ? ', and an unfinished save' : ''}. They do not say which workspace or person they belong to. From now on each has its own.</div>
       <div class="muted">Tick the ones from <b>${esc(me.team || me.team_id)}</b>, saved as <b>${esc(me.user)}</b>:</div>
-      <div class="finder">${legacy.channels.map((c) => `<label><input type="checkbox" data-legacy-pick="${esc(c.channel)}" checked> ${esc(c.label)}${c.label === c.channel ? '' : ` <span class="muted">${esc(c.channel)}</span>`}</label>`).join('')}
-        ${u ? `<label><input type="checkbox" data-legacy-pick="checkpoint" checked> Unfinished save of ${esc(u.label)} <span class="muted">${nf(u.messages)} message${u.messages === 1 ? '' : 's'}</span></label>` : ''}</div>
+      <div class="finder">${legacy.channels.map((c) => `<label><input type="checkbox" data-legacy-pick="${esc(c.channel)}" ${ticked(c.channel)}> ${esc(c.label)}${c.label === c.channel ? '' : ` <span class="muted">${esc(c.channel)}</span>`}</label>`).join('')}
+        ${u ? `<label><input type="checkbox" data-legacy-pick="checkpoint" ${ticked('checkpoint')}> Unfinished save of ${esc(u.label)} <span class="muted">${nf(u.messages)} message${u.messages === 1 ? '' : 's'}</span></label>` : ''}</div>
       <div class="row"><button class="btn primary" data-act="legacy-mine">The ticked ones are mine here</button><button class="btn" data-act="legacy-none">None of them</button></div>
       <div class="muted">The rest are offered again when you open the panel in another workspace. Nothing is deleted.</div></div>`;
   };
@@ -1903,6 +1904,7 @@
         flash(`${got || save ? `Took over ${what} from the earlier version.` : 'Left as they are.'}${taken ? ` Left out ${taken} that someone else took over in another tab.` : ''}`, taken ? 'info' : 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
     };
+    $$('[data-legacy-pick]', pane).forEach((x) => x.addEventListener('change', () => { if (legacy) legacy.unticked[x.checked ? 'delete' : 'add'](x.dataset.legacyPick); }));
     const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done($$('[data-legacy-pick]', pane).filter((x) => x.checked).map((x) => x.dataset.legacyPick)));
     const no = $('[data-act=legacy-none]', pane); if (no) no.addEventListener('click', () => done([]));
   };
@@ -3509,7 +3511,7 @@
 
   // What the person changed in a field and the panel has not taken over yet. Read after the drawing, from the old fields:
   // they keep their value. It is put back unless what the panel itself shows there has changed.
-  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check], [data-legacy-pick]')).map((el) => ({ el, find: spotOf(pane, el) }));
+  const unsaved = (pane) => $$('input', pane).filter((i) => isField(i) || i.matches('[data-set-check]')).map((el) => ({ el, find: spotOf(pane, el) }));
   const keepUnsaved = (list) => list.forEach(({ el, find }) => {
     const box = el.type === 'checkbox', [now, first] = box ? ['checked', 'defaultChecked'] : ['value', 'defaultValue'];
     const to = el.isConnected || el[now] === el[first] ? null : find();
