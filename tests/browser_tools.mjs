@@ -167,6 +167,24 @@ export const attachWorker = async (browser, extId, page) => {
   throw new Error(`the extension background worker (${extId}) never started. The browser has: ${seen}`);
 };
 
+// Opens a tab. Now and then the browser opens one that never answers, and a test that keeps asking it seems to hang
+// for hours. So each new tab has to answer a small question soon, or another one takes its place.
+export const openTab = async (send, url) => {
+  for (let attempt = 1; ; attempt++) {
+    const { targetId } = await send('Target.createTarget', { url });
+    try {
+      const sid = (await send('Target.attachToTarget', { targetId, flatten: true }, undefined, 10000)).sessionId;
+      await send('Page.enable', {}, sid, 10000);
+      await send('Runtime.evaluate', { expression: '1' }, sid, 20000);
+      return { targetId, sid };
+    } catch (e) {
+      send('Target.closeTarget', { targetId }).catch(() => {});
+      if (attempt === 4) throw e;
+      console.log(`note: a new tab did not answer, opening another (${attempt})`);
+    }
+  }
+};
+
 // Windows keeps a profile's files locked until every browser process has gone, so wait and try again.
 export const closeBrowser = async (chrome, profile) => {
   const gone = chrome.exitCode !== null ? null : new Promise((r) => chrome.once('exit', r));

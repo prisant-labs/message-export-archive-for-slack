@@ -20,7 +20,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, closeBrowser, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, closeBrowser, openTab, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8767);
@@ -82,9 +82,7 @@ function moveAll(dest) {
 
 try {
   await sleep(1500);
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-  await send('Page.enable', {}, page);
+  const { sid: page } = await openTab(send, 'about:blank');
   console.log('Round 1: every conversation, Everything, all files');
   for (const cid of ROUND1) await capture(page, cid, 'all');
   moveAll(path.join(FIXTURES, 'round1'));

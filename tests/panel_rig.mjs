@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, ROOT as OPEN, attachWorker, closeBrowser, copyExtension, evaluate, inPanel, mockReady, panelWorlds, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT as OPEN, attachWorker, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, panelWorlds, pressButton, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,6 +63,9 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
     store: () => evalIn(worker, 'chrome.storage.local.get(null)').then((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k.replace(/^kv:/, ''), v]))),
     put: (items) => evalIn(worker, `chrome.storage.local.set(${JSON.stringify(Object.fromEntries(Object.entries(items).map(([k, v]) => [`kv:${k}`, v])))}).then(() => true)`),
     inWorker: (code) => evalIn(worker, code),
+    // From follow() on, written() gives every change to the store in order. Records written in one call are one change.
+    follow: () => evalIn(worker, `self.__seen = []; if (!self.__follow) chrome.storage.onChanged.addListener(self.__follow = (c) => self.__seen.push(Object.fromEntries(Object.entries(c).map(([k, v]) => [k.replace(/^kv:/, ''), v.newValue])))); true`),
+    written: () => evalIn(worker, 'self.__seen'),
     folder: path.join(downloads, 'chat-export'),
     files: () => (existsSync(rig.folder) ? readdirSync(rig.folder).filter((f) => !/\.crdownload$/.test(f)).sort((a, b) => statSync(path.join(rig.folder, a)).mtimeMs - statSync(path.join(rig.folder, b)).mtimeMs) : []),
     captures() {
@@ -84,9 +87,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
     },
     // A Slack tab, with the panel opened in it as the toolbar button does
     async open(where, { panel = true } = {}) {
-      const { targetId } = await send('Target.createTarget', { url: `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1` });
-      const sid = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
-      await send('Page.enable', {}, sid);
+      const { targetId, sid } = await openTab(send, `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1`);
       for (let k = 0; k < 80 && !(await evalIn(sid, `document.readyState === 'complete'`).catch(() => false)); k++) await sleep(100);
       if (!worker) await findWorker(sid);
       if (!rig.ready) { rig.ready = true; await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings }, ...stored }); }
@@ -118,7 +119,13 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
         async panel() {
           await evalIn(sid, 'delete window.__CHATEXPORT_TEST__; true'); // the mock page can catch saves itself; here they go through the extension
           await pressButton(send, extId, sid);
-          await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect');
+          await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect').catch(async (e) => {
+            // What can be known about a press that opened nothing: a question on the screen, a worker or a page that is stuck
+            const ask = (get) => Promise.race([get.catch((x) => x.message), sleep(5000).then(() => 'no answer in 5 s')]);
+            const seen = { page: await ask(evalIn(sid, `document.readyState + ' ' + location.pathname + ', ' + document.visibilityState + ', host ' + !!document.getElementById('chat-export-host')`)),
+              worker: await ask(evalIn(worker, `chrome.tabs.query({}).then((l) => l.map((t) => t.status + ' ' + (t.url || 'not lent')).join(' | '))`)), dialogs: dialogs.slice(-2) };
+            throw new Error(`${e.message} ${JSON.stringify(seen)}`);
+          });
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),
         async show(name) { await tab.run(`$('[data-tab=${name}]').click(); await wait(250); return true;`); return tab.run('return text();'); },
@@ -154,6 +161,25 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           return tab.until('said()', 'the import to answer');
         },
         async pageSays(code) { return evalIn(sid, code); },
+        // Holds back every call of the panel to the extension's storage that is about one of these records alone, until
+        // release(), so that something else can happen at that very moment. Resolves once something is held.
+        async hold(keys, start) {
+          await tab.run(`const area = chrome.storage.local, one = (x) => { const k = typeof x === 'string' ? [x] : Object.keys(x || {}); return k.length === 1 ? k[0].replace(/^kv:/, '') : ''; };
+            window.__held = []; window.__area = window.__area || { get: area.get.bind(area), set: area.set.bind(area), remove: area.remove.bind(area) };
+            for (const op of ['get', 'set', 'remove']) area[op] = (x) => (${keys}.test(one(x)) ? new Promise((res, rej) => window.__held.push(() => window.__area[op](x).then(res, rej))) : window.__area[op](x));
+            return true;`);
+          await tab.run(`${start}; return true;`);
+          await tab.until('window.__held.length > 0', 'the panel to ask for the record');
+        },
+        release: () => tab.run('Object.assign(chrome.storage.local, window.__area); window.__held.splice(0).forEach((go) => go()); return true;'),
+        // Someone else signs in to the workspace, in another tab, and this panel connects again
+        async signIn(who) {
+          await evalIn(sid, `(() => { const c = JSON.parse(localStorage.getItem('localConfig_v2')); c.teams.T0MOCK.token = '${{ bea: 'xoxc-mock-1111-not-a-real-token', sam: 'xoxc-mock-0000-not-a-real-token' }[who]}'; localStorage.setItem('localConfig_v2', JSON.stringify(c)); return true; })()`);
+        },
+        async becomes(who) {
+          await tab.signIn(who); await tab.run(`$('[data-act=connect]').click(); return true;`);
+          await tab.until(`/as ${who} /.test($('[data-id=who]').textContent)`, `the panel to connect as ${who}`);
+        },
         close: () => send('Target.closeTarget', { targetId }),
       };
       if (panel) await tab.panel();

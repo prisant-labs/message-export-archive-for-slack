@@ -46,7 +46,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AGREE, PYTHON, ROOT, attachWorker, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, pressButton, runParts, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT, attachWorker, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, openTab, pressButton, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -93,11 +93,10 @@ const ready = `(() => { ${ROOT} if (!document.getElementById('chat-export-host')
 try {
   await mockReady(ORIGIN);
   // A Slack tab already open before the extension is loaded
-  const early = (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK1?noload=1` })).targetId;
+  const { targetId: early } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK1?noload=1`);
   await sleep(1500);
   ({ id: extId } = await send('Extensions.loadUnpacked', { path: EXT }));
-  const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
-  const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
   const swSid = await attachWorker(browser, extId, page);
   await send('Page.enable', {}, page);
   await sleep(2000);
@@ -218,7 +217,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     check('21c. nothing of it is in a Slack page before the button is pressed', marksBefore === '', marksBefore);
     // On another site the button goes to a Slack tab it was pressed in before, and stays out of that site
     const count = async () => (await send('Target.getTargets')).targetInfos.filter((x) => x.type === 'page').length;
-    const elsewhere = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `http://localhost:${PORT}/client/T0MOCK/C0MOCK2?noload=1` })).targetId, flatten: true })).sessionId;
+    const elsewhere = (await openTab(send, `http://localhost:${PORT}/client/T0MOCK/C0MOCK2?noload=1`)).sid;
     await until(elsewhere, `document.readyState === 'complete'`, 'the other site', 120000, evalIn); const had = await count();
     await click(elsewhere); await sleep(1500);
     const there = await evalIn(elsewhere, `!!document.getElementById('chat-export-host') || Object.keys(document.documentElement.dataset).length > 0`) || (await extensionWorlds(browser, extId, elsewhere)).length > 0;
@@ -238,7 +237,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       writeFileSync(path.join(OTHER, f), t);
     }
     const { id: otherId } = await send('Extensions.loadUnpacked', { path: OTHER });
-    const both = (await send('Target.attachToTarget', { targetId: (await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1` })).targetId, flatten: true })).sessionId;
+    const both = (await openTab(send, `${ORIGIN}/client/T0MOCK/C0ENGBE?noload=1`)).sid;
     await until(both, `document.readyState === 'complete'`, 'the page', 120000, evalIn);
     // An extension loaded a moment ago can miss a press, so press again until its panel is there. It stops at its first
     // question, so whatever it stores is not its own.
@@ -746,7 +745,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     const opened = await pressViewer();
     let tab; // on a busy computer the page can take a moment to load
     for (let k = 0; k < 40 && !(tab && tab.title === 'The viewer'); k++) { tab = (await tabs()).find((t) => t.url.startsWith('file:')); await sleep(250); }
-    check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused, tab ? tab.url.split('/').slice(-2).join('/') : 'no tab');
+    check('14b. Open viewer opens viewer.html in a new tab, and only a local viewer.html', !!tab && tab.title === 'The viewer' && !opened && refused,
+      tab ? `${tab.url.split('/').slice(-2).join('/')}, title "${tab.title}", other address refused: ${refused}, the panel says "${opened.slice(0, 160)}"` : 'no tab');
     const told = JSON.stringify(await atPanel(page, `chrome.runtime.sendMessage({ op: 'restore' })`)); // the one answer read from the same file
     const heard = await evalIn(page, 'window.__heard');
     check('14c. the page hears nothing, and the panel is never told where the viewer is', heard === '' && /chat-export-watchlist/.test(told) && !/file:|viewer\.html/.test(told), heard.slice(0, 100));

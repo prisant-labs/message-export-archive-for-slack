@@ -13,7 +13,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, ROOT, closeBrowser, copyExtension, evaluate, inPanel, mockReady, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, pressButton, startBrowser } from './browser_tools.mjs';
 
 const PANEL = '__chatExport', FOLDER = 'chat-export', PREFIX = 'chatexport';
 
@@ -57,8 +57,7 @@ const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ?
 try {
   await mockReady(ORIGIN);
   ({ id: extId } = await send('Extensions.loadUnpacked', { path: EXT }));
-  const { targetId } = await send('Target.createTarget', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` });
-  const page = (await send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+  const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
   await sleep(1500);
   await send('Fetch.enable', { patterns: [{ urlPattern: `${ORIGIN}/files/t-*` }] }, page);
 

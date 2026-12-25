@@ -90,7 +90,7 @@ def fmt_ts(ts):
         return None
 
 
-def describe(path, data, inbox, imported):
+def describe(path, data, inbox, merged):
     cap = data.get("capture") or {}
     target = cap.get("target") or {}
     channel = target.get("channel") or ""
@@ -105,7 +105,7 @@ def describe(path, data, inbox, imported):
         "file": path.name,
         "folder": "" if str(rel) == "." else str(rel),
         "id": cap.get("id"),
-        "imported": cap.get("id") in imported,
+        "imported": merged,
         "conversation": label,
         "channel": channel,
         "kind": target.get("kind") or "conversation",
@@ -125,8 +125,7 @@ def describe(path, data, inbox, imported):
 def scan(inbox, archive):
     inbox, archive = resolve(inbox), resolve(archive)
     out = {"inbox": str(inbox), "archive": str(archive), "inbox_exists": inbox.is_dir(), "captures": [], "skipped": []}
-    state = merge.load_json(archive / "state.json", None) or {"imported": {}}
-    imported = state.get("imported") or {}
+    records = archive, *merge.load_records(archive)
     if inbox.is_dir():
         for p in sorted(p for x in merge.PREFIXES for p in inbox.rglob(f"{x}_*.json")):
             depth = len(p.relative_to(inbox).parts)
@@ -145,10 +144,11 @@ def scan(inbox, archive):
             if merge.capture_problem(data):
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": merge.capture_problem(data)})
                 continue
-            out["captures"].append(describe(p, data, inbox, imported))
+            out["captures"].append(describe(p, data, inbox, not merge.is_new(p, data, *records)))
         for p, caps, unreadable in merge.find_batches(inbox, skip=archive):
+            new = merge.not_in_archive(p, caps, *records)
             for name, data in caps:
-                c = describe(p.parent / name, data, inbox, imported)
+                c = describe(p.parent / name, data, inbox, name not in new)
                 c["folder"] = p.relative_to(inbox).as_posix()
                 for z in c["zips"]:
                     z["present"] = True  # inside the same batch file
@@ -159,7 +159,7 @@ def scan(inbox, archive):
     named = {z["name"] for c in out["captures"] for z in c["zips"]}
     out["orphan_zips"] = sorted(p.name for x in merge.PREFIXES for p in inbox.glob(f"{x}-files_*.zip") if p.name not in named) if inbox.is_dir() else []
     convs = len(merge.conv_files(archive))
-    out["archive_summary"] = {"exists": archive.is_dir(), "conversations": convs, "captures": len(imported),
+    out["archive_summary"] = {"exists": archive.is_dir(), "conversations": convs, "captures": len(records[1]["imported"]),
                               "viewer": (archive / "viewer.html").exists()}
     return out
 
