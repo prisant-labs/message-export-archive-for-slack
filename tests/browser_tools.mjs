@@ -126,7 +126,7 @@ export const copyExtension = (from, to, origin) => {
 // Waits for the fake Slack. Another program on the same port may answer too, so ask something only the mock knows.
 export const mockReady = async (origin) => {
   for (let k = 0; k < 60; k++) {
-    if (await fetch(`${origin}/mock/truth?channel=C0MOCK1`).then((r) => r.json()).then((j) => j.messages.length > 0, () => false)) return;
+    if (await fetch(`${origin}/mock/truth?channel=C0MOCK1`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then((j) => j.messages.length > 0, () => false)) return;
     await sleep(250);
   }
   throw new Error(`the fake Slack does not answer at ${origin}. Another program may use that port; set PORT to a free one`);
@@ -160,7 +160,7 @@ export const attachWorker = async (browser, extId, page) => {
   for (let k = 0; k < 120; k++) {
     const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
     if (sw) return (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
-    if (k % 4 === 3) for (const w of await extensionWorlds(browser, extId, page)) await evaluate(send, page, `chrome.runtime.sendMessage({ op: 'restore' }).then(() => true)`, w).catch(() => {});
+    if (k % 4 === 3) for (const w of await extensionWorlds(browser, extId, page)) await send('Runtime.evaluate', { expression: `chrome.runtime.sendMessage({ op: 'restore' }).then(() => true)`, awaitPromise: true, uniqueContextId: w }, page, 5000).catch(() => {});
     await sleep(250);
   }
   const seen = (await send('Target.getTargets')).targetInfos.map((x) => `${x.type} ${x.url.slice(0, 70)}`).join('; ');
