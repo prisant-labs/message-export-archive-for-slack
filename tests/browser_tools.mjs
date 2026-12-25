@@ -94,10 +94,11 @@ export const mockReady = async (origin) => {
   throw new Error(`the fake Slack does not answer at ${origin}. Another program may use that port; set PORT to a free one`);
 };
 
-// Presses the extension's toolbar button on this tab, as a person does, which also lends it the tab. The browser wants
-// the tab's own ID, which it links to the page only by title, so the page gets a title of its own for a moment.
+// Presses the extension's toolbar button on this tab, as a person does, which also lends it the tab. A person can only
+// press it on the tab in front, so that comes first. The browser wants the tab's own ID, which it links to the page only by title, so the page gets a title of its own for a moment.
 export const pressButton = async (send, extId, page) => {
   const js = (expression) => send('Runtime.evaluate', { expression, returnByValue: true }, page).then((r) => r.result.value);
+  await send('Target.activateTarget', { targetId: (await send('Target.getTargetInfo', {}, page)).targetInfo.targetId });
   const mark = `press-${Date.now()}-${Math.random()}`, was = await js(`(() => { const t = document.title; document.title = '${mark}'; return t; })()`);
   try {
     for (let k = 0; k < 40; k++) {
