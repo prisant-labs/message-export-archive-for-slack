@@ -9,10 +9,12 @@ archived channel, a DM with yourself and one with Slackbot), threads, reactions,
 apps, forwarded messages, link previews and Slack's own notices. The page catches the downloads the panel starts
 and posts them back here, where they are written to tests/out/.
 
-  python3 tests/mock_slack_server.py [port] [--anchor YYYY-MM-DD] [--out DIR]
+  python3 tests/mock_slack_server.py [port] [--anchor YYYY-MM-DD] [--out DIR] [--api-port N]
 
   --anchor   the calendar day of the story's last day (default: yesterday)
   --out      where downloads are written (default: tests/out/)
+  --api-port answers the API at a second address too, as Slack's page and API have different ones. It lets only the
+             page's own address in, with cookies, and says nothing about that on paths outside /api/
 
 Extra endpoints:
   POST /mock/advance   adds new messages, edits one, deletes one, and adds a late reply
@@ -21,7 +23,7 @@ Extra endpoints:
   POST /mock/ratelimit next API call answers 429 once
   POST /mock/fault     makes chosen API calls go wrong; see fault_for()
   POST /mock/post      adds a message or reply at a chosen time; see post()
-  GET  /mock/calls     every API call since the last time this was asked, without the token
+  GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking
   GET  /mock/truth     what a conversation really holds: {messages: [ts], replies: {parent: [ts]}}
 
 Accounts: the page opens as Sam in Fernwood Labs. ?as=bea opens it as Bea. /client/T0TIDE/C0TIDEHQ opens Tidewater
@@ -48,10 +50,12 @@ ap = argparse.ArgumentParser(description="Mock Slack serving the Fernwood Labs t
 ap.add_argument("port", nargs="?", type=int, default=8765)
 ap.add_argument("--anchor", help="calendar day of the story's last day, YYYY-MM-DD (default: yesterday)")
 ap.add_argument("--out", help="folder for downloads (default: tests/out/)")
+ap.add_argument("--api-port", type=int, help="also answer the API at this port, as another address")
 ARGS = ap.parse_args() if __name__ == "__main__" else ap.parse_args([])
 PORT = ARGS.port
 OUT = Path(ARGS.out).resolve() if ARGS.out else Path(__file__).resolve().parent / "out"
 TOKEN = "xoxc-mock-0000-not-a-real-token"
+COOKIE = "mock-cookie"
 TOKENS = {"sam": TOKEN, "bea": "xoxc-mock-1111-not-a-real-token", "tomas": "xoxc-mock-2222-not-a-real-token"}
 
 WS = None
@@ -372,6 +376,11 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
+        if self.path.startswith("/client/"):  # like Slack's sign-in cookie: scripts cannot read it, requests carry it
+            self.send_header("Set-Cookie", f"d={COOKIE}; Path=/; HttpOnly; SameSite=Lax")
+        if self.server.server_port == ARGS.api_port and self.path.startswith("/api/") and self.headers.get("Origin") == f"http://127.0.0.1:{PORT}":
+            self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
+            self.send_header("Access-Control-Allow-Credentials", "true")
         self.end_headers()
         self.wfile.write(body)
 
@@ -439,7 +448,8 @@ class H(BaseHTTPRequestHandler):
                 params[part.get_param("name", header="content-disposition")] = part.get_content().strip() if isinstance(part.get_content(), str) else part.get_content()
             with LOCK:
                 STATE["calls"] += 1
-                STATE["log"].append({"method": method, **{k: v for k, v in params.items() if k != "token"}})
+                STATE["log"].append({"method": method, **{k: v for k, v in params.items() if k != "token"}, "asked_by": {"origin": self.headers.get("Origin"), "cookie": COOKIE in (self.headers.get("Cookie") or ""),
+                                     "site": self.headers.get("Sec-Fetch-Site"), "port": self.server.server_port}})
                 if STATE["ratelimit"] and method != "auth.test":
                     STATE["ratelimit"] = False
                     return self.send(429, {"ok": False, "error": "ratelimited"}, headers={"Retry-After": "2"})
@@ -453,4 +463,6 @@ if __name__ == "__main__":
     total = sum(len(h) for h in WS.history.values()) + sum(len(r) for reps in WS.replies.values() for r in reps.values())
     print(f"Mock Slack ({WS.team['name']}, {len(WS.conversations)} conversations, {total} messages, story ends {WS.anchor}) "
           f"on http://localhost:{PORT}/client/T0MOCK/C0MOCK1  (out: {OUT})")
+    if ARGS.api_port:
+        threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", ARGS.api_port), H).serve_forever, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
