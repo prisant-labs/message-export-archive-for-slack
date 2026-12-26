@@ -602,6 +602,44 @@ const mergePage = async () => {
     })()`, 30000);
     const wrong = [...page.log.exceptions, ...page.log.errors, ...r.csp];
     check('15. the merge page shows hostile names as text, merges, and reports no error', !r.pwned && !r.injected && r.rows === 2 && /^Done/.test(r.done) && !wrong.length, wrong.slice(0, 2).join('; ') || r.done.slice(0, 60));
+
+    // a later save without one of the messages, naming a file that has not arrived
+    const who = (c) => { c.capture.workspace = { team_id: 'T1' }; c.capture.captured_by = { user_id: 'U1' }; c.directory.conversations.C1.label = 'later'; };
+    const save = (id, day, change) => put(path.join(inbox, `chatexport_${id}_C1.json`), capture((c) => {
+      who(c); c.capture.id = id; c.capture.started_at = c.capture.finished_at = `2026-09-${day}T00:00:00.000Z`; change(c);
+    }));
+    save('cap-2', 11, () => {});
+    save('cap-3', 12, (c) => { c.messages = c.messages.slice(0, 1); c.files = [{ file_id: 'F1', name: 'far.bin', message_ts: c.messages[0].ts, downloaded_as: 'chatexport-file_cap-3_F1_far.bin' }]; });
+    const again = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result .note, #result table tr')].map((e) => e.textContent);
+    })()`, 30000);
+    const skip = again.find((t) => t.startsWith('Skipped (')) || '';
+    check('21. the merge page names what it skipped, and why, on the page itself', skip.includes("chatexport_bad & 'name'.json: not valid JSON"), skip.slice(0, 80) || again.join(' | ').slice(0, 120));
+    const rowOf = (id) => again.find((t) => t.includes(`chatexport_${id}_C1.json`) && !/^(Done|Skipped)/.test(t)) || '';
+    check('22. a row says how many messages were not seen and how many files are not here yet', /1 earlier message not seen in this save, 1 file not here yet/.test(rowOf('cap-3')) && rowOf('cap-2') && !/not seen|not here/.test(rowOf('cap-2')), rowOf('cap-3').slice(0, 160) || again.join(' | ').slice(-200));
+    // nothing left to merge but the file that cannot be read
+    const last = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
+    })()`, 30000);
+    check('23. with only a skipped file left, the page does not say that all is done', /^Nothing was merged/.test(last[0]) && (last[1] || '').includes("chatexport_bad & 'name'.json"), last.join(' | ').slice(0, 160));
+    // the missing file arrives
+    put(path.join(inbox, 'chatexport-file_cap-3_F1_far.bin'), 'x');
+    const late = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return document.querySelector('#result .note')?.textContent || '';
+    })()`, 30000);
+    check('24. the merge page says that a file that arrived late was added', /^Done\. Attachments that arrived late were added\./.test(late) && late.includes('chatexport_cap-3_C1.json: attachments added late'), late.slice(0, 160));
   } finally { await page?.close(); server.kill(); }
 };
 
