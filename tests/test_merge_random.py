@@ -508,7 +508,7 @@ def fill(inbox, deliveries):
 def run_seed(seed):
     """One random workspace, merged at random. Returns (seed, what differs or None, what the run covered)."""
     rng = random.Random(seed)
-    seen = dict.fromkeys(("versions", "flags", "linked", "stops", "late", "batches", "repeats", "moves"), 0)
+    seen = dict.fromkeys(("versions", "flags", "linked", "stops", "removals", "late", "batches", "repeats", "moves"), 0)
     story = []
     tmp = Path(tempfile.mkdtemp(prefix="sb-random-")).resolve()
     try:
@@ -541,12 +541,15 @@ def run_seed(seed):
             line = f"  merge {i + 1}{' --move' if move else ''}: {', '.join(n for x in group for n in x['files'] if n.endswith('.json') or '-batch_' in n)}"
             for _ in range(2):
                 if rng.random() < 0.35:
-                    at = rng.randint(1, 10 + 12 * len(group))
-                    STOP.update(at=at, n=0, root=str(tmp))
+                    at, root = rng.randint(1, 10 + 12 * len(group)), tmp
+                    if move and rng.random() < 0.5:  # the last thing a --move merge does is to empty the save folder
+                        at, root = rng.randint(1, 2 * len(group)), box  # nothing else in a merge writes or removes there
+                    STOP.update(at=at, n=0, root=str(root))
                     try:
                         run_merge(box, archive, *move)
                     except Stopped as e:
                         seen["stops"] += 1
+                        seen["removals"] += root == box and str(e) == "os.remove"  # stopped with the save folder half emptied
                         line += f" (stopped at operation {at}, {e}, then merged again)"
                     finally:
                         STOP["at"] = None
@@ -618,7 +621,7 @@ class Random(unittest.TestCase):
         if not os.environ.get("SEED") and not os.environ.get("RUNS"):
             covered = {k: sum(seen[k] for seed, _, seen in results if seed <= FIXED) for k in results[0][2]}
             # the runs must really have done these, or passing would prove nothing
-            for k, least in {"versions": 100, "flags": 100, "linked": 100, "stops": 50, "late": 100, "batches": 20, "repeats": 20, "moves": 50}.items():
+            for k, least in {"versions": 100, "flags": 100, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50}.items():
                 self.assertGreater(covered[k], least, f"{k} in the fixed seeds: {covered}")
 
 
