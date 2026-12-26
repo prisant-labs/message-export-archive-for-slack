@@ -1008,7 +1008,7 @@ def mark_not_seen_since(conv, read, before, runs, who, archive, copies):
     than a wrong one."""
     cap, found, _ = read
     late, flagged = {ts: conv["messages"][ts] for ts in found if before.get(ts) is None or before[ts] > cap["finished_at"]}, set()
-    newest, parents = max(map(ts_float, late), default=0), {rec.get("thread_ts") for rec in late.values()}
+    newest, parents = max(map(ts_float, late), default=0), {rec["thread_ts"] for rec in late.values() if isinstance(rec.get("thread_ts"), str)}
     for run in runs:
         threads = {ts for ts, t in (run.get("threads_read") or {}).items() if "whole" in t or "last" in t}
         if part_read(run)[0] > newest and not threads & parents:

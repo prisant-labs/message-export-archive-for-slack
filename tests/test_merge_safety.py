@@ -930,6 +930,14 @@ class Safety(unittest.TestCase):
                 name = "conversations/a_C0AAAAA/messages.json"
                 self.assertEqual(self.contents(self.archive)[name], saved[name], "the message stays in the archive")
 
+    def test_a_thread_that_1_5_2_let_through_stops_no_older_save(self):
+        self.put(by_ann(capture(messages=[msg(0, thread_ts=[])], at="2026-12-05T00:00:00.000Z")))
+        self.merge("--move", tool=EARLIER["1_5_2"])
+        self.put(by_ann(capture("bbbbbbbb-2", messages=[msg(0), msg(1, "only here")], at="2026-12-02T00:00:00.000Z")))
+        self.assertIn("  + chatexport_a_bbbbbbbb.json", self.merge("--move"))
+        self.assertEqual(list(self.inbox.iterdir()), [])
+        self.assertEqual(self.texts(), ["hi", "only here"])
+
     # ------------------------------------------------------------ records that are damaged
     RECORDS = ("state.json", "history.json", "directory.json", "conversations/a_C0AAAAA/messages.json")
     DAMAGE = {"empty": lambda body: b"", "cut off": lambda body: body[:len(body) // 2], "garbled": lambda body: body[:40] + b"\0" * 40 + body[80:], "null": lambda body: b"null",
