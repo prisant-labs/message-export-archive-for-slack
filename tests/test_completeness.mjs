@@ -1002,6 +1002,135 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
+  // ------------------------------------------------------------ a save that stops inside a long thread
+  async resume(check) {
+    const rig = await startRig(PORT);
+    try {
+      const step = stepper(check), P = 'C0SUPPORT', archive = path.join(rig.profile, 'archive'), PAGE = 10;
+      const truth = async () => (await rig.mock(`/mock/truth?channel=${P}`)).replies;
+      const big = Object.entries(await truth()).sort((a, b) => b[1].length - a[1].length)[0][0]; // more than 20 pages
+      const reply = (text) => rig.mock('/mock/post', { channel: P, ts: `${(Date.now() / 1000).toFixed(6)}`, thread_ts: big, text });
+      let tab;
+      const open = async (settings = {}) => { if (tab) await tab.close(); await rig.put({ settings: { delayMs: 5, jitter: 0, pageSize: PAGE, ...settings } }); tab = await rig.open(`/client/T0MOCK/${P}`); };
+      const fresh = async (settings) => {
+        if (tab) await tab.close(); tab = null;
+        for (const x of [rig.folder, archive]) rmSync(x, { recursive: true, force: true });
+        await rig.mock('/mock/fault', {}); await afresh(rig); await open(settings); await rig.mock('/mock/calls');
+      };
+      // Every page of replies that Slack was asked for since the last time, as "thread place"
+      const asked = async () => (await rig.mock('/mock/calls')).filter((x) => x.method === 'conversations.replies').map((x) => `${x.ts} ${x.cursor || 0}`);
+      const twice = (pages) => pages.filter((x, i) => pages.indexOf(x) !== i);
+      const ofBig = (pages) => pages.filter((x) => x.startsWith(big)).length;
+      // Does this just before the panel asks for the page of the long thread that starts at this place
+      const at = (place, act) => tab.run(`const real = window.__real = window.__real || window.fetch; window.fetch = (u, o) => {
+        if (/conversations\\.replies/.test(String(u)) && o.body.get('ts') === '${big}' && Number(o.body.get('cursor')) === ${place}) { ${act} } return real(u, o); }; return true;`);
+      const press = (act) => tab.run(`await hush(); $('.body:not(.hidden) [data-act=${act}]').click(); return begun();`);
+      const resume = async () => { await press('resume'); return tab.settle(); };
+      // The long thread in the newest capture and in what the panel remembers
+      const now = async () => {
+        const s = await rig.store(), c = rig.captures().at(-1), all = (await truth())[big], got = (c.threads[big] || []).map((m) => m.ts);
+        return { status: c.capture.status, got: got.length, of: all.length, inFile: c.capture.threads_missing[big], known: (s[`${SAM}threads:${P}`] || {})[big], listed: ((s[`${SAM}missing:${P}`] || {})[big] || {}).why,
+          whole: same(got, all) && c.capture.status === 'complete', last: all.at(-1), left: !!s[`${SAM}checkpoint`] };
+      };
+      const half = (x, status) => x.status === status && x.got > 0 && x.got < x.of && x.inFile === 'partly saved' && x.listed === 'partly saved';
+      const done = (x) => x.whole && !x.inFile && !x.listed && x.known === x.last && !x.left;
+      const inArchive = () => { const { said, restore } = rig.merge(archive), i = restore.items.find((x) => x.channel === P) || {}; return { said, why: (i.missing_threads || {})[big] }; };
+
+      await rig.open(`/client/T0MOCK/${P}`).then((t) => t.close()); // the rig puts its settings in with the first tab
+      let pages = [];
+      await step('1. a limit inside a long thread: the file has the replies that were read and says that the thread is partly saved, and it does not count as saved, in the archive either', async () => {
+        await fresh({ maxCallsRun: 15 });
+        const said = await tab.save({ range: 'all' }), x = await now(), a = inArchive();
+        pages = await asked();
+        return [/API calls per run limit/.test(said) && half(x, 'partial') && x.got === ofBig(pages) * PAGE && !x.known && a.why === 'partly saved', { said, x, a }];
+      });
+      await step('2. Resume goes on inside the thread, limit after limit, asks for no page twice, and gets a reply that came meanwhile', async () => {
+        await reply('one more, while the save waits');
+        let rounds = 0;
+        while (rounds < 5 && await tab.run(`return !!$('.body:not(.hidden) [data-act=resume]');`)) { await resume(); rounds++; }
+        const x = await now(), a = inArchive();
+        pages.push(...await asked());
+        return [rounds > 1 && done(x) && !twice(pages).length && !a.why && !/flagged not seen/.test(a.said), { rounds, x, twice: twice(pages).slice(0, 5), a }];
+      });
+      await step('3. the same after Cancel', async () => {
+        await fresh(); await at(50, `$('[data-act=cancel]').click();`);
+        const said = await tab.save({ range: 'all' });
+        await tab.run(`$('.body:not(.hidden) [data-act=keep]').click(); return true;`); await tab.until('/Kept/.test(said())', 'the cancelled save to be kept');
+        pages = await asked(); const before = ofBig(pages);
+        await resume(); pages.push(...await asked());
+        const x = await now();
+        return [/Cancelled/.test(said) && before === 6 && done(x) && !twice(pages).length, { said, before, x, twice: twice(pages).slice(0, 5) }];
+      });
+      let stored;
+      const closeAt = async (place) => {
+        await rig.follow(); await at(place, 'window.__there = true; return new Promise(() => {});'); // that page is never asked for
+        await tab.save({ range: 'all', finish: false }); await tab.run(`$('[data-est=continue]').click(); return true;`);
+        await tab.until('window.__there', 'the save to reach that page');
+        stored = (await rig.store())[`${SAM}checkpoint`];
+        await open(); await tab.until(`!!$('.body:not(.hidden) [data-act=resume]')`, 'the unfinished save');
+      };
+      await step('4. after the tab was closed', async () => {
+        await fresh(); await closeAt(50);
+        pages = await asked(); const before = ofBig(pages);
+        await resume(); pages.push(...await asked());
+        const x = await now();
+        return [before === 5 && done(x) && !twice(pages).length, { before, x, twice: twice(pages).slice(0, 5) }];
+      });
+      await step('5. and after the connection was lost', async () => {
+        await fresh(); await at(50, `return Promise.reject(new TypeError('Failed to fetch'));`);
+        const said = await tab.save({ range: 'all' }), cut = await now();
+        pages = await asked(); const before = ofBig(pages);
+        await tab.run('window.fetch = window.__real; return true;');
+        await resume(); pages.push(...await asked());
+        const x = await now();
+        return [/Network error/.test(said) && half(cut, 'partial') && before === 5 && done(x) && !twice(pages).length, { said, cut, before, x, twice: twice(pages).slice(0, 5) }];
+      });
+      await step('6. Save what was collected after Cancel keeps the replies too, and the next update gets the rest', async () => {
+        await fresh(); await at(50, `$('[data-act=cancel]').click();`);
+        await tab.save({ range: 'all' }); await press('save-collected'); await tab.until('/Saved what was collected/.test(said())', 'the cancelled save to be written');
+        const cut = await now(), a = inArchive();
+        await tab.run(`window.fetch = window.__real; await hush(); $('[data-act=watch-add]').click(); await wait(400); return true;`);
+        await tab.update();
+        const x = await now();
+        return [half(cut, 'cancelled') && cut.got === 60 && !cut.known && !cut.left && a.why === 'partly saved' && done(x) && !inArchive().why, { cut, a, x }];
+      });
+      await step('7. an unfinished save that version 1.7.0 stored inside a long thread still resumes: it reads that thread from the start', async () => {
+        await fresh(); await closeAt(50);
+        const { half: place, mark, tab: worked, ...old } = stored, { [big]: some, ...threads } = stored.threads;
+        if (tab) await tab.close(); tab = null;
+        await rig.put({ [`${SAM}checkpoint`]: { ...old, threads } }); await open(); await asked();
+        await resume(); pages = await asked();
+        const x = await now();
+        return [some && some.length === 50 && done(x) && pages.includes(`${big} 0`) && !twice(pages).length, { had: some && some.length, x, pages: pages.slice(0, 5) }];
+      });
+      await step('8. when Slack no longer knows the place, that thread is read from the start as well', async () => {
+        await fresh(); await closeAt(50); await asked();
+        await rig.mock('/mock/fault', { method: 'conversations.replies', match: { ts: big, cursor: '50' }, kind: 'error', code: 'invalid_cursor', times: 1 });
+        const said = await resume(); pages = await asked();
+        const x = await now(), none = !rig.captures().at(-1).capture.errors.length;
+        return [pages[0] === `${big} 50` && pages[1] === `${big} 0` && done(x) && none && !/could not be fetched/.test(said), { said, x, none, pages: pages.slice(0, 5) }];
+      });
+      await step('9. a thread that fails half way is a failed one, without half of it in the file, and the next update gets it', async () => {
+        await fresh();
+        await rig.mock('/mock/fault', { method: 'conversations.replies', match: { ts: big, cursor: '50' }, kind: 'error', code: 'internal_error', times: 1 });
+        const said = await tab.save({ range: 'all' }), bad = await now(), inIt = big in rig.captures().at(-1).threads;
+        await tab.run(`await hush(); $('[data-act=watch-add]').click(); await wait(400); return true;`); await tab.update();
+        const x = await now();
+        return [/The replies of 1 thread could not be fetched; the next update tries again/.test(said) && bad.status === 'complete' && !inIt && bad.inFile === 'failed: internal_error' && bad.listed === bad.inFile && !bad.known && done(x), { said, bad, inIt, x }];
+      });
+      await step('10. a thread that was saved before and is read again only half way keeps its last known reply, and no reply is taken for a deleted one', async () => {
+        await fresh(); await tab.save({ range: 'all' });
+        const first = await now(), a1 = inArchive();
+        await reply('a late one'); await open({ maxCallsRun: 15 });
+        const said = await tab.save({ range: 'since_last' }), cut = await now(), a2 = inArchive();
+        await open(); await resume();
+        const x = await now(), a3 = inArchive();
+        return [done(first) && !a1.why && /API calls per run limit/.test(said) && half(cut, 'partial') && cut.known === first.last && first.last !== x.last && a2.why === 'partly saved' && done(x) && !a3.why
+          && ![a1, a2, a3].some((a) => /flagged not seen/.test(a.said)), { said, first, cut, x, a: [a1, a2, a3] }];
+      });
+    } finally { await rig.stop(); }
+  },
+
   // ------------------------------------------------------------ the archive, and records from before v1.5.4
   async archive(check) {
     const C = 'C0MOCK1';

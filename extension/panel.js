@@ -737,14 +737,15 @@
   const MAX_TRIES = 3;
   const PARTLY = 'partly saved'; // some of its replies, because the save stopped half way
   const tryAgain = (m) => !!m && (m.want || (/^(failed|partly)/.test(m.why) && m.tries < MAX_TRIES));
-  // Only a thread that was read to its end counts as saved. A conversation's save keeps no half threads.
-  const readToEnd = (st, ts) => st.job.kind !== 'thread' || st.doneThreads.includes(ts);
+  // Only a thread that was read to its end counts as saved
+  const readToEnd = (st, ts) => st.doneThreads.includes(ts);
   const missingThreads = async (db, st) => {
     const failed = st.failedThreads || {};
     const out = Object.fromEntries(Object.entries(failed).map(([ts, code]) => [ts, `failed: ${code}`]));
+    for (const ts of Object.keys(st.threads)) if (!readToEnd(st, ts)) out[ts] = PARTLY;
     if (st.job.kind !== 'conversation') {
       const ts = st.job.threadTs;
-      if (!readToEnd(st, ts) && (st.messages.length || st.threads[ts])) out[ts] = PARTLY;
+      if (!readToEnd(st, ts) && st.messages.length) out[ts] = PARTLY;
       return out;
     }
     const known = (await db.get(`threads:${st.job.channel}`)) || {};
@@ -802,6 +803,7 @@
     parents: [],
     rechecks: [],
     doneThreads: [],
+    half: null, // the thread that is being read, once there is more of it: { ts, cursor }, the place to carry on from
     conversation: null,
     members: null,
     users: {},
@@ -838,14 +840,25 @@
     used.add(next);
     return next;
   };
-  const fetchReplies = async (channel, ts, ctx) => {
-    const out = [];
-    const used = new Set();
-    let cursor = null;
+
+  const dropHalf = (st, ts) => { st.half = null; delete st.threads[ts]; };
+  // All the replies of one thread. After every page but the last, st holds what is there so far, and where the rest
+  // starts: a run that stops in between goes on from there after Resume.
+  const fetchReplies = async (st, ts, ctx) => {
+    const half = st.half && st.half.ts === ts && st.threads[ts] ? st.half : null;
+    const out = half ? st.threads[ts] : [], seen = new Set(out.map((m) => m.ts)); // pages can overlap
+    let cursor = half ? half.cursor : null;
+    const used = new Set(cursor ? [cursor] : []);
     do {
-      const j = await api('conversations.replies', { channel, ts, limit: settings.pageSize, cursor }, ctx);
-      for (const m of j.messages || []) if (m.ts !== ts) out.push(m);
+      let j;
+      try { j = await api('conversations.replies', { channel: st.job.channel, ts, limit: settings.pageSize, cursor }, ctx); } catch (e) {
+        if (e.code !== 'invalid_cursor' || !half || cursor !== half.cursor) throw e;
+        dropHalf(st, ts); // a place from before the stop, and Slack no longer knows it: read the thread from its start
+        return fetchReplies(st, ts, ctx);
+      }
+      for (const m of j.messages || []) if (m.ts !== ts && !seen.has(m.ts)) { seen.add(m.ts); out.push(m); }
       cursor = nextPage(j, used);
+      if (cursor) { st.threads[ts] = out; st.half = { ts, cursor }; await checkpoint(st, ctx); }
     } while (cursor);
     return out;
   };
@@ -1026,11 +1039,12 @@
           if ((ctx.threads || 0) >= limitThreads) throw new LimitError(`Threads per run limit (${limitThreads}) reached`);
           ctx.threads = (ctx.threads || 0) + 1;
           try {
-            const replies = await fetchReplies(job.channel, ts, ctx);
-            st.threads[ts] = replies;
+            st.threads[ts] = await fetchReplies(st, ts, ctx);
+            st.half = null;
             if (st.rechecks.includes(ts)) st.counts.rechecked_threads++;
           } catch (e) {
             if (e.kind !== 'api') throw e;
+            dropHalf(st, ts);
             st.errors.push(`replies ${ts}: ${e.code}`);
             st.failedThreads = { ...st.failedThreads, [ts]: e.code };
           }

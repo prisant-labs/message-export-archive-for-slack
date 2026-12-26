@@ -181,7 +181,7 @@ Questions that come up:
 
 - The bar at the top shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too. Reading stops at the limit; checking who is signed in still works. Two tabs that work at the same moment can go a few requests over it.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
-- If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
+- If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped, also in the middle of a long thread, and saves a second file; `merge.py` removes the overlap.
 - If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. After a save from the Save tab, press **Get the rest** on that message: it shows the estimate, then saves the older part with the same choices. The button is not there when an earlier save already covers that part.
 - A watch-list update has no such button: the next update saves the rest, as many messages at a time. **Save this** under **Not saved yet** on the Save tab saves it too.
 
