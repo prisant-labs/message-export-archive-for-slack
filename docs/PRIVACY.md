@@ -13,7 +13,7 @@ For the browser extension Message Export & Archive for Slack, and the programs t
 | Pictures and files, if you ask for them | To save them for you | In files on your computer | Until you delete them |
 | Names of the people in those conversations, and whether an account is a bot or deactivated | So messages show names instead of IDs | In the saved files and in the extension's storage | Until you delete the files, and press **Forget all local data** |
 | Names of the conversations you are in, when you use **Find a conversation** | So you can pick one | In the tab's memory, and in the extension's storage for those you pick or save. The names of people whose direct messages show in the results are kept there too | As above |
-| Settings, watch list, history of saves, where each conversation left off, a hash of what was last read there (a short code that holds no text), and the names and Slack addresses of attachments that could not be downloaded | So the next save adds only what is new, an update that finds nothing new saves no file, and those attachments are tried again | In the extension's storage | Until you press **Forget all local data** or remove the extension |
+| Settings, watch list, history of saves, where each conversation left off, and the names and Slack addresses of attachments that could not be downloaded | So the next save adds only what is new, and tries those attachments again | In the extension's storage | Until you press **Forget all local data** or remove the extension |
 
 From a person's Slack profile the tool keeps the names only, not the email address, phone number or picture. Messages and the details of the conversation are saved as Slack sends them, so they can contain such things.
 

@@ -23,8 +23,6 @@ Extra endpoints:
   POST /mock/ratelimit next API call answers 429 once
   POST /mock/fault     makes chosen API calls and file requests go wrong; see fault_for()
   POST /mock/post      adds a message or reply at a chosen time, with a new file or one that is there already; see post()
-  POST /mock/change    changes one message or reply that is there: edits or deletes it, adds a reaction, or gives the same thing in another
-                       order; see change()
   POST /mock/rename    gives a channel another name: {"channel": "C0MOCK2", "name": "new-name"}
   GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking.
                        A file that was asked for is in it too, with the method "files" and its id
@@ -137,35 +135,6 @@ def post(channel, ts, text, thread_ts=None, user="gus", file=None, same_file=Non
     else:
         c[ts] = m
     return {"ok": True, "ts": ts, "file": m["files"][0]["id"] if m.get("files") else None}
-
-
-def change(channel, ts, text=None, gone=False, reaction=None, turn=False, user="gus"):
-    """Change one message or reply. text: what it says from now on. gone: delete it. reaction: the name of one that `user` adds.
-    turn: the same message, with its fields, its reactions, who gave them and who replied in the opposite order."""
-    c, threads = WS.history[channel], WS.replies.get(channel, {})
-    parent = next((p for p, reps in threads.items() if any(r["ts"] == ts for r in reps)), None)
-    m = c.get(ts) or next(r for r in threads[parent] if r["ts"] == ts)
-    if text:
-        m.update(text=text, edited={"user": m.get("user"), "ts": f"{time.time():.6f}"})
-    if reaction:
-        r = next((r for r in m.setdefault("reactions", []) if r["name"] == reaction), None)
-        if not r:
-            m["reactions"].append(r := {"name": reaction, "users": [], "count": 0})
-        r["users"].append(ctx().users[user])
-        r["count"] += 1
-    if turn:
-        for lst in [m.get("reactions"), m.get("reply_users"), *(r["users"] for r in m.get("reactions", []))]:
-            if lst:
-                lst.reverse()
-        old = list(m.items())
-        m.clear()
-        m.update(reversed(old))
-    if gone:
-        c.pop(ts, None)
-        if parent:
-            left = threads[parent] = [r for r in threads[parent] if r["ts"] != ts]
-            c[parent].update(reply_count=len(left), latest_reply=left[-1]["ts"] if left else None, reply_users=sorted({r["user"] for r in left}))
-    return {"ok": True}
 
 
 def ctx():
@@ -484,9 +453,6 @@ class H(BaseHTTPRequestHandler):
         if path == "/mock/post":
             with LOCK:
                 return self.send(200, post(**json.loads(body)))
-        if path == "/mock/change":
-            with LOCK:
-                return self.send(200, change(**json.loads(body)))
         if path == "/mock/rename":
             with LOCK:
                 want = json.loads(body)
