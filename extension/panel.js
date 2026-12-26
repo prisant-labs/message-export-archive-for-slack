@@ -1272,11 +1272,12 @@
 
   // ---------------- Is there anything new? ----------------
   // An update reads the days before the last save again, and often finds just what that save had. So every save leaves a
-  // fingerprint beside the starting point: a hash over what the next update reads if nothing changes in Slack. An update
-  // that reads just that needs no file. A wrong "different" costs a file, a wrong "the same" can lose the mark of a
-  // deleted message. So everything counts: all that Slack sent, the names, and the choices and limits that decide what is
-  // read. Left out is only what belongs to the run, and `files`: when none was downloaded or is missing, it says nothing that
-  // the messages and the choices do not. The version of the tool counts too: with another one, these lines can be different.
+  // fingerprint beside the starting point, { hash, at }: a hash over what the next update reads if nothing changes in Slack,
+  // and the time of that save, as in its file. An update that reads just that needs no file. A wrong "different" costs a
+  // file, a wrong "the same" can lose the mark of a deleted message. So everything counts: all that Slack sent, the names,
+  // and the choices and limits that decide what is read. Left out is only what belongs to the run, and `files`: when none was
+  // downloaded or is missing, it says nothing that the messages and the choices do not. The version of the tool counts too:
+  // with another one, these lines can be different.
   const OF_THE_RUN = ['id', 'resumed_from', 'started_at', 'finished_at', 'duration_ms', 'source_url', 'saved', 'pacing', 'counts', 'errors'];
   // Messages and replies are in the order of their times. Fields, reactions and the people behind them are as Slack sent them, in any order.
   const inOrder = (v) => JSON.stringify(v, (k, x) => (Array.isArray(x) ? (/^(reactions|users|reply_users)$/.test(k) ? x.map(inOrder).sort() : x)
@@ -1292,13 +1293,14 @@
   };
   // The fingerprint that a save leaves: of the part of it that the next update reads again, going by the records as this save
   // leaves them. None when it did not read all of that part, up to the present, itself.
-  const nextFingerprint = (capture, rec, known) => {
+  const nextFingerprint = async (capture, rec, known) => {
     const { status, target, range, options: { recheck_days: days } } = capture.capture, next = sinceLast(rec, days), since = tsNum(next.since);
     if (status !== 'complete' || target.kind !== 'conversation' || range.latest || !since || tsNum(range.oldest) > tsNum(next.oldest)) return null;
     const messages = capture.messages.filter((m) => tsNum(m.ts) >= tsNum(next.oldest));
     const again = [...Object.keys(known).filter((ts) => days && tsNum(known[ts]) >= since - days * 86400), ...messages.filter((m) => tsNum(m.ts) >= since && m.reply_count > 0 && (m.thread_ts || m.ts) === m.ts).map((m) => m.ts)];
     if (!again.every((ts) => capture.threads[ts])) return null;
-    return fingerprintOf({ ...capture, messages, threads: Object.fromEntries(again.map((ts) => [ts, capture.threads[ts]])) }, next);
+    const hash = await fingerprintOf({ ...capture, messages, threads: Object.fromEntries(again.map((ts) => [ts, capture.threads[ts]])) }, next);
+    return hash && { hash, at: capture.capture.finished_at };
   };
   // A run can leave a file that never comes on record: the tab closes, the storage fails, or the extension is loaded again and
   // its old panel saves an ordinary download. So every run takes the fingerprint away before it reads anything. The records it
@@ -1315,7 +1317,12 @@
     if (!fingerprint || status !== 'complete' || capture.files.some((f) => /^(downloaded|failed)/.test(f.status))) return false;
     const missing = [threads, await db.get(`missing:${channel}`), await db.get(`files-missing:${channel}`)];
     if (missing.some((x) => Object.keys(x || {}).length) || (await archiveSays(db, [{ channel }])).length) return false;
-    return fingerprint === await fingerprintOf(capture);
+    // The last merge came after that save, and the newest it has of this person is older: the file went missing. It can have
+    // held only an edit or a reply in an old thread, and the periods do not show those
+    const r = restoreOffer.value, merged = r && new Date(r.exported_at) > new Date((await savedOf(db, channel)).lastSavedAt || 0);
+    const here = merged ? r.items.filter((it) => it && it.channel === channel && whose(db, it) !== 'others') : [];
+    if (here.length && !here.some((it) => whose(db, it) === 'mine' && new Date(it.lastSavedAt) >= new Date(fingerprint.at))) return false;
+    return fingerprint.hash === await fingerprintOf(capture);
   };
 
   // ---------------- Zip of attachments ----------------

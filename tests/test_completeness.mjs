@@ -1348,7 +1348,7 @@ const PARTS = {
       await step('10. it goes by the last save of all: after one of a thread or of dates, or without a fingerprint that fits, the next update writes', async () => {
         await begin();
         const out = [], noted = [], { fingerprint, ...bare } = await conv(), put = (x) => rig.put({ [`${SAM}conv:${A}`]: x });
-        for (const between of [() => put(bare), () => put({ ...bare, fingerprint: 7 }), () => put({ ...bare, fingerprint: `${fingerprint}`.split('').reverse().join('') }),
+        for (const between of [() => put(bare), () => put({ ...bare, fingerprint: 7 }), () => put({ ...bare, fingerprint: { ...fingerprint, hash: `${fingerprint.hash}`.split('').reverse().join('') } }),
           () => tab.save({ range: 'dates', from: day(now - 3 * 86400), to: day(now - 2 * 86400) }),
           async () => { await tab.show('save'); await tab.run(`const l = $('[data-in=link]'); l.value = '${rig.origin}/archives/${A}/p${going.replace('.', '')}'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); $('[data-act=start]').click(); return begun();`); await tab.settle(); }]) {
           await between(); noted.push((await conv()).checkedAt); out.push(tell(await update()), left(await update()));
@@ -1494,6 +1494,32 @@ const PARTS = {
         await tab.show('watch'); await tab.run(`$('[data-act=b-again]').click(); return true;`); await tab.until(`!!$('[data-act=b-close]')`, 'the file to be saved again');
         const first = merged('late').messages[R], u = await update(), then = merged('late').messages[R];
         return [byHand && !!first && !isGone(first) && wroteOne(u) && isGone(then) && wroteNone(await update()), { byHand, first: !!first, u, marked: isGone(then) }];
+      });
+      await step('4. when the last merge came after the last save and does not have it, its changes are written again, also when they are only an edit or a reply', async () => {
+        const out = [], restore = path.join(rig.ext, 'restore-watchlist.json'), R = ago(0.003);
+        // Merges in a later second than the last save, puts the restore file where merge.py does, and lets the panel read it
+        const merge = async (name) => {
+          await sleep(1000 - (Date.now() % 1000));
+          const m = merged(name); writeFileSync(restore, JSON.stringify(m.restore));
+          await tab.show('save');
+          await tab.run(`const rt = chrome.runtime, real = window.__send = window.__send || rt.sendMessage.bind(rt); window.__read = 0;
+            rt.sendMessage = async (q) => { const r = await real(q); if (q.op === 'restore' && r && r.value) window.__read = 1; return r; }; return true;`);
+          await tab.show('watch'); await tab.until('window.__read', 'the panel to read what the merge had');
+          return m.messages;
+        };
+        try {
+          for (const [what, turn, has] of [['nothing', null, () => true], ['an edit', () => change(usual, { text: 'a plain message, put right' }), (m) => /put right/.test(m[usual].msg.text)],
+            ['a reply in an old thread', () => post(R, 'only a reply is new', { thread_ts: old }), (m) => !!m[R]]]) {
+            rmSync(restore, { force: true }); await begin();
+            const name = `lost-${out.length}`; merged(name);
+            const row = [];
+            if (turn) { await turn(); const u = await update(); row.push(wroteOne(u)); u.files.forEach((f) => rmSync(path.join(rig.folder, f))); }
+            const without = await merge(name), asked = await tab.run(`return !!$('[data-archive]');`), us = [await update(), await update()];
+            const after = await merge(name); us.push(await update());
+            out.push({ what, right: row.every(Boolean) && !asked && (turn ? !has(without) && wroteOne(us[0]) : wroteNone(us[0])) && has(after) && us.slice(1).every(wroteNone), row, asked, had: has(without), has: has(after), us });
+          }
+        } finally { rmSync(restore, { force: true }); }
+        return [out.length === 3 && out.every((x) => x.right), out.filter((x) => !x.right).map((x) => ({ ...x, us: x.us.map((u) => u.rows) }))];
       });
     } finally { await rig.stop(); }
   },
