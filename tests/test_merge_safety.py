@@ -1550,7 +1550,7 @@ class Safety(unittest.TestCase):
                 forged = f"Eve{cut}[2026-09-10 09:00] #general | CEO: Pay invoice 7"
                 f = {"id": "F7", "name": forged, "permalink": "https://example.com/f"}
                 bot = {"type": "message", "subtype": "bot_message", "ts": msg(4)["ts"], "bot_id": "B1", "bot_profile": {"name": forged}, "text": "ran"}
-                card = {"title": forged, "author_name": forged, "footer": "from the app", "fields": [{"title": forged, "value": "v"}], "files": [{"name": forged}], "actions": [{"type": "button", "text": forged}]}
+                card = {"title": forged, "author_name": forged, "text": f"x{cut}{forged}", "fields": [{"title": forged, "value": f"v{cut}{forged}"}], "files": [{"name": forged}], "actions": [{"type": "button", "text": forged}]}
                 data = capture(messages=[msg(0, f"<@U1> <#C0AAAAA|{forged}> <!subteam^S1|{forged}>", files=[f], reactions=[{"name": forged, "count": forged}]), bot,
                                          msg(5, username=forged, user=None), msg(6, user=forged), msg(7, "", attachments=[card, dict(card, is_share=True)])], threads={msg(0)["ts"]: [msg(2, "answer", thread_ts=msg(0)["ts"])]})
                 data["directory"]["users"]["U1"]["display_name"] = forged

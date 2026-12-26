@@ -637,13 +637,15 @@ const appContent = async () => {
       const tick = () => new Promise((r) => setTimeout(r, 260)), q = document.getElementById('q'), text = () => document.getElementById('transcript').innerText;
       document.getElementById('openAll')?.click();
       const shown = text(), buttons = document.querySelectorAll('#transcript .att button').length, links = [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href'));
-      const sent = await window.__share(${JSON.stringify(ALL)}), bare = await window.__share({ 'sh-files': false }), found = [];
+      const sent = await window.__share(${JSON.stringify(ALL)}, true), printed = (await window.__print()) && document.getElementById('print').innerText;
+      window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
+      const bare = await window.__share({ 'sh-files': false }), found = [];
       for (const word of ['walrus', 'severity', 'acknowledge', 'narwhal', 'tusk.pdf', 'puffin', 'quokka', 'choose one']) {
         q.value = word; q.dispatchEvent(new Event('input')); await tick();
         found.push([word, document.getElementById('count').textContent.split(' ')[0], !!document.querySelector('#transcript mark')]);
       }
       document.getElementById('reset').click();
-      return { shown, buttons, links, sent, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
+      return { shown, buttons, links, sent, printed, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
     })()`, 30000);
     const wanted = ['Disk almost full', 'walrus at 91%', 'second line, @Ada', 'Severity', 'P1', 'Acknowledge', 'not usable here', 'from the monitor', 'Forwarded message: Bea <B>, Posted in #secret', 'the narwhal plan', 'tusk.pdf',
       'Link preview: x.test', 'Puffin | News', 'Review <wanted>', 'quokka = 1', 'a quoted context', 'Choose one', 'cannot show', 'Disk fine again'];
@@ -656,7 +658,8 @@ const appContent = async () => {
     // the Markdown escapes what a page shows plainly, so only words without marks are looked for
     quiet('75. a share holds it too, as the transcript of merge.py does, and only the message with nothing to show says so', mine.length === 6 && theirs.length === 6 && !differ.length && !unsent.length
       && ['Disk almost full', 'Severity: P1', 'Buttons (not usable here): Acknowledge', 'Forwarded message: ', '📎 tusk.pdf', 'Disk fine again'].every((w) => r.sent.md.includes(w))
-      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 6 && !r.bare.md.includes('tusk.pdf') && !r.bare.html.includes('tusk.pdf') && /1 file name was left out/.test(r.bare.words),
+      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 6 && ['Disk almost full', 'Forwarded message: ', 'tusk.pdf', 'Disk fine again'].every((w) => String(r.printed).includes(w))
+      && !r.bare.md.includes('tusk.pdf') && !r.bare.html.includes('tusk.pdf') && /1 file name was left out/.test(r.bare.words),
       [differ.slice(0, 2), unsent, r.sent.md.slice(0, 400), r.bare.words]);
     quiet('76. search finds it and marks it, and the lists use it for a message with no text of its own', r.found.every(([, n, marked]) => n === '1' && marked) && r.lists.includes('Disk almost full'), [r.found, r.lists.slice(0, 200)]);
   } finally { await page.close(); }

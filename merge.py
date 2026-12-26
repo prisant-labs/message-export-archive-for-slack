@@ -1589,6 +1589,8 @@ def shown_parts(msg):
         more, odd = attachment_parts(a, new)
         parts, unknown = parts + more, unknown or odd
     left, cut, out = SHOWN_ALL, 0, []
+    # a value of several lines keeps its line breaks, as one kind, and no other control character
+    lines = lambda s: re.sub(r"[\x00-\x08\x0e-\x1f\x7f-\x9f]", " ", "\n".join(s.splitlines()))
 
     def take(s, most=SHOWN_ONE):
         nonlocal left, cut
@@ -1608,11 +1610,11 @@ def shown_parts(msg):
             if not v:
                 continue
             if key == "f":
-                v = [f for f in ([take(one_line(t), 500), take("\n".join(x.splitlines()))] for t, x in some(v, "fields", notes)) if any(f)]
+                v = [f for f in ([take(one_line(t), 500), take(lines(x))] for t, x in some(v, "fields", notes)) if any(f)]
             elif key in ("files", "b"):
                 v = [x for x in (take(one_line(x), 500) for x in some(v, "files" if key == "files" else "buttons", notes)) if x]
             else:
-                v = take("\n".join(v.splitlines())) if key in ("x", "n") else take(one_line(v), 500)
+                v = take(lines(v)) if key in ("x", "n") else take(one_line(v), 500)
             if v:
                 clean[key] = v
         if len(clean) > 1 or notes:
