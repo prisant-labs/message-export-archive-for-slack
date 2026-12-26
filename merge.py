@@ -1718,20 +1718,26 @@ def mrkdwn_to_md(text, directory):
     return out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
+# A line of three or more tildes opens a code block too, also inside a quote or a list item
+TILDES = r"(?:(?<![^\r\n])|(?<=```))((?: {0,3}(?:>|(?:[-+*]|[0-9]{1,9}[.)])[ \t]))* {0,3})(~{3,})"
+
+
 def code_blocks(text):
     """Slack writes a code block of several lines with its marks against the text. On a markdown page the first line would
     be lost, and the block would run on into the next message. So the marks get lines of their own, and marks with no
-    partner, or with nothing between them, become plain text."""
+    partner, or with nothing between them, become plain text. So does a line of tildes."""
     alone = lambda near: "" if near in "\r\n" else "\n"  # `near` is empty where the text begins or ends
 
     def block(m):
         code, at, end = m[1], m.start(), m.end()
+        if m[3]:
+            return m[2] + "\\~" * len(m[3])
         if not code:
             return "\\`" * len(m[0])
         if "\n" not in code:
             return m[0]
         return f"{alone(text[at - 1:at])}```{alone(code[0])}{code}{alone(code[-1])}```{alone(text[end:end + 1])}"
-    return re.sub(r"```(.*?)```|```", block, text, flags=re.DOTALL)
+    return re.sub(rf"```(.*?)```|```|{TILDES}", block, text, flags=re.DOTALL)
 
 
 def md_body(text, directory):

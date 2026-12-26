@@ -757,30 +757,30 @@ const HARD = ['R&amp;D &lt;b&gt; <@U2> <@U9|x> <@U2|label> <@constructor> <@> <#
   '<https://x.test/a?b=1&amp;c=2|one\ttwo> <https://x.test|> <mailto:a@x.test|mail> <MAILTO:a@x.test|mail> <ftp://x.test|no> <javascript:x|no> <ftp://x.test|> <https://x.test> <https://x.test/$&|$1>',
   '![pic](https://x.test/p.png) ![![ [a]: https://x.test ]:]: [b](javascript:x) [c](  https://x.test) [d](\ufeffhttps://x.test) [e](\u00a0mailto:x) [f](http\u017f://x.test) [g](\x1cHTTPS://x.test) ](',
   '<a\nb|c\n\nd> a < b <img src=x> </p> <!-- <?x &lt;img&gt; &amp;lt;i&gt; <@U3>', '```code <https://x.test|y>\n> quoted``` ` $& $1 $$ \\ * _ ~\n> :tada:', '  spaces \n\n\n lines\r\nand more \u2028 \u0085 \ufeff<@U4>',
-  'Run this:\n```first line\nsecond line```', 'a lone ``` here\nand more', 'see ```one``` and ```two\r\nlines```then `````` ```\nthree```'];
+  '~~~\n&gt; ~~~ note\n- ~~~~\n  1. ~~~\n```\n~~~\n``` `~~~` a ~~~ b\r~~~', 'Run this:\n```first line\nsecond line```', 'a lone ``` here\nand more', 'see ```one``` and ```two\r\nlines```then `````` ```\nthree```'];
 const sameText = async () => {
-  const archive = path.join(work, 'hard'), data = only(HARD.map((x, i) => at(`2026-09-10T10:0${i}:00Z`, x)));
+  const archive = path.join(work, 'hard'), data = only(HARD.map((x, i) => at(`2026-09-10T10:${String(i).padStart(2, '0')}:00Z`, x)));
   data.names = { ...data.names, U3: '</script><b>', U4: ' \ufeffOdd\u0085 na\u2028me\n**Bea** 10:00  ' };
   const [bodies] = Object.values(build([{ archive, data, texts: HARD }]));
   const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
   try {
     const { md } = await page.evaluate('window.__share()');
-    const rest = `\n## Thursday 10 September 2026\n\n${bodies.map((b, i) => `**Ada Lovelace** 10:0${i}  \n${b}\n`).join('\n')}`;
+    const rest = `\n## Thursday 10 September 2026\n\n${bodies.map((b, i) => `**Ada Lovelace** 10:${String(i).padStart(2, '0')}  \n${b}\n`).join('\n')}`;
     const from = [...rest].findIndex((_, i) => !md.endsWith(rest.slice(-i - 1)));
     quiet('31. so is text that is hard to write safely', bodies.length === HARD.length && md.endsWith(rest), from < 0 ? '' : `differs before ${JSON.stringify(rest.slice(-from).slice(0, 60))}`);
     const lone = '\\`\\`\\`', code = `
-**Ada Lovelace** 10:06  
+**Ada Lovelace** 10:07  
 Run this:
 \`\`\`
 first line
 second line
 \`\`\`
 
-**Ada Lovelace** 10:07  
+**Ada Lovelace** 10:08  
 a lone ${lone} here
 and more
 
-**Ada Lovelace** 10:08  
+**Ada Lovelace** 10:09  
 see \`\`\`one\`\`\` and 
 \`\`\`
 two\r

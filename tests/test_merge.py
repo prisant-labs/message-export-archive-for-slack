@@ -372,6 +372,17 @@ class MergeFernwood(unittest.TestCase):
         self.assertIn("(earlier message, shown for context)", got[0])
         self.assertIn("(reply to U1, ", got[1])
 
+    def test_a_line_of_tildes_does_not_open_a_code_block(self):
+        body = lambda text: merge.md_body(text, {"users": {}, "bots": {}})
+        fence = re.compile(r"(?m)^(?: {0,3}(?:&gt;|>|[-+*] |\d+[.)] ))* {0,3}~~~")
+        for text in ("~~~", "~~~~~\nafter", "a\n~~~ note\nb", "   ~~~", "&gt; ~~~", "- ~~~", "1. ~~~", "&gt; - ~~~", "a\r\n~~~\r~~~", "```one\ntwo```~~~"):
+            self.assertNotRegex(body(text), fence, text)
+            self.assertEqual(body(text).replace("\\~", "~").count("~"), text.count("~"), text)
+        # inside a code block, in a line and after four spaces, tildes stay as they are
+        for text in ("```\n~~~\n```", "a ~~~ b", "~~done~~", "    ~~~", "`~~~`"):
+            self.assertEqual(body(text), merge.code_blocks(text))
+            self.assertNotIn("\\~", body(text), text)
+
     def test_long_message_is_split_without_losing_text(self):
         words = " ".join(f"word{i}" for i in range(900))
         rec = {"msg": {"ts": "1700000000.000100", "user": "U1", "text": "Start\n" + words + "\n" + "x" * 4000}, "kind": "top", "local_files": {}}
