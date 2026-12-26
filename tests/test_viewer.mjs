@@ -747,6 +747,15 @@ const sharedWhole = async (archive) => {
       && cutUp(support?.md || '').filter((m) => m.reply).length > 230, wrong.slice(0, 3).join('; ') || `${support?.count} in #support, longer than one page: ${long.join(', ')}`);
     quiet('28. the text of each message is the same as in the transcript merge.py writes', compared === 1031 && !drift.length, `${compared} compared; ${drift.slice(0, 3).join('; ')}`);
     const join = list.find((s) => s.id === 'C0EXTMAPS'), dm = list.find((s) => s.id === 'D0MOCKIM'), group = list.find((s) => s.id === 'G0MOCKMP'), closed = list.find((s) => s.id === 'C0MOCK2');
+    // What is shared says what the screen and the transcripts say
+    const of = (id) => list.find((s) => s.id === id), times = (text, what) => text.split(what).length - 1;
+    const ext = readFileSync(path.join(folder.get('C0EXTMAPS'), 'conversation.md'), 'utf8'), marks = times(ext, 'from another company');
+    const nameless = [['C0MOCK2', 'File deleted in Slack'], ['C0SUPPORT', 'File hidden by the storage limit of the Slack plan']];
+    quiet('81. a share marks people from another company, names a file Slack no longer hands over, and calls the notes to yourself that',
+      marks === 10 && times(of('C0EXTMAPS').md, 'from another company') === marks && times(of('C0EXTMAPS').html, 'from another company') === marks
+      && nameless.every(([id, said]) => [of(id).md, of(id).html].every((text) => text.includes(`📎 ${said}`) && !/📎 F[0-9A-Z]{8}/.test(text)))
+      && of('D0SELFDM').md.startsWith('# Notes to yourself (Sam)\n') && of('D0SELFDM').html.startsWith('<h2>Notes to yourself (Sam)</h2>'),
+      [marks, times(of('C0EXTMAPS').md, 'from another company'), times(of('C0EXTMAPS').html, 'from another company'), of('D0SELFDM').md.slice(0, 40)]);
     quiet('29. notices stay out unless they are wanted, and the window says how many', /^#ext-tidewater-maps, 16 messages, /.test(join?.usual) && /3 notices from Slack, such as joins and renames, were left out\./.test(join.usual) && !/left out/.test(join.words), join?.usual);
     quiet('30. a warning for private conversations, and none for a public channel', [dm, group, closed].every((s) => /^This is a private conversation\. Check that the people in it are happy/.test(s?.caution)) && support.caution === '', [dm?.caution, support?.caution]);
   } finally { await page.close(); }

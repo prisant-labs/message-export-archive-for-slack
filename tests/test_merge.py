@@ -137,6 +137,11 @@ class MergeFernwood(unittest.TestCase):
         self.assertIn("\n## Notes to yourself (Sam)\n", text)
         self.assertNotIn("DM with Sam", text)
         self.assertEqual(self.convs["D0SELFDM"]["label"], "DM with Sam")  # only what is shown changes
+        # elsewhere a run keeps the name it was saved under, also after a channel was renamed
+        runs = [dict(r, label="#as-it-was") for r in merge.load_json(self.archive / "history.json", {})["runs"]]
+        shown = merge.viewer_data(self.archive, {"users": {}, "bots": {}}, runs)["runs"]
+        self.assertEqual({r["label"] == "#as-it-was" for r in shown if r["target"]["channel"] != "D0SELFDM"}, {True})
+        self.assertEqual({r["label"] for r in shown if r["target"]["channel"] == "D0SELFDM"}, {"Notes to yourself (U01SELF)"})
 
     def test_people_from_another_company_are_marked(self):
         data = self.viewer()
@@ -380,8 +385,10 @@ class MergeFernwood(unittest.TestCase):
             self.assertEqual(body(text).replace("\\~", "~").count("~"), text.count("~"), text)
         # inside a code block, in a line and after four spaces, tildes stay as they are
         for text in ("```\n~~~\n```", "a ~~~ b", "~~done~~", "    ~~~", "`~~~`"):
-            self.assertEqual(body(text), merge.code_blocks(text))
-            self.assertNotIn("\\~", body(text), text)
+            self.assertEqual(body(text), text)
+        # a line also ends at a lone CR, and where a code block ends
+        self.assertEqual(body("a\r\n~~~\r~~~"), "a\r\n\\~\\~\\~\r\\~\\~\\~")
+        self.assertEqual(body("```one\ntwo```~~~"), "```\none\ntwo\n```\n\\~\\~\\~")
 
     def test_long_message_is_split_without_losing_text(self):
         words = " ".join(f"word{i}" for i in range(900))

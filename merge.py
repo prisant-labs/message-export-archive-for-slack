@@ -1676,14 +1676,14 @@ def file_name(f):
 
 def load_shown(conv_path, directory, history):
     """A conversation as the pages show it: load_conv(), with the name it goes by ("label") and who in it is from
-    another company ("outside"). Only what the archive proves counts, and nothing stored changes."""
+    another company ("outside"). "notes" is that name where it is not the stored one. Only what the archive proves counts, and nothing stored changes."""
     conv = load_conv(conv_path)
     info = as_dict(conv.get("conversation"))
     runs = [r for r in history if as_dict(r.get("target")).get("channel") == conv.get("id")]
     # The direct message with yourself: everyone who saved it is the person it is with
     me = said(info.get("user"))
     if info.get("is_im") and me and {said(as_dict(r.get("captured_by")).get("user_id")) for r in runs} == {me}:
-        conv["label"] = f"Notes to yourself ({name_of(me, directory)})"
+        conv["label"] = conv["notes"] = f"Notes to yourself ({name_of(me, directory)})"
     # Another company: each message of theirs that names a team names one that no save was made from. In an Enterprise
     # Grid another team can be of the same company, so there nobody is marked.
     spaces = [as_dict(r.get("workspace")) for r in runs]
@@ -2042,7 +2042,7 @@ def viewer_data(archive, directory, history):
     labels = {}
     for conv_path in conv_files(archive):
         conv = load_shown(conv_path, directory, history)
-        labels[conv.get("id")] = conv.get("label")
+        labels[conv.get("id")] = conv.get("notes")
         ci = len(conversations)
         recs = conv.get("messages", {})
         conversations.append({"id": conv.get("id"), "label": conv.get("label") or conv.get("id"), "type": conv.get("type") or ""})
