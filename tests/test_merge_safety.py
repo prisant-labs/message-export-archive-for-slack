@@ -22,6 +22,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import warnings
@@ -1176,6 +1177,23 @@ class Safety(unittest.TestCase):
         with ThreadPoolExecutor(4) as pool:
             done = [pool.submit(merge_ui.save_settings, chosen) for _ in range(400)]
         self.assertEqual([repr(d.exception()) for d in done if d.exception()][:1], [])
+
+    def test_looking_again_during_a_merge_adds_nothing_to_its_results(self):
+        with zipfile.ZipFile(self.inbox / "chatexport-batch_b.zip", "w") as z:
+            z.writestr("chatexport_worse.json", "{")
+        look = threading.Thread(target=merge_ui.scan, args=(str(self.inbox), str(self.archive)))
+        write_pages = merge.write_pages
+
+        def meanwhile(*a):
+            look.start()
+            look.join(2)  # it may have to wait for the merge to end
+            write_pages(*a)
+
+        self.addCleanup(setattr, merge, "write_pages", write_pages)
+        merge.write_pages = meanwhile
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        look.join(30)
+        self.assertEqual(len(r["skipped"]), 1, r["log"])
 
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")

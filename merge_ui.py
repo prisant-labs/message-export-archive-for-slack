@@ -148,7 +148,10 @@ def scan(inbox, archive):
                 out["skipped"].append({"file": str(p.relative_to(inbox)), "reason": merge.capture_problem(data)})
                 continue
             out["captures"].append(describe(p, data, inbox, not merge.is_new(p, data, *records)))
-        for p, caps, unreadable in merge.find_batches(inbox, skip=archive):
+        # what this prints would land among the results of a merge that is running: wait for it, and keep quiet
+        with MERGE_LOCK, contextlib.redirect_stdout(io.StringIO()):
+            batches = merge.find_batches(inbox, skip=archive)
+        for p, caps, unreadable in batches:
             new = merge.not_in_archive(p, caps, *records)
             for name, data in caps:
                 c = describe(p.parent / name, data, inbox, name not in new)
