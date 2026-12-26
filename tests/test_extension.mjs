@@ -559,11 +559,12 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(settingsWas)} }).then(() => true)`);
 
         // Attachments saved one by one instead of in a zip: one is refused, then the capture file fails and the tab is reloaded.
+        // Resume asks for the refused one again, and there is still no room for it.
         await setSetting({ zipAttachments: false });
         await openOn('G0MOCKMP'); had = inDir();
-        await evalIn(swSid, `(() => { let n = 0; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') || (o.filename.includes('chatexport-file_') && !n++) ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
-        await startSave(); await ended(); await openOn('G0MOCKMP'); await refuse('');
-        await press('resume'); const r11 = await ended(); const c11 = claims(had);
+        await evalIn(swSid, `(() => { let id; self.noRoom = true; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') ? self.noRoom : o.filename.includes('chatexport-file_') && o.filename.split('_')[2] === (id = id || o.filename.split('_')[2])) ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o); return true; })()`);
+        await startSave(); await ended(); await openOn('G0MOCKMP'); await evalIn(swSid, 'self.noRoom = false');
+        await press('resume'); const r11 = await ended(); const c11 = claims(had); await refuse('');
         check('20i. without a zip: only the attachments that reached the disk are claimed', c11.length === 1 && !c11[0].wrong.length && c11[0].got === 1 && c11[0].missing === 1 && /not saved \(interrupted/.test(c11[0].why.join())
           && /1 attachment was not downloaded/.test(r11.said), tell(c11, r11));
         await setSetting({ zipAttachments: true });

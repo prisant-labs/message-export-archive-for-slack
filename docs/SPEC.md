@@ -43,7 +43,7 @@ Captures leave the browser only as normal downloads, through `chrome.downloads` 
 
 - Reads the signed-in session the Slack page already holds (`localStorage.localConfig_v2`, team chosen from the `/client/<id>/` path, falling back to the last active team, then to the only team). The same lookup [slackdump](https://github.com/rusq/slackdump) documents for its manual login.
 - Calls Slack's web API methods (`auth.test`, `conversations.info`, `conversations.history`, `conversations.replies`, `users.info`, and `users.conversations` for Find) with that session, from the Slack tab.
-- **The token is never written anywhere**: not to browser storage, not into a capture file, not into the history. Error text is scrubbed of it.
+- **The token is never written anywhere**: not to browser storage, not into a capture file, not into the history. Error text is scrubbed of it. The panel holds it until it is unloaded, the tab is reloaded or closed, or **Forget all local data** is pressed.
 - API address, tried in this order until `auth.test` answers: the Settings override if set; the addresses the Slack page itself has already called (from the browser's request timings, most used first); the workspace URL; `https://<domain>.slack.com/api/`; `app.slack.com/api/`; `https://slack.com/api/`. Anything that is not `https` on `slack.com` or a subdomain of it, or the page's own origin, is left out, and the address is checked again before every call. If every address fails before answering, one call to `api.test` without cookies tells a blocked connection from a refused cookie request.
 - **Opening the panel**: the toolbar button puts the panel into the Slack tab. Clicking it again brings the panel back; a different version replaces the loaded one, unless a capture is running there. Settings > **Unload panel** removes it completely; stored data stays.
 - **The panel and the page**: the panel runs in the extension's isolated world. It shares the page's elements, address, `localStorage` and IndexedDB, and no variables or functions. It calls `chrome.storage.local` and `chrome.runtime` itself, and takes no messages from the page. Its shadow root is closed inside the extension, and open when the panel runs on the mock page without it.
@@ -55,8 +55,10 @@ Captures leave the browser only as normal downloads, through `chrome.downloads` 
 
 | Target | How it is chosen | What is fetched |
 |---|---|---|
-| Conversation (channel, DM, group DM) | The conversation open in the tab (its ID is read from the address, including addresses with a view segment such as `/client/<team>/dms/<id>`), one picked with **Find a conversation**, a pasted message link, or a watch-list item | Top-level messages in the range, then each thread's replies |
-| One thread | The thread open in the side pane, or a pasted message link | The parent and all replies |
+| Conversation (channel, DM, group DM) | The conversation open in the tab (its ID is read from the address, including addresses with a view segment such as `/client/<team>/dms/<id>`), one picked with **Find a conversation**, a pasted link to a whole conversation, or a watch-list item | Top-level messages in the range, then each thread's replies |
+| One thread | The thread open in the side pane, or a pasted link to a message or a thread | The parent and all replies |
+
+**Pasted links.** A link must be to a Slack address (`https` on `slack.com` or a subdomain, or the Slack page's own). It can name a message (`/archives/<id>/p<time>`), a thread (`/client/<team>/<id>/thread/<id>-<ts>`) or a whole conversation (`/archives/<id>`, `/client/<team>/<id>`). While the link box holds anything else, half a link to a thread included, nothing else is chosen in its place: the panel says so and the save button is off.
 
 Ranges: **since last save** (default once a conversation has been saved), **from / to dates** (local time, inclusive of both days), or **everything**.
 
@@ -67,7 +69,7 @@ Ranges: **since last save** (default once a conversation has been saved), **from
 3. **Estimate**: messages found, threads to fetch, threads to re-check, files to download and their size, API calls and minutes. Shows a per-day histogram of the scanned messages. Asks to continue when the run is above the confirm threshold (default 2 minutes) or always for a single manual run.
 4. **Threads**: fetch replies for every new top-level message with replies, for messages read again whose thread was never saved or whose `latest_reply` is newer than the saved one, plus **re-checks** of known threads from earlier captures whose last saved reply is inside the re-check window before the last save, or later. A date range has no re-checks. Threads on the missing list (below) are fetched when they failed fewer than three times, are partly saved, or were asked for.
 5. **Names**: look up people who appear (authors, mentions, reaction users, DM members) and are not already cached or are cached more than 30 days ago.
-6. **Attachments**: per the chosen option (below).
+6. **Attachments**: per the chosen option (below). Then those that an earlier save could not download (below), unless this is a date range.
 7. **Save** the capture file as a download and record the run in the history.
 
 ### Pacing
@@ -103,7 +105,11 @@ For each conversation the panel keeps three lists of periods, in Slack's times: 
 
 **Threads without their replies** are kept in a list for each conversation, as `failed: <reason>`, `left out` or `partly saved`. A thread leaves the list when it was read to its end. One that was cancelled or stopped half way is `partly saved`, in the capture file too, and the next updates get the rest. An import adds a thread to the list even when some of its replies are known here.
 
-**Written together.** The history, the periods, the known threads, the missing threads and the watch list of one save go to storage in one write. So does everything one import brings. An interruption leaves all of it or none.
+**Attachments that failed** are kept in a list for each conversation (`files-missing:<conversation>`) and tried again in the same way: by the next saves of the whole conversation that are not a date range, until they have been asked for three times in all, the first save included, or when **Get them** asks. The save's own option holds: one that saves details only, or images only, leaves the others alone and counts no try. **Get them** asks for all of them. The size limits and the daily limit hold as for any attachment. The list has the file ID, the time of its message, the reason, the number of tries, and what a capture lists of a file (name, type, size, who shared it, link) with its download address in Slack. That address holds no token. A file leaves the list when any save downloads it, or when a save reads its message again and Slack says that the file was deleted or is hidden by the plan's limit. The result of that save says so once. One that a limit kept from its turn is listed with no try counted. One that was not asked for, is over a size limit, is only linked to, or is no longer in Slack is not listed, and neither is one whose save was cancelled before its turn. After the last try an update leaves the file alone, also in a thread it reads again, until somebody shares it again in a later message. The panel promises another try only when one will come.
+
+The capture of such a save lists the file with the `message_ts` of its message, which is usually not in that capture. It is in the archive already, and `merge.py` links the file from every message there that has it.
+
+**Written together.** The history, the periods, the known threads, the missing threads and attachments, and the watch list of one save go to storage in one write. So does everything one import brings. An interruption leaves all of it or none.
 
 ### Volume limits (defaults, all editable in Settings)
 
@@ -113,8 +119,12 @@ For each conversation the panel keeps three lists of periods, in Slack's times: 
 | Threads per run | 400 | Run stops as partial |
 | API calls per run | 800 | Run stops as partial |
 | Requests to Slack per day: API calls, attachments and sign-in checks, in all tabs | 2,000 | Run stops as partial; resume tomorrow. Checking who is signed in still works |
-| Size per attachment | 25 MB | File skipped and listed |
-| Attachment total per run | 250 MB | Remaining files skipped and listed |
+| Size per attachment | 25 MB (at most 1,000 MB) | File skipped and listed |
+| Attachment total per run | 250 MB (at most 1,000 MB) | Remaining files skipped and listed |
+
+The two sizes are cut to 1,000 MB wherever they come from: the Settings tab, settings that an earlier version stored, or an imported file. A zip is put together in memory. One that the zip format cannot hold (4 GB, or 65,535 entries) is not written, and nothing is recorded as saved.
+
+**Get the rest.** When a save from the Save tab stops at the message limit, its result has a button. It saves what is still missing between what this save asked for and the oldest message it got, with the same attachment and thread choices, and shows the estimate first. There is no button when earlier saves already cover that part, and it is there again if the next save stops at the limit too. A watch-list update has none: the next updates save the gap.
 
 A partial run still saves what it has, marked `partial` with the reason, and keeps its checkpoint so it can be resumed.
 
@@ -122,12 +132,19 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 
 - **Cancel** stops after the current call. The panel then offers: save what was collected, keep it to resume later, or discard.
 - A **checkpoint** is written to browser storage after every history page and every thread. If the tab reloads or the run stops, the panel shows the unfinished run on next start with Resume, Save collected, Discard. This includes a run that had got as far as saving. A scan that has read its last page is not started again: messages that came since wait for the next update. Reading them with the message limit could leave a hole that counts as saved.
-- **An attachment counts as downloaded only if it is there:** the tab still holds it, or its zip or file finished saving. One that was lost, for example when the tab reloaded, is downloaded again by Resume. In any other save it is listed as `failed: <reason>`, as is one whose turn had not come, and the panel says how many. A resumed capture can name more than one zip.
-- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap. Attachments saved before keep the old ID in their file name, so `merge.py` goes by the conversation in that name, not by the ID.
+- **An attachment counts as downloaded only if it is there:** the tab still holds it, or its zip or file finished saving. One that was lost, for example when the tab reloaded, is downloaded again by Resume. In any other save it is listed as `failed: <reason>`, as is one whose turn had not come, and the panel says how many. Resume also asks again for one that failed before the run was stopped. A resumed capture can name more than one zip.
+- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap. A run that is resumed in another tab, after a reload or after **Import everything** gets a new ID too: there may be a file with the old one already. Attachments saved before keep the old ID in their file name, so `merge.py` goes by the conversation in that name, not by the ID.
 
 ### Multiple tabs
 
-- One run at a time per browser profile: a lock with a heartbeat in browser storage. Another tab sees "a capture is running in another tab" and can wait or run anyway.
+- Each person has one unfinished save, so one tab at a time works for them. While it does, no other tab starts, resumes, updates, discards or saves for that person. It says why, such as "Another Slack tab is saving #general now. Wait until it is done.", and does not offer the running save as unfinished. **Import everything** and **Forget all local data** wait for every tab.
+- The working tab holds a Web Lock of the page's origin, `chatexport:saving:<workspace>/<person>`. The browser frees it when the tab is closed, reloaded, discarded or crashes, and other tabs then offer the unfinished save within about a second. The lock needs no timer, so a tab in the background keeps it however much the browser slows it down.
+- A heartbeat in the page's `localStorage` (`chatexport:lock`: a random ID for the tab, the time, and whether the tab holds such a lock) stands in where the lock is missing, and for a tab that still runs version 1.7.0 or before. Such a tab counts as gone 75 seconds after its last heartbeat, because a tab in the background can be down to one a minute.
+- The stored unfinished save names the tab that worked on it last (`tab`, the same random ID), and every write puts a new random `mark` on it. Before a tab resumes, saves or discards what it offers, it looks at what is stored. With another mark, it asks nothing and shows that instead. With nothing stored any more, it says that another tab has finished or discarded it. One without `mark`, from version 1.7.0 or before, goes by its capture ID and resumes as it always did.
+- While another tab works, a tab keeps what it offers and does not show it. It can have more than what is stored, when the storage refused its last writes. A finished save removes only its own copy.
+- A tab that cancelled, or stopped at a limit, is no longer working. Any tab may then go on with what is stored.
+- A tab signed in as somebody else has its own unfinished save. A save by hand asks once before it runs beside another one, because both share the limits. A watch-list update does not ask.
+- Code in the page can reach the lock and the heartbeat. It can make the panel wait. When it takes the lock away, the panel asks for it again.
 - The daily call count is shared across tabs.
 
 ### Find a conversation
@@ -140,12 +157,12 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 
 ### Watch list
 
-- Add the current conversation; set its attachment option per item. Each item keeps its starting point (`lastLatestTs`, the end of the newest saved period) and its saved periods, stored per conversation in the browser, so removing and re-adding an item keeps them. A card names gaps and threads without replies, with **Get them**.
+- Add the current conversation; set its attachment option per item. Each item keeps its starting point (`lastLatestTs`, the end of the newest saved period) and its saved periods, stored per conversation in the browser, so removing and re-adding an item keeps them. A card names gaps, threads without replies and attachments that were not downloaded, with **Get them**.
 - Shown as one collapsible card per item (see [UI.md](UI.md)), with per-item **Save new messages**, **Open in Slack**, **New tab** and **Remove** (with Undo).
 - **Update all since last save** runs each item in turn, with the same limits, stopping cleanly when one is hit or a run ends partial, cancelled or failed. Items never saved in this browser ask first and save their whole history. The panel explains, from local data only, the starting points, the days read again, which threads are re-checked, the least number of calls and time next to the calls left today, and that starting points belong to the browser profile.
-- A watch-list update is saved as one file (v1.3.0, setting `batchZip`, on by default): `chatexport-batch_<date-time>_<code8>.zip`, stored uncompressed, holding every capture file and attachments zip under the names they would have had on their own, plus `batch.json` (format `chat-export-batch`: the captures, their status and files). History, known threads and since-last-save points for all of them are written only after that download finishes. A failed save keeps the collected files in memory to save again or discard. Over 500 MB it saves and carries on in another file. One row per conversation shows its state and progress.
+- A watch-list update is saved as one file (v1.3.0, setting `batchZip`, on by default): `chatexport-batch_<date-time>_<code8>.zip`, stored uncompressed, holding every capture file and attachments zip under the names they would have had on their own, plus `batch.json` (format `chat-export-batch`: the captures, their status and files). History, known threads and since-last-save points for all of them are written only after that download finishes. A failed save keeps the collected files in memory to save again or discard. After every save it looks at what it holds: past 500 MB it writes that and carries on in another file, so a large update is more than one batch file. If that file cannot be saved, the update stops, and a conversation with more to fetch stays marked as partial. One row per conversation shows its state and progress.
 - Every since-last-save run fetches its starting message again (the API's `oldest` bound is inclusive), so every run writes a capture file even when nothing is new.
-- Export and import the watch list as JSON. Each item says whose it is, and carries its known and missing threads. Importing leaves out conversations that belong only to another workspace or person, and says how many. It is refused while a save runs.
+- Export and import the watch list as JSON. Each item says whose it is, and carries its known and missing threads. The attachments that failed are left out, because their entries hold addresses; **Export everything** has them. Importing leaves out conversations that belong only to another workspace or person, and says how many. It is refused while a save runs.
 
 ### Conversations tab
 
@@ -165,15 +182,46 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 | Images | Download images within the size caps |
 | All | Download every file within the size caps |
 
-By default downloaded files go into one zip per capture, `chatexport-files_<slug>_<conversationid>_<capture8>.zip` (the same slug as the capture file name; the name is fixed when the run starts downloading, so it does not change if the conversation is renamed mid-run), saved just before the capture file, each entry named `<fileid>_<name>` and stored uncompressed. The zip starts with two more entries: `README.txt`, a plain-text summary (conversation or thread, workspace, range, captured by and when, capture file name, and a Posted / By / File table), and `manifest.json` (`format` `chat-export-files`, `format_version` 1) with `capture_file`, `capture_id`, `tool_version`, `status`, `workspace`, `captured_by`, `conversation` (id, label, type, name, members, topic, purpose), `target`, `range`, `options`, `counts`, `files[]` (entry, file_id, name, mimetype, size, posted_by, posted_by_name, message_ts, posted_at, permalink), `not_in_zip[]` (adds status) and `people` (user ID to name). The capture file stays the source of truth; the manifest only describes the zip. The zip is built in memory, so a tab reload before saving loses it and a resumed run fetches those files again. With the zip setting off, each file is a separate download named `chatexport-file_<capture8>_<fileid>_<name>`. Chrome asks once to allow multiple downloads. 🧪 Whether a file can be fetched from the Slack tab depends on Slack's file server; a failure is recorded per file (`failed: <reason>`) and does not stop the run.
+By default downloaded files go into one zip per capture, `chatexport-files_<slug>_<conversationid>_<capture8>.zip` (the same slug as the capture file name: both come from the name Slack gives at the start of the save, so after a rename they carry the current one; a zip name already given out stays), saved just before the capture file, each entry named `<fileid>_<name>` and stored uncompressed. The zip starts with two more entries: `README.txt`, a plain-text summary (conversation or thread, workspace, range, captured by and when, capture file name, and a Posted / By / File table), and `manifest.json` (`format` `chat-export-files`, `format_version` 1) with `capture_file`, `capture_id`, `tool_version`, `status`, `workspace`, `captured_by`, `conversation` (id, label, type, name, members, topic, purpose), `target`, `range`, `options`, `counts`, `files[]` (entry, file_id, name, mimetype, size, posted_by, posted_by_name, message_ts, posted_at, permalink), `not_in_zip[]` (adds status) and `people` (user ID to name). The capture file stays the source of truth; the manifest only describes the zip. The zip is built in memory, so a tab reload before saving loses it and a resumed run fetches those files again. With the zip setting off, each file is a separate download named `chatexport-file_<capture8>_<fileid>_<name>`. Chrome asks once to allow multiple downloads. 🧪 Whether a file can be fetched from the Slack tab depends on Slack's file server; a failure is recorded per file (`failed: <reason>`), does not stop the run, and is tried again (**Attachments that failed**, above).
 
 ### History and names in the panel
 
-- **History** tab: one card per run with status, conversation, range, counts and duration, and the files it saved (capture, attachments zip or files) with buttons to copy their paths, a Terminal command to show the capture in Finder (macOS only), and the merge command (using the Tool folder setting); a list of the user's watch-list and history exports; a 14-day chart of API calls per day against the daily cap. A web page cannot open local files, so the panel copies paths; the viewer links the files after merging.
+- **History** tab: one card per run with status, conversation, range, counts (also of attachments that were not downloaded, and of those not tried again) and duration, and the files it saved (capture, attachments zip or files) with buttons to copy their paths, a Terminal command to show the capture in Finder (macOS only), and the merge command (using the Tool folder setting); a list of the user's watch-list and history exports; a 14-day chart of API calls per day against the daily cap. A web page cannot open local files, so the panel copies paths; the viewer links the files after merging.
 - **Open viewer** (title bar, v1.4.0): the panel sends `viewer` to the service worker; `background.js` reads the address `merge.py` wrote as `viewer` in `extension/restore-watchlist.json`, accepts only a `file:` address ending in `/viewer.html`, and opens it in a new tab. The panel gets back only `ok` or a reason, never the address (it is also removed from the restore answer). Opening it needs the browser's **Allow access to file URLs** for the extension; without it the panel offers to open that setting.
 - A **names cache** (people and conversations, with the date each was looked up) turns IDs into names in the panel. The first time a conversation is shown, the panel looks up its name (one `conversations.info` call, plus `users.info` for a DM partner).
 - People records keep name, real name, display name, deactivated and bot flags only. Email and other profile fields are not stored.
 - Both, with settings, watch list, since-last-save points and any unfinished run, live in the extension's own storage (`chrome.storage.local`, keys prefixed `kv:`). The panel uses it directly, and the page's code cannot reach it. Another copy of the tool in the same browser has its own. Everything but the settings, the daily call count and the list of exports belongs to one person in one workspace: the key starts with `o:<workspace>/<person>:`, both from Slack's own answer (`auth.test`). Nothing is stored before that answer. Data from before v1.5.4 has no owner: the panel asks which conversations are this person's and copies those; the rest are offered in the next workspace. An unfinished save from such a version is part of the question. What another tab took over meanwhile is left out. An operation keeps to the person it began with, also when someone else signs in while it waits. After every save the panel looks again whose tab it is. **Export everything** and **Import everything** in Settings cover all owners. The export reads everything again until two readings agree, so it holds one moment. The storage survives reloads, restarts and the browser clearing site data; removing the extension or **Forget all local data** clears it. If the panel was run on the page without the extension (for development), its page store (IndexedDB `chat-export`) is copied across on first use; data from before v1.1.0 is not. The permanent record is in the capture files, and `archive/restore-watchlist.json` (written by every merge: each conversation's label, attachment choice, newest top-level message `lastLatestTs` and newest reply per thread) rebuilds the watch list and starting points through **Import JSON**, which only moves a starting point forward. `merge.py` also writes a copy to `extension/restore-watchlist.json` (not for archives under `tests/` or the temp folder), because the extension cannot read `archive/`; the service worker reads it from disk on each request, and an empty watch list shows **Restore from your last merge**, which runs the same import.
+
+### What is stored
+
+Each record below is a key in the extension's storage (after its `kv:` prefix). These are shared by all workspaces and people:
+
+| Record | Holds |
+|---|---|
+| `settings` | The Settings tab |
+| `agreed` | The answer to the first question |
+| `calls:<date>` | Requests to Slack that day |
+| `exports` | The files that the exports on the History tab list |
+| `owners` | Who was last signed in to each workspace |
+| `assigned` | Which data from before v1.5.4 was claimed, and by whom |
+
+These belong to one person in one workspace, so their keys start with `o:<workspace>/<person>:`:
+
+| Record | Holds |
+|---|---|
+| `watch` | The watch list |
+| `history` | The runs on the History tab |
+| `checkpoint` | The unfinished save, with `tab`, the tab that worked on it last, and `mark`, a new random ID with every write |
+| `conv:<conversation>` | Its periods and starting point |
+| `threads:<conversation>` | Known threads and the newest reply saved of each |
+| `missing:<conversation>` | Threads without their replies |
+| `files-missing:<conversation>` | Attachments that failed |
+| `user:<user>` | A person's names and flags |
+| `conv-name:<conversation>` | A conversation's name and type |
+
+In the page itself there are only the signs that a tab is at work: the Web Lock and `chatexport:lock` (**Multiple tabs**).
+
+**Forget all local data** (Settings) clears the records above, for every workspace and person, and the copy that a version from before the extension may have left in the page's IndexedDB `chat-export`. It drops the Slack sign-in and everything else the tab holds, and asks the first question again. Today's count of requests stays, and so do saved files. It refuses, and says why, while a save or an update runs in this tab or another, and while this tab holds an update that is collected but not saved. Such an update in another tab does not stop it: the question before forgetting warns that the tab can write some of it back. Other open tabs forget what they hold and ask again, except one that is busy or holds an unsaved update. In a tab that has forgotten, nothing that began before writes records or calls Slack. An export whose file was still being saved is an exception: its name is added to `exports` when it is done.
 
 ## Capture file format (`format_version` 1)
 
@@ -226,6 +274,7 @@ Rules:
 - Messages are stored exactly as Slack returned them. Anything rendered later (markdown, HTML, the viewer) is derived from this.
 - `format_version` changes only when a field changes meaning or is removed. New optional fields do not bump it.
 - A message's identity is conversation ID + `ts`.
+- `files` can list a file whose message is not in the same capture: one that an earlier save could not download. `counts` counts it like the others.
 
 ## merge.py
 

@@ -8,7 +8,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 - **Labels above values** inside narrow cards (no left label column), so the panel works from about 320px wide.
 - **Anything pressable looks pressable**: buttons are bordered, collapsible rows show a caret and a hover background, names that open something are blue and bold.
 - **Say what will happen before it happens**: every run that calls Slack shows an estimate or a summary first, and the panel says when a run writes files even though nothing is new.
-- **Messages carry their own action**: the message strip at the top of a tab can hold one button (Undo after Remove, Open in a new tab when Slack does not switch).
+- **Messages carry their own action**: the message strip at the top of a tab can hold one button (Undo after Remove, Open in a new tab when Slack does not switch, Get the rest after a save that the message limit stopped).
 - **No sideways scrolling**: tables became cards wherever the panel is narrow.
 
 ## The panel
@@ -17,26 +17,27 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 
 - **Title bar**: tool name, version pill, **Open viewer ↗** (opens the archive in a new tab; only in the extension), **⇥ / ⇱** (dock on the right / float), **-** (minimise), **x** (hide). Dragging the title bar moves the floating panel.
 - **Docked**: full height on the right edge. A 6px grip on its left edge sets the width (320px up to the window width less 360px). Depending on Settings, Slack is made narrower beside it or the panel sits on top of Slack.
-- **The first question**: the only thing on the panel until it is answered. **I understand, and I am allowed to save these conversations** opens the panel, **Not now** removes it.
+- **The first question**: the only thing on the panel until it is answered. **I understand, and I am allowed to save these conversations** opens the panel, **Not now** removes it. The line under them says "Nothing has been read yet." After **Forget all local data** the question is back, and the line says that the data was forgotten, here or in another tab, and that saved files stay. It also says when the old copy in the page's storage could not be cleared.
 - **Status line**: who is signed in to which workspace, or **Not connected**, and a bar of the requests to Slack today against the daily limit.
 - **Tabs**: Save, Watch list, Conversations, History, Settings.
-- **Banners** at the top of any tab: an unfinished capture (Resume, Save what was collected, Discard), a capture running in another tab, and short messages with **OK** and an optional action.
+- **Banners** at the top of any tab: an unfinished capture (Resume, Save what was collected, Discard), a capture running in another tab (an unfinished capture is not offered while that tab works on it), and short messages with **OK** and an optional action. A button that another tab's save holds back says why, such as "Another Slack tab is saving #general now. Wait until it is done." A tab whose offer of an unfinished save is out of date says that another tab has worked on it since, and shows what that tab left. When that tab has finished or discarded it, the panel says so and offers nothing.
 
 ### Save tab
 
-- **What to save**: the conversation open in Slack (or the one picked with **Find a conversation**, with **Use the open conversation instead**), **Just the open thread** when a thread is open, and **Or paste a Slack message or thread link** with **Paste** and **Clear**. **Find a conversation** opens a search box over the conversations you are in, with **Reload**.
+- **What to save**: the conversation open in Slack (or the one picked with **Find a conversation**, with **Use the open conversation instead**), **Just the open thread** when a thread is open, and **Or paste a Slack message or thread link** with **Paste** and **Clear**. **Find a conversation** opens a search box over the conversations you are in, with **Reload**. While the link box holds something that is not a link to a Slack message or conversation, a red note says so in place of a conversation, and the save button is off.
 - **Date range**: Since last save, From / to with quick ranges (7, 30, 90 days, 1 year), Everything. **Not saved yet** lists each gap with **Save this**.
 - **Options**: thread replies on or off; attachments details only, images, or all files.
 - **Scan and estimate**, then the **Estimate** card: messages, threads, threads to re-check, files and their size, calls and minutes, how many earlier messages were read again, and a messages-per-day chart with hover counts. **Continue**, **Save without threads**, **Cancel**.
 - **Running / Last run**: progress by phase with counts, **Cancel** (then Save what was collected, Keep to resume later, Discard), and the result.
+- **The result message** names the file, and says how many threads are without their replies, how many attachments are missing, and whether another try will come. It also says when an attachment that was missing is no longer available in Slack. After a save that the message limit stopped it has **Get the rest**, unless earlier saves already cover the older part.
 - **Add to watch list** (shows **On watch list** when it already is).
 
 ### Watch list tab
 
 - **Update all since last save** with a one-line summary and **What to expect**, a disclosure listing starting points, the days read again, thread re-checks and what is missed, never-saved conversations, the least number of calls and time against calls left today, when it stops, what to do afterwards, and that starting points belong to this browser profile. **Stop after this one** while a round runs.
-- **Update card**, at the top of the Watch list and Save tabs during an update and until dismissed: overall count and bar, one row per conversation (icon and word for its state, current step with a bar, then new messages, files and time), the file name once saved, and **Stop after this one** / **Cancel this one and stop**, **Save the file again** / **Discard** after a failed save, or **Dismiss**.
+- **Update card**, at the top of the Watch list and Save tabs during an update and until dismissed: overall count and bar, one row per conversation (icon and word for its state, current step with a bar, then new messages, files and time), the file names once saved (a large update is more than one file), and **Stop after this one** / **Cancel this one and stop**, **Save the file again** / **Discard** after a failed save, or **Dismiss**. A conversation that such a failed save cut short stays marked as partial, with a note that the next update gets the rest.
 - **Expand all / Collapse all**.
-- **One card per conversation**. Closed: caret, name, type and newest saved message, a files tag (Details, Images, All files). Open: Newest message saved, Last run and result, Saved so far, Slack ID; **Files to save with updates**; **Save new messages** (or **Save whole history**), **Open in Slack**, **New tab ↗**, **Remove**. Cards stay open while the panel redraws during a run.
+- **One card per conversation**. Closed: caret, name, type and newest saved message, a files tag (Details, Images, All files). Open: Newest message saved, Last run and result, Saved so far, Slack ID; **Not saved**, **Without their replies** and **Not downloaded** with **Get them**, when something is missing; **Files to save with updates**; **Save new messages** (or **Save whole history**), **Open in Slack**, **New tab ↗**, **Remove**. Cards stay open while the panel redraws during a run.
 - A line when saved conversations are not on the list, with **Show in Conversations**.
 - **Restore from your last merge** (only while the list is empty and `merge.py` has written `extension/restore-watchlist.json`): one button restores every archived conversation and where each left off.
 - **Back up the list**: **Export JSON** and **Import JSON**. Import also takes `archive/restore-watchlist.json`, which `merge.py` writes after every merge, and restores where each conversation left off (only moving a point forward).
@@ -50,14 +51,14 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 ### History tab
 
 - **Requests to Slack, last 14 days**: a bar per day with the daily limit line.
-- **Runs**: one card per run with status, conversation, when, range, duration and counts as chips, and **Files saved to your computer**: each file with **Copy path**, plus **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command**.
+- **Runs**: one card per run with status, conversation, when, range, duration and counts as chips (also attachments not downloaded, and those not tried again), and **Files saved to your computer**: each file with **Copy path**, plus **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command**.
 - **Your exports**: watch-list and history exports with Copy path. **Export history JSON**.
 
 ### Settings tab
 
-- **Pacing and limits**: pause, variation, per-run and per-day limits, file size caps, thread re-check window, confirm threshold. **Save settings**, **Restore defaults** (keeps the panel position and folders).
+- **Pacing and limits**: pause, variation, per-run and per-day limits, file size caps, thread re-check window, confirm threshold. **Save settings**, **Restore defaults** (keeps the panel position and folders). Pointing at either size field shows "At most 1,000."; a larger number is set to 1,000, and the message after saving says so.
 - **Connection**: workspace and API address in use, **API address override** (Slack addresses only; anything else is refused with a message), **Browser downloads folder** (the extension saves into its `chat-export` subfolder) and **Tool folder** (used only for copied paths and commands), send cookies, attachments as one zip, **Test connection**. A note that the session token is never saved.
-- **Local data**: **Forget all local data**.
+- **Local data**: **Export everything**, **Import everything** (asks before it replaces anything) and **Forget all local data**. Forgetting asks first, and names what goes and what stays. Import and Forget are refused with a message while a save or an update runs in any tab; Forget also while this tab holds an update that is not saved.
 - **Panel**: Position (Floating; Docked, Slack made narrower; Docked, on top of Slack), the current docked width, and **Unload panel**.
 
 ## The merge page (`merge_ui.py`)

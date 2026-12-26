@@ -45,7 +45,7 @@ These are all the Slack methods the panel calls. Every one reads; none can post,
 
 What the tool does about it:
 
-- Keeps its own copy of the token in the tab's memory, until you unload the panel or reload the tab. The panel never writes it to storage, a saved file, the history or an error message.
+- Keeps its own copy of the token in the tab's memory, until you unload the panel, reload the tab or press **Forget all local data**. The panel never writes it to storage, a saved file, the history or an error message.
 - Sends it only to `https` addresses on `slack.com` or its subdomains, or to the Slack page's own address. This is checked before every call that carries it, and those calls stop if they are redirected.
 - Uses no outside libraries and no build step, so the code you can read is the code that runs.
 
@@ -70,18 +70,19 @@ A file Slack only links to, such as a Google Drive document, is listed with its 
 
 ### What is kept in your browser
 
-The extension's own storage holds your settings, watch list, run history, names of people and conversations, which periods of each conversation were saved, and which threads are missing. The watch list, history, names, periods and any unfinished save are kept apart for each workspace and person. The settings, your agreement, the daily count of requests, the list of exported files and a note of who was last signed in to each workspace are shared by all of them. It is not encrypted.
+The extension's own storage holds your settings, watch list, run history, names of people and conversations, which periods of each conversation were saved, and which threads and attachments are missing. For a missing attachment that is its name, type, size, who shared it, and its address in Slack, which works only for somebody who is signed in. The watch list, history, names, periods and any unfinished save are kept apart for each workspace and person. The settings, your agreement, the daily count of requests, the list of exported files and a note of who was last signed in to each workspace are shared by all of them. It is not encrypted.
 
 - **Settings > Export everything** writes all of it to one file in your downloads folder, for every workspace. Treat that file like the storage itself: it holds names, and message text if a save is unfinished.
 - **An unfinished save also holds message text**, so it can resume. Finishing or discarding it removes the text.
 - **An update that saves several conversations as one file** holds the finished ones in the tab's memory until the file is written. If the tab closes first, that copy is gone. Nothing of it counts as saved, so the next update reads it again.
 - **Other code in the Slack tab cannot reach this storage.** The panel runs apart from the page's own code, and the extension answers the panel only. Code in the page cannot read or change the items above. It cannot make the extension save a file or open your viewer, and it cannot make a save count that was not written. Tests with a fake Slack try each of these. In version 1.5.4 and before, all of them were possible.
-- **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings, a false watch list, a false history or false starting points there. An unfinished save is never taken over. A false starting point can make **Since last save** leave out messages. Once the panel has stored anything besides your agreement this cannot happen, until you press **Forget all local data**.
+- **Code in the page can see that a save is running.** While one runs, the panel leaves a lock and a small record in the page, so that your other Slack tabs wait. They hold a random ID for the tab, the time, and your workspace and member IDs, and no names or messages. Code in the page could put up its own, and the panel would then wait for a save that does not exist.
+- **There is one exception, on first use.** When this storage is empty, the panel takes over what an early version of the tool left in Slack's own page storage. Code in the page could have put false settings, a false watch list, a false history or false starting points there. An unfinished save is never taken over. A false starting point can make **Since last save** leave out messages. Once the panel has stored anything besides your agreement this cannot happen. **Forget all local data** clears the old copy too. If no request to Slack was counted on the day you press it, the storage holds nothing but your new agreement, so the panel looks at the page storage once more.
 - **Another extension that you allow on Slack** may be able to press the panel's buttons, because browsers give extensions more reach than pages. It cannot open this storage itself. Neither was tested.
 
 **When the extension is reloaded or updated while a Slack tab is open**, the panel in that tab loses its access to this storage. It stops, says so, and offers what it still holds as an ordinary download. It never counts that download as saved. The next panel offers the unfinished save as far as it was stored. A panel of version 1.5.4 or before does not say so by itself: press the toolbar button, and the extension tells you what to do.
 
-**Settings > Forget all local data** clears this storage. It does not remove saved files.
+**Settings > Forget all local data** clears this storage, and the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in held in the tab and asks the first question again. Today's count of requests stays, and so do saved files. It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet.
 
 ### The files on your computer
 

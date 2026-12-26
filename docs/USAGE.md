@@ -82,7 +82,7 @@ The panel connects by itself. The top line shows **Signed in as ...**. If it say
 ## Saving a conversation
 
 1. Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's **DMs** list, for example, does not put the conversation in the address), press **Find a conversation**, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Opening another conversation in Slack replaces a Find choice.
-2. On the **Save** tab, the panel shows the conversation's name. To save from a message link instead, click in the link box and paste, or press **Paste** (Chrome asks once to allow clipboard access).
+2. On the **Save** tab, the panel shows the conversation's name. To save from a link instead, click in the link box and paste, or press **Paste** (Chrome asks once to allow clipboard access). A link to a whole conversation saves that conversation, and a link to a message saves its thread. Anything else is refused, also half a link to a thread: the panel says so, and the save button is off until you put the link right or press **Clear**.
 3. Choose the **date range**:
    - **Since last save** (available once the conversation has been saved)
    - **From / to** dates, or a quick range (7, 30, 90 days, 1 year)
@@ -95,7 +95,7 @@ The panel connects by itself. The top line shows **Signed in as ...**. If it say
 6. Press **Continue**, **Save without threads**, or **Cancel**.
 7. When it finishes, the capture file is in the `chat-export` folder in your downloads folder as `chatexport_<name>_<id>_<date>_<code>.json`.
 
-Downloaded attachments are saved as **one zip per capture** (`chatexport-files_<name>_<id>_<code>.zip`, named like the capture file, for example `chatexport-files_design-crit_C0MOCK2_3190d2a8.zip`) next to the capture file, so the browser asks about one file instead of one per attachment. `merge.py` unzips it into the archive. The zip also holds `README.txt` (the conversation or thread, workspace, date range, who captured it, the capture file it belongs to, and each file with when it was posted and by whom) and `manifest.json` (the same details for programs, with Slack IDs, topic, purpose, members, each file's message time and link, and any files left out with the reason), so the zip makes sense on its own. Turn zips off in Settings to get one download per file.
+Downloaded attachments are saved as **one zip per capture** (`chatexport-files_<name>_<id>_<code>.zip`, named like the capture file, for example `chatexport-files_design-crit_C0MOCK2_3190d2a8.zip`) next to the capture file, so the browser asks about one file instead of one per attachment. After a rename, both carry the new name. `merge.py` unzips it into the archive. The zip also holds `README.txt` (the conversation or thread, workspace, date range, who captured it, the capture file it belongs to, and each file with when it was posted and by whom) and `manifest.json` (the same details for programs, with Slack IDs, topic, purpose, members, each file's message time and link, and any files left out with the reason), so the zip makes sense on its own. Turn zips off in Settings to get one download per file.
 
 The first time a run downloads more than one file, Chrome asks whether Slack may download multiple files; allow it. If your browser asks what to do with each download (Open, Save As, Save), choose **Save**; files left unanswered are not saved. The panel keeps each file available to the browser for an hour, so a slow answer to a Save dialog still works.
 
@@ -149,7 +149,7 @@ Never overwrite, rename or combine earlier files. Each run of **Since last save*
 |---|---|---|
 | Capture `chatexport_<name>_<id>_<date-time>_<code>.json` | A new one per conversation | Keep it until it is merged. It holds only this run: messages since the last save, the 14 days before it read again, their new thread replies, and older threads re-checked for new replies |
 | Zip `chatexport-files_<name>_<id>_<code>.zip` | A new one, only if files were downloaded | Keep it next to its capture file (same `<code>`). It holds only this run's files |
-| Batch `chatexport-batch_<date-time>_<code>.zip` | One per watch-list update | Holds the two kinds of file above for every conversation in it. Do not unzip it; `merge.py` opens it |
+| Batch `chatexport-batch_<date-time>_<code>.zip` | One per watch-list update, more when the update is large | Holds the two kinds of file above for every conversation in it. Do not unzip it; `merge.py` opens it |
 | The archive (`archive/`) | Updated by `merge.py` | This is the combined, complete copy. The viewer reads it |
 
 The routine:
@@ -172,7 +172,8 @@ Questions that come up:
 - **When can I delete files?** After `merge.py` has imported them (`--move` does it for you). The archive then holds everything.
 - **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
 - **A run stopped part way (cancel, error, too many threads or calls).** The starting point does not move, so the next **Since last save** covers the same period again. When a limit stopped it, the panel also remembers what you asked for. What is missing then shows under **Not saved**.
-- **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update asks once whether to save it too. **Get them** saves it whenever you like.
+- **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update saves what the limit left, and asks once before it saves what lies between two periods. **Get them** saves it whenever you like.
+- **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only. When Slack says that one was deleted, or that the plan hides it, it goes off the card, and the result of that update says so.
 - **Another workspace, or someone else in this browser?** Each has a watch list, history and starting points of their own.
 - **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, use **From / to** dates for the first save.
 
@@ -181,7 +182,8 @@ Questions that come up:
 - The bar at the top shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too. Reading stops at the limit; checking who is signed in still works. Two tabs that work at the same moment can go a few requests over it.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
 - If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
-- If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. The next update of the watch list saves the rest, as many messages at a time. Without a watch list, press **Save this** under **Not saved yet** on the Save tab.
+- If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. After a save from the Save tab, press **Get the rest** on that message: it shows the estimate, then saves the older part with the same choices. The button is not there when an earlier save already covers that part.
+- A watch-list update has no such button: the next update saves the rest, as many messages at a time. **Save this** under **Not saved yet** on the Save tab saves it too.
 
 All limits are in **Settings**.
 
@@ -189,6 +191,7 @@ All limits are in **Settings**.
 
 - **Cancel** stops after the current call. Then choose **Save what was collected**, **Keep to resume later**, or **Discard**.
 - If the tab reloads or the browser closes mid-run, open the panel again: the panel shows **Unfinished capture** with **Resume**, **Save what was collected**, or **Discard**.
+- One Slack tab at a time saves for you. While it does, the panel in another tab says so and leaves that save alone. If you close the first tab before it is done, the other one offers the unfinished capture.
 
 ## History tab
 
@@ -366,7 +369,15 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | The archive | `archive/` next to `merge.py`, or the `--archive` folder; original captures kept unchanged in `archive/raw/` |
 | Panel settings, history, watch list, since-last-save points, names cache, unfinished run | The extension's own storage, which survives the browser clearing site data (Settings > **Forget all local data** clears it) |
 | Restore file | `archive/restore-watchlist.json`, rewritten by every merge: the watch list and where each conversation left off, for **Import JSON** |
-| The Slack session token | Only in the Slack tab's memory, until you unload the panel or reload the tab. Never saved anywhere. |
+| The Slack session token | Only in the Slack tab's memory, until you unload the panel, reload the tab or press **Forget all local data**. Never saved anywhere. |
+
+## Forgetting everything
+
+**Settings** > **Forget all local data** clears what the tool keeps in the browser, for every workspace and account: settings, history, watch list, starting points, names, any unfinished capture and your answer to the first question. It also clears the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in held in the tab. Then it asks the first question again.
+
+- Today's count of requests to Slack stays, and so do the files you saved.
+- It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet.
+- It cannot see an unsaved update in another tab. Save or discard it there first, or it can write some of this back.
 
 ## Settings
 
@@ -378,8 +389,8 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | Threads per run | 400 | |
 | API calls per run | 800 | |
 | Requests to Slack per day | 2,000 | API calls, attachments and sign-in checks, in all tabs |
-| Max size per file | 25 MB | |
-| Max files per run | 250 MB | |
+| Max size per file | 25 MB | At most 1,000 MB |
+| Max files per run | 250 MB | All the files of one save together. At most 1,000 MB |
 | Re-check the N days before the last save | 14 | Each update reads them again for new threads, replies, edits and deletions; 0 turns it off |
 | Ask before runs longer than | 2 min | Watch-list updates only |
 | API address override | blank | Only if Test connection fails (see below) |
@@ -398,6 +409,9 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | The merge says that a record or a copy in the archive **was damaged** | Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in `archive/raw/`. The damaged file is kept beside it, with `.damaged-1` after its name. If the line names captures it could not use, what only they held is missing: save that period again with **From / to** dates, or put those files back into `archive/raw/` from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too. |
 | Automatic merging says **Nothing was merged** and mentions settings | Its settings file could not be read. Open the merge page, check both folders, and merge once. |
 | Slack looks wrong with the panel docked | Settings > Panel > Position: **Docked on the right, on top of Slack**, or float it with **⇱**. Reloading the Slack tab undoes the docking completely. |
+| **That is not a link to a Slack message or conversation** | In Slack, use **Copy link** on a message, or press **Clear** to use the open conversation. |
+| **This is too much for one zip file** | Nothing was recorded as saved. Discard it, then save a shorter date range, or fewer conversations at a time. |
+| **Could not forget** | A save or an update is running, or is not saved yet. Wait for it, or save or discard it, then press **Forget all local data** again. |
 | Clicking a name in Conversations does not switch Slack | The panel offers **Open in a new tab**; or use **↗**. Slack may not follow address changes made from outside. |
 | Typing or pasting into the panel ends up in Slack's message box | Press **Paste** next to the link box, or use **Find a conversation**, and report it as an issue. |
 | The panel does not show the open group DM | Slack's DMs list does not put the conversation in the address. Use **Find a conversation**, or **Copy link** on a message and paste it. |
@@ -409,8 +423,8 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **Your Slack organisation restricts this kind of access** | Stop. This needs an admin; do not work around it. |
 | **You are not a member of that channel** | Join the channel or skip it. |
 | Attachments show **linked_only** in the capture | Slack doesn't hold these files, only a link to them (Google Drive, for example). The panel lists them and never requests them. Open the message in Slack to follow the link. |
-| Attachments show **failed** in the capture | Slack's file server refused the download from the Slack tab, or sent the panel to another address, which it does not follow. The message after a save says how many. The capture still lists every file with its Slack link; use details only for that conversation. |
-| **A capture is running in another Slack tab** | Wait for it, or run anyway (both share the same limits). |
+| **... attachments were not downloaded**, or attachments show **failed** in the capture | Slack's file server refused the download from the Slack tab, or sent the panel to another address, which it does not follow. The next two updates that save such files try again, and the merge then adds the file to its message. After that, press **Get them** on the watch-list card. The capture still lists every file with its Slack link. If it goes on, use details only for that conversation. |
+| **A capture is running in another Slack tab**, or **Another Slack tab is saving ... now** | Wait until that tab is done, or press **Cancel** there. If you close it, this tab offers what it had collected. When the other tab saves for another account, you can also run here anyway (both share the same limits). |
 | **The browser does not let this extension open files on your computer yet** | Press **Open its settings**, turn on **Allow access to file URLs**, go back to Slack, click the toolbar button and try again. |
 | **There is no viewer to open yet** | Merge once with `merge.py` 1.4.0 or later. If the archive has moved, merge again: the address is written by each merge. |
 | Panel gone after reload | Click the toolbar button again. Unfinished work is offered for resume. |
@@ -424,7 +438,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **This browser is not signed in to the workspace in the address** | You signed out of it, perhaps in another tab. Sign in again in Slack, then press **Test connection** in Settings. |
 | **... without a starting point, because the file does not say who saved them** | Several people saved into that archive, and some captures do not name anyone. Their starting points could be someone else's, so they are not used. The first update asks, then saves everything. |
 | **Left out the starting point of ...: it has a date that cannot be right** | The file has a date in the future. With it, updates would skip messages, so it is not used. |
-| **The replies of ... threads could not be fetched** | Slack refused them this time. The next three updates try again. After that, press **Get them** on the watch-list card. |
+| **The replies of ... threads could not be fetched** | Slack refused them this time. The next two updates try again. After that, press **Get them** on the watch-list card. |
 | The watch list is empty after loading the extension | A new extension, or one loaded from a different folder, starts empty. Press **Restore from your last merge** on the Watch list tab, or import `archive/restore-watchlist.json` (One-time setup, step 5). |
 | The panel never appears, or appears unstyled | Slack's page security rules may be blocking it. Check the Slack tab's DevTools Console for a **TrustedHTML** or **Content Security Policy** message and include it in an issue. |
 
