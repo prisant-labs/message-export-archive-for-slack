@@ -12,8 +12,8 @@ builds or updates an archive folder:
     conversations/<name>_<conversation id>/attachments/    downloaded files (if any)
     conversations/<name>_<conversation id>/conversation.md (with --markdown)
     all-conversations.md     every conversation in one file, for AI assistants (with --markdown)
-    recent-conversations.md  the same for the 30 days before the last save (with --markdown)
-    ai-files-choice.json  what you chose to leave out of those two files, if you chose anything
+    recent-conversations.md  the same for the days before the newest save, 30 unless you chose another number (with --markdown)
+    ai-files-choice.json     what you chose to leave out of those two files, if you chose anything
     directory.json   names for people and conversations, with every name seen
     history.json     every imported capture's run record
     state.json       which captures have been imported
