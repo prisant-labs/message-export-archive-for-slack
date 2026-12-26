@@ -1003,8 +1003,9 @@ td.files a{white-space:nowrap}
       const top = ppl[0][1];
       h += `<div class="rsec"><h4>People</h4>${ppl.slice(0, 8).map(([u, n]) => `<button type="button" class="rrow${F.person === u ? ' on' : ''}" data-person="${esc(u)}" title="${F.person === u ? 'Show everyone again' : 'Show only this person\'s messages'}">${avatar(u, 'sm')}<span class="rt"><b>${esc(nameOf(u))}</b><small>${plural(n, 'message')}</small><span class="pbar"><i style="width:${Math.round(n / top * 100)}%"></i></span></span></button>`).join('')}${ppl.length > 8 ? `<div class="rmore">and ${ppl.length - 8} more</div>` : ''}</div>`;
     }
-    const big = tops.filter((p) => !p.orphan && hasReplies(p)).map((p) => [p, repsOf(`${p.c}:${p.t}`)]).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
-    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(`${p.c}:${p.t}`)}">${avatar(p.u, 'sm')}<span class="rt"><b>${esc(plainText(p.x).slice(0, 90) || 'Message with no text')}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
+    const big = tops.map((p) => [p, repsOf(p.orphan || `${p.c}:${p.t}`)]).filter(([, r]) => r.length).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+    const began = (p) => (p.orphan ? (byKey.has(p.orphan) ? NO_FIRST : '(first message not saved)') : plainText(p.x).slice(0, 90) || 'Message with no text');
+    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(p.orphan || `${p.c}:${p.t}`)}">${avatar(p.orphan ? r[0].u : p.u, 'sm')}<span class="rt"><b>${esc(began(p))}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
     const fl = [];
     for (let i = inConv.length - 1; i >= 0 && fl.length < 6; i--) for (const f of (inConv[i].f || [])) if (fl.length < 6) fl.push([inConv[i], f]);
     if (fl.length) h += `<div class="rsec"><h4>Latest files</h4>${fl.map(([m, f]) => `<button type="button" class="rrow" data-open="${esc(`${m.c}:${m.p || m.t}`)}" data-target="${msgId(m)}"><span class="fic">${fileIcon(f[0], f[3])}</span><span class="rt"><b>${esc(f[0])}</b><small>${esc(nameOf(m.u))} · ${esc(fmtShortDay(new Date(m.ms)))}</small></span></button>`).join('')}${nFiles > fl.length ? `<div class="rmore">${fmtNum(nFiles - fl.length)} more in this conversation</div>` : ''}</div>`;
@@ -1062,7 +1063,7 @@ td.files a{white-space:nowrap}
 
     // Conversation header: what this is, how big, and ways to move around it
     const c = convs[F.open], s = per.get(F.open);
-    const threads = tops.filter((p) => !p.orphan && hasReplies(p)).length;
+    const threads = tops.filter((p) => p.orphan || hasReplies(p)).length, folds = tops.some((p) => !p.orphan && hasReplies(p)); // without its first message a thread is always open
     const people = new Set(inConv.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size;
     const nFiles = inConv.reduce((a, m) => a + (m.f ? m.f.length : 0), 0);
     const months = [];
@@ -1072,7 +1073,7 @@ td.files a{white-space:nowrap}
     head.innerHTML = `<div class="cid"><div class="ctitle"><span class="cic" style="color:${colourOf[F.open]};font-weight:700;font-size:18px">${ICONS[c.type] ? `<span style="display:inline-block;width:16px;height:16px">${ICONS[c.type]}</span>` : '#'}</span><h3>${esc(cleanLabel(c))}</h3><span class="ctype">${esc(TYPE_LABEL[c.type] || 'Conversation')}</span>${filteredNow ? '<span class="filtered" title="Only messages that match the filters at the top, with the threads they are in">Filtered</span>' : ''}</div>
       <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''} · times in ${esc(zoneAt(s.hi))}</div></div>
       <div class="tools"><select id="jumpMonth" aria-label="Jump to a month"><option value="">Jump to a month…</option>${months.map(([k, d, n]) => `<option value="${k}">${esc(fmtMonth(d))} (${fmtNum(n)})</option>`).join('')}</select>
-      <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="shareBtn">Share</button><button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
+      <button type="button" id="toNewest">Newest ↓</button>${folds ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="shareBtn">Share</button><button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
     renderRail(c, s, inConv, tops, months, threads, people, nFiles);
 
     // Transcript

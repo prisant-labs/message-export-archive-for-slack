@@ -781,6 +781,20 @@ const goneSetting = async () => {
       && !/taken back|zebra regret/.test(JSON.stringify([after.body, after.tables, after.rail, after.md])) && after.notes.includes('(first message possibly deleted in Slack, hidden)') && after.md.includes('_(first message possibly deleted in Slack, hidden)_')
       && after.bars[0] === '3 of 9 replies' && /^10\|.*\|Bea \(5\)/.test(after.menus) && /2 messages possibly deleted in Slack were left out/.test(after.words), after);
     quiet('41. the choice is still there the next time, and one press shows them again', JSON.stringify(later) === JSON.stringify(after) && JSON.stringify(again) === JSON.stringify(before), [later.setting, later.nav, again.setting, again.nav]);
+    const threads = await page.evaluate(`(async () => {
+      const $ = (id) => document.getElementById(id), hide = (v) => { $('gone').value = v; $('gone').dispatchEvent(new Event('change')); };
+      const see = () => ({ insights: document.querySelectorAll('#tiles b')[3].textContent, details: [...document.querySelectorAll('#rail .fact')].find((f) => f.firstChild.textContent === 'Threads').lastChild.textContent,
+        big: [...document.querySelectorAll('#rail .rrow[data-open]:not([data-target])')].map((b) => [b.querySelector('b'), b.querySelector('small'), b.querySelector('.av')].map((e) => e.textContent.split(' · ')[0]).join(', ')), folds: !!$('openAll') });
+      const shown = see(); hide('hide'); const hidden = see();
+      const row = [...document.querySelectorAll('#rail .rrow')].find((b) => b.textContent.includes('hidden')); row?.click(); await new Promise((r) => setTimeout(r, 100));
+      const opened = document.querySelector('#transcript .flash')?.textContent || '';
+      $('q').value = 'a zebra too'; $('q').dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260)); const alone = see();
+      $('reset').click(); hide('show'); return { shown, hidden, opened, alone };
+    })()`);
+    quiet('66. Details counts and lists the threads that Insights does, also one whose first message is hidden or was not saved', JSON.stringify([threads.shown, threads.hidden, threads.alone]) === JSON.stringify([
+      { insights: '3', details: '3', big: ['the question, 4 replies, AD', 'taken back, 1 reply, BE', '(first message not saved), 1 reply, BE'], folds: true },
+      { insights: '3', details: '3', big: ['the question, 3 replies, AD', '(first message possibly deleted in Slack, hidden), 1 reply, AD', '(first message not saved), 1 reply, BE'], folds: true },
+      { insights: '1', details: '1', big: ['(first message possibly deleted in Slack, hidden), 1 reply, AD'], folds: false }]) && threads.opened.includes('a zebra too'), threads);
     // a browser that keeps nothing for a page opened from a file
     const kept = await page.evaluate(`(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('no'); } }); const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); return document.getElementById('navMsgs').textContent; })()`);
     quiet('42. where the browser keeps nothing, the choice still works for this visit', kept === '10' && !page.log.exceptions.length, `${kept} ${page.log.exceptions.join()}`);
