@@ -236,7 +236,7 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
-  // ------------------------------------------------------------ files just inside a gap, and single threads
+  // ------------------------------------------------------------ files just inside a gap, single threads, and Find
   async edges(check) {
     const rig = await startRig(PORT);
     try {
@@ -262,6 +262,22 @@ const PARTS = {
       await tab.run(`const r = $('input[name=scope][value=thread]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); $('[data-act=start]').click(); return true;`);
       await tab.settle();
       check('3. saving one thread sets no starting point', !((await rig.store())[`${SAM}conv:${F}`] || {}).lastLatestTs && rig.captures().at(-1).capture.saved === null);
+
+      // Find, when Slack cannot name somebody
+      const asked = async (method, key) => { const n = {}; for (const c of await rig.mock('/mock/calls')) if (c.method === method) n[c[key] || ''] = (n[c[key] || ''] || 0) + 1; return n; };
+      const type = (...words) => tab.run(`const q = $('[data-in=find]'); for (const w of ${JSON.stringify(words)}) { q.value = w; q.dispatchEvent(new Event('input', { bubbles: true })); } return true;`);
+      const shown = () => tab.run(`return $$('[data-pick]').map((b) => b.textContent.replace(/\\s+/g, ' ').trim());`);
+      const reload = async () => { await tab.run(`$('[data-act=find-refresh]').click(); return true;`); await sleep(1500); };
+      await tab.close(); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+      await rig.mock('/mock/fault', { method: 'users.info', match: {}, kind: 'error', code: 'user_not_found', times: -1 });
+      await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      await asked(); await type('dm', 'dm w', 'dm wi', 'dm with'); await sleep(2000);
+      const first = await asked('users.info', 'user'), ids = Object.keys(first), dms = (await shown()).filter((x) => /^DM with U/.test(x)).length;
+      check('4. Find asks once for a person Slack cannot name, however often the results are drawn', ids.length > 1 && dms === ids.length && Object.values(first).every((n) => n === 1), { first, dms });
+      await reload(); const again = await asked('users.info', 'user');
+      check('5. after Reload it asks once more', same(again, first), { first, again });
+      await rig.mock('/mock/fault', {}); await reload();
+      check('6. and then it shows the names', (await shown()).length > 1 && !(await shown()).some((x) => /^DM with U/.test(x)), await shown());
     } finally { await rig.stop(); }
   },
 

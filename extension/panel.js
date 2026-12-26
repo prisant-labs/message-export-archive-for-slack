@@ -1813,7 +1813,7 @@
   const ownerChanged = async () => {
     const db = myStore(), here = Session.info().teamId;
     // Before anything that waits, so that no button on the screen can still use what is the last person's
-    finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; lookedUp.clear();
+    finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; finder.asked = new Set(); lookedUp.clear();
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
     openCards.clear();
     restoreOffer.value = null; restoreOffer.at = 0;
@@ -1929,7 +1929,8 @@
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
-  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null };
+  // asked: the people it has looked up since the list was read. naming: a look-up is going on.
+  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: false };
   const loadConversations = async (refresh) => {
     if (finder.loading || (finder.list && !refresh)) return;
     const ctx = makeCtx(), { db } = ctx;
@@ -1954,7 +1955,7 @@
         list.push({ id: c.id, type, label, user: c.user || null, name: c.name || '' });
       }
       if (gone()) return;
-      finder.list = list; finder.at = nowIso();
+      finder.list = list; finder.at = nowIso(); finder.asked = new Set();
       refreshBudget();
     } catch (e) { if (gone()) return; finder.error = e.message; }
     finder.loading = false;
@@ -1968,18 +1969,24 @@
       .sort((a, b) => (a.label.toLowerCase().startsWith(q) ? 0 : 1) - (b.label.toLowerCase().startsWith(q) ? 0 : 1) || a.label.localeCompare(b.label))
       .slice(0, 25);
   };
-  // DMs whose person is not in the names cache yet: look up a few shown ones.
+  // DMs whose person is not in the names cache yet: look up a few shown ones. Each person is asked for once until the
+  // list is read again, and one look-up at a time. The results are drawn again after it and at every key, so somebody
+  // Slack cannot name would be asked for without end.
   const resolveShownDMs = async (shown) => {
-    const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label)).slice(0, 8);
-    if (!todo.length || running) return;
+    const { asked } = finder;
+    const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label) && !asked.has(c.user)).slice(0, 8);
+    if (!todo.length || running || finder.naming) return;
     const ctx = makeCtx(), { db } = ctx;
+    finder.naming = true;
     for (const c of todo) {
+      asked.add(c.user);
       try {
         const u = await api('users.info', { user: c.user }, ctx);
         await Names.putUser(db, c.user, userRecord(u.user));
         c.label = `DM with ${await Names.label(db, c.user)}`;
       } catch (e) { /* keep the ID */ }
     }
+    finder.naming = false;
     refreshBudget();
     paintFinder();
   };
