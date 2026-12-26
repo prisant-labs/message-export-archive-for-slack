@@ -184,6 +184,7 @@ def run_once(quiet_when_idle=True):
     kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in lines if ln.strip().startswith("kept ")]
     late = [ln for ln in lines if ln.startswith("  ~ ")]
     rebuilt = [ln[4:] for ln in lines if ln.startswith("  * ")]  # damaged records and copies in the archive
+    skipped = [ln for ln in lines if ln.startswith("  skip ") and not ln.endswith(merge.SHARED_COPY)]  # a shared copy is there to stay
     convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+(?: \(\d+\))?\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
@@ -194,7 +195,7 @@ def run_once(quiet_when_idle=True):
                    + (f" ({', '.join(convs[:3])}{'...' if len(convs) > 3 else ''})" if convs else "") + ".")
     elif late:
         summary = f"Attachments that arrived late were added for {len(late)} capture{'s' if len(late) != 1 else ''}."
-    elif kept or "  skip " in out:
+    elif kept or skipped:
         summary = "Nothing new was merged."
     elif rebuilt:
         summary = ""

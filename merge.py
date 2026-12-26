@@ -555,6 +555,7 @@ def downloads_of(data, conv_dir):
 MAX_DEPTH = 4  # the save folder plus three levels of subfolders
 # How the JSON that the viewer's Share saves begins: a filtered part of an archive, which is never taken back into one
 SELECTION = re.compile(rb'(\xef\xbb\xbf)?\s*\{\s*"format"\s*:\s*"chat-export-selection"')
+SHARED_COPY = "it is a copy made with Share in the viewer, not a save from Slack, so it is not added to the archive. It stays where it is"
 
 
 def is_selection(path):
@@ -580,7 +581,7 @@ def find_captures(inbox, skip=None, failed=None):
         if skip and (p.resolve() == skip or skip in p.resolve().parents):
             continue
         if is_selection(p):  # whatever it is called
-            say(f"  skip {p.name}: it is a copy made with Share in the viewer, not a save from Slack, so it is not added to the archive. It stays where it is")
+            say(f"  skip {p.name}: {SHARED_COPY}")
             continue
         if p not in named:
             continue

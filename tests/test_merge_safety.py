@@ -1279,6 +1279,27 @@ class Safety(unittest.TestCase):
         with contextlib.redirect_stdout(out or io.StringIO()):
             return auto_merge.main([]), said
 
+    def shared_copy(self):
+        """What Save as JSON in the viewer's Share window leaves in the save folder, where it stays."""
+        path = self.inbox / "a_2026-12-01_2026-12-01.json"
+        path.write_text('{\n  "format": "chat-export-selection",\n  "format_version": 1,\n  "messages": []\n}\n', encoding="utf-8")
+        return path
+
+    def test_a_shared_copy_does_not_change_what_automatic_merging_says(self):
+        copy, summary = self.shared_copy(), lambda: json.loads((self.tmp / "auto" / "last.json").read_text(encoding="utf-8"))["summary"]
+        self.put(capture())
+        self.merge()
+        self.assertEqual(self.automatic(), (0, []))
+        self.assertEqual((summary(), list(self.inbox.iterdir())), ("Tidied the save folder: merged files removed.", [copy]))
+        (self.archive / "directory.json").write_bytes(b"")
+        self.assertEqual(self.automatic()[0], 0)
+        self.assertRegex(summary(), r"^The list of names \(directory\.json\) was damaged\.")
+        self.assertNotIn("Nothing new", summary())
+        self.put(capture())
+        self.put(capture("bbbbbbbb-2")).write_text("{", encoding="utf-8")  # any other file that is skipped still counts
+        self.assertEqual(self.automatic()[0], 0)
+        self.assertEqual(summary(), "Nothing new was merged.")
+
     def test_a_record_that_the_computer_cannot_read_is_not_damaged(self):
         self.an_archive(self.tmp / "base").rename(self.archive)
         want, seen = self.whole(self.archive), {}
