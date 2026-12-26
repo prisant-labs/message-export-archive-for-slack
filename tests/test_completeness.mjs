@@ -304,6 +304,17 @@ const PARTS = {
         await tab.run(`$('[data-act=find]').click(); await wait(300); if (!/Close/.test($('[data-act=find]').textContent)) $('[data-act=find]').click(); return true;`);
         await tab.until(`!!$('[data-act=find-refresh]')`, 'her list'); await type('dm');
       }));
+
+      // Reload when the day's requests are used up, and Find opened again once there are some
+      await tab.close(); await afresh(rig); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+      const toggle = () => tab.run(`$('[data-act=find]').click(); return true;`);
+      await toggle(); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      const [today, used] = Object.entries(await rig.store()).find(([k]) => k.startsWith('calls:'));
+      await rig.put({ [today]: 2000 }); await reload();
+      const refused = await results();
+      await rig.put({ [today]: used }); await toggle(); await sleep(300); await asked(); await toggle(); await sleep(1500);
+      const reads = Object.values(await asked('users.conversations', 'cursor')).reduce((a, b) => a + b, 0), after = await results();
+      check('11. after a Reload that failed, Find reads the list again when it is opened again', /per day limit/.test(refused) && reads === 1 && !/Could not load/.test(after) && !!await tab.run(`return !!$('[data-act=find-refresh]');`), { refused, reads, after: after.slice(0, 300) });
     } finally { await rig.stop(); }
   },
 

@@ -1933,7 +1933,7 @@
   // cut: Slack gave no way to read the rest of the list.
   const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false };
   const loadConversations = async (refresh) => {
-    if (finder.loading || (finder.list && !refresh)) return;
+    if (finder.loading || (finder.list && !refresh && !finder.error)) return; // a Reload that failed is tried again
     const ctx = makeCtx(), { db } = ctx;
     const gone = () => db.owner !== Owner.id; // someone else's list now, and theirs to load
     finder.loading = true; finder.error = '';
