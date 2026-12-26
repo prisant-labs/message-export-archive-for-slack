@@ -423,6 +423,74 @@ const PARTS = {
         const r = (await rig.store())[`${SAM}conv:${C}`];
         return [batches() - had === 2 && !gaps(r).length && u.rows.join() === `${C}:saved`, { files: batches() - had, rows: u.rows, r }];
       });
+
+      // A save that the message limit stopped offers the rest of it on its result
+      const C1 = 'C0MOCK1';
+      const offer = () => t5.run(`const b = $('.body:not(.hidden) [data-act=flash-act]'); return b ? b.textContent : '';`);
+      const press = async () => { await t5.run(`window.confirm = () => true; $('.body:not(.hidden) [data-act=flash-act]').click(); return begun();`); return t5.settle(); };
+      const form = (link, threads, attachments) => t5.run(`const set = (q, v, k = 'value') => { const el = $(q); el[k] = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+        set('[data-in=link]', ${JSON.stringify(link)}); await wait(400); set('[data-in=threads]', ${threads}, 'checked'); set('[data-in=attachments]', '${attachments}'); return true;`);
+      const short = async () => {
+        if (t5) await t5.close();
+        const n = (await rig.mock(`/mock/truth?channel=${C1}`)).messages.length;
+        await afresh(rig, { settings: { delayMs: 5, jitter: 0, maxMessages: Math.ceil(n / 3), pageSize: 2 } });
+        t5 = await rig.open(`/client/T0MOCK/${C1}`);
+        await t5.save({ range: 'all', threads: false, attachments: 'images' });
+      };
+      await step('12. Get the rest saves what the limit left, again until nothing is left, as the first save chose, with another conversation open', async () => {
+        const had = rig.captures().length;
+        await short();
+        const first = await offer();
+        await form('https://fernwood-labs.slack.com/archives/C0MOCK2', true, 'none');
+        let presses = 0;
+        while (presses < 8 && await offer() === 'Get the rest') { await press(); presses++; }
+        const mine = rig.captures().slice(had), r = (await rig.store())[`${SAM}conv:${C1}`], left = await offer();
+        const tops = new Set(mine.flatMap((c) => c.messages.map((m) => m.ts))), miss = (await rig.mock(`/mock/truth?channel=${C1}`)).messages.filter((ts) => !tops.has(ts));
+        return [first === 'Get the rest' && presses > 1 && !left && !miss.length && r && !gaps(r).length && r.saved[0][0] === '0'
+          && mine.every((c) => c.capture.target.channel === C1 && !c.capture.options.threads && c.capture.options.attachments === 'images'),
+        { first, presses, left, miss: miss.slice(0, 5), r, mine: mine.map((c) => [c.capture.target.channel, c.capture.options]) }];
+      });
+      await step('13. pressed after the tab signed in as someone else, it saves nothing', async () => {
+        await short();
+        const had = rig.captures().length, first = await offer();
+        await sleep(1500);
+        await t5.signIn('bea');
+        await t5.run(`window.confirm = () => true; $('.body:not(.hidden) [data-act=flash-act]').click(); await wait(1500); return true;`);
+        const theirs = Object.keys(await rig.store()).filter((k) => k.startsWith(BEA) && /conv:|history|checkpoint/.test(k));
+        const said = await t5.run('return said();'), left = await offer();
+        return [first === 'Get the rest' && rig.captures().length === had && !theirs.length && /another workspace or account/.test(said) && !left, { first, theirs, said, left }];
+      });
+      await step('14. and after a change of account it is not on the screen', async () => {
+        await t5.signIn('sam'); await short();
+        const first = await offer();
+        await t5.becomes('bea');
+        const left = await offer();
+        await t5.signIn('sam');
+        return [first === 'Get the rest' && !left, { first, left }];
+      });
+      await step('15. the rest is that of the save it stands on, not a period missing after it', async () => {
+        await t5.close(); await afresh(rig);
+        const times = (await rig.mock(`/mock/truth?channel=${C1}`)).messages.map(Number).sort((a, b) => a - b), at = (x) => day(times[Math.floor(times.length * x)]);
+        await rig.put({ settings: { delayMs: 5, jitter: 0, maxMessages: 3, pageSize: 2 } });
+        t5 = await rig.open(`/client/T0MOCK/${C1}`);
+        await t5.save({ range: 'dates', from: at(0.6), to: day(Date.now() / 1000) });
+        await t5.save({ range: 'dates', from: day(times[0]), to: at(0.3) });
+        const had = rig.captures().length, stopped = rig.captures().at(-1), upTo = Math.min(...stopped.messages.map((m) => Number(m.ts)));
+        const first = await offer();
+        if (first) await press();
+        const rest = rig.captures().slice(had).map((c) => Number(c.capture.range.latest));
+        return [stopped.capture.status === 'partial' && first === 'Get the rest' && rest.length === 1 && rest[0] <= upTo, { first, upTo, rest }];
+      });
+      await step('16. threads left out at the estimate stay left out of the rest', async () => {
+        await t5.close(); await afresh(rig, { settings: { delayMs: 5, jitter: 0, maxMessages: 6, pageSize: 2 } });
+        t5 = await rig.open(`/client/T0MOCK/${C1}`);
+        const had = rig.captures().length;
+        await t5.save({ range: 'all', answer: 'skip_threads' });
+        const first = await offer();
+        if (first) await press();
+        const mine = rig.captures().slice(had).map((c) => c.capture.options.threads);
+        return [first === 'Get the rest' && same(mine, [false, false]), { first, mine }];
+      });
     } finally { await rig.stop(); }
   },
 

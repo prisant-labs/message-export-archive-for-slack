@@ -2406,7 +2406,10 @@
       await db.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
+      if (!item) {
+        const rest = await restAction(db, st).catch(() => null); // the save is done, with or without the button
+        flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok', rest);
+      }
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2457,6 +2460,23 @@
       render(true);
     }
     return outcome;
+  };
+
+  // For a save that the message limit stopped: a button that saves what it left, with the same choices. The message
+  // stays while Slack moves on, so the button carries the conversation and the person with it.
+  const restAction = async (db, st) => {
+    if (!String(st.partialReason).startsWith('Messages per run limit')) return null;
+    // Between what this save asked for and the oldest message it got. Other periods that are missing are not its own
+    const from = askedFrom(st.range), upTo = st.messages[0].ts;
+    const left = gapsOf(await savedOf(db, st.job.channel)).filter(([a, b]) => tsNum(b) > tsNum(from) && tsNum(a) < tsNum(upTo));
+    if (!left.length) return null;
+    const end = left[left.length - 1][1];
+    const gap = [tsNum(left[0][0]) > tsNum(from) ? left[0][0] : from, tsNum(end) < tsNum(upTo) ? end : upTo];
+    return { label: 'Get the rest', fn: async () => {
+      if (Session.changed() && !(await connect())) return;
+      if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err'); return; }
+      await startJob(gapJob(st.job.channel, st.job.attachments, gap, st.job.threads !== false && !st.skipThreads), { confirmAlways: true });
+    } };
   };
 
   const stopText = (e) => (/^the extension did not answer/.test(e.message)
