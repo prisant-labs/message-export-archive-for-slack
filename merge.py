@@ -580,7 +580,7 @@ def find_captures(inbox, skip=None, failed=None):
             continue
         if skip and (p.resolve() == skip or skip in p.resolve().parents):
             continue
-        if is_selection(p):  # whatever it is called
+        if is_selection(p) and not p.name.startswith(tuple(f"{x}-file_" for x in PREFIXES)):  # whatever it is called, but not an attachment that the panel saved
             say(f"  skip {p.name}: {SHARED_COPY}")
             continue
         if p not in named:

@@ -560,6 +560,23 @@ class SharedCopy(unittest.TestCase):
             self.assertIn("0 capture files", out)
             self.assertIn("0 conversations, 0 captures imported", out)
 
+    def test_one_that_was_attached_to_a_message_is_an_attachment(self):
+        """Someone can post such a file in Slack. A save that brings it along names it, and the archive takes it."""
+        name, ts = "chatexport-file_aaaaaaaa_F1_team.json", "1764500000.000100"
+        copy = '{\n  "format": "chat-export-selection"\n}'
+        (self.inbox / name).write_text(copy, encoding="utf-8")
+        (self.inbox / "chatexport_a_aaaaaaaa.json").write_text(json.dumps({"format": "chat-export-capture", "format_version": 1,
+            "capture": {"id": "aaaaaaaa-1", "status": "complete", "finished_at": "2026-12-01T00:00:00.000Z", "target": {"kind": "conversation", "channel": "C0AAAAA"}},
+            "messages": [{"type": "message", "ts": ts, "user": "U1", "text": "see this", "files": [{"id": "F1", "name": "team.json"}]}],
+            "files": [{"file_id": "F1", "name": "team.json", "message_ts": ts, "downloaded_as": name}]}), encoding="utf-8")
+        for more in ([], ["--move"]):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                self.assertEqual(merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", *more]), 0, buf.getvalue())
+            self.assertNotIn("skip", buf.getvalue())
+        self.assertEqual([p.read_text(encoding="utf-8") for p in self.archive.glob("conversations/*/attachments/*")], [copy])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
     def test_the_merge_page_shows_it_as_skipped(self):
         import merge_ui
         (self.inbox / "team.json").write_text('{\n  "format": "chat-export-selection"\n}', encoding="utf-8")
