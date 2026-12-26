@@ -161,7 +161,7 @@ class MergeFernwood(unittest.TestCase):
         msg = lambda n, who, team: {"msg": {"ts": f"178900000{n}.000100", "user": who, "user_team": team, "text": "x"}, "kind": "top"}
         def shown(runs, records=(("U2", "T0OTHER"),), **info):
             msgs = {r["msg"]["ts"]: r for r in (msg(n, *who) for n, who in enumerate(records))}
-            merge.write_json(path, {"id": "D1", "label": "DM with Ann", "type": "im", "conversation": {"is_im": True, "user": "U1", **info}, "messages": msgs})
+            merge.write_json(path, {"id": "D1", "label": "DM with Ann", "type": "im", "conversation": {"is_im": True, "is_ext_shared": True, "user": "U1", **info}, "messages": msgs})
             conv = merge.load_shown(path, {"users": {"U1": {"current": {"display_name": "Ann"}}}, "bots": {}}, runs)
             return conv["label"], conv["outside"]
         run = lambda by="U1", **ws: {"target": {"channel": "D1"}, "captured_by": {"user_id": by}, "workspace": {"team_id": "T0MINE", **ws}}
@@ -173,6 +173,9 @@ class MergeFernwood(unittest.TestCase):
         for runs in ([run(enterprise_id="E0BIG")], [run(team_id=None)], [run(), run(team_id="T0OTHER")]):
             self.assertEqual(shown(runs)[1], set(), runs)
         self.assertEqual(shown([run()], is_org_shared=True)[1], set())
+        # Old messages of a workspace that moved can name its former team, so Slack has to call the conversation shared
+        for info in ({"is_ext_shared": False}, {"is_ext_shared": None}, {"is_ext_shared": "yes"}):
+            self.assertEqual(shown([run()], **info)[1], set(), info)
         self.assertEqual(shown([run()], records=(("U2", "T0OTHER"), ("U2", "T0MINE")))[1], set())  # in doubt
         self.assertEqual(shown([run()], records=(("U2", None), ("U3", ["T0X"]), ("U4", "E0BIG")))[1], set())
 

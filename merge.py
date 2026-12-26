@@ -1916,11 +1916,11 @@ def load_shown(conv_path, directory, history):
     me = said(info.get("user"))
     if info.get("is_im") and me and {said(as_dict(r.get("captured_by")).get("user_id")) for r in runs} == {me}:
         conv["label"] = conv["notes"] = f"Notes to yourself ({name_of(me, directory)})"
-    # Another company: each message of theirs that names a team names one that no save was made from. In an Enterprise
-    # Grid another team can be of the same company, so there nobody is marked.
+    # Another company: Slack calls the conversation shared, and each message of theirs that names a team names one that no
+    # save was made from. In an Enterprise Grid another team can be of the same company, so there nobody is marked.
     spaces = [as_dict(r.get("workspace")) for r in runs]
     ours = {said(w.get("team_id")) for w in spaces}
-    known = ours and all(t.startswith("T") for t in ours) and not info.get("is_org_shared") and not any(w.get("enterprise_id") for w in spaces)
+    known = ours and all(t.startswith("T") for t in ours) and info.get("is_ext_shared") is True and not info.get("is_org_shared") and not any(w.get("enterprise_id") for w in spaces)
     teams = {}
     for rec in conv["messages"].values() if known else ():
         who, team = said(rec["msg"].get("user")), said(rec["msg"].get("user_team"))
