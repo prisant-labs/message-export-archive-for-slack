@@ -753,9 +753,10 @@ def open_batches(batches, archive, state, history, tmp, failed):
                     continue
                 folder.mkdir()
                 for name in batch_entries(z):
+                    if name.endswith(".json") and name not in dict(caps):
+                        continue  # find_batches has said why it cannot be used
                     if too_large(z.getinfo(name)):
-                        if not name.endswith(".json"):  # find_batches has named those
-                            print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
                         continue
                     with open(folder / name, "wb") as fout:
                         copy_entry(z, name, fout)

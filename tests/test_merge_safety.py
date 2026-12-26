@@ -1070,6 +1070,49 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual([(x["file"], x["new"]) for x in r["rows"]], [("chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json", 1)])
 
+    def test_the_merge_page_is_told_what_was_skipped(self):
+        """Whatever the reason: each is named once, with why, also when the merge as a whole went well."""
+        def skipped():
+            r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+            self.assertTrue(r["ok"], r["log"])
+            return r["skipped"]
+
+        # a copy in the archive holds the name already
+        path = self.put(capture())
+        raw = merge.raw_file(self.archive, capture()["capture"], path.name)
+        raw.parent.mkdir(parents=True)
+        raw.write_text("something else", encoding="utf-8")
+        self.assertEqual(skipped(), [f"{path.name}: it could not be merged (the archive already has another capture with this file name)"])
+        path.unlink()
+
+        # a capture that cannot be read, on its own and in a batch file
+        (self.inbox / "chatexport_bad.json").write_text("{", encoding="utf-8")
+        with zipfile.ZipFile(self.inbox / "chatexport-batch_b.zip", "w") as z:
+            z.writestr("chatexport_good.json", json.dumps(capture("bbbbbbbb-2", "C0BBBBB")))
+            z.writestr("chatexport_worse.json", "{")
+        said = skipped()
+        self.assertEqual([x.split(": ")[0] for x in said], ["chatexport_worse.json in chatexport-batch_b.zip", "chatexport_bad.json"])
+        self.assertTrue(all("not valid JSON" in x for x in said), said)
+        for p in self.inbox.iterdir():
+            p.unlink()
+
+        # an attachment whose zip is damaged
+        f = zipped("cccccccc-3", "C0CCCCC")
+        self.put(capture("cccccccc-3", "C0CCCCC", files=[f]))
+        (self.inbox / f["downloaded_as"]).write_text("no zip", encoding="utf-8")
+        self.assertEqual([x.split(": ")[0] for x in skipped()], [f"could not copy {f['zip_entry']} from {f['downloaded_as']}"])
+
+    def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
+        self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
+        said = []
+        for name, fake in (("notify", lambda t, x: said.append(x)), ("log", lambda line: None), ("LOCAL", self.tmp / "auto"), ("LAST", self.tmp / "auto" / "last.json"),
+                           ("settings", lambda: (self.inbox, self.archive)), ("wait_until_settled", lambda i, a: True)):
+            self.addCleanup(setattr, auto_merge, name, getattr(auto_merge, name))
+            setattr(auto_merge, name, fake)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(auto_merge.run_once(), 0)
+        self.assertEqual(said, ["1 capture merged, 1 new message (a b)."])
+
     def test_the_merge_page_starts_without_looking_up_a_name(self):
         """On a Mac the lookup can take many seconds, and the page does not open until it ends."""
         asked = []

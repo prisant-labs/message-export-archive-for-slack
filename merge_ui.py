@@ -190,9 +190,12 @@ def run_merge(inbox, archive, markdown, move):
         m = LINE_RE.match(line)
         if m:
             rows.append({k: (int(v) if v and v.isdigit() else v) for k, v in m.groupdict().items()})
+    # whatever the computer or the merge left out, as "name: why"
+    skipped = list(dict.fromkeys(ln.strip().removeprefix("skip ") for ln in log.splitlines()
+                                 if ln.strip().startswith(("skip ", "could not copy ", "could not add ", "left alone: "))))
     kept = [ln.strip()[5:] for ln in log.splitlines() if ln.strip().startswith("kept ")]  # "name: why it stayed"
     problem = next((ln for ln in log.splitlines() if ln.startswith("Not everything was ")), "")
-    return {"ok": code in (0, None), "problem": problem, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept}
+    return {"ok": code in (0, None), "problem": problem, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped}
 
 
 def merge_request(settings, asked):
@@ -531,9 +534,12 @@ $('merge').addEventListener('click', async () => {
   try {
     const r = await api('/api/merge', onScreen());
     const conv = {}; (last ? last.captures : []).forEach((c) => { conv[c.file] = c.conversation; });
-    const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div></td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
+    const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div>${x.not_seen || x.missing ? `<div class="small">${[x.not_seen ? `${nf(x.not_seen)} earlier message${x.not_seen === 1 ? '' : 's'} not seen in this save` : '', x.missing ? `${nf(x.missing)} file${x.missing === 1 ? '' : 's'} not here yet` : ''].filter(Boolean).join(', ')}</div>` : ''}</td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
     const nothingNew = r.rows.filter((x) => !x.new && !x.edited).length;
-    $('result').innerHTML = (r.ok ? `<div class="note ok">Done. ${r.rows.length ? `${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : 'Nothing new to merge; the viewer was rebuilt.'}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} file${r.kept.length === 1 ? '' : 's'} stayed in the save folder:<ul>${r.kept.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}</div>` : `<div class="note bad">${esc(r.problem || 'The merge stopped with an error.')} The details are below.</div>`)
+    const skipped = r.skipped || [];
+    const merged = r.rows.length ? `Done. ${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : skipped.length ? 'Nothing was merged. The viewer was rebuilt.' : 'Done. Nothing new to merge; the viewer was rebuilt.';
+    $('result').innerHTML = (r.ok ? `<div class="note ${skipped.length ? 'warn' : 'ok'}">${merged}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} file${r.kept.length === 1 ? '' : 's'} stayed in the save folder:<ul>${r.kept.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}</div>` : `<div class="note bad">${esc(r.problem || 'The merge stopped with an error.')} The details are below.</div>`)
+      + (skipped.length ? `<div class="note warn"><b>Skipped (${nf(skipped.length)}):</b><ul>${skipped.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
       + (rows ? `<table><tr><th>Conversation and file</th><th class="num">New</th><th class="num">Edited</th><th class="num">Already had</th><th class="num">Files</th></tr>${rows}</table>` : '')
       + `<details><summary>Full merge output</summary><pre>${esc(r.log)}</pre></details>`;
   } catch (e) { $('result').innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
