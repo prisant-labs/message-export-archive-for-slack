@@ -2727,12 +2727,17 @@
         if (batchStop) break;
         item.state = 'running';
         let out = 'complete';
-        for (const job of [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))]) {
+        const jobs = [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))];
+        for (const job of jobs) {
           item.state = 'running';
           out = await startJob(job, { replaceCheckpoint: false, lockOk: true, batch: b, item });
           if (out !== 'complete') break;
           // After every save, not only every conversation: one with gaps takes several, and together they may not fit a zip
-          if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
+          if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) {
+            // Saving the file again records what it holds. That is not all of this conversation if more of it was to come
+            if (job !== jobs[jobs.length - 1]) Object.assign(item, { state: 'partial', note: [item.note, 'Stopped before all its missing periods were fetched. The next update gets them'].filter(Boolean).join('. ') });
+            break;
+          }
         }
         if (out === false) { item.state = 'notrun'; item.note = 'Could not start.'; break; }
         if (out !== 'complete' || b.error) break; // b.error: the file so far could not be saved

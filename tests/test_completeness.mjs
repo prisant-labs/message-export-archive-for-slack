@@ -491,6 +491,30 @@ const PARTS = {
         const mine = rig.captures().slice(had).map((c) => c.capture.options.threads);
         return [first === 'Get the rest' && same(mine, [false, false]), { first, mine }];
       });
+      await step('17. a conversation whose file fails to save halfway through is shown as not finished once the file is saved', async () => {
+        await t5.close(); await afresh(rig);
+        const times = (await rig.mock(`/mock/truth?channel=${C1}`)).messages.map(Number).sort((a, b) => a - b), at = (x) => day(times[Math.floor(times.length * x)]);
+        t5 = await rig.open(`/client/T0MOCK/${C1}`);
+        await t5.save({ range: 'dates', from: at(0.75), to: day(Date.now() / 1000) });
+        await t5.save({ range: 'dates', from: day(times[0]), to: at(0.25) });
+        await t5.run(`$('[data-act=watch-add]').click(); await wait(400); return true;`);
+        await rig.inWorker(`(() => { self.realDownload = chrome.downloads.download.bind(chrome.downloads);
+          chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport-batch') ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
+        try {
+          await t5.run(`window.__size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size'); Object.defineProperty(Blob.prototype, 'size', { configurable: true, get: () => 6e8 }); return true;`);
+          await t5.show('watch');
+          await t5.run(`window.confirm = () => true; $('[data-act=update-all]').click(); return begun();`);
+          await t5.until(`(() => { const c = $('[data-est=continue]'); if (c) { c.click(); return null; } return !!$('[data-act=b-again]'); })()`, 'the update to be collected');
+        } finally {
+          await t5.run(`if (window.__size) Object.defineProperty(Blob.prototype, 'size', window.__size); return true;`);
+          await rig.inWorker('(() => { chrome.downloads.download = self.realDownload; return true; })()');
+        }
+        await t5.run(`$('[data-act=b-again]').click(); await wait(300); return true;`);
+        await t5.until(`!$('[data-act=b-again]')`, 'the file to be saved');
+        const row = await t5.run(`const n = $('[data-bitem]'); return { state: n.dataset.state, text: n.textContent.replace(/\\s+/g, ' ') };`);
+        const r = (await rig.store())[`${SAM}conv:${C1}`];
+        return [row.state === 'partial' && /missing periods/.test(row.text) && gaps(r).length > 0, { row, gaps: gaps(r) }];
+      });
     } finally { await rig.stop(); }
   },
 
