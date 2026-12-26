@@ -1315,6 +1315,13 @@ class Safety(unittest.TestCase):
                 merge.write_markdown(self.archive, directory)
             self.assertIn(f"Times are in {shown}, the time zone of the computer that merged them.", page())
 
+    def test_a_transcript_with_no_message_names_the_zone_of_the_merge(self):
+        self.transcripts(capture(messages=[]))
+        with mock.patch.object(merge, "ZONE", timezone.utc):
+            merge.write_markdown(self.archive, merge.load_json(self.archive / "directory.json", {}))
+        text = next(self.archive.rglob("conversation.md")).read_text(encoding="utf-8")
+        self.assertIn("Times are in UTC, the time zone of the computer that merged them.", text)
+
     def test_transcripts_hold_no_picture_and_no_html(self):
         cases = {
             "![x](https://example.com/p.png)": "!\\[x](https://example.com/p.png)",
