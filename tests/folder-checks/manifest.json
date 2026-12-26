@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Folder checks (test - safe to remove)",
+  "version": "1.0",
+  "description": "A throwaway test of whether an extension can keep saving into a folder you pick. It never touches Slack.",
+  "action": { "default_title": "Open the folder checks" },
+  "background": { "service_worker": "worker.js" },
+  "side_panel": { "default_path": "page.html?side" },
+  "permissions": ["storage", "sidePanel", "downloads"]
+}

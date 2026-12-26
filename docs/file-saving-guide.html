@@ -146,7 +146,8 @@ ul{padding-left:20px;margin:0 0 12px}li{margin:7px 0}
 
 <section class="band alt" id="tests"><div class="wrap">
 <h2>Seven checks would prove the picked-folder route</h2>
-<p>The tests so far ran without a visible window, so no folder was actually picked. A small separate extension can settle these in a real browser, without touching the working one. Tick a check when it passes.</p>
+<p>The tests so far ran without a visible window, so no folder was actually picked. A small separate extension can settle these in a real browser, without touching the working one. It is in <code>tests/folder-checks</code>, and <a href="../tests/folder-checks/CHECKLIST.md">its checklist</a> takes a person through all seven, in Chrome and in Edge. Tick a check when it passes.</p>
+<p>An automated test (<code>tests/test_folder_checks.mjs</code>) presses the same buttons with no window, using the browser's private folder. That is not a picked folder, so it is half a proof at most and ticks nothing here.</p>
 <div id="tlist"></div>
 </div></section>
 

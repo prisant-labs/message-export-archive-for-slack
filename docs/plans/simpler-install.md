@@ -28,7 +28,7 @@ They solve different steps and can start separately. **Track A comes first**: it
 
 | Slice | What it delivers | Go on only if |
 |---|---|---|
-| A1. Folder checks | T1 to T7 in [the file saving guide](../file-saving-guide.html), done with a small separate extension | A picked folder keeps working after a browser restart in Chrome and Edge, and a large zip arrives whole. If not, keep Downloads and stop here |
+| A1. Folder checks | T1 to T7 in [the file saving guide](../file-saving-guide.html), done by a person with the test extension and [checklist](../../tests/folder-checks/CHECKLIST.md). Its automated test uses a private folder, so it is half a proof at most | A picked folder keeps working after a browser restart in Chrome and Edge, and a large zip arrives whole. If not, keep Downloads and stop here |
 | A2. Merge in JavaScript | The rules in `merge.py` as one plain JavaScript file, with no screen of its own | It produces the same archive as Python for every test capture |
 | A3. Setup page | Pick a folder once, see that it works, get back in when access lapses | A first-time user finishes without help |
 | A4. Save and merge | Each save merges and rebuilds the viewer | A save that fails halfway leaves the old archive intact |

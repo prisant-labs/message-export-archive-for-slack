@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folder checks</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;color:#12201d;background:#fff;margin:0 auto;padding:16px;max-width:720px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:17px;margin:0 0 6px}ol{margin:0 0 8px;padding-left:20px}
+section{border:1px solid #d9e1de;border-left-width:6px;border-radius:8px;padding:12px;margin:12px 0}
+section[data-mark=pass]{border-left-color:#00624f}section[data-mark=fail]{border-left-color:#b93a22}
+button{font:inherit;padding:6px 12px;margin:2px 4px 2px 0}button[aria-pressed=true]{background:#00463c;color:#fff}
+.found{background:#f2f7f1;padding:6px 8px;border-radius:4px;overflow-wrap:anywhere}.verdict{font-weight:700}
+textarea{width:100%;box-sizing:border-box;min-height:220px}
+</style>
+</head>
+<body>
+<h1>Folder checks</h1>
+<p>This is a test, and it can be removed afterwards. It never touches Slack. Do the checks from top to bottom. The results are kept when the browser is closed.</p>
+<div id="cards"></div>
+<section id="results">
+<h2>When you are done</h2>
+<p><button data-act="copy">Copy all results</button> <span class="said" role="status"></span></p>
+<textarea hidden readonly aria-label="All results"></textarea>
+</section>
+<script src="common.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
