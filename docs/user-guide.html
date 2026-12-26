@@ -344,6 +344,7 @@ aside.ok{background:var(--ok-soft)}
   <ul>
     <li><b>Cancel</b> stops after the current call. Then choose <b>Save what was collected</b>, <b>Keep to resume later</b>, or <b>Discard</b>.</li>
     <li>If the tab reloads or the browser closes mid-run, click the toolbar button again. The panel shows <b>Unfinished capture</b> with <b>Resume</b>, <b>Save what was collected</b>, or <b>Discard</b>.</li>
+    <li>One Slack tab at a time saves for you. While it does, the panel in another tab says so and leaves that save alone. If you close the first tab before it is done, the other one offers the unfinished capture.</li>
   </ul>
 </section>
 
@@ -512,7 +513,7 @@ aside.ok{background:var(--ok-soft)}
       <tr><td><b>You are not a member of that channel</b></td><td>Join the channel or skip it.</td></tr>
       <tr><td>Attachments show <b>linked_only</b> in the capture</td><td>Slack doesn't hold these files, only a link to them (Google Drive, for example). The panel lists them and never requests them. Open the message in Slack to follow the link.</td></tr>
       <tr><td>Attachments show <b>failed</b> in the capture</td><td>Slack's file server refused the download from the Slack tab. It may also have sent the panel to another address, which it does not follow. The message after a save says how many. The next two updates that save such files try again, and the merge then adds the file to its message. After that, press <b>Get them</b> on the watch-list card. The capture still lists every file with its Slack link. If it goes on, use Details only for that conversation.</td></tr>
-      <tr><td><b>A capture is running in another Slack tab</b></td><td>Wait for it, or run anyway (both share the same limits).</td></tr>
+      <tr><td><b>A capture is running in another Slack tab</b>, or <b>Another Slack tab is saving ... now</b></td><td>Wait until that tab is done, or press <b>Cancel</b> there. If you close it, this tab offers what it had collected. When the other tab saves for another account, you can also run here anyway (both share the same limits).</td></tr>
       <tr><td>Panel gone after reload</td><td>Click the toolbar button again. Unfinished work is offered for resume.</td></tr>
       <tr><td><b>The browser does not let this extension open files on your computer yet</b></td><td>Press <b>Open its settings</b>, turn on <b>Allow access to file URLs</b>, go back to Slack, click the toolbar button and try again.</td></tr>
       <tr><td><b>There is no viewer to open yet</b></td><td>Merge once with <code>merge.py</code> 1.4.0 or later. If the archive has moved, merge again.</td></tr>

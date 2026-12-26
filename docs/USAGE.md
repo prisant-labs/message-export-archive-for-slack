@@ -190,6 +190,7 @@ All limits are in **Settings**.
 
 - **Cancel** stops after the current call. Then choose **Save what was collected**, **Keep to resume later**, or **Discard**.
 - If the tab reloads or the browser closes mid-run, open the panel again: the panel shows **Unfinished capture** with **Resume**, **Save what was collected**, or **Discard**.
+- One Slack tab at a time saves for you. While it does, the panel in another tab says so and leaves that save alone. If you close the first tab before it is done, the other one offers the unfinished capture.
 
 ## History tab
 
@@ -387,7 +388,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **You are not a member of that channel** | Join the channel or skip it. |
 | Attachments show **linked_only** in the capture | Slack doesn't hold these files, only a link to them (Google Drive, for example). The panel lists them and never requests them. Open the message in Slack to follow the link. |
 | **... attachments were not downloaded**, or attachments show **failed** in the capture | Slack's file server refused the download from the Slack tab, or sent the panel to another address, which it does not follow. The next two updates that save such files try again, and the merge then adds the file to its message. After that, press **Get them** on the watch-list card. The capture still lists every file with its Slack link. If it goes on, use details only for that conversation. |
-| **A capture is running in another Slack tab** | Wait for it, or run anyway (both share the same limits). |
+| **A capture is running in another Slack tab**, or **Another Slack tab is saving ... now** | Wait until that tab is done, or press **Cancel** there. If you close it, this tab offers what it had collected. When the other tab saves for another account, you can also run here anyway (both share the same limits). |
 | **The browser does not let this extension open files on your computer yet** | Press **Open its settings**, turn on **Allow access to file URLs**, go back to Slack, click the toolbar button and try again. |
 | **There is no viewer to open yet** | Merge once with `merge.py` 1.4.0 or later. If the archive has moved, merge again: the address is written by each merge. |
 | Panel gone after reload | Click the toolbar button again. Unfinished work is offered for resume. |

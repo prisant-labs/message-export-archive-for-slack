@@ -127,11 +127,17 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 - **Cancel** stops after the current call. The panel then offers: save what was collected, keep it to resume later, or discard.
 - A **checkpoint** is written to browser storage after every history page and every thread. If the tab reloads or the run stops, the panel shows the unfinished run on next start with Resume, Save collected, Discard. This includes a run that had got as far as saving. A scan that has read its last page is not started again: messages that came since wait for the next update. Reading them with the message limit could leave a hole that counts as saved.
 - **An attachment counts as downloaded only if it is there:** the tab still holds it, or its zip or file finished saving. One that was lost, for example when the tab reloaded, is downloaded again by Resume. In any other save it is listed as `failed: <reason>`, as is one whose turn had not come, and the panel says how many. Resume also asks again for one that failed before the run was stopped. A resumed capture can name more than one zip.
-- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap. Attachments saved before keep the old ID in their file name, so `merge.py` goes by the conversation in that name, not by the ID.
+- After a partial save, the resumed run gets a new capture ID (`resumed_from` names the partial one) and saves its own file containing everything collected; `merge.py` removes the overlap. A run that is resumed in another tab, or after a reload, gets a new ID too: the first tab may have saved a file already. Attachments saved before keep the old ID in their file name, so `merge.py` goes by the conversation in that name, not by the ID.
 
 ### Multiple tabs
 
-- One run at a time per browser profile: a lock with a heartbeat in browser storage. Another tab sees "a capture is running in another tab" and can wait or run anyway.
+- Each person has one unfinished save, so one tab at a time works for them. While it does, no other tab starts, resumes, updates, discards or saves for that person. It says why, such as "Another Slack tab is saving #general now. Wait until it is done.", and does not offer the running save as unfinished. **Import everything** and **Forget all local data** wait for every tab.
+- The working tab holds a Web Lock of the page's origin, `chatexport:saving:<workspace>/<person>`. The browser frees it when the tab is closed, reloaded, discarded or crashes, and other tabs then offer the unfinished save within about a second. The lock needs no timer, so a tab in the background keeps it however much the browser slows it down.
+- A heartbeat in the page's `localStorage` (`chatexport:lock`: a random ID for the tab, the time, and whether the tab holds such a lock) stands in where the lock is missing, and for a tab that still runs version 1.7.0 or before. Such a tab counts as gone 75 seconds after its last heartbeat, because a tab in the background can be down to one a minute.
+- The stored unfinished save names the tab that worked on it last (`tab`, the same random ID). A tab whose own offer is older than that shows what is stored instead, and a finished save removes only its own copy. One without `tab`, from version 1.7.0 or before, resumes as it always did.
+- A tab that cancelled, or stopped at a limit, is no longer working. Any tab may then go on with what is stored.
+- A tab signed in as somebody else has its own unfinished save. It asks once before it runs beside another one, because both share the limits.
+- Code in the page can reach the lock and the heartbeat. It can make the panel wait. When it takes the lock away, the panel asks for it again.
 - The daily call count is shared across tabs.
 
 ### Find a conversation

@@ -786,6 +786,7 @@
 
   const newState = (job, range) => ({
     captureId: uuid(),
+    tab: TAB_ID, // the tab that worked on it last. Version 1.7.0 and before stored none
     job,
     range,
     startedAt: nowIso(),
@@ -1409,6 +1410,8 @@
     await db.set('checkpoint', next);
     return next;
   };
+  // Once a save is done its unfinished copy goes, if it is still the one of this tab
+  const dropUnfinished = async (db) => { if (((await db.get('checkpoint')) || {}).tab === TAB_ID) await db.del('checkpoint'); };
   // The same for the run in this tab when its save was not confirmed: the file may exist after all.
   const renewId = (st) => {
     const was = zipNameFor(st);
@@ -1479,26 +1482,54 @@
   // ------------------------------------------------------------------
   // Cross-tab lock
   // ------------------------------------------------------------------
+  // There is one unfinished save for each person, so one tab at a time works for them. It holds a Web Lock, which the
+  // browser takes back the moment that tab is closed, reloaded or crashes, and not before: also a tab in the background,
+  // whose timers hardly run, keeps it. The heartbeat in the page's storage stands in for it where a browser has no such
+  // locks, and in a tab that still runs version 1.7.0 or before.
+  // Code in the page can reach both. It can make this panel wait, and nothing more: when it takes the lock away, the tab
+  // asks for it again, and it still holds what it has collected.
   const TAB_ID = uuid();
-  const LOCK_KEY = 'chatexport:lock';
+  const LOCK_KEY = 'chatexport:lock', SAVING = 'chatexport:saving:';
+  const BEAT_LASTS = 75000; // the browser can slow a tab in the background down to one beat a minute
+  // Gives a function that lets go of the lock, or null when another tab has it
+  const holdLock = (name) => new Promise((res) => {
+    let drop;
+    const until = new Promise((r) => { drop = r; });
+    if (!navigator.locks) { res(drop); return; }
+    const ask = (how) => navigator.locks.request(name, how, (got) => { res(got ? drop : null); return got && until; })
+      .catch((e) => { if (e.name === 'AbortError') ask({}); else res(drop); }); // taken away: wait in line for it
+    ask({ ifAvailable: true });
+  });
   const Lock = {
-    other: () => {
-      try {
-        const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
-        return l && l.tab !== TAB_ID && Date.now() - l.t < 12000 ? l : null;
-      } catch (e) { return null; }
-    },
+    held: new Map(), // for whom this tab works: { n: how many parts of it do, got: what holdLock() gave }
     timer: null,
-    take: () => {
-      const beat = () => localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() }));
-      beat();
-      clearInterval(Lock.timer); // it can be taken again while it is held
-      Lock.timer = setInterval(beat, 4000);
+    // The last heartbeat of another tab, or null
+    beat: () => {
+      try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); return l && l.tab !== TAB_ID ? l : null; } catch (e) { return null; }
     },
-    release: () => {
-      if (isBusy() || (batch && batch.saving)) return; // an update holds it until its file is written
+    // A tab that has only its heartbeat to show that it is at work
+    byBeat: () => { const l = Lock.beat(); return !!l && !l.locks && Math.abs(Date.now() - l.t) < BEAT_LASTS; },
+    // For whom other tabs work now. '' is a tab that does not say
+    others: async () => {
+      const all = navigator.locks ? (await navigator.locks.query()).held.map((l) => l.name).filter((n) => n.startsWith(SAVING)) : [];
+      return [...(Lock.byBeat() ? [''] : []), ...all.map((n) => n.slice(SAVING.length)).filter((id) => !Lock.held.has(id))];
+    },
+    take: async (owner) => {
+      const l = Lock.held.get(owner) || { n: 0, got: Lock.byBeat() ? Promise.resolve(null) : holdLock(SAVING + owner) };
+      l.n++; Lock.held.set(owner, l);
+      if (!await l.got) { Lock.release(owner); return false; }
+      const beat = () => { try { localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now(), locks: !!navigator.locks })); } catch (e) { /* the lock itself holds */ } };
+      if (!Lock.timer) { beat(); Lock.timer = setInterval(beat, 4000); }
+      return true;
+    },
+    release: (owner) => {
+      const l = Lock.held.get(owner);
+      if (--l.n) return;
+      Lock.held.delete(owner);
+      l.got.then((drop) => drop && drop());
+      if (Lock.held.size) return;
       clearInterval(Lock.timer); Lock.timer = null;
-      try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); if (l && l.tab === TAB_ID) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
+      try { if (localStorage.getItem(LOCK_KEY) && !Lock.beat()) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
     },
   };
 
@@ -1873,17 +1904,44 @@
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
     openCards.clear();
     restoreOffer.value = null; restoreOffer.at = 0;
-    if (!isBusy()) { afterCancel = null; resumeOffer = null; if (!(batch && batch.held.length)) batch = null; }
+    if (!isBusy()) { afterCancel = null; resumeOffer = null; elsewhere = null; if (!(batch && batch.held.length)) batch = null; }
     legacy = null;
     if (flashMsg && flashMsg.act) flashMsg = null; // an Undo, for example
     const owners = (await DB.get('owners')) || {};
     if (made !== forgotten) return;
     if (owners[here] !== db.owner) await DB.set('owners', { ...owners, [here]: db.owner });
-    const old = await findLegacy(db), cp = (await db.get('checkpoint')) || null;
+    const old = await findLegacy(db);
     if (db.owner !== Owner.id) return; // it changed again meanwhile, and that change does the rest
     legacy = old;
     if (legacy) legacy.unticked = new Set(); // kept here, because the Save and the Watch list tab each draw this card
-    if (!isBusy()) resumeOffer = cp;
+    await lookElsewhere();
+  };
+
+  // What other tabs do: 'mine' is a save for this person, 'theirs' one for another account, '' none. null: not looked yet.
+  // An unfinished save is offered only while no other tab is at work on it, and then as far as that tab got.
+  let elsewhere = null;
+  const lookElsewhere = async () => {
+    if (!Owner.sure || isBusy()) return;
+    const db = myStore(), who = await Lock.others(), was = elsewhere;
+    const now = !who.length ? '' : who.includes(db.owner) || who.includes('') ? 'mine' : 'theirs';
+    if (now === was || isBusy() || db.owner !== Owner.id) return;
+    elsewhere = now;
+    if (now === 'mine' || was === 'mine' || was === null) {
+      const cp = now === 'mine' ? null : (await db.get('checkpoint')) || null;
+      if (isBusy() || db.owner !== Owner.id) return;
+      afterCancel = null; resumeOffer = cp;
+    }
+    render();
+  };
+  // Does something while no other tab works for this person, or says why not
+  const alone = async (db, work) => {
+    if (!await Lock.take(db.owner)) {
+      elsewhere = null; await lookElsewhere();
+      const cp = await db.get('checkpoint').catch(() => null), l = Lock.beat();
+      flash(`Another Slack tab is saving ${cp && cp.label && l && cp.tab === l.tab ? `${cp.label} ` : ''}now. Wait until it is done.`);
+      return false;
+    }
+    try { return await work(); } finally { Lock.release(db.owner); }
   };
 
   // ---------------- Data from before v1.5.4 ----------------
@@ -1956,7 +2014,10 @@
     const done = async (mine) => {
       if (db.owner !== Owner.id || !shown) { render(true); return; } // the question was put to someone else
       try {
-        const { got, save, taken } = await claimLegacy(db, shown, mine);
+        const claim = () => { notWhileSaving(); return claimLegacy(db, shown, mine); };
+        const r = await (mine.includes('checkpoint') ? alone(db, claim) : claimLegacy(db, shown, mine)); // the unfinished one takes the place where a save that runs keeps its own
+        if (!r) return;
+        const { got, save, taken } = r;
         const what = [got || !save ? `${got} conversation${got === 1 ? '' : 's'}` : '', save ? 'the unfinished save' : ''].filter(Boolean).join(' and ');
         flash(`${got || save ? `Took over ${what} from the earlier version.` : 'Left as they are.'}${taken ? ` Left out ${taken} that someone else took over in another tab.` : ''}`, taken ? 'info' : 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
@@ -2233,8 +2294,7 @@
   const bannersHtml = () => {
     let h = '';
     if (flashMsg) h += `<div class="banner ${flashMsg.kind === 'err' ? 'err' : flashMsg.kind === 'ok' ? 'ok' : ''}"><div>${esc(flashMsg.text)}</div><div class="row">${flashMsg.act ? `<button class="btn primary" data-act="flash-act">${esc(flashMsg.act.label)}</button>` : ''}<button class="btn" data-act="flash-x">OK</button></div></div>`;
-    const other = Lock.other();
-    if (other && !running) h += `<div class="banner">A capture is running in another Slack tab. Wait for it to finish, or run here anyway (both share the same Slack limits).</div>`;
+    if (elsewhere && !running) h += `<div class="banner">${elsewhere === 'mine' ? 'A capture is running in another Slack tab. You can save here again when it is done.' : 'A capture is running for another account in another Slack tab. Wait for it to finish, or run here anyway (both share the same Slack limits).'}</div>`;
     if (resumeOffer && !running) {
       const c = resumeOffer;
       h += `<div class="banner"><div><b>Unfinished capture:</b> ${esc(c.label || c.job.channel)}, stopped at "${esc(c.phase)}" with ${c.messages.length} messages${Object.keys(c.threads).length ? ` and ${Object.keys(c.threads).length} threads` : ''}.</div>
@@ -2250,15 +2310,39 @@
   const bindBanners = (pane) => {
     const x = $('[data-act=flash-x]', pane); if (x) x.addEventListener('click', () => { flashMsg = null; render(); });
     const fa = $('[data-act=flash-act]', pane); if (fa) fa.addEventListener('click', () => { const a = flashMsg && flashMsg.act; flashMsg = null; render(); if (a) a.fn(); });
-    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => { const st = resumeOffer; resumeOffer = null; flashMsg = null; if (st) execute(st, { resumed: true }); });
-    $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', async () => {
-      await saveCollected(resumeOffer || afterCancel, 'cancelled', 'Saved after cancel or interruption');
-    }));
+    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => takeUp(async (db, st, now) => { await makeOurs(db, st, now); return execute(st, { resumed: true, db }); }));
+    $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', () => takeUp(async (db, st, now) => {
+      await makeOurs(db, st, now);
+      await saveCollected(db, st, 'cancelled', 'Saved after cancel or interruption');
+    })));
     const k = $('[data-act=keep]', pane); if (k) k.addEventListener('click', async () => { resumeOffer = afterCancel; afterCancel = null; flash('Kept. Resume it from this panel any time.', 'ok'); });
-    $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Discard the collected messages from this unfinished capture?')) return;
-      resumeOffer = null; afterCancel = null; await myStore().del('checkpoint'); render();
-    }));
+    $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', () => takeUp(async (db) => {
+      if (!confirm('Discard the collected messages from this unfinished capture?')) return false;
+      await db.del('checkpoint');
+      return true;
+    })));
+  };
+  // Goes on with the unfinished save that this tab offers. Another tab can have worked on it since, or on a new one: then
+  // that is offered instead. work gives false when nothing was done, and the offer stays.
+  const takeUp = async (work) => {
+    const st = resumeOffer || afterCancel, cancelled = afterCancel, db = myStore();
+    if (!st || running) return;
+    resumeOffer = null; afterCancel = null; flashMsg = null; // a second click finds nothing to do
+    const back = () => { if (db.owner !== Owner.id) return; if (cancelled) afterCancel = st; else resumeOffer = st; };
+    try {
+      await alone(db, async () => {
+        const now = await db.get('checkpoint');
+        if (now && now.tab !== st.tab) { resumeOffer = now; flash('Another Slack tab has worked on this since. Now you see what it left unfinished.'); } else if (await work(db, st, now) === false) back();
+      });
+    } catch (e) { back(); flash(stopText(e), 'err'); }
+    render();
+  };
+  // The stored copy is this tab's from here on. One that another tab worked on gets a new ID: that tab may have saved a
+  // file under the old one, and merge.py reads each ID once.
+  const makeOurs = async (db, st, now) => {
+    if (!now || st.tab !== TAB_ID) renewId(st);
+    await db.set('checkpoint', { ...st, tab: TAB_ID });
+    st.tab = TAB_ID;
   };
 
   // While a save runs, redraw its numbers only, not the whole Save tab: Cancel stays clickable and keeps the keyboard.
@@ -2365,23 +2449,22 @@
     if (running) return false;
     if (batch && batch.live && opts.batch !== batch) { flash('A watch-list update is running. Wait for it to finish first.', 'info'); return false; }
     if (Session.changed() && !(await connect())) return false;
-    if (Lock.other() && !opts.lockOk) {
-      if (!confirm('A capture seems to be running in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
-    }
     const db = myStore(); // from here on this save is this person's
-    const existing = await db.get('checkpoint');
-    if (existing && !opts.replaceCheckpoint) {
-      if (!confirm('There is an unfinished capture. Starting a new one discards it. Continue?')) return false;
-    }
-    resumeOffer = null; afterCancel = null; flashMsg = null;
-    const range = await resolveRange(db, job);
-    const st = newState(job, range);
-    st.label = await Names.label(db, job.channel);
-    return execute(st, { ...opts, db });
+    return alone(db, async () => {
+      if (!opts.batch && (await Lock.others()).length && !confirm('A capture is running for another account in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
+      const existing = await db.get('checkpoint');
+      if (existing && !confirm('There is an unfinished capture. Starting a new one discards it. Continue?')) return false;
+      resumeOffer = null; afterCancel = null; flashMsg = null;
+      const range = await resolveRange(db, job);
+      const st = newState(job, range);
+      st.label = await Names.label(db, job.channel);
+      if (existing) await db.del('checkpoint');
+      return execute(st, { ...opts, db });
+    });
   };
 
-  const execute = async (st, opts = {}) => {
-    const db = opts.db || myStore();
+  const execute = async (st, opts) => {
+    const { db } = opts;
     // After the tab moved on: the save is the person's it began with, so stay with them or stop
     if ((Session.changed() && !(await connect())) || Owner.id !== db.owner) {
       flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err');
@@ -2393,9 +2476,9 @@
       st.counts.waits_base = st.counts.rate_limit_waits || 0;
     }
     running = { st, ctx }; lookAgain = true;
+    if (elsewhere === 'mine') elsewhere = ''; // that tab has just finished, and what is unfinished from here on is this tab's
     progress = { phase: 'Starting', done: 0, total: null, unit: '', log: [] };
     log(`${opts.resumed ? 'Resuming' : 'Starting'}: ${st.label || st.job.channel} (${st.job.kind}, ${st.range.mode})`);
-    Lock.take();
     let lastRender = 0;
     const item = opts.item || null; // this conversation's row in a watch-list update
     const tick = (msg) => {
@@ -2444,7 +2527,7 @@
       outcome = status;
       const built = await buildCapture(st, ctx, status, st.partialReason || null);
       await keep(built, status, st.partialReason || null);
-      await db.del('checkpoint');
+      await dropUnfinished(db);
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
       if (!item) {
@@ -2486,7 +2569,7 @@
         // Offer what this tab holds. The stored copy can be older, when the extension's storage is what failed.
         resumeOffer = st.messages.length || Object.keys(st.threads).length ? st : null;
         try {
-          if (resumeOffer) await db.set('checkpoint', st); else await db.del('checkpoint');
+          if (resumeOffer) await db.set('checkpoint', st); else await dropUnfinished(db);
           const hist = (await db.get('history')) || [];
           hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
           await db.set('history', hist.slice(0, 500));
@@ -2496,7 +2579,6 @@
     } finally {
       running = null;
       estimateResolver = null; lastEstimate = null;
-      Lock.release();
       await refreshBudget().catch(() => {});
       render(true);
     }
@@ -2545,10 +2627,8 @@
     render();
   };
 
-  const saveCollected = async (st, status, reason) => {
-    if (!st || running) return;
-    resumeOffer = null; afterCancel = null; flashMsg = null;
-    const ctx = makeCtx(), { db } = ctx;
+  const saveCollected = async (db, st, status, reason) => {
+    const ctx = makeCtx(db);
     running = { st, ctx }; lookAgain = true; // no other run may start and take the place of the unfinished one
     progress = { phase: 'Saving what was collected', done: 0, total: null, unit: '', log: [] };
     render(true);
@@ -2558,7 +2638,7 @@
       const built = await buildCapture(st, ctx, status, reason);
       await saveCaptureDownloads(db, st, built);
       await recordSaved(db, st, built, status, reason);
-      await db.del('checkpoint');
+      await dropUnfinished(db);
       progress.phase = 'Done';
       said = [`Saved what was collected to ${built.name}.${built.missing}`, built.missing ? 'info' : 'ok'];
     } catch (e) {
@@ -2567,7 +2647,7 @@
       await db.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
       resumeOffer = st;
       said = [stopText(e), 'err'];
-    } finally { running = null; Lock.release(); } // a file saved again meanwhile may have left the lock to this
+    } finally { running = null; }
     flash(...said);
   };
 
@@ -2692,6 +2772,7 @@
   let batchStop = false;
   const isBusy = () => !!running || !!(batch && batch.live);
   const notWhileSaving = () => { if (isBusy()) throw new Error('A capture is running. Wait for it to finish'); };
+  const notWhileAnyTabSaves = async () => { notWhileSaving(); if ((await Lock.others()).length) throw new Error('A capture is running in another Slack tab. Wait for it to finish'); };
   const keepTabOpen = (e) => { e.preventDefault(); e.returnValue = ''; };
 
   // Messages and replies this capture has that were not saved before
@@ -2718,7 +2799,9 @@
   const saveBatch = async () => {
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
-    b.saving = true; b.error = ''; Lock.take(); render(true);
+    b.saving = true; b.error = ''; render(true);
+    // What was collected may be written at any time, so this goes on also when another tab has the lock
+    const { owner } = b.held[0].db, locked = await Lock.take(owner);
     try {
       const held = b.held.slice();
       const [name, zip] = await batchFile(held);
@@ -2735,7 +2818,7 @@
       return false;
     } finally {
       b.saving = false;
-      Lock.release();
+      if (locked) Lock.release(owner);
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       if (!b.live) announceBatch(b);
       render(true);
@@ -2746,6 +2829,9 @@
   const runWatch = async (db, list) => {
     if (isBusy()) { flash('A capture is running. Wait for it to finish first.', 'info'); return; }
     if (batch && batch.held.length) { flash('The last update is collected but not saved. Press Save the file again, or Discard, first.', 'err'); return; }
+    await alone(db, () => updateThese(db, list));
+  };
+  const updateThese = async (db, list) => {
     const items = [];
     for (const w of list) {
       const cs = await savedOf(db, w.channel);
@@ -2760,7 +2846,6 @@
     if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now, so nothing was updated.', 'err'); return; }
     batchStop = false;
     const b = batch = { live: true, one: settings.batchZip !== false, items, held: [], files: [], saving: false, error: '', startedAt: Date.now(), ms: 0 };
-    Lock.take();
     window.addEventListener('beforeunload', keepTabOpen);
     flashMsg = null;
     render(true);
@@ -2773,7 +2858,7 @@
         const jobs = [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))];
         for (const job of jobs) {
           item.state = 'running';
-          out = await startJob(job, { replaceCheckpoint: false, lockOk: true, batch: b, item });
+          out = await startJob(job, { batch: b, item });
           if (out !== 'complete') break;
           // After every save, not only every conversation: one with gaps takes several, and together they may not fit a zip
           if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) {
@@ -2792,7 +2877,6 @@
       items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
     } finally {
       b.live = false; b.ms = Date.now() - b.startedAt;
-      Lock.release();
       announceBatch(b);
       if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       render(true);
@@ -3112,7 +3196,7 @@
     bindOpen(pane);
     $$('[data-wget]', pane).forEach((b) => b.addEventListener('click', async () => {
       const w = watch.find((x) => x.channel === b.dataset.wget); if (!w || isBusy()) return;
-      await wantAll(db, w.channel); await runWatch(db, [w]);
+      await alone(db, async () => { await wantAll(db, w.channel); await runWatch(db, [w]); });
     }));
     $$('[data-wtoggle]', pane).forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.wtoggle; const card = b.closest('.wcard');
@@ -3524,13 +3608,13 @@
     $('[data-act=s-restore]', pane).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
-        notWhileSaving();
+        await notWhileAnyTabSaves();
         const j = JSON.parse(await f.text());
         const all = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
         if (!all || !all.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
         const items = all.map(([k, v]) => [k, soundRecord(k.replace(/^o:[^:]+:/, ''), v)]).filter(([, v]) => v !== undefined), odd = all.length - items.length;
         if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
-        notWhileSaving(); // one can have started while the file was read
+        await notWhileAnyTabSaves(); // one can have started while the file was read
         await RAW.setMany(items.filter(([k]) => k !== 'agreed')); // each browser asks for itself
         await loadSettings(); applyLayout(); await refreshBudget();
         if (Owner.sure) await ownerChanged();
@@ -3544,10 +3628,10 @@
   let forgetting = false; // this tab is doing it, and says itself when it is done
   const forgetAll = async () => {
     try {
-      notWhileSaving();
+      await notWhileAnyTabSaves();
       if (batch && batch.held.length) throw new Error('The last update is collected but not saved. On the Watch list tab, save the file or discard it first');
-      if (Lock.other()) throw new Error('A capture is running in another Slack tab. Wait for it to finish');
       if (!confirm('Forget everything this tool keeps in this browser, for every workspace and account? That is the settings, history, watch list, starting points for updates, names of people and conversations, any unfinished capture and your answer to the first question.\n\nFiles you have saved stay, and so does today\'s count of requests to Slack. If another Slack tab has a save that is not finished, finish or close it first: it can write some of this back.')) return;
+      await notWhileAnyTabSaves(); // one can have started while the question was open
       forgetting = true;
       forgotten++; // already now: nothing that began before may write while the storage is being emptied
       const day = Budget.key(), used = await DB.get(day);
@@ -3567,7 +3651,7 @@
     settings = { ...DEFAULTS };
     Object.assign(Owner, { id: null, sure: false, ids: [] });
     Session.drop();
-    me = null; legacy = null; resumeOffer = null; afterCancel = null; batch = null; flashMsg = null; lastEstimate = null;
+    me = null; legacy = null; resumeOffer = null; afterCancel = null; elsewhere = null; batch = null; flashMsg = null; lastEstimate = null;
     progress = { phase: '', done: 0, total: null, unit: '', log: [] };
     Object.assign(saveForm, { ...SAVE_FORM });
     Object.assign(finder, { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false });
@@ -3751,6 +3835,7 @@
       lookAgain = false;
       if (Session.get() && Session.changed()) { connect().then(() => render()); return; } // another workspace in the same tab
     }
+    if (agreed) lookElsewhere().catch(() => {}); // the next second looks again
     if (moved && !running && currentTab === 'save') { saveForm.range = null; render(); }
   }, 1000);
 

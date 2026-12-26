@@ -20,7 +20,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 - **The first question**: the only thing on the panel until it is answered. **I understand, and I am allowed to save these conversations** opens the panel, **Not now** removes it.
 - **Status line**: who is signed in to which workspace, or **Not connected**, and a bar of the requests to Slack today against the daily limit.
 - **Tabs**: Save, Watch list, Conversations, History, Settings.
-- **Banners** at the top of any tab: an unfinished capture (Resume, Save what was collected, Discard), a capture running in another tab, and short messages with **OK** and an optional action.
+- **Banners** at the top of any tab: an unfinished capture (Resume, Save what was collected, Discard), a capture running in another tab (an unfinished capture is not offered while that tab works on it), and short messages with **OK** and an optional action.
 
 ### Save tab
 

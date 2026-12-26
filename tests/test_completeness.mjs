@@ -145,7 +145,6 @@ const PARTS = {
       const file = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((f) => f.startsWith('chatexport-everything_'))), 'utf8'));
       const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:|agreed$)/.test(k)).sort());
       check('13. Export everything holds every record of everyone, but not the answer to the first question', same(skip(Object.fromEntries(file.items)), skip(full)) && !file.items.some(([k]) => k === 'agreed'), `${file.items.length} records, ${Object.keys(full).length} stored`);
-      await tab.pageSays(`localStorage.removeItem('chatexport:lock'); true`); // a tab closed above, in the middle of a save, still holds it
       await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); await wait(700); return true;`);
       check('14. Forget all local data clears everyone', !Object.keys(await rig.store()).some((k) => k !== 'owners' && !k.startsWith('calls:')), Object.keys(await rig.store()).join(' '));
       // The first question is asked again. Agreeing connects as at the start
@@ -1056,7 +1055,7 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
-  // ------------------------------------------------------------ whose data it is, when that changes at a bad moment
+  // ------------------------------------------------------------ whose data it is, when that changes at a bad moment, and two tabs at once
   async people(check) {
     const rig = await startRig(PORT);
     const start = (items) => afresh(rig, items), step = stepper(check);
@@ -1150,6 +1149,168 @@ const PARTS = {
         const undo = await tab.run(`const b = $('.body:not(.hidden) [data-act=flash-act]'); if (b) { b.click(); await wait(500); } return !!b;`);
         s = await rig.store(); await tab.close();
         return [!undo && channels(s[`${BEA}watch`]) === 'C0SUPPORT', { undo, bea: channels(s[`${BEA}watch`]) }];
+      });
+
+      // -------- two tabs of one person, who has one unfinished save
+      const G = 'C0GENERAL', R = 'C0RANDOM', unfinished = async (who = SAM) => (await rig.store())[`${who}checkpoint`];
+      const holes = { lastLatestTs: '1750000000.000100', lastSavedAt: '2026-11-01T00:00:00Z', saved: [['0', T], ['1750000000.000000', '1750000000.000100']], asked: [['0', '1750000000.000100']], leftOut: [] };
+      const watching = { [`${SAM}watch`]: [W(R)], [`${SAM}conv:${R}`]: holes };
+      // The last heartbeat is this many seconds old and no other comes, as from a tab in the background whose timers hardly run
+      const aged = (t, s) => t.pageSays(`(() => { const l = JSON.parse(localStorage.getItem('chatexport:lock')); l.t = Date.now() - ${s} * 1000; localStorage.setItem('chatexport:lock', JSON.stringify(l)); return true; })()`);
+      const quiet = async (t) => { await t.run('Storage.prototype.setItem = () => {}; return true;'); await aged(t, 60); };
+      // The panel looks once a second what other tabs do. A blind one has not looked since the other tab began
+      const blind = (t, on = true) => t.run(`window.__query = window.__query || navigator.locks.query.bind(navigator.locks); navigator.locks.query = ${on} ? async () => ({ held: [], pending: [] }) : window.__query; return true;`);
+      // Presses something, and gives what it asked and what it answered
+      const tryIt = async (t, name, code) => {
+        await t.show(name);
+        await t.run(`await hush(); window.__asked = []; window.confirm = (q) => { window.__asked.push(q); return true; }; ${code}; for (let k = 0; k < 300 && !said() && !window.__chatExport.isRunning(); k++) await wait(50); return true;`);
+        return t.run('return { said: said(), asked: window.__asked, runs: window.__chatExport.isRunning() };');
+      };
+      const click = (q) => `const b = $('.body:not(.hidden) ${q}'); if (!b) throw new Error('there is no ${q}'); b.click()`;
+      let a, b;
+      const closed = async (...tabs) => { for (const t of tabs) if (t) await t.close().catch(() => {}); };
+      const saving = async () => {
+        await closed(a, b); await start(watching);
+        const t = await rig.open(`/client/T0MOCK/${G}`);
+        await t.save({ range: 'all', finish: false }); await quiet(t);
+        return t;
+      };
+      const BUSY = /Another Slack tab is saving #general now\. Wait until it is done/;
+
+      await step('9. while one tab saves, another one does not offer that save as unfinished, and offers it once the first tab is gone', async () => {
+        a = await saving(); b = await rig.open(`/client/T0MOCK/${R}`);
+        const during = await b.show('save');
+        await aged(a, 0); await a.close(); // its heartbeat is a fresh one, and does not count: the browser says that the tab has gone
+        const after = await b.until(`/Unfinished capture[^]*#general/.test(text()) && text()`, 'the unfinished save to be offered', 30000);
+        return [!/Unfinished capture/.test(during) && /running in another Slack tab/.test(during) && !/running in another Slack tab/.test(after), { during: during.slice(0, 200), after: after.slice(0, 200) }];
+      });
+      await step('10. and Resume then finishes it there, in a file with an ID of its own', async () => {
+        const had = await unfinished(), n = rig.files().length;
+        await b.run(`${click('[data-act=resume]')}; return begun();`);
+        const said = await b.settle(), file = rig.captures().at(-1), truth = await rig.mock(`/mock/truth?channel=${G}`);
+        await b.close();
+        return [had.phase !== 'lookup' && /Saved \d+ messages/.test(said) && rig.files().length === n + 1 && file.capture.target.channel === G && file.capture.status === 'complete' && file.capture.id !== had.captureId && truth.messages.every((x) => file.messages.some((m) => m.ts === x)) && !await unfinished(), said];
+      });
+      const everything = (items) => ({ format: 'chat-export-everything', format_version: 1, exported_at: new Date().toISOString(), items });
+      await step('11. nothing in another tab discards, resumes or replaces a save that is under way, and it says why', async () => {
+        a = await saving(); b = await rig.open(`/client/T0MOCK/${R}`); await blind(b); await b.until(`!!$('[data-act=discard]')`, 'the offer to be on the screen');
+        const had = await unfinished(), out = {};
+        for (const [what, name, code] of [['Discard', 'save', click('[data-act=discard]')], ['Resume', 'save', click('[data-act=resume]')], ['Save what was collected', 'save', click('[data-act=save-collected]')],
+          ['a save by hand', 'save', click('[data-act=start]')], ['Save this', 'save', click('[data-gap="0"]')], ['Update all', 'watch', click('[data-act=update-all]')],
+          ['one conversation', 'watch', click(`[data-wsave=${R}]`)], ['Get them', 'watch', click(`[data-wget=${R}]`)]]) {
+          const r = await tryIt(b, name, code).catch((e) => ({ said: e.message, asked: [] }));
+          if (!BUSY.test(r.said) || r.asked.length || r.runs || !same(await unfinished(), had)) out[what] = r;
+        }
+        return [had.label === '#general' && !Object.keys(out).length, out];
+      });
+      await step('12. nor do Import everything and Forget all local data', async () => {
+        await blind(b, false); await b.show('save'); await b.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
+        const had = await rig.store();
+        const put = await b.show('settings').then(() => b.importJson('s-restore', everything([[`${SAM}checkpoint`, before.checkpoint]])));
+        const gone = await tryIt(b, 'settings', click('[data-act=s-wipe]')), now = await rig.store();
+        return [[put, gone.said].every((x) => /running in another Slack tab/.test(x)) && !gone.asked.length && same(now[`${SAM}checkpoint`], had[`${SAM}checkpoint`]) && same(Object.keys(now), Object.keys(had)), { put, gone }];
+      });
+      await step('13. the first tab finishes as if nothing had happened, and the other one can save again', async () => {
+        const said = await a.settle(), file = rig.captures().at(-1);
+        await b.show('save'); await b.run('await hush(); return true;'); await b.until(`!/running in another Slack tab/.test(text())`, 'the other tab to see that it is done', 30000);
+        const offers = /Unfinished capture/.test(await b.show('save')), next = await b.save({ range: 'all' });
+        await closed(a, b);
+        return [/Saved \d+ messages/.test(said) && file.capture.target.channel === G && file.capture.status === 'complete' && !offers && /Saved \d+ messages/.test(next) && !await unfinished(), { said, offers, next }];
+      });
+      await step('14. a tab whose own offer is out of date does not discard what another tab left unfinished since', async () => {
+        a = await saving(); await a.settle('cancel'); await a.run(`${click('[data-act=keep]')}; await wait(300); return true;`); await blind(a);
+        b = await rig.open(`/client/T0MOCK/${R}`);
+        await b.save({ range: 'all', finish: false }); await b.settle('cancel');
+        const theirs = await unfinished(), r = await tryIt(a, 'save', click('[data-act=discard]')), text = await a.show('save'), left = await unfinished();
+        await closed(a, b);
+        return [theirs.job.channel === R && same(left, theirs) && !r.asked.length && /Another Slack tab has worked on this since/.test(r.said) && /Unfinished capture[^]*#random/.test(text), { r, left: left && left.label, text: text.slice(0, 200) }];
+      });
+      await step('15. an unfinished save that version 1.7.0 stored is offered and resumes, and so is an imported one', async () => {
+        a = await saving(); const { tab: by, ...old } = await unfinished(); await a.close();
+        const done = [];
+        for (const how of ['stored', 'imported']) {
+          await start(how === 'stored' ? { [`${SAM}checkpoint`]: old } : {});
+          b = await rig.open(`/client/T0MOCK/${R}`);
+          if (how === 'imported') { await b.show('settings'); await b.importJson('s-restore', everything([[`${SAM}checkpoint`, old]])); }
+          await b.show('save'); await b.run(`await hush(); ${click('[data-act=resume]')}; return begun();`);
+          done.push([await b.settle(), rig.captures().at(-1).capture.target.channel, !!await unfinished()]);
+          await b.close();
+        }
+        return [!!by && done.every(([said, c, left]) => /Saved \d+ messages/.test(said) && c === G && !left), { by, done }];
+      });
+      await step('16. code in the page that takes the lock away makes nobody lose a save', async () => {
+        a = await saving(); b = await rig.open(`/client/T0MOCK/${R}`); await blind(b); await b.until(`!!$('[data-act=discard]')`, 'the offer to be on the screen');
+        const had = await unfinished();
+        const took = await a.pageSays(`navigator.locks.query().then((q) => Promise.all(q.held.map((l) => navigator.locks.request(l.name, { steal: true }, () => l.name))))`);
+        await sleep(300);
+        const r = await tryIt(b, 'save', click('[data-act=discard]')), left = await unfinished();
+        const said = await a.settle();
+        await closed(a, b);
+        return [took.length === 1 && BUSY.test(r.said) && same(left, had) && /Saved \d+ messages/.test(said), { took, r, said }];
+      });
+      await step('17. a save that is done takes away its own unfinished copy, and no other', async () => {
+        a = await saving();
+        const other = { ...await unfinished(), tab: 'another-tab', label: '#random' };
+        await rig.inWorker(`(() => { const real = self.realDownload = chrome.downloads.download.bind(chrome.downloads); chrome.downloads.download = async (o) => { await chrome.storage.local.set(${JSON.stringify({ [`kv:${SAM}checkpoint`]: other })}); return real(o); }; return true; })()`);
+        try {
+          const said = await a.settle(), left = await unfinished();
+          return [/Saved \d+ messages/.test(said) && same(left, other), { said, left: left && left.label }];
+        } finally { await rig.inWorker('(() => { chrome.downloads.download = self.realDownload; return true; })()'); await closed(a); }
+      });
+      await step('18. where the browser has no such locks a heartbeat counts, also one that comes once a minute', async () => {
+        await start(watching);
+        const [c, d] = [await rig.open(`/client/T0MOCK/${G}`), await rig.open(`/client/T0MOCK/${R}`)];
+        for (const t of [c, d]) await t.run(`Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); return true;`);
+        await c.save({ range: 'all', finish: false });
+        await quiet(c);
+        const had = await unfinished(), r = await tryIt(d, 'save', click('[data-act=start]')), kept = same(await unfinished(), had);
+        await c.close(); await aged(d, 80);
+        const offer = await d.until(`/Unfinished capture/.test(text())`, 'the unfinished save to be offered', 30000);
+        await d.pageSays(`localStorage.removeItem('chatexport:lock'); true`); await d.close();
+        return [BUSY.test(r.said) && !r.asked.length && kept && offer, { r, kept }];
+      });
+      await step('19. a tab of another account is not held back: it asks once, and each has its own unfinished save', async () => {
+        a = await saving(); b = await rig.open(`/client/T0MOCK/${R}?as=bea`);
+        try {
+          const text = await b.show('save');
+          await b.run(`await hush(); window.__asked = []; window.confirm = (q) => { window.__asked.push(q); return true; }; const r = $('input[name=range][value=all]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); $('[data-act=start]').click(); return true;`);
+          await b.until(`!!$('[data-est=continue]')`, 'the estimate');
+          const both = [(await unfinished()).label, (await unfinished(BEA)).label], asked = await b.run('return window.__asked;');
+          const said = [await b.settle(), await a.settle()], left = [await unfinished(), await unfinished(BEA)];
+          return [/for another account/.test(text) && asked.length === 1 && /another account/.test(asked[0]) && same(both, ['#general', '#random']) && said.every((x) => /Saved \d+ messages/.test(x)) && !left.some(Boolean), { text: text.slice(0, 200), asked, both, said }];
+        } finally { await a.signIn('sam'); await closed(a, b); }
+      });
+      await step('20. an unfinished save from an earlier version is not put in the place of one that is under way', async () => {
+        await start({ settings: { delayMs: 5, jitter: 0 }, checkpoint: before.checkpoint });
+        b = await rig.open(`/client/T0MOCK/${R}`); a = await rig.open(`/client/T0MOCK/${G}`);
+        await b.show('save'); await a.save({ range: 'all', finish: false });
+        const had = await unfinished(), r = await tryIt(b, 'save', click('[data-act=legacy-mine]')), left = await unfinished(), s = await rig.store();
+        await a.settle(); const again = await tryIt(b, 'save', click('[data-act=legacy-mine]')), mine = await unfinished();
+        await closed(a, b);
+        return [BUSY.test(r.said) && same(left, had) && !s.assigned && /unfinished save/.test(again.said) && mine && mine.label === '#random', { r, again, mine: mine && mine.label }];
+      });
+      await step('21. an update holds the other tabs back between its conversations too, and no longer than it runs', async () => {
+        await closed(a, b); await start({ settings: { delayMs: 5, jitter: 0, confirmMinutes: -1 }, [`${SAM}watch`]: [W(R), W(G)] });
+        a = await rig.open(`/client/T0MOCK/${G}`); b = await rig.open(`/client/T0MOCK/${R}`);
+        await a.show('watch'); await a.run(`window.confirm = () => true; ${click('[data-act=update-all]')}; return begun();`);
+        const second = await a.until(`(() => { const c = $('[data-est=continue]'); if (!c) return false; if ($$('[data-bitem]')[1].dataset.state === 'running') return true; c.click(); return false; })()`, 'the second conversation');
+        const r = await tryIt(b, 'watch', click('[data-act=update-all]'));
+        await a.until(`(() => { const c = $('[data-est=continue]'); if (c) c.click(); return !window.__chatExport.isRunning(); })()`, 'the update to end');
+        const next = await b.save({ range: 'all' }), files = rig.captures().slice(-3).map((c) => c.capture.target.channel);
+        await closed(a, b);
+        return [second && BUSY.test(r.said) && !r.runs && same(files, [R, G, R]) && /Saved \d+ messages/.test(next), { r, files, next }];
+      });
+      await step('22. a save that starts right after another tab was done keeps its own choices after Cancel', async () => {
+        await closed(a, b); await start(watching);
+        b = await rig.open(`/client/T0MOCK/${G}`);
+        // It last saw the other tab at work, and has not looked since
+        await b.run(`const query = navigator.locks.query.bind(navigator.locks); navigator.locks.query = async () => ({ held: window.__chatExport.isRunning() || window.__done ? [] : [{ name: 'chatexport:saving:T0MOCK/U01SELF' }] }); return true;`);
+        await b.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
+        await b.save({ range: 'all', finish: false }); await b.run('window.__done = true; return true;'); await b.settle('cancel');
+        await sleep(2500); // it looks again meanwhile
+        const text = await b.show('save');
+        await closed(b);
+        return [/Cancelled\. \d+ messages collected/.test(text) && /Keep to resume later/.test(text) && !/running in another Slack tab/.test(text), text.slice(0, 200)];
       });
     } finally { await rig.stop(); }
   },
