@@ -393,7 +393,8 @@ def check(world, archive, order, seen):
             same(f"the transcript of {c} holds {current}", current in page, True)
             for old in {m["text"] for _, m, _ in had} - {current}:
                 same(f"the transcript of {c} holds the old text {old}", old in page, False)
-        gone = sum(max((n["at"] for n in r["not_seen_in"]), default="") > r["last_seen_at"] for r in convs[c]["messages"].values())
+        # a reply also sent to the channel is in the transcript twice, there and in its thread
+        gone = sum(1 + is_broadcast(r["msg"]) for r in convs[c]["messages"].values() if max((n["at"] for n in r["not_seen_in"]), default="") > r["last_seen_at"])
         same(f"the flags in the transcript of {c}", page.count("not seen in a later capture"), gone)
 
     directory = json.loads((archive / "directory.json").read_text(encoding="utf-8"))
@@ -466,7 +467,7 @@ def comparable(archive):
         elif name.endswith(".md"):
             text = p.read_text(encoding="utf-8")
             if not FLAGS_FROM_LATE_SAVES or not BROADCAST_STAYS_IN_CHANNEL:
-                text = re.sub(r" _\(not seen in a later capture\)_|(?<=edited), not seen in a later capture|; not seen in a later capture| \(not seen in a later capture\)", "", text)
+                text = re.sub(r" _\(not seen in a later capture\)_|, not seen in a later capture(?=\)_)|; not seen in a later capture| \(not seen in a later capture\)", "", text)
             if not LINK_SHARES_FROM_LATER_SAVES:
                 text = re.sub(r"\[([^\]\n]*)\]\(<attachments/[^>]*>\)", r"\1", text)
                 text = re.sub(r"\[file: [^\]\n]*\]", "[file]", text)
