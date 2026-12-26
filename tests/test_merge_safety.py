@@ -1567,6 +1567,18 @@ class Safety(unittest.TestCase):
                 self.assertEqual(self.imported(), {"aaaaaaaa-1"})
                 self.assertTrue(path.exists())
 
+    def test_a_loose_attachment_named_json_is_unpacked_from_a_batch(self):
+        f = loose(name="notes.json")
+        path = self.inbox / "chatexport-batch_1.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("chatexport_a_aaaaaaaa.json", json.dumps(capture(files=[f])))
+            z.writestr(f["downloaded_as"], DOC)
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(([x["files"] for x in r["rows"]], r["skipped"]), ([1], []), r["log"])
+        self.assertEqual(self.held("F1_notes.json"), [DOC])
+        self.merge("--move")
+        self.assertEqual((path.exists(), self.held("F1_notes.json")), (False, [DOC]))
+
     def test_copying_from_a_zip_stops_at_the_size_it_gives(self):
         """Python's own reader stops there too. This holds even for one that does not."""
         class Longer(zipfile.ZipFile):

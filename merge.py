@@ -568,7 +568,7 @@ def find_batches(inbox, skip=None, failed=None):
         try:
             with zipfile.ZipFile(p) as z:
                 for name in batch_entries(z):
-                    if not name.endswith(".json"):
+                    if not name.startswith(CAPTURE_STARTS):
                         continue
                     if too_large(z.getinfo(name)):
                         print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
@@ -602,6 +602,10 @@ def find_batches(inbox, skip=None, failed=None):
             unreadable += 1
         out.append((p, caps, unreadable))
     return out
+
+
+# how a capture in a batch file is named. A loose attachment starts with "chatexport-file", and can end in .json too
+CAPTURE_STARTS = tuple(f"{x}_" for x in PREFIXES)
 
 
 def batch_entries(z):
@@ -753,7 +757,7 @@ def open_batches(batches, archive, state, history, tmp, failed):
                     continue
                 folder.mkdir()
                 for name in batch_entries(z):
-                    if name.endswith(".json") and name not in dict(caps):
+                    if name.startswith(CAPTURE_STARTS) and name not in dict(caps):
                         continue  # find_batches has said why it cannot be used
                     if too_large(z.getinfo(name)):
                         print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
