@@ -175,8 +175,8 @@ def conv_files(archive):
 
 
 def name_folders(archive):
-    """Name each conversation's folder after its current name, and point its messages at the
-    attachments there. Safe to stop half way: the next merge finishes it. Returns the number renamed."""
+    """Name each conversation's folder after its current name, point its messages at the attachments there, and link a file
+    from every message that has it. Safe to stop half way: the next merge finishes it. Returns the number renamed."""
     renamed = 0
     for path in conv_files(archive):
         conv = load_json(path, {})
@@ -199,6 +199,16 @@ def name_folders(archive):
                 if rel and not rel.startswith(prefix):
                     rec["local_files"][fid] = prefix + rel.rpartition("/")[2]
                     moved = True
+        # A file shared again is downloaded once, or not at all by a save without files, and an earlier version linked it
+        # from one message only. So a message takes the link from any other that has it, if the file is really there.
+        recs = {ts: r for ts, r in conv.get("messages", {}).items() if isinstance(r, dict) and isinstance(r.get("msg"), dict) and usable(r["msg"]) and isinstance(r.get("local_files"), dict)}
+        linked = {fid: rel for r in recs.values() for fid, rel in r["local_files"].items() if isinstance(rel, str)}
+        for fid, users in file_users(recs).items():
+            lacking = [r for r in users if fid not in r["local_files"]]
+            if lacking and fid in linked and (archive / linked[fid]).is_file():
+                for rec in lacking:
+                    rec["local_files"][fid] = linked[fid]
+                moved = True
         if moved:
             write_json(folder / "messages.json", conv)
     return renamed

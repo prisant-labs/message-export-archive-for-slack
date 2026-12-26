@@ -1081,6 +1081,54 @@ class Safety(unittest.TestCase):
         recs = save(4, [bot(0, card("build passed")), bot(1, reread)])
         self.assertEqual([len(recs[0]["versions"]), len(recs[1]["versions"])], [3, 1])
 
+    def test_a_shared_file_is_linked_after_its_capture_has_gone(self):
+        """An earlier version linked only the first message, and --move has taken the capture from the save folder since."""
+        has = {"files": [{"id": "F2", "name": "pic.png"}]}
+        self.put(capture(messages=[msg(0, **has), msg(1, **has)], files=[zipped()]))
+        self.put_zip(zipped())
+        self.merge("--move", tool=EARLIER["1_5_3"])
+        conv = next(self.archive.rglob("messages.json"))
+        linked = lambda: [list(r["local_files"]) for r in merge.load_json(conv, {})["messages"].values()]
+        self.assertEqual((linked(), list(self.inbox.iterdir())), ([["F2"], []], []))
+        self.merge()
+        self.assertEqual(linked(), [["F2"], ["F2"]])
+
+    def test_a_file_shared_again_in_a_save_without_files_is_linked(self):
+        has = {"files": [{"id": "F2", "name": "pic.png"}]}
+        self.put(capture(messages=[msg(0, **has)], files=[zipped()]))
+        self.put_zip(zipped())
+        self.merge("--move")
+        conv = next(self.archive.rglob("messages.json"))
+        linked = lambda: {ts: r["local_files"].get("F2") for ts, r in merge.load_json(conv, {})["messages"].items()}
+        place = linked()[msg(0)["ts"]]
+
+        self.put(capture("bbbbbbbb-2", messages=[msg(1, **has)], at="2026-12-02T00:00:00.000Z"))
+        self.merge("--markdown")
+        self.assertEqual(linked(), {msg(0)["ts"]: place, msg(1)["ts"]: place})
+        self.assertEqual(next(self.archive.rglob("conversation.md")).read_text(encoding="utf-8").count("(<attachments/F2_pic.png>)"), 2)
+
+        before = conv.read_bytes(), conv.stat().st_mtime_ns
+        self.merge()
+        self.assertEqual((conv.read_bytes(), conv.stat().st_mtime_ns), before, "nothing was missing, so nothing is written")
+
+        next(self.archive.rglob("F2_pic.png")).unlink()
+        self.put(capture("cccccccc-3", messages=[msg(2, **has)], at="2026-12-03T00:00:00.000Z"))
+        self.merge()
+        self.assertIsNone(linked()[msg(2)["ts"]], "no link to a file that is not there")
+
+    def test_a_record_in_an_odd_form_does_not_stop_the_linking(self):
+        has = {"files": [{"id": "F2", "name": "pic.png"}]}
+        self.put(capture(messages=[msg(0, **has), msg(1, **has), msg(2)], files=[zipped()]))
+        self.put_zip(zipped())
+        self.merge("--move")
+        conv = next(self.archive.rglob("messages.json"))
+        data = merge.load_json(conv, {})
+        data["messages"][msg(1)["ts"]]["local_files"] = {}
+        data["messages"][msg(2)["ts"]] = {"msg": {"ts": msg(2)["ts"], "files": "odd"}}
+        conv.write_text(json.dumps(data), encoding="utf-8")
+        self.merge()
+        self.assertEqual(list(merge.load_json(conv, {})["messages"][msg(1)["ts"]]["local_files"]), ["F2"])
+
     def test_a_transcript_link_opens_a_file_with_any_name(self):
         """In a link, # starts a place on the page and % a character code, so both have to be written as codes."""
         for name in ("report#1.pdf", "a%20b.pdf", "100%.pdf", "plan (v2) [final].pdf", "\u00fcber caf\u00e9.pdf"):
