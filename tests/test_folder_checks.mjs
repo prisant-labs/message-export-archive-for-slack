@@ -234,6 +234,9 @@ try {
     await press('t6', 'allow');
     c = await card('t6');
     check('T6: Allow access brings saving back', c.mark === 'pass' && (await inFolder()).some((f) => f.name === 'folder-checks-t6.txt'), said(c));
+    await press('t6', 'check');
+    c = await card('t6');
+    check('T6: checking access again keeps the tick', c.mark === 'pass', said(c));
   });
 
   await group('copied results', async () => {

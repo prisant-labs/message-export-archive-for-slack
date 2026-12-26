@@ -175,7 +175,8 @@ const CARDS = [
       async check() {
         const now = await permission(await keptFolder());
         if (!now) return note('t6', { ok: null, text: 'Pick a folder first, in check T1.' });
-        if (now === 'granted') return note('t6', { ok: null, noticed: false, text: 'The folder is still allowed. Take the permission away first, then press this again.' });
+        // Looking again after a pass keeps the pass
+        if (now === 'granted') return state.results.t6?.ok ? null : note('t6', { ok: null, noticed: false, text: 'The folder is still allowed. Take the permission away first, then press this again.' });
         // Only access that was there in this run of the browser can be taken away
         if (atStart.permission !== 'granted' && state.grantedRun !== await thisRun()) return note('t6', { ok: null, noticed: false, text: `Access was already "${now}" when the browser started, so there is nothing to take away yet. Press Allow access, take the permission away, and then press Check access.` });
         await note('t6', { ok: null, noticed: true, text: `The extension noticed: access is now "${now}". Press Allow access.` });
