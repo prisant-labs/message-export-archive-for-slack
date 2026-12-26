@@ -1464,6 +1464,22 @@ const PARTS = {
         }
         return [out.length === 2 && out.every((x) => x.right), out];
       });
+      await step('2. the card and the screen reader say that no file was saved only when none was: not when the other conversation saved its new messages and then failed', async () => {
+        const out = [];
+        for (const batchZip of [true, false]) {
+          await begin();
+          await rig.put({ settings: { delayMs: 5, jitter: 0, batchZip }, [`${SAM}watch`]: [W(A), W(B)] });
+          await open(B); // two saves with days between them, so the update saves what is new and then fills that gap
+          await tab.save({ range: 'dates', from: day(now - 45 * 86400), to: day(now - 35 * 86400) });
+          await tab.run(`const l = $('[data-in=to]'); l.value = ''; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); return true;`);
+          await tab.save({ range: 'dates', from: day(now - 5 * 86400) });
+          const { saved } = (await rig.store())[`${SAM}conv:${B}`];
+          await rig.mock('/mock/fault', { method: 'conversations.history', match: { latest: saved[1][0] }, kind: 'error', code: 'fatal_error', times: -1 });
+          const u = await update(), said = await tab.run(`return [$('[data-batch-body]').textContent, root().querySelector('.said').textContent];`);
+          out.push({ right: saved.length === 2 && u.files.length === 1 && u.rows === `${A}:same,${B}:failed` && said.every((x) => /Nothing new in 1 conversation\. No file was saved for it\./.test(x)), batchZip, u, said });
+        }
+        return [out.length === 2 && out.every((x) => x.right), out];
+      });
     } finally { await rig.stop(); }
   },
 

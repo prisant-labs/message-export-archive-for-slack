@@ -2989,7 +2989,7 @@
   const isDone = (i) => /^(held|saved|same|partial|skipped)$/.test(i.state);
   const batchEnd = (b, done = b.items.filter(isDone).length) => (b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`);
   const leftOutText = (b) => {
-    const n = b.items.filter((i) => i.state === 'same').length, others = b.items.some((i) => /^(held|saved|partial)$/.test(i.state));
+    const n = b.items.filter((i) => i.state === 'same').length, others = b.items.some((i) => i.state !== 'same');
     return n ? `Nothing new in ${plural(n, 'conversation')}. No file was saved${others ? ` for ${n === 1 ? 'it' : 'them'}` : ''}.` : '';
   };
   const announceBatch = (b) => announce([`Update: ${batchEnd(b)}.`, leftOutText(b), b.error].filter(Boolean).join(' '));
