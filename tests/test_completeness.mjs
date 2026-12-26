@@ -263,10 +263,11 @@ const PARTS = {
       await tab.settle();
       check('3. saving one thread sets no starting point', !((await rig.store())[`${SAM}conv:${F}`] || {}).lastLatestTs && rig.captures().at(-1).capture.saved === null);
 
-      // Find, when Slack cannot name somebody
+      // Find, when Slack cannot name somebody, or gives the same page of the list again and again
       const asked = async (method, key) => { const n = {}; for (const c of await rig.mock('/mock/calls')) if (c.method === method) n[c[key] || ''] = (n[c[key] || ''] || 0) + 1; return n; };
       const type = (...words) => tab.run(`const q = $('[data-in=find]'); for (const w of ${JSON.stringify(words)}) { q.value = w; q.dispatchEvent(new Event('input', { bubbles: true })); } return true;`);
       const shown = () => tab.run(`return $$('[data-pick]').map((b) => b.textContent.replace(/\\s+/g, ' ').trim());`);
+      const results = () => tab.run(`return $('[data-id=finder-results]').textContent.replace(/\\s+/g, ' ');`);
       const reload = async () => { await tab.run(`$('[data-act=find-refresh]').click(); return true;`); await sleep(1500); };
       await tab.close(); tab = await rig.open('/client/T0MOCK/C0RANDOM');
       await rig.mock('/mock/fault', { method: 'users.info', match: {}, kind: 'error', code: 'user_not_found', times: -1 });
@@ -278,6 +279,13 @@ const PARTS = {
       check('5. after Reload it asks once more', same(again, first), { first, again });
       await rig.mock('/mock/fault', {}); await reload();
       check('6. and then it shows the names', (await shown()).length > 1 && !(await shown()).some((x) => /^DM with U/.test(x)), await shown());
+
+      await rig.mock('/mock/fault', { method: 'users.conversations', match: {}, kind: 'same_cursor', times: -1 });
+      await asked(); await reload();
+      const pages = Object.values(await asked('users.conversations', 'cursor')).reduce((a, b) => a + b, 0), cut = await results(), list = await shown();
+      check('7. a list whose next page is the same page again ends there, and Find says that it may be incomplete', pages === 2 && /may be incomplete/.test(cut) && list.length > 1 && new Set(list).size === list.length, { pages, cut: cut.slice(0, 300) });
+      await rig.mock('/mock/fault', {}); await reload();
+      check('8. a list that was read to its end says nothing of the kind', !/may be incomplete/.test(await results()) && same(await shown(), list), await results());
     } finally { await rig.stop(); }
   },
 

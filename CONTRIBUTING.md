@@ -122,7 +122,7 @@ It opens the merge page with the file people double-click, from a folder with an
 node tests/test_completeness.mjs
 ```
 
-It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (82 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (84 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 

@@ -14,6 +14,7 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
 - Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
 - **Fix: Find could ask Slack for the same person over and over,** without a pause, when Slack could not name them. That could use up the day's requests in seconds. Now it asks once, and again only when you press **Reload**.
+- Fix: when Slack sent the same part of your list of conversations again and again, **Find** went on reading it. Now it stops, shows what it has, and says that the list may be incomplete.
 - Fix: a save that ended wiped a setting or link you had typed but not saved.
 - Fix: in **Whose are these?**, a conversation you had unticked was ticked again when the tab was drawn again, and could be filed under your name.
 - Fix: after **Unload panel**, a list of conversations that was still being read went on asking Slack. Now nothing more is sent.

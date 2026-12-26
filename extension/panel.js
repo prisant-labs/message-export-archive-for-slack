@@ -1929,24 +1929,27 @@
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
-  // asked: the people it has looked up since the list was read. naming: a look-up is going on.
-  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: false };
+  // asked: the people it has looked up since the list was read. naming: a look-up is going on. cut: Slack gave no way
+  // to read the rest of the list.
+  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: false, cut: false };
   const loadConversations = async (refresh) => {
     if (finder.loading || (finder.list && !refresh)) return;
     const ctx = makeCtx(), { db } = ctx;
     const gone = () => db.owner !== Owner.id; // someone else's list now, and theirs to load
     finder.loading = true; finder.error = '';
     try {
-      const out = [];
-      let cursor = '';
+      const out = new Map(), used = new Set();
+      let cursor = '', cut = false;
       do {
         const r = await api('users.conversations', { types: 'public_channel,private_channel,mpim,im', exclude_archived: 'true', limit: '999', cursor }, ctx);
-        out.push(...(r.channels || []));
+        for (const c of r.channels || []) out.set(c.id, c);
         cursor = (r.response_metadata && r.response_metadata.next_cursor) || '';
-      } while (cursor);
+        cut = used.has(cursor); // the same page again, and so for ever
+        used.add(cursor);
+      } while (cursor && !cut);
       const self = me ? me.user : '';
       const list = [];
-      for (const c of out) {
+      for (const c of out.values()) {
         const type = convType(c);
         let label;
         if (type === 'im') label = `DM with ${await Names.label(db, c.user)}`;
@@ -1955,7 +1958,7 @@
         list.push({ id: c.id, type, label, user: c.user || null, name: c.name || '' });
       }
       if (gone()) return;
-      finder.list = list; finder.at = nowIso(); finder.asked = new Set();
+      finder.list = list; finder.at = nowIso(); finder.asked = new Set(); finder.cut = cut;
       refreshBudget();
     } catch (e) { if (gone()) return; finder.error = e.message; }
     finder.loading = false;
@@ -2125,7 +2128,7 @@
       if (finder.error) { box.innerHTML = `<div class="muted">Could not load conversations: ${esc(finder.error)}</div>`; return; }
       if (!finder.list) { box.innerHTML = ''; return; }
       const shown = finderMatches();
-      const head = `<div class="muted">${nf(finder.list.length)} conversations you are in. <button class="btn sm" data-act="find-refresh">Reload</button></div>`;
+      const head = `<div class="muted">${nf(finder.list.length)} conversations you are in. <button class="btn sm" data-act="find-refresh">Reload</button></div>${finder.cut ? '<div class="muted">Slack sent the same part of the list twice, so it may be incomplete. Press Reload to try again.</div>' : ''}`;
       box.innerHTML = head + (finder.q.trim().length < 2 ? ''
         : shown.length ? shown.map((c) => `<button class="pick" data-pick="${esc(c.id)}"><b>${esc(c.label)}</b> <span class="muted">${esc(TYPE_WORD[c.type] || c.type)} ${esc(c.id)}</span></button>`).join('')
         : '<div class="muted">No match.</div>');

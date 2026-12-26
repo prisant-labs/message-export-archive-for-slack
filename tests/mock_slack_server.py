@@ -100,8 +100,9 @@ def account(token):
 def fault_for(method, p):
     """The fault to use for this call, if a test asked for one with POST /mock/fault and a JSON body:
       {"method": "conversations.replies", "match": {"ts": "..."}, "kind": "error", "code": "fatal_error", "times": 2}
-    kind: error (answers ok: false with `code`), no_cursor (says there is more, without saying how to get it) or
-    same_cursor (gives the same place to carry on from every time). times: how often (default 1, -1 for always).
+    kind: error (answers ok: false with `code`), no_cursor (says there is more, without saying how to get it),
+    same_cursor (gives the same place to carry on from every time) or endless (always another page, and a new place to
+    carry on from). times: how often (default 1, -1 for always).
     An empty body removes every fault."""
     for f in STATE["faults"]:
         if f["method"] == method and f.get("times", 1) and all(p.get(k) == v for k, v in f.get("match", {}).items()):
@@ -223,7 +224,8 @@ def api(method, p, host="localhost"):
     out = answer(method, p, host, *who)
     if fault and out.get("ok"):
         out["has_more"] = True
-        out["response_metadata"] = {"next_cursor": "" if fault["kind"] == "no_cursor" else p.get("cursor") or "0"}
+        here = p.get("cursor") or "0"
+        out["response_metadata"] = {"next_cursor": {"no_cursor": "", "endless": str(int(here) + 1)}.get(fault["kind"], here)}
     return out
 
 
