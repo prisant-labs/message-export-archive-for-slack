@@ -322,6 +322,38 @@ const PARTS = {
           return await refusedWhileWriting();
         } finally { await realDownloads(); }
       });
+
+      // ---- and what is written while the storage is being emptied
+      const fresh = async (where = '/client/T0MOCK/C0RANDOM') => {
+        await tab.close(); if (tab2) await tab2.close().catch(() => {});
+        await afresh(rig);
+        tab = await rig.open(where);
+      };
+      await step('32. a name that arrives while the storage is being emptied is not written', async () => {
+        await fresh(); await tab.show('save'); await sleep(500);
+        await tab.run(`const real = window.fetch; window.__go = null; window.fetch = async (url, o) => { const r = await real(url, o); if (/conversations\\.info/.test(url)) await new Promise((go) => { window.__go = go; }); return r; };
+          const l = $('[data-in=link]'); l.value = 'https://fernwood.slack.com/archives/C0MOCK2'; l.dispatchEvent(new Event('change', { bubbles: true })); return true;`);
+        await tab.until('!!window.__go', 'the name to be looked up');
+        // What there is to remove is listed at once, and the answer to that comes later
+        await tab.run(`const area = chrome.storage.local, get = area.get.bind(area); window.__free = null;
+          area.get = (x) => { if (x !== null) return get(x); const now = get(x); return new Promise((res, rej) => { window.__free = () => { area.get = get; now.then(res, rej); }; }); }; return true;`);
+        await tab.show('settings');
+        await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); return true;`);
+        await tab.until('!!window.__free', 'the storage to be listed');
+        await tab.run('window.__go(); await wait(700); window.__free(); await wait(700); return true;');
+        return [await tab.run(`return !!$('[data-act=agree]');`) && await nothingLeft(), await records()];
+      });
+      await step('33. nor which account was last on a workspace, when that was still being written down', async () => {
+        await fresh();
+        try {
+          await tab.signIn('bea');
+          await tab.hold('/^owners$/', `$('[data-act=connect]').click()`);
+          const f = await forget(tab);
+          await tab.release(); await sleep(700);
+          const who = await tab.who();
+          return [f.first && who === 'Not connected' && await nothingLeft(), { f, who, left: await records() }];
+        } finally { await tab.signIn('sam'); }
+      });
     } finally { await rig.stop(); }
   },
 

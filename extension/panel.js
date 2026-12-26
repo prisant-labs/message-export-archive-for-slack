@@ -1814,10 +1814,11 @@
     const who = $('[data-id=who]');
     who.textContent = 'Connecting...';
     try {
-      const j = await Session.connect();
+      const made = forgotten, j = await Session.connect();
       const moved = !me || me.user_id !== j.user_id || me.team_id !== j.team_id;
       me = { user_id: j.user_id, user: j.user, team: j.team, team_id: j.team_id, url: j.url };
       if (moved) { await ownerChanged(); await render(true); }
+      if (made !== forgotten) return false; // the same: forgotten while their data was being shown
       who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`; // once what the panel shows is theirs
       await refreshBudget();
       return true;
@@ -1831,7 +1832,7 @@
 
   // Show this person's own data, and nothing left on screen from someone else's
   const ownerChanged = async () => {
-    const db = myStore(), here = Session.info().teamId;
+    const db = myStore(), here = Session.info().teamId, made = forgotten;
     // Before anything that waits, so that no button on the screen can still use what is the last person's
     finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; finder.asked = new Set(); lookedUp.clear();
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
@@ -1841,6 +1842,7 @@
     legacy = null;
     if (flashMsg && flashMsg.act) flashMsg = null; // an Undo, for example
     const owners = (await DB.get('owners')) || {};
+    if (made !== forgotten) return;
     if (owners[here] !== db.owner) await DB.set('owners', { ...owners, [here]: db.owner });
     const old = await findLegacy(db), cp = (await db.get('checkpoint')) || null;
     if (db.owner !== Owner.id) return; // it changed again meanwhile, and that change does the rest
@@ -3504,6 +3506,7 @@
       if (Lock.other()) throw new Error('A capture is running in another Slack tab. Wait for it to finish');
       if (!confirm('Forget everything this tool keeps in this browser, for every workspace and account? That is the settings, history, watch list, starting points for updates, names of people and conversations, any unfinished capture and your answer to the first question.\n\nFiles you have saved stay, and so does today\'s count of requests to Slack. If another Slack tab has a save that is not finished, finish or close it first: it can write some of this back.')) return;
       forgetting = true;
+      forgotten++; // already now: nothing that began before may write while the storage is being emptied
       const day = Budget.key(), used = await DB.get(day);
       // First the copy that an early version left in the page's own storage, or it would be moved back
       let left = '';
