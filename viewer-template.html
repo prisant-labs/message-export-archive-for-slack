@@ -1234,6 +1234,14 @@ td.files a{white-space:nowrap}
   const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
 
   const fileCount = (m) => m.a.reduce((n, p) => n + p.files.length, m.f.length);
+  // The address of a file in Slack, which an app can give for a picture it shows. The page and the transcripts have it, and a share does not.
+  const isSlackFile = (link) => {
+    if (!/slack/i.test(link)) return false;
+    try {
+      const { hostname, pathname } = new URL(link);
+      return /^(files[\w-]*\.slack|slack-files)\.com$/.test(hostname) || (hostname.endsWith('.slack.com') && pathname.startsWith('/files'));
+    } catch (e) { return false; }
+  };
   // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
   // o: only = just the messages that match, not their threads; whole = threads also outside the dates; files, reacts,
   // notices and gone = whether file names, reactions, Slack's own notices and possibly deleted messages go out.
@@ -1244,7 +1252,7 @@ td.files a{white-space:nowrap}
     const mine = msgs.filter((m) => m.c === c && (!thread || rootOf(m) === thread));
     const roots = new Set(mine.filter((m) => hit(m) && !unwanted(m)).map(rootOf)); // the threads with a match in them
     if (thread) roots.add(thread); // asked for by name, so it stays also when its only match does not go out
-    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
+    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, links: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
     for (const m of mine) {
       if (!hit(m) && !roots.has(rootOf(m))) continue; // the filters leave it out, and they are named
       const no = !inDates(m) && !o.whole ? 'dates' : !hit(m) && o.only ? 'others' : unwanted(m);
@@ -1257,6 +1265,7 @@ td.files a{white-space:nowrap}
       if (!it || (first && it.message)) { items.push(it = { message: null, replies: [], missing: '', started: 0 }); if (!itemOf.has(k)) itemOf.set(k, it); }
       if (first) it.message = m; else it.replies.push(m);
       if (!o.files) leftOut.files += fileCount(m);
+      leftOut.links += m.a.filter((p) => isSlackFile(p.l)).length;
       if (!o.reacts && m.re.length) leftOut.reacts++;
     }
     for (const [k, it] of itemOf) {
@@ -1291,19 +1300,12 @@ td.files a{white-space:nowrap}
       ...(l.dates ? [`${plural(l.dates, 'message')} of ${these} ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
       ...(l.others ? [`${plural(l.others, 'other message')} of ${these} ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
       ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
+      ...(l.links ? [`${plural(l.links, 'link to a file', 'links to files')} in Slack ${l.links === 1 ? 'was' : 'were'} left out.`] : []),
       ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
       ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to ${a.thread ? 'this thread' : 'these messages'} than the archive has.`] : []),
       ...(a.files ? [byName] : []), `Times are in ${a.zone}.`].join(' ');
   };
   const shareTop = (sel, byName) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel, byName)];
-
-  // The address of a file in Slack, which an app can give for a picture it shows. The page and the transcripts have it, and a share does not.
-  const isSlackFile = (link) => {
-    try {
-      const { hostname, pathname } = new URL(link);
-      return /^(files[\w-]*\.slack|slack-files)\.com$/.test(hostname) || (hostname.endsWith('.slack.com') && pathname.startsWith('/files'));
-    } catch (e) { return false; }
-  };
 
   // What each format writes one after the other: a day, a line where the first message of a thread is missing, or a message
   function* steps(sel) {
@@ -1459,7 +1461,7 @@ td.files a{white-space:nowrap}
     }
     return `${JSON.stringify({ format: 'chat-export-selection', format_version: 1, conversation: { id: a.id, name: a.name, type: a.type },
       thread: a.thread ? { started_by: a.thread.who, started_at: isoAt(a.thread.started) } : null, message_count: a.count, people: a.people, from: a.count ? isoAt(a.from) : '', to: a.count ? isoAt(a.to) : '', time_zone: a.zone,
-      filters: a.filters, left_out: { outside_dates: l.dates, not_matching: l.others, notices: l.notices, possibly_deleted: l.gone, file_names: l.files, reactions_on_messages: l.reacts, replies_not_in_archive: l.unsaved },
+      filters: a.filters, left_out: { outside_dates: l.dates, not_matching: l.others, notices: l.notices, possibly_deleted: l.gone, file_names: l.files, links_to_files: l.links, reactions_on_messages: l.reacts, replies_not_in_archive: l.unsaved },
       notes: shareTop(sel), messages }, null, 2)}\n`;
   };
 

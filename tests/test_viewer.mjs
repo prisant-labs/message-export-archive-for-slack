@@ -1412,7 +1412,7 @@ const fileAddresses = async () => {
     const r = await page.evaluate(`(async () => {
       const out = { shown: [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href')), sent: [] };
       for (const on of [true, false]) {
-        const { md, html } = await window.__share({ 'sh-files': on }, true);
+        const { md, html, words } = await window.__share({ 'sh-files': on }, true); out.words = words;
         const texts = { md, html, print: (await window.__print()) && document.getElementById('print').innerHTML };
         window.dispatchEvent(new Event('afterprint'));
         for (const id of ['sh-csv', 'sh-web', 'sh-json']) texts[id] = (await window.__save(id)).text;
@@ -1422,8 +1422,9 @@ const fileAddresses = async () => {
       return out;
     })()`, 30000);
     const wrong = r.sent.flatMap((texts, i) => Object.entries(texts).flatMap(([format, text]) => [/F1/.test(text) && 'an address of a file', !links.every((_, k) => String(text).includes(`title ${k}`)) && 'a title is missing',
-      !others.every((l) => String(text).includes(l)) && 'another link is missing'].filter(Boolean).map((what) => `${format}, file names ${i ? 'off' : 'on'}: ${what}`)));
-    quiet('93. no format gives the address of a file in Slack, also of a picture that an app shows, and other links stay', !wrong.length && r.sent.every((texts) => Object.keys(texts).length === 6) && JSON.stringify(r.shown) === JSON.stringify(links), [wrong, r.shown]);
+      !others.every((l) => String(text).includes(l)) && 'another link is missing',
+      format !== 'sh-csv' && !String(text).includes('4 links to files in Slack were left out.') && 'nothing says that links are missing'].filter(Boolean).map((what) => `${format}, file names ${i ? 'off' : 'on'}: ${what}`)));
+    quiet('93. no format gives the address of a file in Slack, also of a picture that an app shows, the window says so, and other links stay', !wrong.length && r.words.includes('4 links to files in Slack were left out.') && r.sent.every((texts) => Object.keys(texts).length === 6) && JSON.stringify(r.shown) === JSON.stringify(links), [wrong, r.words, r.shown]);
   } finally { await page.close(); }
 };
 
