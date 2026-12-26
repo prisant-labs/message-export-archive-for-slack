@@ -177,10 +177,13 @@ First beta feedback is in. People love the shared itinerary. Two people already 
 > One bug report: a beta tester in Japan sees costs rounded to two decimals.  
 > 📎 [jpy-rounding-bug.png](<attachments/F00006CK1_jpy-rounding-bug.png>)
 
+> **Eli** 19:18 _(also sent to the channel)_  
+> Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch.
+
 > **Cam Nguyen** 19:20  
 > My fault, the formatter ignores the currency's minor unit. Fix is small.
 
-**Eli** 19:18  
+**Eli** 19:18 _(also sent to the channel)_  
 Reproduced. JPY shows ¥1,234.50 in the split view. Filed as a blocker for launch.
 
 ## Saturday 31 October 2026
@@ -276,7 +279,10 @@ Flag to 100% :tada: Shared trips is live for everyone.
 > **Fay** 20:26  
 > Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips)
 
-**Gus** 20:47  
+> **Gus** 20:47 _(also sent to the channel)_  
+> Support queue is calm so far. Three "how do I invite" questions, all answered by the help article.
+
+**Gus** 20:47 _(also sent to the channel)_  
 Support queue is calm so far. Three "how do I invite" questions, all answered by the help article.
 
 ## Monday 30 November 2026

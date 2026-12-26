@@ -1281,6 +1281,17 @@ class Safety(unittest.TestCase):
         self.assertNotIn("![", page)
         self.assertIn("[y.pdf](<https://example.com/y%3E", page)
 
+    def test_a_broadcast_saved_only_with_its_thread_is_in_the_channel_too(self):
+        reply = msg(5, "for everyone", thread_ts=msg(0)["ts"], subtype="thread_broadcast")
+        page, every, recent = self.transcripts(capture(messages=[msg(0)], threads={msg(0)["ts"]: [reply]}))
+        self.assertEqual([ln.startswith("> ") for ln in page.splitlines() if "for everyone" in ln], [True, False])
+        self.assertEqual(page.count("also sent to the channel"), 2)
+        for text in (every, recent):
+            self.assertEqual([ln for ln in text.splitlines() if "for everyone" in ln and "also posted to the conversation" in ln], [ln for ln in text.splitlines() if "for everyone" in ln])
+            self.assertEqual(text.count("for everyone"), 1)
+        item = [m for m in merge.viewer_data(self.archive, {"users": {}, "bots": {}}, [])["messages"] if m["x"] == "for everyone"][0]
+        self.assertEqual((item.get("b"), item.get("p")), (msg(0)["ts"], None))
+
     def test_transcripts_hold_no_picture_and_no_html(self):
         cases = {
             "![x](https://example.com/p.png)": "!\\[x](https://example.com/p.png)",

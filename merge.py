@@ -1393,16 +1393,22 @@ def md_link(name, target):
     return f"[{label}](<{target}>)" if web or target.startswith("attachments/") else label
 
 
+def also_sent(rec):
+    """The thread of a reply that was also sent to the channel, or None. It belongs in both places."""
+    t = rec.get("thread_ts")
+    return t if t and t != rec["msg"]["ts"] and (rec["kind"] == "top" or rec["msg"].get("subtype") == "thread_broadcast") else None
+
+
 def write_markdown(archive, directory, existing_only=False):
     for conv_path in conv_files(archive):
         if existing_only and not (conv_path.parent / "conversation.md").exists():
             continue
         conv = load_conv(conv_path)
         recs = conv["messages"]
-        tops = sorted((r for r in recs.values() if r["kind"] == "top"), key=lambda r: ts_float(r["msg"]["ts"]))
+        tops = sorted((r for r in recs.values() if r["kind"] == "top" or also_sent(r)), key=lambda r: ts_float(r["msg"]["ts"]))
         replies = {}
         for r in recs.values():
-            if r["kind"] == "reply":
+            if r["kind"] == "reply" or also_sent(r):
                 replies.setdefault(r.get("thread_ts"), []).append(r)
         lines = [f"# {md_safe(label_of(conv))}", "",
                  f"Rendered from the archive by merge.py {TOOL_VERSION}. Times are local to this computer.", ""]
@@ -1414,6 +1420,8 @@ def write_markdown(archive, directory, existing_only=False):
             # a reply sits under its message's day; one posted on another day says which
             other_day = indent and t.date() != day
             flags = []
+            if also_sent(rec):
+                flags.append("also sent to the channel")
             if m.get("edited"):
                 flags.append("edited")
             if gone(rec):
@@ -1457,7 +1465,7 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
     when = lambda ts: local_time(ts).strftime("%Y-%m-%d %H:%M")
     notes = []
     if parent:
-        notes.append(f"reply to {author_of(parent['msg'], directory)}, {when(parent['msg']['ts'])}" + (", also posted to the conversation" if rec["kind"] != "reply" else ""))
+        notes.append(f"reply to {author_of(parent['msg'], directory)}, {when(parent['msg']['ts'])}" + (", also posted to the conversation" if also_sent(rec) else ""))
     elif rec["kind"] == "reply":
         notes.append("reply to a message that was not saved")
     if context:
@@ -1656,7 +1664,8 @@ def viewer_data(archive, directory, history):
         conversations.append({"id": conv.get("id"), "label": conv.get("label") or conv.get("id"), "type": conv.get("type") or ""})
         for ts, rec in recs.items():
             m = rec["msg"]
-            parent = rec.get("thread_ts") if rec["kind"] == "reply" else None
+            sent = also_sent(rec)  # "b", not "p": it stays a message of the channel
+            parent = rec.get("thread_ts") if rec["kind"] == "reply" and not sent else None
             files = []
             for f in m.get("files") or []:
                 if not f.get("id"):
@@ -1668,6 +1677,8 @@ def viewer_data(archive, directory, history):
                 directory["bots"].setdefault(m["bot_id"], {"current": {"name": (m.get("bot_profile") or {}).get("name") or m.get("username") or m["bot_id"]}})
             if parent:
                 item["p"] = parent
+            if sent:
+                item["b"] = sent
             if m.get("reply_count"):
                 item["r"] = m["reply_count"]
             if m.get("edited"):

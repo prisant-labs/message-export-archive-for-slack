@@ -143,6 +143,25 @@ class MergeFernwood(unittest.TestCase):
         b = [r for r in self.recs("C0MOCK1").values() if r["msg"].get("subtype") == "thread_broadcast"]
         self.assertTrue(b and all(r["kind"] == "top" for r in b))
 
+    def test_viewer_data_says_which_thread_a_broadcast_is_in(self):
+        items = merge.viewer_data(self.archive, {"users": {}, "bots": {}}, [])["messages"]
+        found = [m for m in items if m.get("s") == "thread_broadcast"]
+        self.assertEqual(len(found), 3)
+        for m in found:
+            self.assertNotIn("p", m, "it stays a message of the channel")
+            self.assertTrue(any(o["c"] == m["c"] and o["t"] == m.get("b") != m["t"] for o in items), m)
+        self.assertEqual(sum(1 for m in items if "b" in m), 3)
+
+    def test_transcripts_list_a_broadcast_in_both_places(self):
+        sent = 0
+        for cid, conv in self.convs.items():
+            n = sum(1 for r in conv["messages"].values() if r["msg"].get("subtype") == "thread_broadcast")
+            sent += n
+            lines = (merge.conv_folder(self.archive, cid) / "conversation.md").read_text(encoding="utf-8").splitlines()
+            marked = [ln for ln in lines if "also sent to the channel" in ln]
+            self.assertEqual((sum(ln.startswith("> ") for ln in marked), len(marked)), (n, 2 * n), cid)
+        self.assertEqual(sent, 3)
+
     def test_since_last_save_records_the_edit(self):
         self.assertIn("edited 1", self.line_for("round2", "product-launch"))
         edited = [r for r in self.recs("C0MOCK1").values() if r.get("versions")]

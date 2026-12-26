@@ -196,6 +196,23 @@ const normal = async () => {
     check('6. search finds a known message', /^1 of /.test(seen.found.count) && /load test results/i.test(seen.found.marked), seen.found.count);
     check('7. the 230-reply thread can be read in full', seen.long === 230, `${seen.long}`);
     check('8. still no error and nothing blocked', !page.log.errors.length && !page.log.exceptions.length && !(await page.evaluate('window.__csp.length')), page.log.errors.concat(page.log.exceptions)[0]);
+    const also = await page.evaluate(`(() => {
+      const open = [...document.querySelectorAll('#convList .crow')], short = [], twice = [];
+      let inChannel = 0, inThread = 0;
+      for (let i = 0; i < open.length; i++) {
+        document.querySelectorAll('#convList .crow')[i].click(); document.getElementById('openAll')?.click();
+        short.push(...[...document.querySelectorAll('.tbar b')].map((b) => b.textContent).filter((t) => t.includes(' of ')));
+        for (const tag of document.querySelectorAll('#transcript .msg .tag')) if (tag.textContent === 'Also sent to the channel') tag.closest('.thread') ? inThread++ : inChannel++;
+        const ids = [...document.querySelectorAll('#transcript [id]')].map((e) => e.id);
+        twice.push(...ids.filter((id, k) => ids.indexOf(id) !== k));
+      }
+      const all = JSON.parse(document.getElementById('data').textContent).messages;
+      const [, messages, replies] = [...document.querySelectorAll('#tiles b')].map((b) => Number(b.textContent.replace(/\\D/g, '')));
+      return { short, inChannel, inThread, twice, messages, replies, total: all.length, broadcasts: all.filter((m) => m.s === 'thread_broadcast').length,
+        answers: all.filter((m) => m.p || m.s === 'thread_broadcast').length };
+    })()`, 30000);
+    check('23. a reply also sent to the channel is in both places, and counted once, as a reply', also.broadcasts === 3 && also.inChannel === 3 && also.inThread === 3 && !also.short.length && !also.twice.length
+      && also.replies === also.answers && also.messages + also.replies === also.total, JSON.stringify(also));
   } finally { await page.close(); }
 };
 
@@ -218,7 +235,7 @@ const base = () => ({
       f: [['pic.png', 'conversations/a_C1/attachments/pic.png', 10, 'image/png', 'https://example.com/p'], ['doc.pdf', 'conversations/a_C1/attachments/doc.pdf', 10, 'application/pdf', ''], ['far.bin', null, 10, '', 'https://example.com/f']],
       re: [['tada', 2], ['custom', 1]] },
     { c: 0, t: ts(1), p: ts(0), u: 'U2', x: 'first reply' },
-    { c: 0, t: ts(2), p: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
+    { c: 0, t: ts(2), b: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
     { c: 0, t: ts(400), u: 'U2', x: '<@U2> has joined the channel', s: 'channel_join' },
     { c: 0, t: ts(500), u: 'U2', x: 'set the channel topic: things', s: 'channel_topic' },
     { c: 0, t: ts(600), u: 'B1', x: 'built', s: 'bot_message' },
@@ -242,7 +259,7 @@ const FIELDS = [
   ['a person’s name', 'names.U1', TEXT],
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
   ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```']],
-  ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME],
+  ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
   ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
   ['file name', 'messages.0.f.0.0', TEXT], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
@@ -470,6 +487,28 @@ const searches = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- a reply that was also sent to the channel
+const broadcasts = async () => {
+  const archive = path.join(work, 'broadcast'), top = '2026-09-10T00:00:00Z';
+  build([{ archive, data: only([at(top, 'the question', { r: 1 }),
+    at('2026-09-10T01:00:00Z', 'zebra answer', { b: at(top).t, s: 'thread_broadcast', f: [['ok.png', 'conversations/a_C1/attachments/ok.png', 10, 'image/png', '']] })]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(async () => {
+      const all = (q) => [...document.querySelectorAll(q)], texts = (q) => all(q).map((e) => e.textContent), big = () => { const c = document.getElementById('lb-cap').textContent.match(/\\d+ of \\d+/); document.getElementById('lb-close').click(); return c && c[0]; };
+      all('#openAll')[0]?.click();
+      const out = { bars: texts('.tbar b'), inThread: texts('.thread .msg .body'), shown: texts('#transcript .body'), pictures: [] };
+      for (const i of [0, 1]) { all('.thumb')[i]?.click(); out.pictures.push(big()); }
+      out.rows = texts('#threads td.num').concat(texts('#convTable td.num'));
+      const q = document.getElementById('q'); q.value = 'zebra'; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
+      return { ...out, count: document.getElementById('count').textContent, marks: all('#transcript mark').length };
+    })()`);
+    check('24. such a reply counts once in its thread, in the tables, in search and among the pictures', JSON.stringify(r.bars) === '["1 reply"]' && JSON.stringify(r.inThread) === '["zebra answer"]'
+      && JSON.stringify(r.shown) === '["the question","zebra answer","zebra answer"]' && r.pictures.every((p) => p === '1 of 1') && JSON.stringify(r.rows) === '["1","1","1"]'
+      && /^1 of 2 /.test(r.count) && r.marks === 2, JSON.stringify(r));
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -534,7 +573,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

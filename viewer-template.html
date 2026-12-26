@@ -337,7 +337,7 @@ td.files a{white-space:nowrap}
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
-    c: m.c, t: str(m.t), p: str(m.p), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
+    c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
     ms: secs(m.t) * 1000, find: null,
@@ -345,7 +345,9 @@ td.files a{white-space:nowrap}
   msgs.sort((a, b) => a.ms - b.ms);
   const byKey = new Map(msgs.map((m) => [`${m.c}:${m.t}`, m]));
   const repliesOf = new Map();
-  for (const m of msgs) if (m.p) { const k = `${m.c}:${m.p}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
+  // A reply also sent to the channel has b instead of p: it is shown in the channel and in its thread, and is one reply.
+  const threadOf = (m) => m.p || m.b;
+  for (const m of msgs) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
 
   // Fixed colour per conversation by total size (colour follows the entity, never the filter)
   const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
@@ -472,8 +474,8 @@ td.files a{white-space:nowrap}
   $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}`;
 
   const tiles = (list) => {
-    const tops = list.filter((m) => !m.p);
-    const threads = new Set(list.filter((m) => m.p).map((m) => `${m.c}:${m.p}`));
+    const tops = list.filter((m) => !threadOf(m));
+    const threads = new Set(list.filter(threadOf).map((m) => `${m.c}:${threadOf(m)}`));
     const ppl = new Set(list.map((m) => m.u));
     const filesSaved = list.reduce((a, m) => a + (m.f ? m.f.filter((f) => f[1]).length : 0), 0);
     const span = list.length ? `${fmtDate(new Date(list[0].ms))} to ${fmtDate(new Date(list[list.length - 1].ms))}` : '-';
@@ -609,7 +611,7 @@ td.files a{white-space:nowrap}
 
   const threadsTable = (list) => {
     const keys = new Map();
-    for (const m of list) if (m.p) { const k = `${m.c}:${m.p}`; keys.set(k, (keys.get(k) || 0) + 1); }
+    for (const m of list) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; keys.set(k, (keys.get(k) || 0) + 1); }
     const top = [...keys.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     if (!top.length) { $('threads').innerHTML = '<div class="empty">No thread replies in the current filters.</div>'; return; }
     $('threads').innerHTML = `<table><tr><th>Thread</th><th>Conversation</th><th class="num">Replies</th></tr>${top.map(([k, n]) => {
@@ -622,7 +624,7 @@ td.files a{white-space:nowrap}
 
   const convTable = (list) => {
     const per = new Map();
-    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; m.p ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
+    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; threadOf(m) ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
     const rows = [...per.entries()].sort((a, b) => (b[1].n + b[1].r) - (a[1].n + a[1].r));
     $('convTable').innerHTML = rows.length ? `<table><tr><th>Conversation</th><th class="num">Messages</th><th class="num">Replies</th><th>Latest</th></tr>${rows.map(([c, x]) =>
       `<tr class="click" data-c="${c}"><td><span class="swatch" style="background:${colourOf[c]}"></span> ${esc(convs[c].label)}</td><td class="num">${fmtNum(x.n)}</td><td class="num">${fmtNum(x.r)}</td><td>${esc(fmtDate(new Date(x.last)))}</td></tr>`).join('')}</table>` : '<div class="empty">No messages match the filters.</div>';
@@ -818,8 +820,9 @@ td.files a{white-space:nowrap}
     else if (m.s && !SYS.has(m.s)) meta.push(`<span class="tag">${esc(m.s.replace(/_/g, ' '))}</span>`);
     if (m.d) meta.push(`<span class="tag warn" title="Not seen when this conversation was saved on ${esc(fmtDate(new Date(m.d)))}; it may have been deleted in Slack">Possibly deleted</span>`);
     const imgs = [], cards = [];
+    const id = msgId(m) + (o.reply && m.b ? '-t' : ''); // the copy in the thread needs its own
     for (const [name, local, size, mime, link] of (m.f || [])) {
-      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
       else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
       else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
       else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
@@ -830,8 +833,8 @@ td.files a{white-space:nowrap}
     const text = String(m.x || '').replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
     const extra = o.after || '';
-    if (o.cont) return `<div class="msg cont" id="${msgId(m)}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
-    return `<div class="msg" id="${msgId(m)}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
+    if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
+    return `<div class="msg" id="${id}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
   };
 
   // A run of messages: same person within 5 minutes shares one name and picture
@@ -936,7 +939,10 @@ td.files a{white-space:nowrap}
     // Top-level messages that match, or whose thread has a match
     const inConv = list.filter((m) => m.c === F.open);
     const topKeys = new Set();
-    for (const m of inConv) topKeys.add(m.p ? `${m.c}:${m.p}` : `${m.c}:${m.t}`);
+    for (const m of inConv) {
+      if (threadOf(m)) topKeys.add(`${m.c}:${threadOf(m)}`);
+      if (!m.p) topKeys.add(`${m.c}:${m.t}`);
+    }
     const matched = new Set(inConv.map((m) => `${m.c}:${m.t}`));
     const tops = [...topKeys].map((k) => byKey.get(k) || { orphan: k, ms: (repliesOf.get(k) || [{ ms: 0 }])[0].ms }).sort((a, b) => a.ms - b.ms);
     if (focusKey) {
@@ -1038,7 +1044,8 @@ td.files a{white-space:nowrap}
     $('lb-next').style.visibility = lbAt < lbList.length - 1 ? '' : 'hidden';
   };
   const openLightbox = (b) => {
-    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x.offsetParent !== null || x === b);
+    const key = (x) => `${x.dataset.of} ${x.dataset.img}`, had = new Set([key(b)]); // a message shown twice has its pictures once
+    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x === b || (x.offsetParent !== null && !had.has(key(x)) && had.add(key(x))));
     lbAt = Math.max(0, lbList.indexOf(b));
     $('lightbox').classList.add('on'); lbShow(); $('lb-close').focus();
   };
