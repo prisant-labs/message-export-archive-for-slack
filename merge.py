@@ -933,13 +933,21 @@ def upsert(conv, msg, kind, cap, who):
     return result
 
 
+def one_thread(cap):
+    """The thread that a save of one thread is about, or None for any other capture."""
+    target = cap.get("target") or {}
+    return target.get("thread_ts") if target.get("kind") == "thread" else None
+
+
 def what_it_read(data):
     """What marking needs of a capture: (what it says about itself, the times of all its messages, the threads it read). One that
     lacks its list of messages is damaged: taken for an empty list, it would mark the whole conversation."""
-    cap, threads = data["capture"], data.get("threads") or {}
+    cap, threads = data["capture"], data.get("threads")
     if data.get("messages") is None and cap.get("status") == "complete" and cap["target"].get("kind") == "conversation" and account_of(cap):
         raise ValueError("it has no list of messages")
-    return cap, {m["ts"] for m in [*(data.get("messages") or []), *(r for rs in threads.values() for r in rs)]}, set(threads)
+    found = {m["ts"] for m in [*(data.get("messages") or []), *(r for rs in (threads or {}).values() for r in rs)]}
+    # a save of one thread has no list for it when no reply is left there. Its first message shows that it was read
+    return cap, found, {*(threads or {}), *({one_thread(cap)} & found if threads is not None else ())}
 
 
 def part_read(cap):
@@ -1013,7 +1021,7 @@ def mark_not_seen_since(conv, read, before, runs, who, archive, copies):
     late, flagged = {ts: conv["messages"][ts] for ts in found if before.get(ts) is None or before[ts] > cap["finished_at"]}, set()
     newest, parents = max(map(ts_float, late), default=0), {rec["thread_ts"] for rec in late.values() if isinstance(rec.get("thread_ts"), str)}
     for run in runs:
-        threads = {ts for ts, t in (run.get("threads_read") or {}).items() if "whole" in t or "last" in t}
+        threads = {one_thread(run), *(ts for ts, t in (run.get("threads_read") or {}).items() if "whole" in t or "last" in t)}
         if part_read(run)[0] > newest and not threads & parents:
             continue  # most updates: they read only what came after these messages
         looked = looked_for(run, threads)

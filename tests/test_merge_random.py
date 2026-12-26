@@ -148,8 +148,9 @@ class World:
         self.now += 1
         msgs, tops = self.messages[c], self.in_channel(c)
         parents = sorted(ts for ts in msgs if self.replies(c, ts))
+        threads_known = sorted(ts for ts in {*parents, *self.known[c]} if ts in msgs)  # also ones whose replies have all been deleted since
         how = rng.choices(("all", "dates", "since", "thread", "limit", "calls", "cancelled"), (25, 15, 25, 12, 10, 7, 6))[0]
-        if how == "thread" and not parents or how == "since" and c not in self.newest:
+        if how == "thread" and not threads_known or how == "since" and c not in self.newest:
             how = "all"
         status, reason, kind, thread_ts, reread = "complete", None, "conversation", None, "0"
         span = {"mode": "all", "oldest": None, "latest": None}
@@ -164,10 +165,9 @@ class World:
             lo = float(since) - rng.choice((0, 1, 5)) * DAY
             span, reread = {"mode": "since_last", "oldest": f"{lo:.6f}", "since": since, "latest": None}, since
             held = [ts for ts in tops if float(ts) >= lo]
-            # and some older threads checked again, also ones whose replies have all been deleted since
-            threads_of = [ts for ts in sorted({*parents, *self.known[c]}) if ts in msgs and (ts in parents and ts in held or rng.random() < 0.4)]
+            threads_of = [ts for ts in threads_known if ts in parents and ts in held or rng.random() < 0.4]  # and some older threads checked again
         elif how == "thread":
-            kind, thread_ts = "thread", rng.choice(parents)
+            kind, thread_ts = "thread", rng.choice([ts for ts in threads_known if ts not in parents] or parents)
             span, held, threads_of = {"mode": "thread", "oldest": None, "latest": None}, [thread_ts], [thread_ts]
         elif how == "limit":
             k = rng.randint(1, 6)
@@ -183,7 +183,7 @@ class World:
 
         cid = f"{len(self.deliveries):04d}{rng.randrange(10000):04d}-{self.n}-{self.now}"
         messages = [self.shown(c, ts) for ts in held if ts in msgs]
-        threads = {p: self.replies(c, p) for p in threads_of}
+        threads = {p: self.replies(c, p) for p in threads_of if kind == "conversation" or p in parents}  # a save of one thread has no list for it when no reply is left
         self.known[c].update(threads)
         listed, attachments, seen = [], {}, set()
         option = rng.choice(("all", "all", "none"))
@@ -296,7 +296,7 @@ def not_found(d, c, ts, had):
     by_conversation = (cap["target"]["kind"] == "conversation" and shown_in_channel(had) and ts not in {m["ts"] for m in d["messages"]}
                        and float(span["oldest"] or 0) <= float(ts) <= float(span["latest"] or started))
     parent = had[-1][1].get("thread_ts")
-    by_thread = parent not in (None, ts) and parent in d["threads"] and ts not in {r["ts"] for r in d["threads"][parent]} and float(ts) <= started
+    by_thread = parent not in (None, ts) and parent in (*d["threads"], cap["target"]["thread_ts"]) and ts not in {r["ts"] for r in d["threads"].get(parent, ())} and float(ts) <= started
     return by_conversation or by_thread
 
 
@@ -366,6 +366,7 @@ def check(world, archive, order, seen):
         seen["flags"] += bool(noted)
         # and those of a capture that was merged before all the older ones that held the message
         seen["flags late"] += sum(all(place[cid] < place[d["capture"]["id"]] for d, _, _ in had if d["capture"]["finished_at"] < at) for cid, at in noted)
+        seen["last replies"] += any(d["capture"]["id"] == cid and d["capture"]["target"]["kind"] == "thread" and not d["threads"] for cid, _ in noted for d in captures)
         seen["came back"] += any(at < last["capture"]["finished_at"] for _, at in noted)
 
     for c, folder in folders(archive).items():
@@ -477,7 +478,7 @@ def fill(inbox, deliveries):
 def run_seed(seed):
     """One random workspace, merged at random. Returns (seed, what differs or None, what the run covered)."""
     rng = random.Random(seed)
-    seen = dict.fromkeys(("versions", "flags", "flags late", "came back", "linked", "stops", "removals", "late", "batches", "repeats", "moves"), 0)
+    seen = dict.fromkeys(("versions", "flags", "flags late", "last replies", "came back", "linked", "stops", "removals", "late", "batches", "repeats", "moves"), 0)
     story = []
     tmp = Path(tempfile.mkdtemp(prefix="sb-random-")).resolve()
     try:
@@ -641,7 +642,7 @@ class Random(unittest.TestCase):
                 self.assertGreater(covered[k], n, f"{k} in the fixed seeds: {covered}")
 
     def test_random_merges(self):
-        self.run_seeds(run_seed, FIXED, {"versions": 100, "flags": 100, "flags late": 40, "came back": 10, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50})
+        self.run_seeds(run_seed, FIXED, {"versions": 100, "flags": 100, "flags late": 40, "last replies": 2, "came back": 10, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50})
 
     def test_random_damage(self):
         self.run_seeds(run_damaged, DAMAGED, {"records": 200, "copies": 40, "gone": 20, "stops": 50})

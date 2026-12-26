@@ -36,23 +36,24 @@ class Periods(unittest.TestCase):
         self.inbox, self.archive, self.n = self.tmp / "in", self.tmp / "ar", 0
         self.inbox.mkdir()
 
-    def save(self, days, mode="all", run=40, status="complete", reason=None, kind="conversation", threads=None, saved="old", errors=(), replies=None, who="T1/U1", cid=None, extra=(), lacks=None, **rng):
+    def save(self, days, mode="all", run=40, status="complete", reason=None, kind="conversation", threads=None, saved="old", errors=(), replies=None, who="T1/U1", cid=None, extra=(), lacks=None, thread_ts=None, without=(), **rng):
         """One capture holding a message for each of `days`, made on day `run`. `replies` names the days whose message
-        has replies, or gives the time of the newest reply for each. `lacks` is the capture's own list of missing threads."""
+        has replies, or gives the time of the newest reply for each. `lacks` is the capture's own list of missing threads.
+        `without` names the parts that a damaged one lacks."""
         self.n += 1
         name, cid = f"chatexport_a_{self.n:08d}.json", cid or f"{self.n:08d}-x"
         newest = lambda d: {"latest_reply": replies[d]} if isinstance(replies, dict) else {}
         msgs = [{"type": "message", "ts": at(d), "user": "U1", "text": f"day {d}", **({"reply_count": 2, "thread_ts": at(d), **newest(d)} if d in (replies or ()) else {})} for d in days] + list(extra)
         team, _, user = who.partition("/")
         cap = {"id": cid, "status": status, "partial_reason": reason, "started_at": iso(run), "finished_at": iso(run + self.n / 1000), "workspace": {"team_id": team or None}, "captured_by": {"user_id": user} if user else None,
-               "target": {"kind": kind, "channel": "C0AAAAA", "thread_ts": None}, "range": {"mode": mode, "oldest": None, "latest": None, **rng}, "options": {"attachments": "none"}, "counts": {}, "errors": list(errors)}
+               "target": {"kind": kind, "channel": "C0AAAAA", "thread_ts": thread_ts}, "range": {"mode": mode, "oldest": None, "latest": None, **rng}, "options": {"attachments": "none"}, "counts": {}, "errors": list(errors)}
         if saved != "old":
             cap["saved"] = saved
         if lacks is not None:
             cap["threads_missing"] = lacks
         data = {"format": "chat-export-capture", "format_version": 1, "capture": cap, "conversation": {}, "messages": msgs, "threads": threads or {}, "files": [],
                 "directory": {"users": {}, "bots": {}, "conversations": {"C0AAAAA": {"label": "#a", "type": "channel"}}}}
-        (self.inbox / name).write_text(json.dumps(data), encoding="utf-8")
+        (self.inbox / name).write_text(json.dumps({k: v for k, v in data.items() if k not in without}), encoding="utf-8")
 
     def items(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -336,6 +337,16 @@ class Periods(unittest.TestCase):
         whole, thread = dict(days=[1], extra=[self.SENT]), dict(days=[1], kind="thread", mode="thread", threads={at(1): [self.SENT]})
         self.assertEqual(self.in_any_order(a=dict(whole, run=10), b=dict(thread, run=20, threads={at(1): []}), c=dict(days=[1], run=30)), {"for everyone": "bc"})
         self.assertEqual(self.in_any_order(a=dict(thread, run=10), b=dict(days=[1], run=20), c=dict(whole, run=30)), {"for everyone": "b"})
+
+    def test_the_last_reply_of_a_thread_deleted_shows_in_whatever_order_the_saves_are_merged(self):
+        """The panel writes no list for the thread then: only its target says which one it read."""
+        whole = dict(days=[1, 2], extra=[self.SENT], threads={**self.thread(6), at(2): [self.reply(2, 1)]}, run=10)
+        thread = dict(days=[1], kind="thread", mode="thread", thread_ts=at(1), run=20)
+        self.assertEqual(self.in_any_order(a=whole, b=thread), {"reply 6": "b", "for everyone": "b"})
+        self.assertEqual(self.in_any_order(a=dict(thread, threads=self.thread(6), run=10), b=thread, c=dict(thread, run=30)), {"reply 6": "bc"})
+        for what in (dict(status="partial"), dict(who="T1/U2"), dict(days=[]), dict(without=["messages"]), dict(without=["threads"])):
+            with self.subTest(what):
+                self.assertEqual(self.in_any_order(a=whole, b={**thread, **what}), {})
 
     def test_a_record_that_does_not_say_who_had_a_message_is_not_marked_wrongly(self):
         """An earlier version kept only the first and the last capture that held it. The one between them held it too."""
