@@ -10,7 +10,7 @@ Say which version (the panel title), browser, and whether the workspace uses sin
 
 Test every change against the mock before real Slack, and run the merge test before any change to `merge.py` or the viewer.
 
-GitHub runs the tests on Linux, Windows and macOS for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows or macOS.
+GitHub runs the tests on Linux and Windows for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows. While the repository is private, macOS is tested only when asked for, because a minute there counts as ten: on GitHub open **Actions**, **Tests**, **Run workflow** and pick the branch. Do that before a release. Once the repository is public, every pull request is tested on macOS too.
 
 ### The test workspace
 
@@ -92,6 +92,14 @@ The frozen captures were made by the real panel driving the mock in a headless C
 ```bash
 node tests/make_captures.mjs
 ```
+
+The random merge test looks for the order of events nobody thought of. Each run makes up a small workspace from a number, saves it many times while it changes, and merges those saves in a random order. Some are merged twice, and some merges are stopped half way. The archive must then hold what the saves held, and match one merge that nothing stopped. It takes about a minute, and is one test of 200 fixed runs and a few new ones each time (`SEED=31` repeats one run, `RUNS=1000` tries more, and `TOOL_DIR=<folder>` checks another copy of the merge scripts):
+
+```bash
+python3 tests/test_merge_random.py
+```
+
+When it fails, it names the run and lists its merges in order.
 
 ### The viewer test
 
@@ -188,7 +196,7 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `python3 tests/test_merge_periods.py`, `python3 tests/test_merge_random.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 

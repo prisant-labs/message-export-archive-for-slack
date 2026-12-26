@@ -26,6 +26,7 @@ Keep personal, local records of chosen Slack conversations (channels, DMs, group
 | `archive/` | The merged archive, `restore-watchlist.json`, `viewer.html` and, with `--markdown`, `all-conversations.md` and `recent-conversations.md` | Created by `merge.py` |
 | `tests/mock_slack_server.py` | A mock Slack page and API for testing without a real workspace | Terminal, Python 3 |
 | `tests/test_merge.py` | Merge test against frozen captures of the test workspace | Terminal, Python 3 |
+| `tests/test_merge_random.py` | Merges made-up captures in a random order, some merges stopped half way, and compares the archive with what the captures held | Terminal, Python 3 |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock | Terminal, Node 18+ and Chrome |
 | `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or what it stores. Also what happens when the extension is reloaded or updated during a save | Terminal, Node 18+, Python 3 and Chrome |
 | `tests/test_extension.mjs` | Loads the extension into a throwaway headless Chrome against the mock and checks storage, saving, restore and early tabs | Terminal, Node 18+ and Chrome |

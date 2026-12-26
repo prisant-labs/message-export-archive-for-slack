@@ -1,8 +1,15 @@
 name: Tests
 
-# A pull request is tested on all three systems. After the merge, main is tested again on Linux only, because the
-# same files have just passed on the others, and Windows and macOS machines cost more.
+# A pull request is tested on Linux and Windows, and on macOS too once this repository is public. While it is private
+# a minute on macOS counts as ten, so macOS runs only when asked for: Actions, Tests, Run workflow.
+# After the merge, main is tested again on Linux only, because the same files have just passed on the others.
 on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also test on macOS
+        type: boolean
+        default: true
   pull_request:
   push:
     branches: [main]
@@ -15,13 +22,31 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  systems:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - name: Pick the systems to test on
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          MACOS: ${{ github.event_name == 'workflow_dispatch' && inputs.macos || github.event_name == 'pull_request' && !github.event.repository.private }}
+        run: |
+          os='"ubuntu-latest"'
+          if [ "$EVENT" != push ]; then os="$os, \"windows-latest\""; fi
+          if [ "$MACOS" = true ]; then os="$os, \"macos-latest\""; fi
+          echo "os=[$os]" | tee -a "$GITHUB_OUTPUT"
+
   merge:
+    needs: systems
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(needs.systems.outputs.os) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,14 +62,17 @@ jobs:
         run: python tests/test_merge_periods.py
       - name: Launcher test
         run: python tests/test_launcher.py
+      - name: Random merges test
+        run: python tests/test_merge_random.py
 
   # Google Chrome and Node are part of these machines. The tests load the extension into a throwaway profile
   # and talk to a fake Slack on the machine itself, so nothing leaves it.
   browser:
+    needs: systems
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(needs.systems.outputs.os) }}
         suite: [test_extension, test_isolation, test_completeness, test_viewer, test_attachments]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -59,3 +87,8 @@ jobs:
           python-version: "3.12"
       - name: Browser test
         run: node tests/${{ matrix.suite }}.mjs
+      - name: Extension test, in a browser that asks where to save each file
+        if: ${{ !cancelled() && matrix.suite == 'test_extension' }}
+        env:
+          PROMPT: "1"
+        run: node tests/test_extension.mjs
