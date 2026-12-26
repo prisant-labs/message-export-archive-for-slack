@@ -468,6 +468,7 @@
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
       await Budget.check();
       await pace(ctx);
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError(); // either can come while it waits
       const fd = new FormData();
       fd.append('token', sess.token);
       for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') fd.append(k, String(v));

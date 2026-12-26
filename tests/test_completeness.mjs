@@ -363,6 +363,19 @@ const PARTS = {
         const sent = await tab.run('return window.__tokens;');
         return [f.first && sent.some((x) => x.startsWith('2222')) && !sent.some((x) => x.startsWith('0000')), sent];
       });
+      await step('35. and a look-up that waits its turn between two calls asks Slack nothing more', async () => {
+        await tab.close(); if (tab2) await tab2.close().catch(() => {});
+        await afresh(rig, { settings: { delayMs: 3000, jitter: 0 } });
+        tab = await rig.open('/client/T0MOCK/C0RANDOM'); await sleep(3500);
+        await rig.mock('/mock/calls');
+        await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+        await tab.run(`const i = $('[data-in=find]'); i.value = 'dm'; i.dispatchEvent(new Event('input', { bubbles: true })); return true;`);
+        const asked = []; for (let k = 0; k < 300 && !asked.some((c) => c.method === 'users.info'); k++) { asked.push(...await rig.mock('/mock/calls')); await sleep(50); }
+        const f = await forget(tab);
+        await sleep(7000);
+        const after = (await rig.mock('/mock/calls')).map((c) => c.method);
+        return [f.first && asked.filter((c) => c.method === 'users.info').length === 1 && !after.length, { asked: asked.map((c) => c.method), after }];
+      });
     } finally { await rig.stop(); }
   },
 
