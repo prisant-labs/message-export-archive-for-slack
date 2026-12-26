@@ -303,7 +303,8 @@ const coverageBars = async () => {
     })()`);
     const [all, limit] = ['run-everything', 'run-limit'].map((n) => r.bars.find((b) => b.name === n));
     quiet('72. the chart has a bar only for what a save proved: none for one cut short, cancelled or of one thread, and every dot stays',
-      r.bars.length === 2 && r.dots === 6 && all?.x === 200 && /from the start/.test(all.tip) && limit?.x > 600 && /No bar means/.test(r.card) && /bar end at the newest message/.test(r.card), r);
+      r.bars.length === 2 && r.dots === 6 && all?.x === 200 && /from the start/.test(all.tip) && limit?.x > 600 && /No bar means/.test(r.card) && /bar end at the newest message/.test(r.card)
+      && /a save without thread replies has its bar too/.test(r.card), r);
   } finally { await page.close(); }
 };
 
