@@ -475,14 +475,14 @@ td.files a{white-space:nowrap}
 
   // What a <...> token shows, and where it leads when it is a link. The reader and the search both go by this.
   const token = (inner) => {
-    const p = inner.split('|').map(unent), first = p[0];
+    const p = inner.split('|').map(unent), first = p[0], label = p.slice(1).join('|'); // a page's title often holds a "|" too
     if (first[0] === '@') return { shown: `@${nameOf(first.slice(1))}`, cls: 'mention' };
     if (first[0] === '#') return { shown: `#${p[1] || first.slice(1)}`, cls: 'mention' };
     if (first[0] === '!') {
       const kind = first.slice(1).split('^')[0];
-      return kind === 'date' ? { shown: p[1] || '' } : { shown: `@${(p[1] || kind).replace(/^@/, '')}`, cls: 'mention loud' };
+      return kind === 'date' ? { shown: label } : { shown: `@${(label || kind).replace(/^@/, '')}`, cls: 'mention loud' };
     }
-    return { shown: p[1] || first, url: first };
+    return { shown: label || first, url: first };
   };
 
   // Text with each <...> token as it reads; the addresses of its links are added to `links` when that is given

@@ -1232,8 +1232,8 @@ const sheet = () => {
   const d = (when, x, more) => at(`2026-${when}:00Z`, x, more), first = d('03-28T12:00', '=1+1', { r: 1, re: [['+1', 3], ['tada', 1]] });
   const data = only([first,
     d('03-28T12:05', 'a "quoted", line\n=2+2\n- a point\r\nwait;@SUM(A1);"=3+3"', { u: 'U2', p: first.t, o: 1, e: 1 }),
-    d('03-30T12:00', '<@U2> said <https://x.test/a|here> &amp; &lt;b&gt;', { u: 'U3', v: 1, d: '2026-05-02T00:00:00Z', f: [['-plan; =x.pdf', 'conversations/a_C1/attachments/F1_plan.pdf', 10, 'application/pdf', 'https://example.com/slack-file'], ['logo.png', null, 10, 'image/png', '']] }),
-    d('03-30T12:05', '', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title', l: 'https://x.test/p', x: '=in a preview', files: ['<@U2>.txt'], b: ['R&amp;D'] }] })]);
+    d('03-30T12:00', '<@U2> said <https://x.test/a|here | there> &amp; &lt;b&gt; <!date^1^{date}|May 1 | noon>', { u: 'U3', v: 1, d: '2026-05-02T00:00:00Z', f: [['-plan; =x.pdf', 'conversations/a_C1/attachments/F1_plan.pdf', 10, 'application/pdf', 'https://example.com/slack-file'], ['logo.png', null, 10, 'image/png', '']] }),
+    d('03-30T12:05', '', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title | Site', l: 'https://x.test/p', x: '=in a preview', files: ['<@U2>.txt'], b: ['R&amp;D'] }] })]);
   data.conversations[0].label = '=alpha';
   data.names = { U1: '@Ada', U2: 'Bea', U3: '-Cy', B1: 'Builder' };
   return data;
@@ -1269,8 +1269,8 @@ const csvFile = async () => {
       ['sent_at', 'utc_offset', 'conversation', 'author', 'text', 'is_reply', 'thread_started', 'files', 'reactions', 'edited', 'possibly_deleted', 'message_id', 'marks'],
       ['2026-03-28 12:00', '+00:00', A, "'@Ada", "'=1+1", 'no', '2026-03-28 12:00', '', "'+1 3; tada 1", '', '', a, ''],
       ['2026-03-28 12:05', '+00:00', A, 'Bea', 'a "quoted", line\n\'=2+2\n\'- a point\nwait;\'@SUM(A1);\'"=3+3"', 'yes', '2026-03-28 12:00', '', '', 'yes', '', b, 'from another company'],
-      ['2026-03-30 13:00', '+01:00', A, "'-Cy", "'@Bea said here (https://x.test/a) & <b>", 'no', '', "'-plan; =x.pdf; logo.png", '', '', 'yes', c, 'changed'],
-      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title (https://x.test/p)\n'=in a preview\n📎 @Bea.txt\nButtons (not usable here): R&D", 'no', '', '', '', '', '', e, 'app'],
+      ['2026-03-30 13:00', '+01:00', A, "'-Cy", "'@Bea said here | there (https://x.test/a) & <b> May 1 | noon", 'no', '', "'-plan; =x.pdf; logo.png", '', '', 'yes', c, 'changed'],
+      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title | Site (https://x.test/p)\n'=in a preview\n📎 @Bea.txt\nButtons (not usable here): R&D", 'no', '', '', '', '', '', e, 'app'],
     ];
     const off = rows.flatMap((row, i) => row.map((x, k) => (x === want[i]?.[k] ? null : `row ${i} ${want[0][k]}: ${JSON.stringify(x)}`))).filter(Boolean);
     quiet('83. a CSV has one row for each message the window counts, and a message =1+1 is text in it', r.count === 4 && rows.length === 5 && !off.length && r.all.text.startsWith('\ufeffsent_at,') && /;?charset=utf-8/.test(r.all.type)
@@ -1367,8 +1367,8 @@ const jsonFile = async () => {
     && got.format === 'chat-export-selection' && got.format_version === 1 && got.message_count === 4 && got.messages.length === 4 && got.conversation.name === '=alpha' && got.time_zone === 'Europe/London'
     && a.ts === data.messages[0].t && a.message_id === `C1-${a.ts}` && a.sent_at === start && a.author === '@Ada' && a.text === '=1+1' && a.is_reply === false && a.thread_started === start && JSON.stringify(a.reactions) === '[{"name":"+1","count":3},{"name":"tada","count":1}]'
     && b.is_reply === true && b.thread_started === start && b.edited === true && b.text.startsWith('a "quoted", line\n=2+2\n') && JSON.stringify(b.marks) === '["from another company"]'
-    && c.sent_at === '2026-03-30T13:00:00+01:00' && c.text === '@Bea said here (https://x.test/a) & <b>' && c.thread_started === '' && c.possibly_deleted === true && JSON.stringify(c.files) === '["-plan; =x.pdf","logo.png"]'
-    && e.parts.length === 1 && e.parts[0].kind === 'preview' && e.parts[0].title === '@title' && e.parts[0].link === 'https://x.test/p' && e.parts[0].text === '=in a preview' && e.parts[0].from === '+example' && e.parts[0].files[0] === '@Bea.txt' && e.parts[0].buttons[0] === 'R&D'
+    && c.sent_at === '2026-03-30T13:00:00+01:00' && c.text === '@Bea said here | there (https://x.test/a) & <b> May 1 | noon' && c.thread_started === '' && c.possibly_deleted === true && JSON.stringify(c.files) === '["-plan; =x.pdf","logo.png"]'
+    && e.parts.length === 1 && e.parts[0].kind === 'preview' && e.parts[0].title === '@title | Site' && e.parts[0].link === 'https://x.test/p' && e.parts[0].text === '=in a preview' && e.parts[0].from === '+example' && e.parts[0].files[0] === '@Bea.txt' && e.parts[0].buttons[0] === 'R&D'
     && !/attachments|slack-file|F1_|@example\.com/.test(file.text), [file.name, file.type, file.text.slice(0, 1500)]);
 
   // the same choices in every format: one count, and the same words about what was left out
