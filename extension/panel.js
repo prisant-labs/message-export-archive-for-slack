@@ -1553,7 +1553,9 @@
       known[ts] = tsNum(last) > tsNum(known[ts]) ? last : (known[ts] || last);
     }
     items.push([`missing:${channel}`, missing], [`threads:${channel}`, known]);
-    const fingerprint = await nextFingerprint(capture, after, known);
+    // A file that was kept and is saved late does not speak for a run that came after it, which may have written one of its own
+    const later = hist.some((h) => h.channel === channel && h.at > capture.capture.finished_at);
+    const fingerprint = later ? null : await nextFingerprint(capture, after, known);
     if (proven || stopped || fingerprint || old || checkedAt) items.push([`conv:${channel}`, { ...after, ...(fingerprint ? { fingerprint } : {}) }]); // also to take away the old ones
     const w = watch.find((x) => x.channel === channel);
     if (w) {

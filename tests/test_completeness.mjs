@@ -1426,7 +1426,7 @@ const PARTS = {
     const refuse = (like) => rig.inWorker(`(() => { const real = chrome.downloads.download.bind(chrome.downloads);
       chrome.downloads.download = async (o) => { if (!/${like}/.test(o.filename)) return real(o); chrome.downloads.download = real; throw new Error('download interrupted: FILE_NO_SPACE'); }; return true; })()`);
     const press = async () => { await tab.show('watch'); await tab.run(`window.confirm = () => true; $('[data-act=update-all]').click(); return begun();`); };
-    const update = async () => { const had = rig.files(), u = await tab.update(); return { rows: u.rows.join(), text: u.text.slice(0, 260), files: rig.files().filter((f) => !had.includes(f)) }; };
+    const update = async () => { const had = rig.files(), u = await tab.update(), rows = await tab.run(`return $$('[data-pane=watch] [data-bitem]').map((x) => x.dataset.bitem + ':' + x.dataset.state).join();`); return { rows, text: u.text.slice(0, 260), files: rig.files().filter((f) => !had.includes(f)) }; };
     const wroteOne = (u) => u.files.length === 1 && u.rows === `${A}:saved`, wroteNone = (u) => !u.files.length && u.rows === `${A}:same`;
     // Merges the save folder, and gives the restore file and the messages of the conversation
     const merged = (name) => {
@@ -1479,6 +1479,20 @@ const PARTS = {
           out.push({ right: saved.length === 2 && u.files.length === 1 && u.rows === `${A}:same,${B}:failed` && said.every((x) => /Nothing new in 1 conversation\. No file was saved for it\./.test(x)), batchZip, u, said });
         }
         return [out.length === 2 && out.every((x) => x.right), out];
+      });
+      await step('3. a file that is saved late does not speak for a save made after it was collected: what that save had and Slack no longer has is marked', async () => {
+        await begin();
+        const R = ago(0.004);
+        await post(ago(0.008), 'new in the update');
+        await refuse('chatexport-batch_'); await press(); await tab.until(`!!$('[data-act=b-again]')`, 'the update to fail to save');
+        await post(R, 'a reply in the old thread', { thread_ts: old });
+        await tab.save({ range: 'since_last', finish: false }); await tab.run(`$('[data-est=continue]').click(); return true;`); // while the update is held, settle() would wait for ever
+        await tab.until('/Saved \\d+ messages/.test(said())', 'the save by hand');
+        const byHand = Object.values(rig.captures().at(-1).threads).flat().some((m) => m.ts === R);
+        await change(R, { gone: true });
+        await tab.show('watch'); await tab.run(`$('[data-act=b-again]').click(); return true;`); await tab.until(`!!$('[data-act=b-close]')`, 'the file to be saved again');
+        const first = merged('late').messages[R], u = await update(), then = merged('late').messages[R];
+        return [byHand && !!first && !isGone(first) && wroteOne(u) && isGone(then) && wroteNone(await update()), { byHand, first: !!first, u, marked: isGone(then) }];
       });
     } finally { await rig.stop(); }
   },
