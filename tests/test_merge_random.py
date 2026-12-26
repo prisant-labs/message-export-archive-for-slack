@@ -337,6 +337,7 @@ def check(world, archive, order, seen):
     held, convs = holders(captures), records(archive)
     want_flags = flags(captures, held, order)
     place = {cid: i for i, cid in enumerate(order)}
+    ended = {d["capture"]["id"]: d["capture"]["finished_at"] for d in captures}
     same("the conversations", sorted(convs), sorted({c for c, _ in held} | {d["capture"]["target"]["channel"] for d in captures}))
     same("the messages", sorted((c, ts) for c, conv in convs.items() for ts in conv["messages"]), sorted(held))
 
@@ -365,6 +366,7 @@ def check(world, archive, order, seen):
         if msg.get("thread_ts") not in (None, ts):
             same(f"{where}: its thread", rec["thread_ts"], msg["thread_ts"])
         noted = [n["capture"] for n in rec["not_seen_in"]]
+        same(f"{where}: the dates of its flags", [n["at"] for n in rec["not_seen_in"]], [ended.get(cid) for cid in noted])
         must, may = want_flags[c, ts]
         same(f"{where}: flags that are missing, or twice", (sorted(must - set(noted)), len(noted) - len(set(noted))), ([], 0))
         same(f"{where}: flags nothing justifies", sorted(set(noted) - may), [])
