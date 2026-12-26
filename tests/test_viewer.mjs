@@ -499,6 +499,15 @@ const mergePage = async () => {
     check('21. the merge page names what it skipped, and why, on the page itself', skip.includes("chatexport_bad & 'name'.json: not valid JSON"), skip.slice(0, 80) || again.join(' | ').slice(0, 120));
     const rowOf = (id) => again.find((t) => t.includes(`chatexport_${id}_C1.json`) && !/^(Done|Skipped)/.test(t)) || '';
     check('22. a row says how many messages were not seen and how many files are not here yet', /1 earlier message not seen in this save, 1 file not here yet/.test(rowOf('cap-3')) && rowOf('cap-2') && !/not seen|not here/.test(rowOf('cap-2')), rowOf('cap-3').slice(0, 160) || again.join(' | ').slice(-200));
+    // nothing left to merge but the file that cannot be read
+    const last = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
+    })()`, 30000);
+    check('23. with only a skipped file left, the page does not say that all is done', /^Nothing was merged/.test(last[0]) && (last[1] || '').includes("chatexport_bad & 'name'.json"), last.join(' | ').slice(0, 160));
   } finally { await page?.close(); server.kill(); }
 };
 
