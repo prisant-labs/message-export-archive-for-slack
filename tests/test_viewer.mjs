@@ -1505,9 +1505,9 @@ const mergePage = async () => {
       return [...document.querySelectorAll('#result .note, #result table tr')].map((e) => e.textContent);
     })()`, 30000);
     const skip = again.find((t) => t.startsWith('Skipped (')) || '';
-    check('27. the merge page names what it skipped, and why, on the page itself', skip.includes("chatexport_bad & 'name'.json: not valid JSON"), skip.slice(0, 80) || again.join(' | ').slice(0, 120));
+    check('99. the merge page names what it skipped, and why, on the page itself', skip.includes("chatexport_bad & 'name'.json: not valid JSON"), skip.slice(0, 80) || again.join(' | ').slice(0, 120));
     const rowOf = (id) => again.find((t) => t.includes(`chatexport_${id}_C1.json`) && !/^(Done|Skipped)/.test(t)) || '';
-    check('28. a row says how many messages were not seen and how many files are not here yet', /1 earlier message not seen in this save, 1 file not here yet/.test(rowOf('cap-3')) && rowOf('cap-2') && !/not seen|not here/.test(rowOf('cap-2')), rowOf('cap-3').slice(0, 160) || again.join(' | ').slice(-200));
+    check('100. a row says how many messages were not seen and how many files are not here yet', /1 earlier message not seen in this save, 1 file not here yet/.test(rowOf('cap-3')) && rowOf('cap-2') && !/not seen|not here/.test(rowOf('cap-2')), rowOf('cap-3').slice(0, 160) || again.join(' | ').slice(-200));
     // nothing left to merge but the file that cannot be read
     const last = await page.evaluate(`(async () => {
       const tick = () => new Promise((r) => setTimeout(r, 100));
@@ -1516,7 +1516,7 @@ const mergePage = async () => {
       for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
       return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
     })()`, 30000);
-    check('29. with only a skipped file left, the page does not say that all is done', /^Nothing was merged/.test(last[0]) && (last[1] || '').includes("chatexport_bad & 'name'.json"), last.join(' | ').slice(0, 160));
+    check('101. with only a skipped file left, the page does not say that all is done', /^Nothing was merged/.test(last[0]) && (last[1] || '').includes("chatexport_bad & 'name'.json"), last.join(' | ').slice(0, 160));
     // the missing file arrives
     put(path.join(inbox, 'chatexport-file_cap-3_F1_far.bin'), 'x');
     const late = await page.evaluate(`(async () => {
@@ -1526,7 +1526,7 @@ const mergePage = async () => {
       for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
       return document.querySelector('#result .note')?.textContent || '';
     })()`, 30000);
-    check('30. the merge page says that a file that arrived late was added', /^Done\. Attachments that arrived late were added\./.test(late) && late.includes('chatexport_cap-3_C1.json: attachments added late'), late.slice(0, 160));
+    check('102. the merge page says that a file that arrived late was added', /^Done\. Attachments that arrived late were added\./.test(late) && late.includes('chatexport_cap-3_C1.json: attachments added late'), late.slice(0, 160));
     // a record of the archive is cut off
     writeFileSync(path.join(work, 'ui-archive', 'history.json'), '{"runs": [');
     const damaged = await page.evaluate(`(async () => {
@@ -1539,7 +1539,7 @@ const mergePage = async () => {
       for (let k = 0; k < 100 && (!notes('result') || /damaged/.test(notes('waiting'))); k++) await tick();
       return { before, result: notes('result'), after: notes('waiting') };
     })()`, 30000);
-    check('31. the merge page says that a record of the archive is damaged, and what a merge made of it', /^A record of the archive is damaged: history\.json\. /.test(damaged.before)
+    check('103. the merge page says that a record of the archive is damaged, and what a merge made of it', /^A record of the archive is damaged: history\.json\. /.test(damaged.before)
       && damaged.result.includes('The history of merges (history.json) was damaged. It was rebuilt from 3 saved captures; the damaged file is kept as history.json.damaged-1.') && !damaged.after, JSON.stringify(damaged).slice(0, 300));
     // a save from before all of them, with a message that they no longer found
     save('cap-0', 10, (c) => { c.messages.push({ ...c.messages[1], ts: ts(2), text: 'deleted later' }); });
@@ -1550,7 +1550,7 @@ const mergePage = async () => {
       for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
       return [...document.querySelectorAll('#result table tr')].map((e) => e.textContent).find((t) => t.includes('chatexport_cap-0_C1.json')) || '';
     })()`, 30000);
-    check('32. a row says how many messages of an older save a newer one no longer found', /json1 message not seen in a newer save1/.test(older), older.slice(0, 160));
+    check('104. a row says how many messages of an older save a newer one no longer found', /json1 message not seen in a newer save1/.test(older), older.slice(0, 160));
     // leave a conversation out of the files for AI assistants, on the page
     const ai = (name) => readFileSync(path.join(work, 'ui-archive', name), 'utf8');
     const had = /\| C1 \|/.test(ai('all-conversations.md'));
