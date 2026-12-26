@@ -1362,6 +1362,10 @@ const PARTS = {
         }
         return [!Object.keys(out).length, out];
       });
+      // Holds the lock from the page, as another tab does, until it is let go
+      const lockIn = (t) => t.pageSays(`new Promise((ok) => navigator.locks.request('chatexport:saving:T0MOCK/U01SELF', () => { ok(true); return new Promise((r) => { window.__free = r; }); }))`);
+      const noticed = (t) => t.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
+      const letGo = async (t) => { await t.pageSays('window.__free(); true'); await t.until(`!/running in another Slack tab/.test(text())`, 'the other tab to be done'); };
       await step('25. what only this tab holds stays while another tab has the lock for a moment, and can still be saved', async () => {
         await closed(a, b); await start(watching);
         a = await rig.open(`/client/T0MOCK/${G}`);
@@ -1371,13 +1375,10 @@ const PARTS = {
         const offer = async () => Number(((await a.show('save')).match(/Unfinished capture:.*? with (\d+) messages/) || [])[1]);
         await a.run('window.__undo(); return true;');
         const had = await offer();
-        const other = () => a.pageSays(`new Promise((ok) => navigator.locks.request('chatexport:saving:T0MOCK/U01SELF', () => { ok(true); return new Promise((r) => { window.__free = r; }); }))`);
-        await blind(a); await other(); // it has not seen yet that the other one began
+        await blind(a); await lockIn(a); // it has not seen yet that the other one began
         const r = await tryIt(a, 'save', click('[data-act=resume]')), refused = await offer();
-        await blind(a, false); await a.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
-        const during = await offer();
-        await a.pageSays('window.__free(); true'); await a.until(`!/running in another Slack tab/.test(text())`, 'the other tab to be done');
-        const after = await offer();
+        await blind(a, false); await noticed(a); const during = await offer();
+        await letGo(a); const after = await offer();
         await a.run(`await hush(); ${click('[data-act=save-collected]')}; return true;`);
         const saved = await a.until(`/Saved what was collected/.test(said()) && said()`, 'what was collected to be saved'), file = rig.captures().at(-1);
         await closed(a);
@@ -1402,6 +1403,17 @@ const PARTS = {
         await go(a, 'resume'); const said = await a.settle(), last = rig.captures().at(-1).capture;
         await closed(a);
         return [first.id === old.captureId && first.status === 'cancelled' && /Saved \d+ messages/.test(said) && last.status === 'complete' && last.id !== first.id, { old: old.captureId, first: first.id, last: last.id, said }];
+      });
+      await step('28. a save that was cancelled before anything of it was stored stays on offer too, and resumes', async () => {
+        await start(watching); a = await rig.open(`/client/T0MOCK/${G}`); await a.show('save'); await a.until(`/#general/.test(text())`, 'the name of the conversation');
+        await rig.mock('/mock/ratelimit', {}); // Slack lets its first call wait, and that is when it is cancelled
+        await a.run(`const r = $('input[name=range][value=all]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); ${click('[data-act=start]')}; return begun();`);
+        await a.until(`!!$('[data-act=cancel]')`, 'the save to be on the screen'); await a.run(`$('[data-act=cancel]').click(); return true;`); await a.settle('cancel');
+        const stored = await unfinished(); await lockIn(a); await noticed(a); await letGo(a);
+        const text = await a.show('save'), n = (await rig.mock(`/mock/truth?channel=${G}`)).messages.length;
+        await a.run(`${click('[data-act=keep]')}; await wait(300); return true;`); await go(a, 'resume'); const said = await a.settle(), file = rig.captures().at(-1);
+        await closed(a);
+        return [!stored && /Cancelled\. 0 messages/.test(text) && /Saved \d+ messages/.test(said) && n > 0 && file.messages.length === n && file.capture.status === 'complete' && !await unfinished(), { stored: !!stored, text: text.slice(0, 200), said }];
       });
     } finally { await rig.stop(); }
   },

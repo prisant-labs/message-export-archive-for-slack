@@ -1943,7 +1943,8 @@
     if (now !== 'mine' && (was === 'mine' || was === null)) { // before anything changes, so that the next second tries again when this fails
       const cp = await readUnfinished(db), st = resumeOffer || afterCancel;
       if (elsewhere !== was || isBusy() || Lock.held.has(db.owner) || db.owner !== Owner.id) return;
-      if (!st || !upToDate(st, cp)) { afterCancel = null; resumeOffer = cp; }
+      // Not as this tab's own work, even if it once was: it can come from an import, and a file with its ID was saved since
+      if (!st || !upToDate(st, cp)) { afterCancel = null; resumeOffer = cp && { ...cp, tab: null }; }
     }
     elsewhere = now;
     render();
@@ -3549,8 +3550,7 @@
     if (/^files-missing:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([id, m]) => /^[A-Z0-9]{2,40}$/.test(id) && m && goodTime(m.ts) && m.f && m.f.id === id
       && ['name', 'title', 'mimetype', 'user', 'permalink', 'url_private_download'].every((x) => m.f[x] == null || typeof m.f[x] === 'string') && Number(m.f.size || 0) === (m.f.size || 0)));
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
-    // Not as the work of the tab that made it, which may have saved a file under the same ID since
-    if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? { ...v, tab: null } : undefined;
+    if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
     return v;
   };
 
