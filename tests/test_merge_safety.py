@@ -1160,6 +1160,14 @@ class Safety(unittest.TestCase):
             used = [(n.attr, n.lineno) for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr in ("removeprefix", "removesuffix")]
             self.assertEqual(used, [], name)
 
+    def test_the_merge_page_is_told_of_an_attachment_added_late(self):
+        f = loose()
+        self.put(capture(files=[f]))
+        self.assertEqual(merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)["late"], [])
+        (self.inbox / f["downloaded_as"]).write_bytes(DOC)
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(r["late"], ["chatexport_a_aaaaaaaa.json: attachments added late, archive now holds 1"], r["log"])
+
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         said = []

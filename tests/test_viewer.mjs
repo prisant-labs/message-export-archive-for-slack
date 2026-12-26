@@ -508,6 +508,16 @@ const mergePage = async () => {
       return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
     })()`, 30000);
     check('23. with only a skipped file left, the page does not say that all is done', /^Nothing was merged/.test(last[0]) && (last[1] || '').includes("chatexport_bad & 'name'.json"), last.join(' | ').slice(0, 160));
+    // the missing file arrives
+    put(path.join(inbox, 'chatexport-file_cap-3_F1_far.bin'), 'x');
+    const late = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return document.querySelector('#result .note')?.textContent || '';
+    })()`, 30000);
+    check('24. the merge page says that a file that arrived late was added', /^Done\. Attachments that arrived late were added\./.test(late) && late.includes('chatexport_cap-3_C1.json: attachments added late'), late.slice(0, 160));
   } finally { await page?.close(); server.kill(); }
 };
 
