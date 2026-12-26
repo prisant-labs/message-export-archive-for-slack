@@ -13,6 +13,9 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - When a path in the archive is too long for Windows, the merge says so and what to do.
 - **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
 - Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
+- **Fix: Find could ask Slack for the same person over and over,** without a pause, when Slack could not name them. That could use up the day's requests in seconds. Now it asks once, and again only when it reads your list of conversations again, as **Reload** does.
+- Fix: when Slack sent the same part of your list of conversations again and again, **Find** went on reading it. Now it stops, shows what it has, and says that the list may be incomplete.
+- Fix: after **Reload** in Find failed, for example at the day's request limit, its error stayed until you reloaded the Slack tab. Now closing and opening Find tries again.
 - Fix: a save that ended wiped a setting or link you had typed but not saved.
 - Fix: in **Whose are these?**, a conversation you had unticked was ticked again when the tab was drawn again, and could be filed under your name.
 - Fix: after **Unload panel**, a list of conversations that was still being read went on asking Slack. Now nothing more is sent.

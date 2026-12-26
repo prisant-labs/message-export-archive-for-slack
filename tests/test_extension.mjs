@@ -763,13 +763,13 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
         const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
         await wait(2500); const typing = [shown() === was, l.isConnected].join(); l.blur(); await wait(1200); const got = [typing, shown() !== was, root().querySelector('[data-in=link]').value].join(); history.replaceState(null, '', at); await wait(1500); return got; })()`);
       check('25e. another conversation opened while somebody types is shown as soon as they stop, and what they typed stays', late === 'true,true,true,http', late);
-      // Slack that always says there is another page, so the list is still being read when the panel is unloaded
+      // Slack that always has another page, so the list is still being read when the panel is unloaded
       const fault = (body) => fetch(`${ORIGIN}/mock/fault`, { method: 'POST', body: JSON.stringify(body) });
-      await setSetting({ delayMs: 300, jitter: 0 }); await openOn('C0MOCK1'); await fault({ method: 'users.conversations', match: {}, kind: 'same_cursor', times: -1 });
-      const askedNow = async () => (await (await fetch(`${ORIGIN}/mock/calls`)).json()).length; await askedNow(); // since the last time it was asked
+      await setSetting({ delayMs: 300, jitter: 0 }); await openOn('C0MOCK1'); await fault({ method: 'users.conversations', match: {}, kind: 'endless', times: -1 });
+      const askedNow = async (method) => (await (await fetch(`${ORIGIN}/mock/calls`)).json()).filter((c) => !method || c.method === method).length; await askedNow(); // since the last time it was asked
       await atPanel(page, `(() => { ${ROOT} root().querySelector('[data-act=find]').click(); return true; })()`); await sleep(1300);
-      await atPanel(page, 'window.__chatExport.stop(); true'); await sleep(200); const atStop = await askedNow(); await sleep(2000); const later = await askedNow();
-      check('25f. after Unload nothing more is asked of Slack, also when the list of conversations was being read', atStop > 1 && !later, `${atStop} before, ${later} after`);
+      await atPanel(page, 'window.__chatExport.stop(); true'); await sleep(200); const atStop = await askedNow('users.conversations'); await sleep(2000); const later = await askedNow();
+      check('25f. after Unload nothing more is asked of Slack, also when the list of conversations was being read', atStop > 2 && !later, `${atStop} before, ${later} after`);
       await fault({}); await openOn('C0MOCK1');
       await setSetting({ delayMs: 5, jitter: 0, confirmMinutes: 2 });
       check('24f. during a save the numbers move on and the keyboard stays on Cancel', stays.same && stays.moved > 1, JSON.stringify(stays));

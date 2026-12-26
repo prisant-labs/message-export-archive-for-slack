@@ -1813,7 +1813,7 @@
   const ownerChanged = async () => {
     const db = myStore(), here = Session.info().teamId;
     // Before anything that waits, so that no button on the screen can still use what is the last person's
-    finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; lookedUp.clear();
+    finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; finder.asked = new Set(); lookedUp.clear();
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
     openCards.clear();
     restoreOffer.value = null; restoreOffer.at = 0;
@@ -1929,23 +1929,27 @@
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
-  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null };
+  // asked: the people it has looked up since the list was read. naming: the `asked` that a look-up is going on for.
+  // cut: Slack gave no way to read the rest of the list.
+  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false };
   const loadConversations = async (refresh) => {
-    if (finder.loading || (finder.list && !refresh)) return;
+    if (finder.loading || (finder.list && !refresh && !finder.error)) return; // a Reload that failed is tried again
     const ctx = makeCtx(), { db } = ctx;
     const gone = () => db.owner !== Owner.id; // someone else's list now, and theirs to load
     finder.loading = true; finder.error = '';
     try {
-      const out = [];
-      let cursor = '';
+      const out = new Map(), used = new Set();
+      let cursor = '', cut = false;
       do {
         const r = await api('users.conversations', { types: 'public_channel,private_channel,mpim,im', exclude_archived: 'true', limit: '999', cursor }, ctx);
-        out.push(...(r.channels || []));
+        for (const c of r.channels || []) out.set(c.id, c);
         cursor = (r.response_metadata && r.response_metadata.next_cursor) || '';
-      } while (cursor);
+        cut = used.has(cursor); // the same page again, and so for ever
+        used.add(cursor);
+      } while (cursor && !cut);
       const self = me ? me.user : '';
       const list = [];
-      for (const c of out) {
+      for (const c of out.values()) {
         const type = convType(c);
         let label;
         if (type === 'im') label = `DM with ${await Names.label(db, c.user)}`;
@@ -1954,7 +1958,7 @@
         list.push({ id: c.id, type, label, user: c.user || null, name: c.name || '' });
       }
       if (gone()) return;
-      finder.list = list; finder.at = nowIso();
+      finder.list = list; finder.at = nowIso(); finder.asked = new Set(); finder.cut = cut;
       refreshBudget();
     } catch (e) { if (gone()) return; finder.error = e.message; }
     finder.loading = false;
@@ -1968,18 +1972,26 @@
       .sort((a, b) => (a.label.toLowerCase().startsWith(q) ? 0 : 1) - (b.label.toLowerCase().startsWith(q) ? 0 : 1) || a.label.localeCompare(b.label))
       .slice(0, 25);
   };
-  // DMs whose person is not in the names cache yet: look up a few shown ones.
+  // DMs whose person is not in the names cache yet: look up a few shown ones. Each person is asked for once until the
+  // list is read again, and one look-up at a time for each list: one that still waits for Slack must not hold up the
+  // next. The results are drawn again after it and at every key, so somebody Slack cannot name would be asked for
+  // without end.
   const resolveShownDMs = async (shown) => {
-    const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label)).slice(0, 8);
-    if (!todo.length || running) return;
+    const { asked } = finder;
+    const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label) && !asked.has(c.user)).slice(0, 8);
+    if (!todo.length || running || finder.naming === asked) return;
     const ctx = makeCtx(), { db } = ctx;
+    finder.naming = asked;
     for (const c of todo) {
+      if (finder.asked !== asked) break; // that list is gone
+      asked.add(c.user);
       try {
         const u = await api('users.info', { user: c.user }, ctx);
         await Names.putUser(db, c.user, userRecord(u.user));
         c.label = `DM with ${await Names.label(db, c.user)}`;
       } catch (e) { /* keep the ID */ }
     }
+    if (finder.naming === asked) finder.naming = null;
     refreshBudget();
     paintFinder();
   };
@@ -2118,7 +2130,7 @@
       if (finder.error) { box.innerHTML = `<div class="muted">Could not load conversations: ${esc(finder.error)}</div>`; return; }
       if (!finder.list) { box.innerHTML = ''; return; }
       const shown = finderMatches();
-      const head = `<div class="muted">${nf(finder.list.length)} conversations you are in. <button class="btn sm" data-act="find-refresh">Reload</button></div>`;
+      const head = `<div class="muted">${nf(finder.list.length)} conversations you are in. <button class="btn sm" data-act="find-refresh">Reload</button></div>${finder.cut ? '<div class="muted">Slack sent the same part of the list twice, so it may be incomplete. Press Reload to try again.</div>' : ''}`;
       box.innerHTML = head + (finder.q.trim().length < 2 ? ''
         : shown.length ? shown.map((c) => `<button class="pick" data-pick="${esc(c.id)}"><b>${esc(c.label)}</b> <span class="muted">${esc(TYPE_WORD[c.type] || c.type)} ${esc(c.id)}</span></button>`).join('')
         : '<div class="muted">No match.</div>');
