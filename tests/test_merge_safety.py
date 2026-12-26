@@ -1520,6 +1520,19 @@ class Safety(unittest.TestCase):
         self.assertEqual(unknown, [{"k": "app", "more": merge.NOT_SHOWN}])
         self.assertEqual(shown(blocks=[{"type": "call"}]), [], "with nothing else to show, the message says it has no content that can be shown")
 
+    def test_a_cut_leaves_no_half_of_a_link(self):
+        ends = ("<https://example.com/a/long/way/to/go|label>", "<@U1ABCDEFGHIJKLMNOP>", "&amp;")
+        for end in ends:
+            with self.subTest(end):
+                # a preview's description, an app's text and a title: each is cut two characters into what comes last
+                preview = merge.shown_parts(msg(0, "", attachments=[{"from_url": "https://example.com/p", "text": "w" * 298 + end + " and more"}]))
+                self.assertEqual(preview[0]["x"], "w" * 298 + "...")
+                app = merge.shown_parts(msg(0, "", attachments=[{"title": "t" * 498 + end, "text": "w" * 7998 + end}]))
+                self.assertEqual((app[0]["t"], app[0]["x"]), ("t" * 498 + "…", "w" * 7998 + "…"))
+                self.assertEqual(app[0]["more"], f"... and {2 * len(end)} more characters")
+                # one that fits is left as it is
+                self.assertEqual(merge.shown_parts(msg(0, "", attachments=[{"from_url": "https://example.com/p", "text": end + "w" * 400}]))[0]["x"], (end + "w" * 400)[:300] + "...")
+
     def test_an_app_message_is_not_shown_twice(self):
         """Slack writes what a bot types as text and once more as blocks, and the two differ in how they write it."""
         text = lambda s: {"type": "text", "text": s}

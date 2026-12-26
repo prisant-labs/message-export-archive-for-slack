@@ -1411,6 +1411,11 @@ def as_typed(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def first_of(s, most):
+    """The first characters of a text, with no half of a link, a mention or an entity at its end."""
+    return s if len(s) <= most else re.sub(r"(<[^<>]*|&[a-z]*)$", "", s[:most])
+
+
 def object_text(v):
     """The words of a text object of an app's layout."""
     v = as_dict(v)
@@ -1558,7 +1563,7 @@ def attachment_parts(a, new, depth=0):
         part["by"] = as_typed(said(a.get("service_name"))) or (f"#{channel}" if channel else "")
         part["t"] = title or author
         part["l"] = link or address(a.get("from_url"))
-        part["x"] = text if len(text) <= PREVIEW_CHARS else text[:PREVIEW_CHARS].rstrip() + "..."
+        part["x"] = text if len(text) <= PREVIEW_CHARS else first_of(text, PREVIEW_CHARS).rstrip() + "..."
         if not (part["t"] or text or fields or files):
             part["t"] = "Picture" if a.get("image_url") else ""
     else:
@@ -1602,7 +1607,7 @@ def shown_parts(msg):
 
     def take(s, most=SHOWN_ONE):
         nonlocal left, cut
-        kept = s[:min(most, left)]
+        kept = first_of(s, min(most, left))
         left, cut = left - len(kept), cut + len(s) - len(kept)
         return kept + "…" if kept and len(kept) < len(s) else kept
 

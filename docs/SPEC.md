@@ -297,7 +297,7 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 
 - A part is a forwarded message, a link preview or an app's own content. It holds who or what it comes from, a title and its link, text, fields, file names, a footer, and the names of its buttons and menus. A forwarded message also says where it came from and when.
 - Text that the message already says is not repeated: `rich_text` blocks of a person's message, and a section, header or `fallback` that says the same words.
-- A link preview's description is cut at 300 characters. A value is cut at 8,000, all the parts of one message at 20,000, and lists at 40 entries and 20 parts. Each cut says how much was left out.
+- A link preview's description is cut at 300 characters and then ends in `...`. A value is cut at 8,000, a title or a name at 500, all the parts of one message at 20,000, and lists at 40 entries and 20 parts. Each of these cuts says how much was left out. No cut leaves half of a link, a mention or an entity.
 - No picture address is loaded. An address is given, as a link, only where the picture or video is the content, and only web and mail addresses become links. Colours are not used.
 - A block of a kind that is not known is said to be there and not shown.
 - The text is as Slack writes it, so links, mentions and marks read as in a message, and it is escaped the same way. A value that is not of the expected type is left out.
