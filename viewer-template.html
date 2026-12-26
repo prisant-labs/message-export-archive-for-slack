@@ -291,7 +291,7 @@ td.files a{white-space:nowrap}
       <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
       <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
     <p id="sh-caution"></p>
-    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line. A web page is one file to send, that opens in any browser. JSON is for other programs, and is not taken back into the archive.</p>
+    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line, and after a semicolon. A web page is one file to send, that opens in any browser. JSON is for other programs, and is not taken back into the archive.</p>
     <h3>Preview of the first messages</h3>
     <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
@@ -1431,7 +1431,7 @@ td.files a{white-space:nowrap}
   // JSON for other programs. A time is given as text with the offset of its own date, and message stamps stay as Slack wrote them.
   const isoAt = (ms) => { const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${offsetAt(ms)}`; };
   const jsonPart = (p) => ({ kind: p.k, from: asRead(p.by), channel: p.k === 'forward' ? asRead(p.n) : '', sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
-    fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files, buttons: p.b, footer: p.k === 'forward' ? '' : asRead(p.n), left_out: p.more });
+    fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files.map((n) => asRead(n)), buttons: p.b.map((n) => asRead(n)), footer: p.k === 'forward' ? '' : asRead(p.n), left_out: p.more });
   // merge.py knows the file by how it starts and refuses it, so that a filtered copy never enters an archive as a save
   const shareJson = (sel) => {
     const { about: a, leftOut: l } = sel, messages = [];

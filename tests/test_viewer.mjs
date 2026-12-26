@@ -119,7 +119,16 @@ window.__print = async () => { // presses Print, and says whether the page was h
 };
 window.__judgeFile = ({ name, text }, bad) => { // what a saved file must never hold, whatever the data is
   if (!name || !text) bad.add('nothing was saved');
-  if (/\\.csv$/.test(name) && /(^|[\\r\\n;])"*[=+\\-@\\t]/.test(text)) bad.add('a formula in the CSV');
+  if (/\\.csv$/.test(name)) {
+    const cell = /("(?:[^"]|"")*"|[^",\\r\\n]*)(,|\\r\\n)/y, body = text.slice(1);
+    let k = 0, end = 0, m;
+    while ((m = cell.exec(body))) { // the second column is the page's own offset from UTC
+      end = cell.lastIndex;
+      if (k++ !== 1 && /^"?[=+\\-@\\t\\r]/.test(m[1])) bad.add('a formula in the CSV');
+      if (m[2] !== ',') k = 0;
+    }
+    if (end !== body.length || /[\\r\\n;]"*[=+\\-@\\t]/.test(body)) bad.add('a CSV that cannot be read, or a formula after a line break or a semicolon');
+  }
   if (/\\.json$/.test(name)) {
     let data; try { data = JSON.parse(text); } catch (e) {}
     if (!data || !text.startsWith('{\\n  "format": "chat-export-selection",') || data.messages.length !== data.message_count) bad.add('the JSON is not a selection, or does not hold what it counts');
@@ -1224,7 +1233,7 @@ const sheet = () => {
   const data = only([first,
     d('03-28T12:05', 'a "quoted", line\n=2+2\n- a point\r\nwait;@SUM(A1);"=3+3"', { u: 'U2', p: first.t, o: 1, e: 1 }),
     d('03-30T12:00', '<@U2> said <https://x.test/a|here> &amp; &lt;b&gt;', { u: 'U3', v: 1, d: '2026-05-02T00:00:00Z', f: [['-plan; =x.pdf', 'conversations/a_C1/attachments/F1_plan.pdf', 10, 'application/pdf', 'https://example.com/slack-file'], ['logo.png', null, 10, 'image/png', '']] }),
-    d('03-30T12:05', '', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title', l: 'https://x.test/p', x: '=in a preview' }] })]);
+    d('03-30T12:05', '', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title', l: 'https://x.test/p', x: '=in a preview', files: ['<@U2>.txt'], b: ['R&amp;D'] }] })]);
   data.conversations[0].label = '=alpha';
   data.names = { U1: '@Ada', U2: 'Bea', U3: '-Cy', B1: 'Builder' };
   return data;
@@ -1261,14 +1270,14 @@ const csvFile = async () => {
       ['2026-03-28 12:00', '+00:00', A, "'@Ada", "'=1+1", 'no', '2026-03-28 12:00', '', "'+1 3; tada 1", '', '', a, ''],
       ['2026-03-28 12:05', '+00:00', A, 'Bea', 'a "quoted", line\n\'=2+2\n\'- a point\nwait;\'@SUM(A1);\'"=3+3"', 'yes', '2026-03-28 12:00', '', '', 'yes', '', b, 'from another company'],
       ['2026-03-30 13:00', '+01:00', A, "'-Cy", "'@Bea said here (https://x.test/a) & <b>", 'no', '', "'-plan; =x.pdf; logo.png", '', '', 'yes', c, 'changed'],
-      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title (https://x.test/p)\n'=in a preview", 'no', '', '', '', '', '', e, 'app'],
+      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title (https://x.test/p)\n'=in a preview\n📎 @Bea.txt\nButtons (not usable here): R&D", 'no', '', '', '', '', '', e, 'app'],
     ];
     const off = rows.flatMap((row, i) => row.map((x, k) => (x === want[i]?.[k] ? null : `row ${i} ${want[0][k]}: ${JSON.stringify(x)}`))).filter(Boolean);
     quiet('83. a CSV has one row for each message the window counts, and a message =1+1 is text in it', r.count === 4 && rows.length === 5 && !off.length && r.all.text.startsWith('\ufeffsent_at,') && /;?charset=utf-8/.test(r.all.type)
       && r.all.name === '=alpha_2026-03-28_2026-03-30.csv' && /^The browser saves 4 messages as /.test(r.said), [off.slice(0, 4), r.count, r.all.name, r.all.type, r.said]);
     // Excel in many countries splits lines at semicolons, where quotes in the middle of a cell mean nothing
     const loose = r.all.text.slice(1).split(/[\r\n;]/).map((s) => s.replace(/^"+/, '')).filter((s) => /^[=+\-@\t]/.test(s));
-    quiet('84. no formula starts a cell also where a spreadsheet splits at semicolons and lines, and the window speaks of the apostrophe', !loose.length && /apostrophe/.test(r.note), [loose, r.note.slice(-300)]);
+    quiet('84. no formula starts a cell also where a spreadsheet splits at semicolons and lines, and the window speaks of the apostrophe', !loose.length && /apostrophe .* semicolon/.test(r.note), [loose, r.note.slice(-300)]);
     const bare = csvRows(r.bare.text.slice(1));
     quiet('85. with file names and reactions off, a CSV holds neither, and it never holds a path or an address of a file', bare.length === 5 && bare.slice(1).every((row) => row[7] === '' && row[8] === '') && !/plan|logo|tada/.test(r.bare.text)
       && !/attachments|slack-file|F1_/.test(r.all.text + r.bare.text), bare.map((row) => [row[4], row[7], row[8]]));
@@ -1359,7 +1368,7 @@ const jsonFile = async () => {
     && a.ts === data.messages[0].t && a.message_id === `C1-${a.ts}` && a.sent_at === start && a.author === '@Ada' && a.text === '=1+1' && a.is_reply === false && a.thread_started === start && JSON.stringify(a.reactions) === '[{"name":"+1","count":3},{"name":"tada","count":1}]'
     && b.is_reply === true && b.thread_started === start && b.edited === true && b.text.startsWith('a "quoted", line\n=2+2\n') && JSON.stringify(b.marks) === '["from another company"]'
     && c.sent_at === '2026-03-30T13:00:00+01:00' && c.text === '@Bea said here (https://x.test/a) & <b>' && c.thread_started === '' && c.possibly_deleted === true && JSON.stringify(c.files) === '["-plan; =x.pdf","logo.png"]'
-    && e.parts.length === 1 && e.parts[0].kind === 'preview' && e.parts[0].title === '@title' && e.parts[0].link === 'https://x.test/p' && e.parts[0].text === '=in a preview' && e.parts[0].from === '+example'
+    && e.parts.length === 1 && e.parts[0].kind === 'preview' && e.parts[0].title === '@title' && e.parts[0].link === 'https://x.test/p' && e.parts[0].text === '=in a preview' && e.parts[0].from === '+example' && e.parts[0].files[0] === '@Bea.txt' && e.parts[0].buttons[0] === 'R&D'
     && !/attachments|slack-file|F1_|@example\.com/.test(file.text), [file.name, file.type, file.text.slice(0, 1500)]);
 
   // the same choices in every format: one count, and the same words about what was left out

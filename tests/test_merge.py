@@ -560,6 +560,14 @@ class SharedCopy(unittest.TestCase):
             self.assertIn("0 capture files", out)
             self.assertIn("0 conversations, 0 captures imported", out)
 
+    def test_the_merge_page_shows_it_as_skipped(self):
+        import merge_ui
+        (self.inbox / "team.json").write_text('{\n  "format": "chat-export-selection"\n}', encoding="utf-8")
+        result = merge_ui.run_merge(str(self.inbox), str(self.archive), False, True)
+        self.assertTrue(result["ok"], result["log"])
+        self.assertEqual([line.partition(",")[0] for line in result["skipped"]], ["team.json: it is a copy made with Share in the viewer"])
+        self.assertTrue((self.inbox / "team.json").is_file())
+
 
 class Versions(unittest.TestCase):
     def test_every_version_number_agrees(self):
