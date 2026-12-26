@@ -32,6 +32,7 @@ Maps, the partner company, as Tomas. ?teams=both signs the page in to both works
 import argparse
 import json
 import random
+import socketserver
 import sys
 import threading
 import time
@@ -457,6 +458,14 @@ class H(BaseHTTPRequestHandler):
         return self.send(404, {"error": "not found"})
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self):
+        """As in http.server, but without looking up the computer's name. Nothing uses it, and on a Mac the lookup can
+        take many seconds, longer than the tests wait."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
     load(date.fromisoformat(ARGS.anchor) if ARGS.anchor else None)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -464,5 +473,5 @@ if __name__ == "__main__":
     print(f"Mock Slack ({WS.team['name']}, {len(WS.conversations)} conversations, {total} messages, story ends {WS.anchor}) "
           f"on http://localhost:{PORT}/client/T0MOCK/C0MOCK1  (out: {OUT})")
     if ARGS.api_port:
-        threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", ARGS.api_port), H).serve_forever, daemon=True).start()
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+        threading.Thread(target=Server(("127.0.0.1", ARGS.api_port), H).serve_forever, daemon=True).start()
+    Server(("127.0.0.1", PORT), H).serve_forever()

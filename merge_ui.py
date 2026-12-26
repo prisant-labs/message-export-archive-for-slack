@@ -27,6 +27,7 @@ import os
 import re
 import secrets
 import shutil
+import socketserver
 import subprocess
 import sys
 import threading
@@ -329,6 +330,14 @@ def idle_watch(server):
             return
 
 
+class PageServer(ThreadingHTTPServer):
+    def server_bind(self):
+        """As in http.server, but without looking up the computer's name. Nothing uses it, and on a Mac the lookup can
+        take many seconds, in which the page does not open."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Open a local page for merging Message Archive captures.")
     ap.add_argument("--inbox", help="save folder to start with (remembered)")
@@ -345,7 +354,7 @@ def main(argv=None):
     if not settings.get("problem"):
         save_settings(settings)
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server = PageServer(("127.0.0.1", args.port), Handler)
     server.key = secrets.token_urlsafe(24)
     server.settings = settings
     url = f"http://127.0.0.1:{server.server_address[1]}/?key={server.key}"

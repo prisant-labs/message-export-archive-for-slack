@@ -17,6 +17,7 @@ import os
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -103,7 +104,7 @@ def zipped(cid="aaaaaaaa-1", channel="C0AAAAA", fid="F2", name="pic.png"):
 
 class Safety(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="sb-safety-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="sb-safety-")).resolve()  # as the merge sees it: a Mac has its temp folder behind a link
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.inbox, self.archive = self.tmp / "in", self.tmp / "ar"
         self.inbox.mkdir()
@@ -1068,6 +1069,15 @@ class Safety(unittest.TestCase):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual([(x["file"], x["new"]) for x in r["rows"]], [("chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json", 1)])
+
+    def test_the_merge_page_starts_without_looking_up_a_name(self):
+        """On a Mac the lookup can take many seconds, and the page does not open until it ends."""
+        asked = []
+        self.addCleanup(setattr, socket, "getfqdn", socket.getfqdn)
+        socket.getfqdn = lambda *a: asked.append(a) or "name"
+        server = merge_ui.PageServer(("127.0.0.1", 0), merge_ui.Handler)
+        self.addCleanup(server.server_close)
+        self.assertEqual((asked, server.server_port), ([], server.server_address[1]))
 
     def test_two_merges_cannot_write_to_one_archive(self):
         self.archive.mkdir()

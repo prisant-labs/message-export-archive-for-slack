@@ -9,6 +9,7 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - **Fix: a file name over 120 characters keeps its ending,** such as `.docx`. Before, it was cut off, and a double-click could not open the file. Files merged before keep the name they have.
 - **Fix: a file shared in several messages is linked from each of them.** Before, only the first one had the link, and the others showed the file as not saved.
 - Fix: a link in a transcript did not open a file with `#` or `%` in its name.
+- Fix: on some Macs the merge page took many seconds to open.
 - When a path in the archive is too long for Windows, the merge says so and what to do.
 - **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
 - Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.
