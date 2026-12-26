@@ -38,6 +38,13 @@ const halfway = async (tab) => {
 const keep = async (tab) => tab.mouse(...await tab.inOld(`const b = $('[data-act=lost-save]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`));
 // Presses the button on a tab with an old panel, and waits until the new one has taken its place
 const replaced = async (tab) => { await tab.press(); await waitFor(async () => !await tab.pageSays('!!window.__chatExport'), 'the old panel to go'); await tab.panel(); };
+// Presses the button, waits for the message that must come of it, and gives what was said
+const pressAndHear = async (rig, tab) => {
+  const n = rig.dialogs.length;
+  await tab.press(); await waitFor(() => rig.dialogs.length > n, 'a message', 15000).catch(() => {});
+  await sleep(500); // a second one would be a fault
+  return rig.dialogs.slice(n);
+};
 const hosts = `[...document.documentElement.children].filter((n) => /^chat-export-host/.test(n.id)).length`;
 
 const PARTS = {
@@ -199,16 +206,17 @@ const PARTS = {
       const theirs = () => tab.pageSays(`(() => { const p = window.__chatExport; return p && { version: p.version, running: p.isRunning() }; })()`);
       let tab = await rig.open(`/client/T0MOCK/${C}`);
       await halfway(tab);
-      await tab.pageSays(`(() => { const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => real(f, ms >= 20000 ? 5000 : ms, ...a); return true; })()`); // its long waits, cut short
+      await tab.pageSays(`(() => { const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => (ms < 20000 ? real(f, ms, ...a) : real(function go() { if (window.__enough) f(...a); else real(go, 100); }, 100)); return true; })()`); // its long waits end when the test says so
       await tab.reloadExtension({ from: NEW });
-      let n = rig.dialogs.length; await tab.press(); await sleep(1500);
+      let said = await pressAndHear(rig, tab);
       const during = await theirs();
-      check('1. an old panel that is working stays, no second one opens, and the message says what to do', during && during.running && await tab.pageSays(hosts) === 1 && rig.dialogs.length === n + 1 && /1\.5\.4/.test(rig.dialogs[n]) && /Finish or cancel/.test(rig.dialogs[n]) && /reload this tab/.test(rig.dialogs[n]), { during, said: rig.dialogs.slice(n) });
+      check('1. an old panel that is working stays, no second one opens, and the message says what to do', during && during.running && await tab.pageSays(hosts) === 1 && said.length === 1 && /1\.5\.4/.test(said[0]) && /Finish or cancel/.test(said[0]) && /reload this tab/.test(said[0]), { during, said });
       // Its link to the extension has ended, so it stops by itself after a while
+      await tab.pageSays('window.__enough = true');
       await waitFor(async () => { const x = await theirs(); return x && !x.running; }, 'the old panel to give up', 60000);
-      rig.answers.push(false); n = rig.dialogs.length; await tab.press(); await sleep(1500);
+      rig.answers.push(false); said = await pressAndHear(rig, tab);
       const kept = await theirs();
-      check('2. one with an unfinished save is replaced only after a yes', !!kept && rig.dialogs.length === n + 1 && /unfinished save/.test(rig.dialogs[n]), { kept, said: rig.dialogs.slice(n) });
+      check('2. one with an unfinished save is replaced only after a yes', !!kept && said.length === 1 && /unfinished save/.test(said[0]), { kept, said });
       await replaced(tab);
       const offer = await tab.show('save');
       check('3. after a yes the new panel takes over, and offers the unfinished save', !await theirs() && await tab.pageSays(hosts) === 1 && /Unfinished capture/.test(offer), offer.slice(0, 200));
@@ -226,8 +234,8 @@ const PARTS = {
       let tab = await two.open('/client/T0MOCK/C0RANDOM');
       cpSync(NEW, two.ext, { recursive: true, filter: (f) => !/background\.js$/.test(f) }); // the browser still runs the old background.js
       await tab.pageSays('location.reload(), true'); await sleep(1500);
-      const n = two.dialogs.length; await tab.press(); await sleep(1500);
-      check('6. new files under the old extension: the panel does not start in the page, and says to reload the extension', await tab.pageSays(hosts) === 0 && two.dialogs.slice(n).some((d) => /reload the extension to finish updating/i.test(d) && /1\.5\.4/.test(d)), two.dialogs.slice(n));
+      const said = await pressAndHear(two, tab);
+      check('6. new files under the old extension: the panel does not start in the page, and says to reload the extension', await tab.pageSays(hosts) === 0 && said.some((d) => /reload the extension to finish updating/i.test(d) && /1\.5\.4/.test(d)), said);
       await tab.close();
     } finally { await two.stop(); }
     const three = await startRig(PORT, { from: OLD });
@@ -246,8 +254,8 @@ const PARTS = {
       await tab.until(`!!$('.body:not(.hidden) [data-act=save-collected]')`, 'the old panel to offer what it has');
       await four.inWorker('chrome.storage.local.clear().then(() => true)');
       await tab.reloadExtension({ from: NEW });
-      const n = four.dialogs.length; four.answers.push(false); await tab.press(); await sleep(1500);
-      check('8. an old panel that holds a cancelled save is replaced only after a yes, also when nothing is stored', !!await tab.pageSays('!!window.__chatExport') && four.dialogs.length === n + 1 && /unfinished save/.test(four.dialogs[n]), four.dialogs.slice(n));
+      four.answers.push(false); const said = await pressAndHear(four, tab);
+      check('8. an old panel that holds a cancelled save is replaced only after a yes, also when nothing is stored', !!await tab.pageSays('!!window.__chatExport') && said.length === 1 && /unfinished save/.test(said[0]), said);
     } finally { await four.stop(); }
   },
 };
