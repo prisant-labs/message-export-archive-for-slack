@@ -238,6 +238,22 @@ td.files a{white-space:nowrap}
 #sh-preview blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #d5d8dd}
 .sh-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
 #sh-said{flex:1 1 200px;font-size:12.5px;color:#444;overflow-wrap:anywhere}
+/* What is printed: a share laid out in #print. Only then is the page changed for paper, so the browser's own Print is as before. */
+#print{display:none}
+@media print{
+  html.printing,html.printing body{height:auto;overflow:visible;background:#fff}
+  html.printing body>:not(#print){display:none !important}
+  html.printing #print{display:block}
+}
+/* The margins are inside each page: with none around it, the browser has no room to print where this file is */
+#print{padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#print h2{font-size:15pt;margin:0 0 6px}
+#print h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
+#print p,#print div{margin:0 0 8px;break-inside:avoid}
+#print blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
+#print pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
+#print .pic{display:block;break-inside:avoid}
+#print img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
 </style>
 </head>
 <body>
@@ -258,7 +274,7 @@ td.files a{white-space:nowrap}
     <fieldset id="sh-dates"><legend>Dates</legend>
       <label><input type="checkbox" id="sh-whole"><span id="sh-whole-say"></span></label></fieldset>
     <fieldset><legend>Include</legend>
-      <label><input type="checkbox" id="sh-files">File names</label>
+      <label><input type="checkbox" id="sh-files">File names, and saved pictures in print</label>
       <label><input type="checkbox" id="sh-reacts">Reactions</label>
       <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
       <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
@@ -266,7 +282,7 @@ td.files a{white-space:nowrap}
     <h3>Preview of the first messages</h3>
     <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
-  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><span id="sh-said" role="status"></span></div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><span id="sh-said" role="status"></span></div>
 </dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
@@ -343,6 +359,7 @@ td.files a{white-space:nowrap}
 </div>
 </div>
 <div class="tip" id="tip"></div>
+<div id="print"></div>
 
 <script type="application/json" id="data">/*__CHAT_EXPORT_DATA__*/null</script>
 <script>
@@ -849,6 +866,9 @@ td.files a{white-space:nowrap}
     return '📎';
   };
 
+  // A saved file that may be shown as a picture: never a saved page, and of the pages only an SVG, which runs nothing as a picture
+  const isPicture = (mime, local) => !!local && isImage(mime, local) && (!isPage(local) || isSvg(local));
+
   // People: initials on a colour that stays the same for each person everywhere
   const AV = [['#dceafd', '#1b4f8f'], ['#fde4d6', '#93400f'], ['#d4f1e8', '#0b6650'], ['#fbecc9', '#765000'], ['#fbe1ec', '#93294f'], ['#dcefdc', '#155e22'], ['#e6e0fb', '#46309e'], ['#e8eaed', '#3f4650']];
   const hashStr = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; };
@@ -905,7 +925,7 @@ td.files a{white-space:nowrap}
     const imgs = [], cards = [];
     const id = msgId(m) + (o.reply && m.b ? '-t' : ''); // the copy in the thread needs its own
     for (const [name, local, size, mime, link] of (m.f || [])) {
-      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      if (isPicture(mime, local)) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
       else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
       else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
       else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
@@ -1207,7 +1227,7 @@ td.files a{white-space:nowrap}
     const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
     return {
       about: { thread: thread ? { who: root ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
-        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, filters: named, zone: zoneAt(to) },
+        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
       items, leftOut, show: { files: o.files, reacts: o.reacts },
     };
   };
@@ -1215,7 +1235,8 @@ td.files a{white-space:nowrap}
   // The same facts in words, for the window and for the top of every copy
   const oneThread = ({ who, started }) => `one thread${who ? ` started by ${who}` : ' started'}${started ? ` on ${dayWords(started)} at ${clock(started)}` : ''}`;
   const shareSize = (a) => [...(a.thread ? [oneThread(a.thread)] : []), plural(a.count, 'message'), ...(a.count ? [daySpan(a.from, a.to)] : []), ...(a.people ? [plural(a.people, 'person', 'people')] : [])].join(', ');
-  const shareWords = ({ about: a, leftOut: l }) => {
+  const BY_NAME = 'Files are given by name only.';
+  const shareWords = ({ about: a, leftOut: l }, byName = BY_NAME) => {
     const these = a.thread ? 'this thread' : 'these threads';
     const were = (n, one, rest = '') => (n ? [`${plural(n, one)}${rest} ${n === 1 ? 'was' : 'were'} left out.`] : []);
     return [...a.filters.map((f) => `${f}.`),
@@ -1224,9 +1245,9 @@ td.files a{white-space:nowrap}
       ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
       ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
       ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to ${a.thread ? 'this thread' : 'these messages'} than the archive has.`] : []),
-      ...(a.files ? ['Files are given by name only.'] : []), `Times are in ${a.zone}.`].join(' ');
+      ...(a.files ? [byName] : []), `Times are in ${a.zone}.`].join(' ');
   };
-  const shareTop = (sel) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel)];
+  const shareTop = (sel, byName) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel, byName)];
 
   // What each format writes one after the other: a day, a line where the first message of a thread is missing, or a message
   function* steps(sel) {
@@ -1288,16 +1309,25 @@ td.files a{white-space:nowrap}
     }).join('');
     return walk(t.content, false).replace(/<\/blockquote><br><blockquote>/g, '<br>'); // lines quoted one after the other
   };
-  function* shareHtml(sel) {
+  const fileNames = (m, files) => files.map((f) => `📎 ${esc(f)}`).join(' ');
+  function* shareHtml(sel, fileLine = fileNames) {
     for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {
       if (!m) { yield day ? `<h3>${esc(day)}</h3>` : `<p><i>${esc(gap)}</i></p>`; continue; }
-      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), files.map((f) => `📎 ${esc(f)}`).join(' '), reacts && `Reactions: ${esc(reacts)}`];
+      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), fileLine(m, files), reacts && `Reactions: ${esc(reacts)}`];
       const text = lines.filter(Boolean).join('<br>').replace(/<br>(?=<(?:pre|blockquote)>)|(<\/(?:pre|blockquote)>)<br>/g, '$1');
       const box = /<(?:pre|blockquote)>/.test(text) ? 'div' : 'p'; // a paragraph cannot hold those two
       yield reply ? `<blockquote><${box}>${text}</${box}></blockquote>` : `<${box}>${text}</${box}>`;
     }
   }
-  const shareDoc = (sel) => [`<h2>${esc(sel.about.name)}</h2>`, ...shareTop(sel).map((s) => `<p>${esc(s)}</p>`), ...shareHtml(sel)].join('');
+  const shareDoc = (sel, byName, fileLine) => [`<h2>${esc(sel.about.name)}</h2>`, ...shareTop(sel, byName).map((s) => `<p>${esc(s)}</p>`), ...shareHtml(sel, fileLine)].join('');
+
+  // ------------------------------------------------------------ a share on paper
+  // As the formatted text, with the saved pictures shown. No link leads to a saved file: a PDF would keep its path.
+  const printFiles = (m, files) => files.map((f, i) => {
+    const [, local, , mime] = m.f[i];
+    return isPicture(mime, local) ? `<span class="pic"><img src="${esc(fileUrl(local))}" alt="">📎 ${esc(f)}</span>` : `📎 ${esc(f)}`;
+  }).join(' ');
+  const printDoc = (sel) => `<style>@page{margin:0}</style>${shareDoc(sel, sel.about.pictures ? 'Saved pictures are shown; other files are given by name only.' : BY_NAME, printFiles)}`;
 
   // ------------------------------------------------------------ the Share window
   const PREVIEW = 8; // days and messages shown of what will go out
@@ -1308,10 +1338,11 @@ td.files a{white-space:nowrap}
       files: on('sh-files'), reacts: on('sh-reacts'), notices: on('sh-notices'), gone: on('sh-gone') }, sharing.thread);
     const { about } = sel, first = [];
     $('sh-whole').disabled = !$('sh-scope').hidden && on('sh-only');
-    $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
+    const byName = about.pictures ? `${BY_NAME} Print or save as PDF also shows ${plural(about.pictures, 'saved picture')}.` : BY_NAME;
+    $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel, byName))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
     for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
     showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
-    $('sh-copy').disabled = $('sh-save').disabled = !about.count;
+    $('sh-copy').disabled = $('sh-save').disabled = $('sh-print').disabled = !about.count;
     $('sh-said').textContent = '';
   };
   const showCopy = (html) => {
@@ -1338,6 +1369,8 @@ td.files a{white-space:nowrap}
   };
   // A name without what a file name cannot hold, and not too long: safe_name() in merge.py
   const safeName = (s) => (s || 'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, '');
+  // What a saved copy is called, without its ending
+  const fileStem = ({ name, thread, from, to }) => `${safeName(name.replace(/^#/, ''))}${thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}`;
   const copyShare = async () => {
     const { sel } = sharing, html = shareDoc(sel), blob = (type, text) => new Blob([text], { type });
     try {
@@ -1351,20 +1384,58 @@ td.files a{white-space:nowrap}
     }
   };
   const saveShare = () => {
-    const { sel } = sharing, { name, from, to } = sel.about, a = document.createElement('a');
+    const { sel } = sharing, a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([shareMd(sel)], { type: 'text/markdown' }));
-    a.download = `${safeName(name.replace(/^#/, ''))}${sel.about.thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}.md`;
+    a.download = `${fileStem(sel.about)}.md`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000); // once the browser has surely begun
     $('sh-said').textContent = `The browser saves ${plural(sel.about.count, 'message')} as ${a.download}.`;
   };
+  // Printing. Beyond PRINT_ASK messages a second press is wanted: that is well over a hundred pages.
+  const PRINT_ASK = 2000, PICTURE_WAIT = 20000;
+  let usualTitle = null; // the page's title, while a share is laid out for printing
+  const printDone = () => {
+    if (usualTitle == null) return;
+    document.title = usualTitle; usualTitle = null; $('print').innerHTML = ''; document.documentElement.classList.remove('printing');
+  };
+  const printShare = async () => {
+    const { sel } = sharing, { count } = sel.about;
+    if (count > PRINT_ASK && sharing.asked !== sel) {
+      sharing.asked = sel;
+      $('sh-said').textContent = `That is ${plural(count, 'message')}: a very long printout, which the browser may be slow to prepare. Press Print or save as PDF again to go on.`;
+      return;
+    }
+    $('sh-print').disabled = true; $('sh-said').textContent = 'Preparing to print…';
+    const doc = document.createElement('div');
+    doc.innerHTML = printDoc(sel);
+    // every picture has loaded or failed, or the wait is over
+    const pictures = [...doc.querySelectorAll('img')], came = new Set();
+    let timer;
+    // decode() answers also for a picture the browser already has, where no load event may come
+    await Promise.race([Promise.all(pictures.map((img) => img.decode().then(() => came.add(img), () => { if (img.complete && img.naturalWidth) came.add(img); }))),
+      new Promise((done) => { timer = setTimeout(done, PICTURE_WAIT); })]);
+    clearTimeout(timer);
+    if (!sharing || sharing.sel !== sel) return; // the window was closed, or a tick changed
+    const lost = pictures.filter((img) => !came.has(img));
+    for (const img of lost) img.replaceWith('(picture not shown) ');
+    $('print').replaceChildren(...doc.childNodes);
+    if (usualTitle == null) usualTitle = document.title;
+    document.title = fileStem(sel.about); // the name a browser proposes for the PDF
+    document.documentElement.classList.add('printing');
+    $('sh-print').disabled = false;
+    $('sh-said').textContent = lost.length ? `${plural(lost.length, 'picture')} could not be shown, and ${lost.length === 1 ? 'is' : 'are'} named instead.` : '';
+    window.print();
+  };
+  addEventListener('afterprint', printDone);
+  $('sh-print').addEventListener('click', printShare);
   $('share').addEventListener('change', drawShare);
   $('sh-copy').addEventListener('click', copyShare);
   $('sh-save').addEventListener('click', saveShare);
   $('sh-close').addEventListener('click', () => $('share').close());
   $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
+    if ($('share').open) return; // the word of an earlier closing, which came after the window was opened again
     const from = sharing?.thread && $('transcript').querySelector(`[data-share="${CSS.escape(sharing.thread)}"]`);
-    sharing = null; $('sh-preview').innerHTML = ''; (from || $('shareBtn'))?.focus();
+    sharing = null; $('sh-preview').innerHTML = ''; printDone(); (from || $('shareBtn'))?.focus();
   });
   $('share').addEventListener('keydown', (e) => { // Tab goes round inside the window
     if (e.key !== 'Tab') return;

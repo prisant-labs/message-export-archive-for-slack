@@ -314,7 +314,7 @@ The files hold other people's messages, **including direct messages**. Use only 
 
 ### Sharing a conversation
 
-Open the conversation on the Messages page and press **Share**. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. **Copy** puts the conversation on the clipboard, to paste into a document, a mail or a chat. **Save as Markdown** saves it as a text file named after the conversation and its dates. The person who receives it needs no tool.
+Open the conversation on the Messages page and press **Share**. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. **Copy** puts the conversation on the clipboard, to paste into a document, a mail or a chat. **Save as Markdown** saves it as a text file named after the conversation and its dates. **Print or save as PDF** opens the browser's print window with just what is being shared, threads open and saved pictures shown; choose Save as PDF there for a file. Above 2,000 messages it asks first. The person who receives it needs no tool.
 
 To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as above: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
 
@@ -322,7 +322,7 @@ To share one thread, press **Share thread** beside it, folded or not. It goes ou
 - **With a person or a text filter on**, matching messages go out with their whole threads. Choose **Only the matching messages** to leave out the rest of each thread.
 - **With dates set**, nothing from outside them goes out. When a thread began earlier, a line says on which day. Tick **Include whole threads, also outside these dates** to add the rest of those threads.
 - **You choose what goes with it**: file names, reactions, Slack's notices (joins, renames), and messages possibly deleted in Slack. Those are marked, and leaving them out here does not change the setting beside the filters.
-- **Files go out by name only**, never the files themselves, their place on your computer or their address in Slack. Links that people typed in a message stay. Times are in your computer's time zone, which the copy names.
+- **Files go out by name only** (printing also shows saved pictures; untick **File names** to leave both out), never the files themselves, their place on your computer or their address in Slack. Links that people typed in a message stay. Times are in your computer's time zone, which the copy names.
 - For direct messages, group messages and private channels, the window reminds you to check that the people in them are happy for you to share.
 
 If the browser does not allow copying, the window shows all of the text, selected, for you to copy by hand.

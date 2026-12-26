@@ -83,12 +83,14 @@ const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', 
 
 // What the page is watched for, added before its own script runs
 const WATCH = `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
-if (navigator.clipboard) navigator.clipboard.write = async ([item]) => { window.__copied = { html: await (await item.getType('text/html')).text(), md: await (await item.getType('text/plain')).text() }; };`;
+if (navigator.clipboard) navigator.clipboard.write = async ([item]) => { window.__copied = { html: await (await item.getType('text/html')).text(), md: await (await item.getType('text/plain')).text() }; };
+window.__printed = 0; window.print = () => { window.__printed++; window.__atPrint?.(); }; /* no test reaches the real one */
+`;
 // Opens the Share window, sets the ticks named, presses Copy, and says what the window said and what was copied
 const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) => {
   const $ = (id) => document.getElementById(id);
   window.__copied = null;
-  if (!$('share').open) (from ? document.querySelector('[data-share="' + from + '"]') : $('shareBtn')).click();
+  if (!$('share').open) (from ? document.querySelector('[data-share="' + CSS.escape(from) + '"]') : $('shareBtn')).click();
   for (const [id, on] of Object.entries(ticks)) if ($(id).checked !== on) $(id).click();
   if (!$('sh-copy').disabled) $('sh-copy').click();
   for (let k = 0; k < 400 && !$('sh-copy').disabled && !window.__copied; k++) await new Promise((r) => setTimeout(r, 5));
@@ -96,6 +98,12 @@ const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) =>
     count: Number(($('sh-about').textContent.match(/([\\d,.]+) messages?,/) || [, '0'])[1].replace(/\\D/g, '')) };
   if (!stay) $('sh-close').click();
   return out;
+};
+window.__print = async () => { // presses Print, and says whether the page was handed to the printer
+  const had = window.__printed;
+  document.getElementById('sh-print').click();
+  for (let k = 0; k < 600 && window.__printed === had; k++) await new Promise((r) => setTimeout(r, 5));
+  return window.__printed > had;
 };
 window.__judgeShare = ({ html, md }, bad) => { // nothing but plain tags, and nothing in either text that opens or loads by itself
   const t = document.createElement('template'); t.innerHTML = html;
@@ -142,7 +150,8 @@ const EXERCISE = `(async () => {
     document.getElementById('openAll')?.click(); scan(); hover();
     const thumb = document.querySelector('.thumb');
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
-    const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan(); document.getElementById('sh-close').click();
+    const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan();
+    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
     window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
     for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
     for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
@@ -828,6 +837,105 @@ const threadShares = async () => {
   } finally { await page.evaluate('localStorage.clear()').catch(() => {}); await page.close(); }
 };
 
+// Print or save as PDF. Pictures that are there, one that is not, a saved page that says it is a picture, and more
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAD0lEQVR4nGNo+M+AjBgAAKsRB/3nG5kaAAAAAElFTkSuQmCC', 'base64');
+const printed = () => {
+  const data = plan(), file = (name, saved, mime) => [name, saved && `conversations/a_C1/attachments/${saved}`, 10, mime, 'https://example.com/slack-file'];
+  data.messages.push(at('2026-05-02T09:00:00Z', `<img src=x onerror="window.__pwned=1"> ${'w'.repeat(400)}\n\`\`\`${'code '.repeat(100)}\`\`\``.replaceAll('<img', '&lt;img').replace('">', '"&gt;'), {
+    f: [file('here #1.png', 'F1 #1.png', 'image/png'), file('drawing.svg', 'F2_x.svg', 'image/svg+xml'), file('gone.png', 'F3_gone.png', 'image/png'), file('looks.png', 'F4_x.html', 'image/png'), file('doc.pdf', 'F5_x.pdf', 'application/pdf'), file('elsewhere.png', null, 'image/png')] }));
+  return data;
+};
+// What is on the page at the moment the printer is asked for
+const AT_PRINT = `window.__atPrint = () => { const box = document.getElementById('print'); window.__at = { title: document.title, on: document.documentElement.className, html: box.innerHTML, text: box.textContent,
+  messages: (box.innerHTML.match(/<(?:p|div)><b>[^<]*<\\/b> (?:\\d+ \\w+ \\d{4} )?\\d\\d:\\d\\d/g) || []).length, links: [...box.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+  pictures: [...box.querySelectorAll('img')].map((i) => [decodeURIComponent(i.getAttribute('src').split('/').pop()), i.complete && i.naturalWidth > 0]), when: performance.now() }; };`;
+const printing = async () => {
+  const archive = path.join(work, 'print'), attachments = path.join(archive, 'conversations', 'a_C1', 'attachments');
+  build([{ archive, data: printed() }]);
+  put(path.join(attachments, 'F1 #1.png'), PNG);
+  put(path.join(attachments, 'F2_x.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>window.__pwned=1</script><rect width="40" height="20"/></svg>');
+  put(path.join(attachments, 'F4_x.html'), '<script>window.__pwned=1</script>');
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  const media = (of) => send('Emulation.setEmulatedMedia', { media: of }, page.sid);
+  const shown = () => page.evaluate(`[...document.body.children].filter((e) => e.tagName !== 'SCRIPT' && getComputedStyle(e).display !== 'none').map((e) => e.id || e.className)`);
+  const pdf = async (more) => Buffer.from((await send('Page.printToPDF', { printBackground: true, ...more }, page.sid)).data, 'base64').toString('latin1');
+  const now = `({ title: document.title, on: document.documentElement.className, left: document.getElementById('print').childNodes.length, open: document.getElementById('share').open, said: document.getElementById('sh-about').textContent })`;
+  try {
+    await page.evaluate(AT_PRINT);
+    await media('print'); const menu = await shown(); await media('screen');
+    const before = await page.evaluate(now);
+    const out = await page.evaluate(`(async () => {
+      document.querySelector('.navitem[data-page=messages]').click();
+      const share = await window.__share({ 'sh-reacts': true }, true);
+      // a picture that is slow to arrive: the printer is asked for only when it has
+      const decode = HTMLImageElement.prototype.decode; let arrived = 0;
+      HTMLImageElement.prototype.decode = function () { return decode.call(this).finally(() => new Promise((r) => setTimeout(() => { arrived = performance.now(); r(); }, 400))); };
+      const went = await window.__print();
+      HTMLImageElement.prototype.decode = decode;
+      return { share, went, after: window.__at.when - arrived, arrived, at: window.__at, said: document.getElementById('sh-said').textContent };
+    })()`, 30000);
+    const { share, at: laid } = out;
+    quiet('54. print lays out every message of the share, threads open, with what the window says at the top', out.went && share.count === 12 && laid.messages === 12 && inHtml(share.html) === 12 && /printing/.test(laid.on)
+      && laid.html.includes('<h2>#alpha</h2><p>Public channel, 12 messages, 3 March 2026 to 2 May 2026, 3 people</p>') && laid.text.includes('1 notice from Slack') && laid.text.includes('Times are in UTC.') && laid.text.includes('zebra regret (possibly'.slice(0, 12))
+      && /Saved pictures are shown; other files are given by name only\./.test(laid.text) && /Files are given by name only\. Print or save as PDF also shows 3 saved pictures\./.test(share.words) && /Files are given by name only\. Times/.test(share.md), [share.count, laid.messages, laid.text.slice(0, 500), share.words]);
+    quiet('55. a message that holds HTML is text, saved pictures are waited for, and other files are names', laid.text.includes('<img src=x onerror="window.__pwned=1">') && !/onerror="[^&]/.test(laid.html.replace(/&lt;.*?&gt;/g, ''))
+      && JSON.stringify(laid.pictures) === '[["F1 #1.png",true],["F2_x.svg",true]]' && out.arrived > 0 && out.after >= 0 && /\(picture not shown\) 📎 gone\.png/.test(laid.text)
+      && ['here #1.png', 'drawing.svg', 'looks.png', 'doc.pdf', 'elsewhere.png', 'a [plan].pdf', 'notes.txt'].every((n) => laid.text.includes(`📎 ${n}`)) && JSON.stringify(laid.links) === '["https://x.test/a"]' && !/slack-file|F4_x|F5_x/.test(laid.html), [laid.pictures, out.arrived, out.after, laid.links, laid.text.slice(-600)]);
+    quiet('56. the title is the name a PDF is saved under, while it prints', laid.title === 'alpha_2026-03-03_2026-05-02', laid.title);
+
+    await media('print'); const only = await shown(), shell = await page.evaluate(`[document.documentElement, document.body].map((e) => getComputedStyle(e).overflow)`);
+    const wide = await page.evaluate(`[...document.querySelectorAll('#print *')].filter((e) => e.getBoundingClientRect().right > document.getElementById('print').getBoundingClientRect().right + 1).map((e) => e.tagName)`);
+    await media('screen'); const screen = await shown();
+    quiet('57. on paper there is the share and nothing else, long words and code wrap, and the screen is as it was', JSON.stringify(only) === '["print"]' && shell.join() === 'visible,visible' && !wide.length && !screen.includes('print') && screen.includes('app'), [only, shell, wide, screen]);
+    const file = await pdf();
+    await page.evaluate(`window.dispatchEvent(new Event('afterprint'))`);
+    const after = await page.evaluate(now);
+    quiet('58. a PDF of more than one page comes out, and afterwards all is as before', file.startsWith('%PDF') && (file.match(/\/Type *\/Page\b/g) || []).length > 1 && after.title === before.title && after.on === '' && after.left === 0 && after.open && out.said === '1 picture could not be shown, and is named instead.', [(file.match(/\/Type *\/Page\b/g) || []).length, before, after, out.said]);
+    // the browser's headers and footers would put the file's own address on every page: there is no room for them
+    await page.evaluate(`window.__print()`);
+    const headed = await pdf({ displayHeaderFooter: true });
+    quiet('65. the browser cannot print where the file is, even with its headers and footers on', headed.length === file.length && headed.startsWith('%PDF'), [file.length, headed.length]);
+    await media('print'); const again = await shown(); await media('screen');
+    quiet('59. printing from the browser’s own menu is as it was', menu.includes('app') && !menu.includes('print') && JSON.stringify(again.filter((x) => x !== 'share')) === JSON.stringify(menu), [menu, again]);
+
+    const bare = await page.evaluate(`(async () => {
+      document.getElementById('sh-files').click(); await window.__print(); const at = window.__at; window.dispatchEvent(new Event('afterprint'));
+      // a picture that neither loads nor fails does not hold up the printer for ever
+      document.getElementById('sh-files').click();
+      const wait = window.setTimeout; window.setTimeout = (f, ms) => wait(f, Math.min(ms, 300));
+      const decode = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = () => new Promise(() => {});
+      const went = await window.__print(), stuck = window.__at; HTMLImageElement.prototype.decode = decode; window.setTimeout = wait;
+      document.getElementById('sh-close').click(); await new Promise((r) => setTimeout(r, 50));
+      return { at, went, stuck, closed: [document.title, document.documentElement.className, document.getElementById('print').childNodes.length] };
+    })()`, 30000);
+    quiet('60. with file names off, no picture goes out either', !bare.at.pictures.length && !/📎|drawing\.svg|here #1/.test(bare.at.text) && /8 file names were left out\./.test(bare.at.text), [bare.at.pictures, bare.at.text.slice(0, 400)]);
+    quiet('61. a picture that never answers is named instead, and the printer is still reached', bare.went && !bare.stuck.pictures.length && (bare.stuck.text.match(/\(picture not shown\)/g) || []).length === 3, [bare.went, bare.stuck.pictures]);
+    quiet('62. closing the window puts the page back even where the browser says nothing after printing', bare.closed[0] === before.title && bare.closed[1] === '' && bare.closed[2] === 0, bare.closed);
+    check('63. nothing from a saved file ran, and nothing was blocked', !(await page.evaluate('window.__pwned || 0')) && !(await page.evaluate('window.__csp.length')) && !page.log.exceptions.length, page.log.exceptions[0] || '');
+  } finally { await page.close(); }
+
+  // More than 2,000 messages: it asks first
+  const many = (n) => only(Array.from({ length: n }, (_, i) => at(new Date(Date.parse('2026-01-01T00:00:00Z') + i * 600000).toISOString(), `message ${i}`)));
+  const jobs = [2000, 2001].map((n) => ({ archive: path.join(work, 'print', `${n}`), data: many(n) }));
+  build(jobs);
+  const seen = [];
+  for (const job of jobs) {
+    const tab = await open(pathToFileURL(path.join(job.archive, 'viewer.html')).href, 'UTC');
+    try {
+      seen.push(await tab.evaluate(`(async () => {
+        document.getElementById('sh-print') && document.getElementById('shareBtn').click();
+        const $ = (id) => document.getElementById(id), tick = () => new Promise((r) => setTimeout(r, 300));
+        $('sh-print').click(); await tick(); const first = [window.__printed, $('sh-said').textContent];
+        if (!first[0]) { $('sh-reacts').click(); $('sh-print').click(); await tick(); } // a changed tick asks again
+        const changed = window.__printed;
+        if (!changed) { $('sh-print').click(); await tick(); }
+        return { first, changed, then: window.__printed, messages: $('print').querySelectorAll('p').length };
+      })()`, 60000));
+    } finally { await tab.close(); }
+  }
+  quiet('64. more than 2,000 messages are printed only after it has asked', seen[0].first[0] === 1 && !seen[0].first[1] && seen[1].first[0] === 0 && /^That is 2,001 messages\b.*Press Print or save as PDF again/.test(seen[1].first[1]) && seen[1].changed === 0 && seen[1].then === 1 && seen[1].messages >= 2001, seen);
+};
+
 // Copying refused, saving, and everything from the keyboard
 const shareActions = async () => {
   const downloads = path.join(work, 'downloads'), data = plan();
@@ -881,7 +989,7 @@ const shareActions = async () => {
       const copied = await page.evaluate('window.__copied');
       await press('Escape'); await sleep(50);
       const shut = [await page.evaluate(`document.getElementById('share').open`), await where()];
-      quiet(`${n}. everything works from the keyboard alone, ${width} pixels wide`, opened === 'sh-close' && ['sh-files', 'sh-reacts', 'sh-notices', 'sh-gone', 'sh-preview', 'sh-copy', 'sh-save'].every((id) => seen.includes(id)) && seen.every((id) => /^sh-/.test(id)) && back === seen.at(-1)
+      quiet(`${n}. everything works from the keyboard alone, ${width} pixels wide`, opened === 'sh-close' && ['sh-files', 'sh-reacts', 'sh-notices', 'sh-gone', 'sh-preview', 'sh-copy', 'sh-save', 'sh-print'].every((id) => seen.includes(id)) && seen.every((id) => /^sh-/.test(id)) && back === seen.at(-1)
         && at.name === 'Share this conversation' && at.box.every(Boolean) && !at.wide.length && ticked && copied === 1 && shut.join() === 'false,shareBtn', [opened, seen, back, at, ticked, copied, shut]);
     }
   } finally { await page.close(); }
@@ -951,7 +1059,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
