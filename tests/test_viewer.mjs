@@ -1591,6 +1591,32 @@ const mergePage = async () => {
     })()`, 30000);
     check('96. the merge page says that the ticks beside a damaged choice are not the earlier choice', /What is ticked here is not what you chose before/.test(broken.note)
       && /Untick again what must stay out/.test(broken.note) && !/Saved/.test(broken.said), JSON.stringify(broken).slice(0, 200));
+    // a change made while a save waits, as it does while an automatic merge holds the archive
+    writeFileSync(choiceFile, JSON.stringify({ format_version: 1, leave_out_direct: false, leave_out: [], recent_days: 30 }));
+    const holder = spawn(PYTHON, ['-c', 'import sys\nsys.path.insert(0, sys.argv[1])\nimport merge\nwith merge.archive_lock(sys.argv[2]):\n    print("held", flush=True)\n    sys.stdin.read()',
+      tool, path.join(work, 'ui-archive')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    let pending;
+    try {
+      await new Promise((done, no) => { holder.stdout.once('data', done); setTimeout(() => no(new Error('the archive was not locked')), 15000); });
+      pending = await page.evaluate(`(async () => {
+        const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+        by('refresh').click();
+        for (let k = 0; k < 100 && document.querySelector('#ai .note'); k++) await tick();
+        document.querySelector('[data-ai="C1"]').click();
+        window.__button = by('ai-save');
+        window.__button.click();
+        for (let k = 0; k < 5; k++) await tick();
+        by('ai-days').value = '9'; by('ai-days').dispatchEvent(new Event('input'));
+        return { waiting: by('ai-save') === window.__button && window.__button.disabled };
+      })()`, 30000);
+    } finally { holder.stdin.end(); }
+    const after = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      for (let k = 0; k < 150 && by('ai-save') === window.__button; k++) await tick();
+      return { days: by('ai-days').value, said: by('ai-said').textContent, ticked: document.querySelector('[data-ai="C1"]').checked };
+    })()`, 30000);
+    check('97. a change made while a save waits stays on the merge page, marked as not saved', pending.waiting && after.days === '9' && after.said === 'Not saved yet.' && !after.ticked
+      && /"recent_days": 30/.test(ai('ai-files-choice.json')), JSON.stringify([pending, after]));
   } finally { await page?.close(); server.kill(); }
 };
 

@@ -569,10 +569,14 @@ function drawAi(){
   ticks.forEach((b) => b.addEventListener('change', () => { ai.off[b.checked ? 'delete' : 'add'](b.dataset.ai); changed(); }));
   $('ai-save').addEventListener('click', async () => {
     $('ai-save').disabled = true;
+    const own = ai, asked = () => ({archive: own.archive, leave_out_direct: own.leave_out_direct, leave_out: [...own.off].sort(), recent_days: own.recent_days});
+    const sent = asked();
     try {
-      const r = await api('/api/ai-choice', {archive: ai.archive, leave_out_direct: ai.leave_out_direct, leave_out: [...ai.off], recent_days: ai.recent_days});
-      if (r.ok) { ai.changed = false; ai.said = r.written ? 'Saved. The two files were written again.' : 'Saved. The next merge with readable transcripts uses it.'; }
-      else alert(r.error);
+      const r = await api('/api/ai-choice', sent);
+      if (r.ok) {
+        own.changed = JSON.stringify(asked()) !== JSON.stringify(sent);  // the ticks stay live while a save waits for a merge
+        own.said = r.written ? 'Saved. The two files were written again.' : 'Saved. The next merge with readable transcripts uses it.';
+      } else alert(r.error);
     } catch (e) { alert(e.message); }
     refresh();
   });
