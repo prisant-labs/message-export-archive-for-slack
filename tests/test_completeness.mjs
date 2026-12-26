@@ -1178,6 +1178,45 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
+  // ------------------------------------------------------------ which downloads the extension's worker accepts
+  async addresses(check) {
+    const rig = await startRig(PORT);
+    const step = stepper(check);
+    const made = () => rig.inWorker('chrome.downloads.search({}).then((l) => l.length)');
+    let tab;
+    const ask = (msg) => tab.run(`return chrome.runtime.sendMessage(${JSON.stringify(msg)}).catch((e) => ({ threw: e.message }));`);
+    const refused = (r) => !!r && r.error === 'only a file that the panel made can be saved' && !r.state;
+    try {
+      await step('1. what the panel asks to have saved is a file it made on Slack\'s page, and that is saved', async () => {
+        await rig.open('/client/T0MOCK/C0MOCK2').then((t) => t.close()); // the rig puts its settings in with the first tab
+        tab = await rig.open('/client/T0MOCK/C0MOCK2');
+        await tab.run(`const rt = chrome.runtime, real = rt.sendMessage.bind(rt); window.__sent = [];
+          rt.sendMessage = (m) => { if (m.url) window.__sent.push(m.url); return real(m); }; return true;`);
+        const said = await tab.save({ attachments: 'all' });
+        const sent = await tab.run('return window.__sent;');
+        return [sent.length === 2 && sent.every((u) => u.startsWith(`blob:${rig.origin}/`)) && /^Saved /.test(said), { sent, said }];
+      });
+      const others = async () => {
+        const id = '00000000-0000-4000-8000-000000000000';
+        return { 'https:': 'https://127.0.0.1:1/x.txt', 'data:': 'data:application/octet-stream,x', 'file:': 'file:///no/such/file.txt',
+          'chrome-extension:': await tab.run(`return chrome.runtime.getURL('manifest.json');`), 'a blob: address of another site': `blob:http://127.0.0.1:1/${id}`,
+          'of a site whose name only begins like Slack\'s': `blob:${rig.origin}.example.test/${id}`, 'no address': null, 'a list holding one': [`blob:${rig.origin}/${id}`] };
+      };
+      await step('2. any other address is refused, and nothing is downloaded', async () => {
+        const had = await made(), files = rig.files(), wrong = [];
+        for (const [what, url] of Object.entries(await others())) { const r = await ask({ op: 'download', url, name: 'other.txt' }); if (!refused(r)) wrong.push([what, r]); }
+        await sleep(500);
+        return [!wrong.length && await made() === had && rig.files().join() === files.join(), { wrong, downloads: (await made()) - had }];
+      });
+      await step('3. nor does the worker say how a download of another address ended', async () => {
+        const url = 'data:application/octet-stream,somebody%20else';
+        await rig.inWorker(`chrome.downloads.download({ url: ${JSON.stringify(url)}, filename: 'elses.bin' }).then(async (id) => { while ((await chrome.downloads.search({ id }))[0].state !== 'complete') await new Promise((r) => setTimeout(r, 20)); return true; })`);
+        const answers = [await ask({ op: 'downloaded', url }), await ask({ op: 'downloaded', url: 'https://127.0.0.1:1/x.txt' })];
+        return [answers.every(refused), answers];
+      });
+    } finally { await rig.stop(); }
+  },
+
   async people(check) {
     const rig = await startRig(PORT);
     const start = (items) => afresh(rig, items), step = stepper(check);

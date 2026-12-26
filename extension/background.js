@@ -113,10 +113,15 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
+// The panel saves only files that it has just made, and their addresses begin like this. Nothing else is downloaded, or asked about.
+const madeByPanel = (url) => typeof url === 'string' && url.startsWith(`blob:${SLACK}/`);
+const NOT_MADE = 'only a file that the panel made can be saved';
+
 // How a download the panel asked for ended, for when the browser stopped this worker before it could answer.
 // The address is the panel's own and is used once, so it names one download.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'downloaded' || !fromSlack(sender)) return false;
+  if (!madeByPanel(msg.url)) { reply({ error: NOT_MADE }); return false; }
   chrome.downloads.search({}).then((all) => {
     const d = all.find((x) => x.url === msg.url);
     if (!d) reply({ error: 'the browser has no record of this download' });
@@ -129,6 +134,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'download' || !fromSlack(sender)) return false;
+  if (!madeByPanel(msg.url)) { reply({ error: NOT_MADE }); return false; }
   const name = String(msg.name || 'chat-export-file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
   chrome.downloads.download({ url: msg.url, filename: `chat-export/${name}`, conflictAction: 'uniquify', saveAs: false })
     .then(finished)

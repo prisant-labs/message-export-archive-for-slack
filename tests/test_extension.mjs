@@ -780,8 +780,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
       // 20h. What the panel is told about a download that ended while the extension's worker was stopped
       await evalIn(swSid, `(() => { self.realSearch = chrome.downloads.search.bind(chrome.downloads);
-        chrome.downloads.search = async () => [{ id: 1, url: 'blob:gone', state: 'complete', exists: false }, { id: 2, url: 'blob:there', state: 'complete', exists: true }, { id: 3, url: 'blob:broken', state: 'interrupted', error: 'FILE_NO_SPACE' }]; return true; })()`);
-      const ends = await atPanel(page, `Promise.all(['gone', 'there', 'broken', 'unknown'].map((x) => chrome.runtime.sendMessage({ op: 'downloaded', url: 'blob:' + x }))).then((l) => l.map((r) => r.error || r.state))`);
+        chrome.downloads.search = async () => [{ id: 1, url: 'blob:${ORIGIN}/gone', state: 'complete', exists: false }, { id: 2, url: 'blob:${ORIGIN}/there', state: 'complete', exists: true }, { id: 3, url: 'blob:${ORIGIN}/broken', state: 'interrupted', error: 'FILE_NO_SPACE' }]; return true; })()`);
+      const ends = await atPanel(page, `Promise.all(['gone', 'there', 'broken', 'unknown'].map((x) => chrome.runtime.sendMessage({ op: 'downloaded', url: 'blob:${ORIGIN}/' + x }))).then((l) => l.map((r) => r.error || r.state))`);
       await evalIn(swSid, '(() => { chrome.downloads.search = self.realSearch; return true; })()');
       check('20h. a finished download counts only while its file is there', ends[1] === 'complete' && /gone/.test(ends[0]) && /NO_SPACE/.test(ends[2]) && /no record/.test(ends[3]), ends.join(' | '));
 
