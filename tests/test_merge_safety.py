@@ -1521,7 +1521,11 @@ class Safety(unittest.TestCase):
         self.assertEqual(shown(blocks=[{"type": "call"}]), [], "with nothing else to show, the message says it has no content that can be shown")
 
     def test_a_cut_leaves_no_half_of_a_link(self):
-        ends = ("<https://example.com/a/long/way/to/go|label>", "<@U1ABCDEFGHIJKLMNOP>", "&amp;")
+        # but a lone "<" is text, and takes nothing with it
+        for text in ("a < b " + "w " * 5000, "a <b c " + "w " * 5000):
+            x = merge.shown_parts(msg(0, "", attachments=[{"text": text}]))[0]["x"]
+            self.assertEqual((len(x), x[:-1]), (8001, text[:8000]))
+        ends = ("<https://example.com/a/long/way/to/go|label>", "<https://example.com|a label of words>", "<!date^1789000000^{date} at {time}|Sep 10>", "<@U1ABCDEFGHIJKLMNOP>", "&amp;")
         for end in ends:
             with self.subTest(end):
                 # a preview's description, an app's text and a title: each is cut two characters into what comes last

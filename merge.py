@@ -1413,7 +1413,7 @@ def as_typed(s):
 
 def first_of(s, most):
     """The first characters of a text, with no half of a link, a mention or an entity at its end."""
-    return s if len(s) <= most else re.sub(r"(<[^<>]*|&[a-z]*)$", "", s[:most])
+    return s if len(s) <= most else re.sub(r"(<([@#!][^<>]*|[^\s<>|]*(\|[^<>]*)?)|&[a-z]*)$", "", s[:most])
 
 
 def object_text(v):
