@@ -2056,9 +2056,9 @@ def run_in(args, archive, inbox, tmp):
             say(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
     if left:
         print(f"  {len(left)} cop{'y' if len(left) == 1 else 'ies'} in the archive without a run in its history: merged now, unless already done")
-    again_paths, tried, oldest_first = {p for p, _ in again}, set(), lambda x: x[1]["capture"]["finished_at"]
+    again_paths, tried = {p for p, _ in again}, set()
     left_paths = again_paths | {p for p, _ in left}
-    for p, d in sorted(again, key=oldest_first) + sorted(new + left, key=oldest_first):
+    for p, d in sorted(again + new + left, key=lambda x: x[1]["capture"]["finished_at"]):
         cap = d["capture"]
         if (tried or p in left_paths) and not is_new(p, d, archive, state, history):
             if p in left_paths:

@@ -1011,6 +1011,23 @@ class Safety(unittest.TestCase):
         self.merge("--move")
         self.assertEqual((self.whole(self.archive), list(self.inbox.iterdir())), (want, []))
 
+    def test_a_rebuild_takes_the_captures_in_the_order_they_were_made(self):
+        """Only the original of the first capture is still good, and the archive has the others. In any other order an earlier version
+        of the card would be lost, and with it that a message was not seen again."""
+        card = lambda title: {"type": "message", "subtype": "bot_message", "ts": msg(0)["ts"], "bot_id": "B1", "text": "", "attachments": [{"title": title}]}
+        for n, (title, more) in enumerate((("running", [msg(1, "deleted later")]), ("failed", []), ("running", [])), 1):
+            self.put(by_ann(capture(f"aaaaaaa{n}-1", messages=[card(title), *more], at=f"2026-12-0{n}T00:00:00.000Z")))
+        self.merge()
+        want = self.whole(self.archive)
+        recs = merge.load_json(self.archive / self.RECORDS[3], {})["messages"]
+        self.assertEqual(([v["msg"]["attachments"][0]["title"] for v in recs[msg(0)["ts"]]["versions"]], len(recs[msg(1)["ts"]]["not_seen_in"])), (["running", "failed"], 2))
+        for name in self.RECORDS:
+            with self.subTest(name):
+                (self.archive / name).write_bytes(b"{" + name.encode())
+                next(self.archive.rglob("raw/*/chatexport_a_aaaaaaa1.json")).write_bytes(b"{" + name.encode())
+                self.assertNotIn("is missing from it", self.merge())
+                self.assertEqual(self.whole(self.archive), want)
+
     def test_a_damaged_record_of_an_earlier_version_is_rebuilt(self):
         for version, tool in EARLIER.items():
             for fill in (self.fill, self.two_at_once):
