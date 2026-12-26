@@ -5,7 +5,7 @@
 // The parts run side by side, each with its own browser and fake Slack, on PORT and the ports after it. At most
 // four run at once; BROWSERS=2 is kinder to a busy computer.
 // PART=accounts runs one.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runParts } from './browser_tools.mjs';
@@ -770,7 +770,7 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
-  // ------------------------------------------------------------ threads without their replies, and paging
+  // ------------------------------------------------------------ threads without their replies, paging, and attachments that failed
   async threads(check) {
     const rig = await startRig(PORT);
     try {
@@ -832,6 +832,162 @@ const PARTS = {
       await tab3.run(`$('[data-act=watch-add]').click(); await wait(400); return true;`);
       await tab3.update();
       check('9. the next update gets the rest', !gaps((await rig.store())[`${SAM}conv:${F}`]).length && !lost(rig, F, all, 0).length, lost(rig, F, all, 0).slice(0, 5));
+      await tab3.close();
+
+      // Attachments that failed. Their messages are older than the days an update reads again
+      const step = stepper(check), A = 'C0ENGBE', archive = path.join(rig.profile, 'archive'), now = Math.floor(Date.now() / 1000);
+      const post = (body) => rig.mock('/mock/post', { channel: A, ...body });
+      const lacking = async () => (await rig.store())[`${SAM}files-missing:${A}`] || {};
+      const refuse = (id, more = {}) => rig.mock('/mock/fault', { method: 'files', match: { id }, kind: 'error', times: -1, ...more });
+      const heal = () => rig.mock('/mock/fault', {});
+      const requests = async (id) => (await rig.mock('/mock/calls')).filter((x) => x.method === 'files' && x.id === id).length; // since the last time
+      const status = (c, id) => (c.files.find((f) => f.file_id === id) || {}).status;
+      const today = async () => Object.entries(await rig.store()).find(([k]) => k.startsWith('calls:'));
+      let tab4, at = now - 40 * 86400;
+      const open = async (settings = {}, c = A) => { if (tab4) await tab4.close(); await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings } }); tab4 = await rig.open(`/client/T0MOCK/${c}`); };
+      const card = async () => { await tab4.show('watch'); return tab4.run(`const l = $('[data-nofiles=${A}]'); return { text: l ? l.textContent.replace(/\\s+/g, ' ') : '', get: !!$('[data-wget=${A}]') };`); };
+      const row = () => tab4.run(`return $('[data-bitem=${A}]').textContent.replace(/\\s+/g, ' ');`);
+      const update = async () => { await tab4.update(); return row(); };
+      const newestRun = async () => { await tab4.show('history'); return tab4.run(`return $('.run').textContent.replace(/\\s+/g, ' ');`); };
+      await post({ ts: `${now - 900}.000100`, text: 'the newest message' });
+      // A new file on an old message, and a save of everything during which Slack does not give it
+      const failOnce = async (fault, { watch = 'all', ...body } = {}) => {
+        rmSync(rig.folder, { recursive: true, force: true }); await heal();
+        await afresh(rig, { [`${SAM}watch`]: watch ? [{ ...W(A), attachments: watch }] : [] });
+        const ts = `${at += 60}.000100`, { file: id } = await post({ ts, text: 'a file', file: `what ${at} holds`, ...body });
+        await refuse(id, fault); await open();
+        return { id, ts: body.ts || ts, said: await tab4.save({ range: 'all', attachments: 'all' }) };
+      };
+      await step('10. an attachment that failed is saved by the next update, on a message or on a reply: the capture lists it without its message, and the archive links it from every message that has it', async () => {
+        const parent = `${at += 60}.000100`, out = []; await post({ ts: parent, text: 'an old question' });
+        for (const body of [{}, { thread_ts: parent }]) {
+          const { id, ts, said } = await failOnce({ times: 1 }, body);
+          const again = `${at += 60}.000100`; await post({ ts: again, text: 'the same file', same_file: id });
+          await tab4.save({ range: 'dates', from: day(at), to: day(at), attachments: 'none' });
+          const listed = (await lacking())[id], first = status(rig.captures()[0], id);
+          const links = () => {
+            const all = path.join(archive, 'conversations'), m = JSON.parse(readFileSync(path.join(all, readdirSync(all).find((x) => x.endsWith(`_${A}`)), 'messages.json'), 'utf8')).messages;
+            return [ts, again].map((x) => m[x].local_files[id] || '');
+          };
+          rig.merge(archive, '--move');
+          const before = links(), left = rig.files(), told = await update(), c = rig.captures().at(-1), n = c.files.filter((f) => f.status === 'downloaded').length;
+          rig.merge(archive, '--move');
+          const after = links(), held = after[0] && readFileSync(path.join(archive, after[0]), 'utf8'), f = c.files.find((x) => x.file_id === id) || {};
+          const right = /1 attachment was not downloaded; the next update tries again/.test(said) && first === 'failed: HTTP 500' && listed && listed.tries === 1 && !left.length && before.every((x) => !x)
+            && f.status === 'downloaded' && f.message_ts === ts && ![...c.messages, ...Object.values(c.threads).flat()].some((m) => m.ts === ts) && c.capture.status === 'complete' && c.format_version === 1
+            && c.capture.counts.files_seen === c.files.length && c.capture.counts.files_downloaded === n && told.includes(`Nothing new, ${n} file`) && !(await lacking())[id]
+            && after[0] && after[0] === after[1] && /^what \d+ holds$/.test(held) && !rig.files().length;
+          out.push({ right: !!right, said, first, listed, left, before, after, held, got: c.files.map((x) => [x.file_id, x.status]), counts: c.capture.counts, told });
+        }
+        return [out.every((x) => x.right), out];
+      });
+      await step('11. one that keeps failing is asked for three times in all: the update, the watch list and the history say which time was the last, and then it is left alone', async () => {
+        const { id, said } = await failOnce({ kind: 'web_page' });
+        const [u2, c2, h2] = [await update(), await card(), await newestRun()], [u3, c3, h3] = [await update(), await card(), await newestRun()], m = (await lacking())[id];
+        await requests(id);
+        const u4 = await update(), after = await requests(id);
+        return [/tries again/.test(said) && /1 attachment was not downloaded; the next update tries again/.test(u2) && c2.text === 'Not downloaded: 1 attachment (the next update tries 1 again)' && !c2.get && /1 attachments not downloaded/.test(h2) && !/not tried again/.test(h2)
+          && /1 attachment was not downloaded\. That was the last try/.test(u3) && !/tries again/.test(u3) && c3.text === 'Not downloaded: 1 attachment' && c3.get && /1 attachments not downloaded1 not tried again/.test(h3)
+          && m.tries === 3 && /got a web page/.test(m.why) && !after && !status(rig.captures().at(-1), id) && /Nothing new/.test(u4) && !/not downloaded/.test(u4),
+        { said, u2, c2, h2: h2.slice(0, 300), u3, c3, h3: h3.slice(0, 300), m, after, u4 }];
+      });
+      await step('12. also when it is on the newest message, or on a reply in a thread that every update reads again, older or newer than that message', async () => {
+        const parent = `${now - 3 * 86400}.000100`, out = []; await post({ ts: parent, text: 'a question' });
+        for (const body of [{ ts: `${now - 3 * 86400 + 60}.000100`, thread_ts: parent }, { ts: `${now - 600}.000100` }, { ts: `${now - 300}.000100`, thread_ts: parent }]) {
+          const { id, ts } = await failOnce({}, body);
+          await update(); await update();
+          const tries = ((await lacking())[id] || {}).tries; await requests(id); const told = await update();
+          const c = rig.captures().at(-1), read = [...c.messages, ...Object.values(c.threads).flat()].some((m) => m.ts === ts);
+          out.push({ tries, read, asked: await requests(id), status: status(c, id), told });
+        }
+        return [out.every((x) => x.tries === 3 && x.read && !x.asked && !x.status && !/not downloaded/.test(x.told)), out];
+      });
+      await step('13. updates that save details only leave it alone and promise nothing. Get them asks for it all the same', async () => {
+        const { id, said } = await failOnce({}, { watch: 'none' }), offered = await card();
+        await requests(id); await update();
+        const quiet = await requests(id), still = (await lacking())[id];
+        await heal(); await tab4.show('watch');
+        await tab4.run(`const b = $('[data-wget=${A}]'); if (b) b.click(); return b && begun();`);
+        await tab4.until(`!window.__chatExport.isRunning() && !$('[data-act=b-stop]') && !$('[data-nofiles=${A}]')`, 'the attachment to be saved');
+        return [/1 attachment was not downloaded; the capture file says why/.test(said) && offered.text === 'Not downloaded: 1 attachment' && offered.get && !quiet && still && still.tries === 1
+          && status(rig.captures().at(-1), id) === 'downloaded' && !(await lacking())[id], { said, offered, quiet, still }];
+      });
+      await step('14. a save by hand that downloads it takes it off the list. Without a watch list, the promise is about the next update that saves attachments', async () => {
+        const { id, ts, said } = await failOnce({ times: 1 }, { watch: '' }), had = (await lacking())[id];
+        await tab4.save({ range: 'dates', from: day(Number(ts)), to: day(Number(ts)), attachments: 'all' });
+        return [had && /the next update with attachments tries again/.test(said) && status(rig.captures().at(-1), id) === 'downloaded' && !(await lacking())[id], { said, had, now: await lacking() }];
+      });
+      await step('15. what was not asked for, is over a limit, or is not in Slack is no failure and is not listed', async () => {
+        await afresh(rig);
+        const seen = {}, said = [];
+        for (const [c, attachments] of [['C0MOCK2', 'none'], ['C0MOCK1', 'images'], ['C0MOCK2', 'all'], ['C0MOCK1', 'all'], ['C0SUPPORT', 'all'], ['C0EXTMAPS', 'all']]) {
+          await open({}, c); said.push(await tab4.save({ range: 'all', attachments }));
+          for (const f of rig.captures().at(-1).files) seen[f.status] = 1;
+        }
+        const keys = Object.keys(await rig.store()).filter((k) => /files-missing/.test(k));
+        return [!keys.length && !said.some((x) => /not downloaded/.test(x)) && ['details_only', 'skipped_type', 'skipped_size', 'linked_only', 'unavailable: hidden_by_limit', 'unavailable: tombstone'].every((x) => seen[x]), { seen, keys, said }];
+      });
+      await step('16. the size limits hold for it, and nothing over them is promised', async () => {
+        const { id } = await failOnce({ times: 1 }), out = [];
+        for (const limit of [{ maxFileMB: 0 }, { maxRunMB: 0 }]) { await open(limit); await requests(id); out.push([(await card()).text, await update(), await requests(id), ((await lacking())[id] || {}).tries]); }
+        await open(); await update();
+        return [out.every(([text, told, asked, tries]) => !text && !/not downloaded/.test(told) && !asked && tries === 1) && status(rig.captures().at(-1), id) === 'downloaded', out];
+      });
+      await step('17. so does the daily limit: the update stops there, no try is counted, and the next one gets it', async () => {
+        const { id } = await failOnce({ times: 2 });
+        const before = (await today())[1]; await update();
+        const [key, used] = await today(); // the file is the last thing an update asks for. Signing in again takes one more
+        await requests(id); await open({ maxCallsDay: used + used - before });
+        const told = await update(), asked = await requests(id), m = (await lacking())[id];
+        await rig.put({ [key]: used }); await open(); await update();
+        return [m && m.tries === 2 && !asked && /partial/.test(told) && /per day limit/.test(told) && /1 attachment was not downloaded; the next update tries again/.test(told) && status(rig.captures().at(-1), id) === 'downloaded', { told, asked, m }];
+      });
+      await step('18. a save that a limit stopped lists the attachments it did not reach, until Resume gets them, also one that had failed by then. One that the person cancelled does not', async () => {
+        const c = 'C0MOCK2', list = async () => Object.values((await rig.store())[`${SAM}files-missing:${c}`] || {});
+        await heal(); await afresh(rig); await open({}, c); await tab4.save({ range: 'all' }); // names are looked up once
+        const before = (await today())[1]; await tab4.save({ range: 'all', attachments: 'all' });
+        const [key, used] = await today(), there = rig.captures().at(-1).files.filter((f) => f.status === 'downloaded'), all = there.length;
+        await refuse(there[0].file_id, { times: 1 });
+        await open({ maxCallsDay: used + used - before - 3 }, c); // four are missing
+        await tab4.save({ range: 'all', attachments: 'all' });
+        const cut = await list(), got = rig.captures().at(-1).files.filter((f) => f.status === 'downloaded').length;
+        await rig.put({ [key]: used }); await open({}, c);
+        await tab4.run(`$('.body:not(.hidden) [data-act=resume]').click(); return begun();`); await tab4.settle();
+        const resumed = await list();
+        await tab4.run(`const real = window.fetch; window.fetch = (u, o) => { if (/\\/files\\//.test(String(u))) $('[data-act=cancel]').click(); return real(u, o); }; return true;`);
+        await tab4.save({ range: 'all', attachments: 'all' });
+        await tab4.run(`$('.body:not(.hidden) [data-act=save-collected]').click(); return true;`);
+        const said = await tab4.until(`/Saved what was collected/.test(said()) && said()`, 'the cancelled save to be kept');
+        return [got > 0 && cut.length === all - got && cut.length > 1 && cut.filter((m) => m.tries === 1).length === 1 && cut.every((m) => m.tries < 2) && !resumed.length && /attachments were not downloaded; the capture file says why/.test(said) && !(await list()).length, { all, got, cut: cut.length, resumed: resumed.length, said, now: (await list()).length }];
+      });
+      await step('19. the list is written together with the starting point, and Export everything brings it back', async () => {
+        await rig.follow();
+        const { id } = await failOnce({ times: 1 }), was = await lacking();
+        const together = (await rig.written()).find((x) => x[`${SAM}conv:${A}`]);
+        await tab4.show('settings'); await tab4.run(`await hush(); $('[data-act=s-backup]').click(); return true;`); await tab4.until('/records to/.test(said())', 'the export');
+        const file = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((x) => x.startsWith('chatexport-everything_'))), 'utf8'));
+        await afresh(rig); await tab4.show('settings');
+        const said = await tab4.importJson('s-restore', file), back = await lacking();
+        await update();
+        return [was[id] && together && together[`${SAM}files-missing:${A}`] && together[`${SAM}history`] && /^ ?Put back/.test(said) && same(back, was) && status(rig.captures().at(-1), id) === 'downloaded', { was, together: Object.keys(together || {}), said, back }];
+      });
+      await step('20. an imported list cannot make the panel ask another site, or spoil a capture', async () => {
+        const { id } = await failOnce({ times: 1 }), good = (await lacking())[id], key = `${SAM}files-missing:${A}`, other = `http://127.0.0.1:${PORT + 60}/files/x`;
+        const f = (over) => ({ ...good, ...over, f: { ...(good || {}).f, ...(over || {}).f } });
+        const bad = { FELSE: f({ f: { id: 'FELSE', url_private_download: other } }), FLATE: f({ ts: '4102444800.000000', f: { id: 'FLATE' } }), 'F/../X': f({ f: { id: 'F/../X' } }), FOTHER: f({}), FNAME: f({ f: { id: 'FNAME', name: 7 } }), FNONE: null };
+        await tab4.show('settings');
+        await tab4.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, exported_at: new Date().toISOString(), items: [[key, { ...bad, [id]: good }]] });
+        await tab4.run(`window.__to = []; const real = window.fetch; window.fetch = (u, o) => { window.__to.push(String(u)); return real(u, o); }; return true;`);
+        const kept = Object.keys(await lacking()).sort(), told = await update(), to = await tab4.run('return window.__to;'), c = rig.captures().at(-1);
+        return [good && same(kept, ['FELSE', id].sort()) && !to.some((x) => x.startsWith(other)) && to.some((x) => x.includes(`/files/${id}/`)) && same(c.files.filter((x) => /^F(ELSE|LATE|OTHER|NAME)/.test(x.file_id)), []) && !/not downloaded/.test(told), { kept, told, to: to.filter((x) => /files/.test(x)) }];
+      });
+      await step('21. a thread that failed for the last time is said to have, and is not promised again', async () => {
+        const parent = Object.keys((await rig.mock(`/mock/truth?channel=${A}`)).replies)[0];
+        await heal(); await afresh(rig, { [`${SAM}watch`]: [W(A)] }); await open();
+        await rig.mock('/mock/fault', { method: 'conversations.replies', match: { ts: parent }, kind: 'error', code: 'internal_error', times: -1 });
+        const said = [await tab4.save({ range: 'all' }), await update(), await update(), await update()]; await heal();
+        return [said.slice(0, 2).every((x) => /The replies of 1 thread could not be fetched; the next update tries again/.test(x)) && /The replies of 1 thread could not be fetched\. That was the last try/.test(said[2]) && !/could not be fetched/.test(said[3]), said];
+      });
     } finally { await rig.stop(); }
   },
 

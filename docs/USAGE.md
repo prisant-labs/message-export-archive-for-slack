@@ -173,6 +173,7 @@ Questions that come up:
 - **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
 - **A run stopped part way (cancel, error, too many threads or calls).** The starting point does not move, so the next **Since last save** covers the same period again. When a limit stopped it, the panel also remembers what you asked for. What is missing then shows under **Not saved**.
 - **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update asks once whether to save it too. **Get them** saves it whenever you like.
+- **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only.
 - **Another workspace, or someone else in this browser?** Each has a watch list, history and starting points of their own.
 - **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, use **From / to** dates for the first save.
 
@@ -385,7 +386,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **Your Slack organisation restricts this kind of access** | Stop. This needs an admin; do not work around it. |
 | **You are not a member of that channel** | Join the channel or skip it. |
 | Attachments show **linked_only** in the capture | Slack doesn't hold these files, only a link to them (Google Drive, for example). The panel lists them and never requests them. Open the message in Slack to follow the link. |
-| Attachments show **failed** in the capture | Slack's file server refused the download from the Slack tab, or sent the panel to another address, which it does not follow. The message after a save says how many. The capture still lists every file with its Slack link; use details only for that conversation. |
+| **... attachments were not downloaded**, or attachments show **failed** in the capture | Slack's file server refused the download from the Slack tab, or sent the panel to another address, which it does not follow. The next two updates that save such files try again, and the merge then adds the file to its message. After that, press **Get them** on the watch-list card. The capture still lists every file with its Slack link. If it goes on, use details only for that conversation. |
 | **A capture is running in another Slack tab** | Wait for it, or run anyway (both share the same limits). |
 | **The browser does not let this extension open files on your computer yet** | Press **Open its settings**, turn on **Allow access to file URLs**, go back to Slack, click the toolbar button and try again. |
 | **There is no viewer to open yet** | Merge once with `merge.py` 1.4.0 or later. If the archive has moved, merge again: the address is written by each merge. |
@@ -400,7 +401,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **This browser is not signed in to the workspace in the address** | You signed out of it, perhaps in another tab. Sign in again in Slack, then press **Test connection** in Settings. |
 | **... without a starting point, because the file does not say who saved them** | Several people saved into that archive, and some captures do not name anyone. Their starting points could be someone else's, so they are not used. The first update asks, then saves everything. |
 | **Left out the starting point of ...: it has a date that cannot be right** | The file has a date in the future. With it, updates would skip messages, so it is not used. |
-| **The replies of ... threads could not be fetched** | Slack refused them this time. The next three updates try again. After that, press **Get them** on the watch-list card. |
+| **The replies of ... threads could not be fetched** | Slack refused them this time. The next two updates try again. After that, press **Get them** on the watch-list card. |
 | The watch list is empty after loading the extension | A new extension, or one loaded from a different folder, starts empty. Press **Restore from your last merge** on the Watch list tab, or import `archive/restore-watchlist.json` (One-time setup, step 5). |
 | The panel never appears, or appears unstyled | Slack's page security rules may be blocking it. Check the Slack tab's DevTools Console for a **TrustedHTML** or **Content Security Policy** message and include it in an issue. |
 

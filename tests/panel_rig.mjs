@@ -85,8 +85,8 @@ for p in Path(sys.argv[1]).glob("chatexport*"):
 print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, existsSync(rig.folder) ? rig.folder : downloads], { encoding: 'utf8', maxBuffer: 1 << 28 });
       return JSON.parse(out);
     },
-    merge(archive = path.join(profile, 'archive')) {
-      const said = execFileSync(PYTHON, [path.join(HERE, '..', 'merge.py'), '--inbox', rig.folder, '--archive', archive, '--no-viewer'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    merge(archive = path.join(profile, 'archive'), ...more) {
+      const said = execFileSync(PYTHON, [path.join(HERE, '..', 'merge.py'), '--inbox', rig.folder, '--archive', archive, '--no-viewer', ...more], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
       return { said, restore: JSON.parse(readFileSync(path.join(archive, 'restore-watchlist.json'), 'utf8')) };
     },
     // A Slack tab, with the panel opened in it as the toolbar button does

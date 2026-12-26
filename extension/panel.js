@@ -210,7 +210,7 @@
   // `sure` is true once Slack itself has said who is signed in (auth.test). Until then the panel shows the
   // last person known for this workspace, and stores nothing.
   const SHARED = /^(settings|agreed|exports|owners|assigned|calls:.*)$/;
-  const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
+  const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|files-missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   // ids: how an archive can name this person (an organisation has its own ID beside the one of the workspace).
   const Owner = { id: null, sure: false, ids: [] };
   let forgotten = 0; // how often the local data was forgotten. What began before that writes no records and calls no more
@@ -587,16 +587,19 @@
 
   const fileList = (st) => {
     const out = [];
-    const seen = new Set();
+    const seen = new Set(), over = st.givenUp || {};
+    const again = new Set((st.refetch || []).map(({ f }) => f.id)), mode = (f) => (again.has(f.id) ? 'all' : st.job.attachments);
     const reread = new Set(st.messages.filter((m) => isReread(st, m)).map((m) => m.ts)); // their files were handled by an earlier save
     for (const m of allMessages(st)) {
       if (reread.has(m.ts)) continue;
       for (const f of m.files || []) {
-        if (!f.id || seen.has(f.id)) continue;
+        if (!f.id || seen.has(f.id) || tsNum(m.ts) <= tsNum(over[f.id])) continue;
         seen.add(f.id);
-        out.push({ f, message_ts: m.ts });
+        out.push({ f, message_ts: m.ts, mode: mode(f) });
       }
     }
+    // Last, so that the size limit for one save leaves these out first: they are on a list, and new ones are not
+    for (const { f, ts } of st.refetch || []) if (!seen.has(f.id)) out.push({ f, message_ts: ts, mode: mode(f) });
     return out;
   };
 
@@ -752,6 +755,22 @@
     return out;
   };
 
+  // Attachments that somebody asked for and that are not saved. files-missing:<id> keeps them as { <file ID>: { ts, why,
+  // tries, want, f } }: the message they are on, and what Slack said about the file that a later save needs to get it.
+  const slimFile = (f) => ({ id: f.id, name: f.name || f.title, mimetype: f.mimetype, size: f.size, user: f.user, permalink: f.permalink, url_private_download: f.url_private_download || f.url_private });
+  const fetchAgain = (m, attachments) => tryAgain(m) && !notWanted(m.f, m.want ? 'all' : attachments);
+  // The list as this capture leaves it. Asked for and not got counts as a try. What a limit kept from its turn is only
+  // listed, and what the person called off is not.
+  const missingFiles = async (db, st, files, status) => {
+    const out = (await db.get(`files-missing:${st.job.channel}`)) || {};
+    const tried = new Set((st.files || []).filter((r) => /^failed/.test(r.status)).map((r) => r.file_id)), slack = new Map(fileList(st).map(({ f }) => [f.id, f]));
+    for (const { file_id: id, message_ts: ts, status: why } of files) {
+      if (why === 'downloaded') delete out[id];
+      else if (tried.has(id) || (/^failed/.test(why) && status === 'partial' && !out[id])) out[id] = { ts, why, tries: ((out[id] || {}).tries || 0) + (tried.has(id) ? 1 : 0), f: slimFile(slack.get(id)) };
+    }
+    return out;
+  };
+
   // The last save an update starts from (0 for other ranges), and the messages from before it that are read again
   const sinceTs = (st) => (st.range.mode === 'since_last' ? tsNum(st.range.since || st.range.oldest) : 0);
   const isReread = (st, m) => tsNum(m.ts) < sinceTs(st);
@@ -823,12 +842,12 @@
     file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0,
     user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null,
   });
-  // The status of a file that is listed without being requested, or '' for one to download
-  const notWanted = (f, job) => {
+  // The status of a file that is listed without being requested, or '' for one to download. mode: none, images or all
+  const notWanted = (f, mode) => {
     if (f.mode === 'tombstone' || f.mode === 'hidden_by_limit') return `unavailable: ${f.mode}`;
-    if (!wantFile(f, job.attachments)) return job.attachments === 'images' ? 'skipped_type' : 'details_only';
+    if (!wantFile(f, mode)) return mode === 'images' ? 'skipped_type' : 'details_only';
     if (isLinkedOnly(f)) return 'linked_only';
-    return (f.size || 0) > settings.maxFileMB * 1048576 ? 'skipped_size' : '';
+    return (f.size || 0) > Math.min(settings.maxFileMB, settings.maxRunMB) * 1048576 ? 'skipped_size' : '';
   };
   // Is an attachment recorded as downloaded really there? One saved on its own is recorded only once it is on
   // disk. One for a zip is there while this tab holds its bytes, or once that zip was saved. A reload loses the bytes.
@@ -935,6 +954,12 @@
           ? Object.entries(known).filter(([ts, last]) => !parentSet.has(ts) && tsNum(last) >= cutoff).map(([ts]) => ts)
           : [];
         if (st.range.mode !== 'dates') for (const [ts, m] of Object.entries(missing)) if (tryAgain(m) && !parentSet.has(ts) && !st.rechecks.includes(ts)) st.rechecks.push(ts);
+        // Attachments that failed before are tried again in the same way. An update leaves one that was given up on alone,
+        // also when it is in a thread that is read again, or on the message that the update starts from. Only when somebody
+        // shares it again later is it asked for.
+        const lacking = st.range.mode === 'dates' ? {} : (await db.get(`files-missing:${job.channel}`)) || {};
+        st.refetch = Object.values(lacking).filter((m) => fetchAgain(m, job.attachments)).map(({ f, ts }) => ({ f, ts }));
+        st.givenUp = st.range.mode === 'since_last' ? Object.fromEntries(Object.entries(lacking).filter(([, m]) => !tryAgain(m)).map(([id, m]) => [id, m.ts])) : {};
         st.phase = 'estimate';
       }
       await checkpoint(st, ctx);
@@ -943,7 +968,7 @@
     // 3. Estimate
     if (st.phase === 'estimate') {
       const files = fileList(st);
-      const wanted = files.filter(({ f }) => wantFile(f, job.attachments) && !isLinkedOnly(f));
+      const wanted = files.filter(({ f, mode }) => wantFile(f, mode) && !isLinkedOnly(f));
       const cachedUsers = new Set();
       for (const id of collectUserIds(allMessages(st), st.conversation)) {
         const u = await Names.user(db, id);
@@ -1008,7 +1033,7 @@
     if (st.phase === 'names') {
       hooks.phase('Looking up names');
       const ids = [...collectUserIds(allMessages(st), st.conversation)];
-      (st.members || []).forEach((m) => { if (!ids.includes(m)) ids.push(m); });
+      [...(st.members || []), ...(st.refetch || []).map(({ f }) => f.user)].forEach((m) => { if (m && !ids.includes(m)) ids.push(m); });
       let i = 0;
       for (const id of ids) {
         i++;
@@ -1043,20 +1068,20 @@
       st.files = st.files || [];
       const curZip = zipNameFor(st);
       const lost = new Set(st.files.filter((r) => r.status === 'downloaded' && !isThere(st, r)).map((r) => r.file_id));
-      if (lost.size) {
-        log(`${lost.size} attachment${lost.size === 1 ? ' was' : 's were'} lost before being saved (the tab was reloaded); downloading again`);
-        st.files = st.files.filter((r) => !lost.has(r.file_id));
-        st.filesDone = st.filesDone.filter((id) => !lost.has(id));
-      }
+      if (lost.size) log(`${lost.size} attachment${lost.size === 1 ? ' was' : 's were'} lost before being saved (the tab was reloaded); downloading again`);
+      // One that failed before the run was stopped is asked for again too: every save on record stands for one try
+      const undone = new Set(st.files.filter((r) => lost.has(r.file_id) || /^failed/.test(r.status)).map((r) => r.file_id));
+      st.files = st.files.filter((r) => !undone.has(r.file_id));
+      st.filesDone = st.filesDone.filter((id) => !undone.has(id));
       const doneIds = new Set(st.filesDone);
       let runBytes = st.files.filter((x) => x.status === 'downloaded').reduce((a, x) => a + (x.size || 0), 0);
       if (files.length) hooks.phase('Attachments');
       let i = 0;
-      for (const { f, message_ts } of files) {
+      for (const { f, message_ts, mode } of files) {
         i++;
         if (doneIds.has(f.id)) continue;
         const rec = fileRecord(f, message_ts);
-        const why = notWanted(f, job);
+        const why = notWanted(f, mode);
         if (why) rec.status = why;
         else if (runBytes + (f.size || 0) > settings.maxRunMB * 1048576) rec.status = 'skipped_size';
         else {
@@ -1120,22 +1145,27 @@
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   };
 
-  // What the panel says about attachments that were wanted and are not in a capture
-  const filesMissing = (built) => {
-    const n = built.capture.files.filter((r) => /^failed/.test(r.status)).length;
-    const k = Object.values(built.capture.capture.threads_missing).filter((why) => /^failed/.test(why)).length;
-    return (k ? ` The replies of ${k} thread${k === 1 ? '' : 's'} could not be fetched; the next update tries again.` : '') + (n ? ` ${n} attachment${n === 1 ? ' was' : 's were'} not downloaded; the capture file says why.` : '');
+  // What the panel says about replies and attachments that were wanted and are not in a capture. Another try is promised
+  // only when the next update makes one: the watch list may save no such files, and there is a last try.
+  const saysMissing = async (db, st, files, status) => {
+    const { channel, attachments } = st.job, w = ((await db.get('watch')) || []).find((x) => x.channel === channel);
+    const threads = (await db.get(`missing:${channel}`)) || {}, lacking = await missingFiles(db, st, files, status);
+    const k = Object.keys(st.failedThreads || {}).map((ts) => ((threads[ts] || {}).tries || 0) + 1 < MAX_TRIES);
+    const n = files.filter((r) => /^failed/.test(r.status)).map((r) => lacking[r.file_id]);
+    const say = (all, what, again, last, next) => (!all ? '' : ` ${what}${again ? `; ${next} tries ${again === all ? '' : `${again} `}again` : last ? '' : '; the capture file says why'}.${last ? ` ${last === all ? 'That' : `For ${last} that`} was the last try.` : ''}`);
+    return say(k.length, `The replies of ${k.length} thread${k.length === 1 ? '' : 's'} could not be fetched`, k.filter((x) => x).length, k.filter((x) => !x).length, 'the next update')
+      + say(n.length, `${n.length} attachment${n.length === 1 ? ' was' : 's were'} not downloaded`, n.filter((m) => m && fetchAgain(m, w ? w.attachments : attachments)).length, n.filter((m) => m && !tryAgain(m)).length, w ? 'the next update' : 'the next update with attachments');
   };
 
   // Every file in the capture, with what is true now: a run that was stopped, or a tab that was reloaded, may not
   // have what was asked for, and then the capture says so instead of naming a zip that does not have it.
   const filesNow = (st) => {
     const recs = new Map((st.files || []).map((r) => [r.file_id, r]));
-    return fileList(st).map(({ f, message_ts }) => {
+    return fileList(st).map(({ f, message_ts, mode }) => {
       const r = recs.get(f.id);
       if (r && (r.status !== 'downloaded' || isThere(st, r))) return r;
       const why = r ? 'failed: downloaded, but lost before it was saved (the tab was reloaded)'
-        : notWanted(f, st.job) || 'failed: not downloaded, the capture was saved before its turn';
+        : notWanted(f, mode) || 'failed: not downloaded, the capture was saved before its turn';
       return { ...fileRecord(f, message_ts), status: why };
     });
   };
@@ -1206,7 +1236,7 @@
       files,
     };
     const name = `chatexport_${slug(label.replace(/^#/, ''))}_${st.job.channel}_${stamp(finished)}_${st.captureId.slice(0, 8)}.json`;
-    return { capture, name, label, counts };
+    return { capture, name, label, counts, missing: await saysMissing(db, st, files, status) }; // said before the save is on record
   };
 
   // ---------------- Zip of attachments ----------------
@@ -1391,7 +1421,7 @@
   };
 
   // After a save: history, per-conversation state, known threads, watch list. All in one write: a starting point that
-  // moved without the threads still missing before it would leave them behind for good.
+  // moved without the threads and attachments still missing before it would leave them behind for good.
   const recordSaved = async (db, st, built, status, reason, batchName = null) => {
     const { capture, name, label, counts } = built;
     const { channel } = st.job, proven = capture.capture.saved;
@@ -1401,14 +1431,17 @@
     const missing = (await db.get(`missing:${channel}`)) || {};
     const known = (await db.get(`threads:${channel}`)) || {};
     const watch = (await db.get('watch')) || [];
+    const lacking = await missingFiles(db, st, capture.files, status), failed = capture.files.filter((f) => /^failed/.test(f.status)).map((f) => lacking[f.file_id]);
     hist.unshift({
       id: capture.capture.id, at: capture.capture.finished_at, status, reason: reason || null,
       channel, label, kind: st.job.kind, range: capture.capture.range,
       counts, duration_ms: capture.capture.duration_ms, file: name, errors: capture.capture.errors.length,
       attachments: [...new Set(capture.files.filter((f) => f.downloaded_as).map((f) => f.downloaded_as))],
+      ...(failed.length ? { files_failed: failed.length, files_given_up: failed.filter((m) => m && !tryAgain(m)).length } : {}),
       ...(batchName ? { batch: batchName } : {}),
     });
     const items = [['history', hist.slice(0, 500)]];
+    if (Object.keys(lacking).length || await db.get(`files-missing:${channel}`)) items.push([`files-missing:${channel}`, lacking]);
     // A save that a limit stopped can prove nothing, and was still asked for. Without that on record, a later save of
     // other dates would leave no gap before it. One that the person cancelled has the status cancelled: they called it off.
     const stopped = status === 'partial' && st.job.kind === 'conversation';
@@ -2376,7 +2409,7 @@
         item.fresh = (item.fresh || 0) + await countNew(db, st, built.capture); // an update can take more than one save, to fill gaps
         item.files = (item.files || 0) + built.counts.files_downloaded;
         item.ms = (item.ms || 0) + built.capture.capture.duration_ms;
-        item.note = [reason, filesMissing(built).trim()].filter(Boolean).join('. ');
+        item.note = [item.note, reason, built.missing.trim().replace(/\.$/, '')].filter(Boolean).join('. ');
       }
       if (opts.batch && opts.batch.one) {
         const files = captureFiles(st, built);
@@ -2416,7 +2449,7 @@
       progress.phase = 'Done';
       if (!item) {
         const rest = await restAction(db, st).catch(() => null); // the save is done, with or without the button
-        flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok', rest);
+        flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${built.missing}`, st.partialReason || built.missing ? 'info' : 'ok', rest);
       }
     } catch (stop) {
       let e = stop;
@@ -2431,7 +2464,7 @@
           await keep(built, 'partial', e.reason);
           if (cp) { cp.resumedFrom = st.captureId; await db.set('checkpoint', cp); }
           resumeOffer = cp;
-          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}).${filesMissing(built)} Resume later from this panel; merge.py removes the overlap.`, 'info');
+          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}).${built.missing} Resume later from this panel; merge.py removes the overlap.`, 'info');
         } catch (e2) { // the partial file was not saved, or not confirmed: keep the run, to resume or save again
           e = e2;
           renewId(st);
@@ -2527,7 +2560,7 @@
       await recordSaved(db, st, built, status, reason);
       await db.del('checkpoint');
       progress.phase = 'Done';
-      said = [`Saved what was collected to ${built.name}.${filesMissing(built)}`, filesMissing(built) ? 'info' : 'ok'];
+      said = [`Saved what was collected to ${built.name}.${built.missing}`, built.missing ? 'info' : 'ok'];
     } catch (e) {
       progress.phase = 'Failed';
       renewId(st); // it can still be resumed and grow
@@ -2576,12 +2609,12 @@
     await putSaved(db, w.channel, rec);
     return (yes ? open : without(open, fresh)).reverse();
   };
-  // Get what was left out: the periods and the threads
+  // Get what was left out: the periods, the threads and the attachments
   const wantAll = async (db, channel) => {
     const rec = await savedOf(db, channel);
-    const missing = (await db.get(`missing:${channel}`)) || {};
-    for (const m of Object.values(missing)) m.want = true;
-    await db.setMany([[`conv:${channel}`, settled({ ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] })], [`missing:${channel}`, missing]]);
+    const missing = (await db.get(`missing:${channel}`)) || {}, lacking = await db.get(`files-missing:${channel}`);
+    for (const m of [...Object.values(missing), ...Object.values(lacking || {})]) m.want = true;
+    await db.setMany([[`conv:${channel}`, settled({ ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] })], [`missing:${channel}`, missing], ...(lacking ? [[`files-missing:${channel}`, lacking]] : [])]);
   };
 
   // ---------------- Does the archive agree? ----------------
@@ -2992,6 +3025,8 @@
       const holes = gapsOf(cs);
       const noReplies = Object.values((await db.get(`missing:${w.channel}`)) || {});
       const retried = noReplies.filter(tryAgain).length;
+      const noFiles = Object.values((await db.get(`files-missing:${w.channel}`)) || {}).filter((m) => !notWanted(m.f, 'all')); // not one that is over a limit now
+      const refetched = noFiles.filter((m) => fetchAgain(m, w.attachments)).length;
       const newest = cs && cs.lastLatestTs ? tsDate(cs.lastLatestTs) : null;
       if (!newest) never++;
       else if (Number(settings.recheckDays) > 0) {
@@ -3020,7 +3055,8 @@
           ${holes.length ? `<div data-gaps="${ch}"><b>Not saved:</b> ${holes.map((g) => `${esc(periodText(g))}${without([g], cs.leftOut).length ? '' : ' <span class="muted">(left out)</span>'}`).join('; ')}</div>` : ''}
           ${cs.unsure ? `<div class="muted" data-unsure="${ch}">What was saved before the last update is not known here: it was saved by an earlier version. Your next merge settles it.</div>` : ''}
           ${noReplies.length ? `<div data-noreplies="${ch}"><b>Without their replies:</b> ${nf(noReplies.length)} thread${noReplies.length === 1 ? '' : 's'}${retried ? ` (the next update tries ${nf(retried)} again)` : ''}</div>` : ''}
-          ${holes.length || noReplies.length > retried ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
+          ${noFiles.length ? `<div data-nofiles="${ch}"><b>Not downloaded:</b> ${nf(noFiles.length)} attachment${noFiles.length === 1 ? '' : 's'}${refetched ? ` (the next update tries ${nf(refetched)} again)` : ''}</div>` : ''}
+          ${holes.length || noReplies.length > retried || noFiles.length > refetched ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
           <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Files to save with updates</span>
             <select data-watt="${ch}" aria-label="Attachments">
               <option value="none" ${w.attachments === 'none' ? 'selected' : ''}>Details only</option>
@@ -3284,7 +3320,7 @@
       const c = h.counts || {};
       const chips = [
         [(c.messages || 0) - (c.reread_messages || 0), 'messages'], [c.reread_messages, 'read again'], [c.replies, 'replies'], [c.thread_parents, 'threads'],
-        [c.files_downloaded, 'attachments saved'], [c.api_calls, 'API calls'], [c.rate_limit_waits, 'slow-downs'], [h.errors, 'errors'],
+        [c.files_downloaded, 'attachments saved'], [h.files_failed, 'attachments not downloaded'], [h.files_given_up, 'not tried again'], [c.api_calls, 'API calls'], [c.rate_limit_waits, 'slow-downs'], [h.errors, 'errors'],
       ].filter(([n]) => n).map(([n, l]) => `<span class="chip"><b>${nf(n)}</b> ${l}</span>`).join('');
       const att = Array.isArray(h.attachments) ? h.attachments : null;
       const nAtt = att ? att.length : (c.files_downloaded || 0);
@@ -3406,6 +3442,9 @@
     if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
     if (k === 'settings') return v && capSizes({ ...v });
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
+    // Only what a capture may list: one odd ID or name would keep the merge from using the whole file
+    if (/^files-missing:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([id, m]) => /^[A-Z0-9]{2,40}$/.test(id) && m && goodTime(m.ts) && m.f && m.f.id === id
+      && ['name', 'mimetype', 'user', 'permalink', 'url_private_download'].every((x) => m.f[x] == null || typeof m.f[x] === 'string') && Number(m.f.size || 0) === (m.f.size || 0)));
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
     if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
     return v;
