@@ -1283,6 +1283,9 @@ class Safety(unittest.TestCase):
                 self.assertEqual(merge_ui.scan(self.inbox, self.archive)["damaged"], [])
                 self.assertEqual(auto_merge.work_waiting(self.inbox, self.archive), ([], []))
                 body = (self.archive / name).read_bytes()
+                for how, damage in self.DAMAGE.items():
+                    (self.archive / name).write_bytes(damage(body))
+                    self.assertEqual((merge_ui.scan(self.inbox, self.archive)["damaged"], auto_merge.work_waiting(self.inbox, self.archive)), ([name], ([], [name])), how)
                 (self.archive / name).write_bytes(body[:-20])
                 self.assertEqual(merge_ui.scan(self.inbox, self.archive)["damaged"], [name])
                 r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)

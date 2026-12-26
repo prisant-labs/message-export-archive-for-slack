@@ -1232,15 +1232,14 @@ def channel_of(run):
     return (run.get("target") or {}).get("channel")
 
 
+def damaged_records(archive):
+    """Each record is read from start to end, because damage can be anywhere in it."""
+    return [p for p in [*(archive / n for n in RECORDS if n != "messages.json"), *conv_files(archive)] if load_record(p) is False]
+
+
 def to_rebuild(archive, state):
-    """The records that the next merge rebuilds, as far as a quick look shows. This is asked often and a conversation can
-    be large, so of those only the end is read. The merge itself reads them all."""
-    def cut_off(path):
-        with open(path, "rb") as f:
-            f.seek(max(0, path.stat().st_size - 99))
-            return not f.read().rstrip().endswith(b"}")
-    damaged = [archive / n for n in RECORDS if n != "messages.json" and load_record(archive / n) is False] + [p for p in conv_files(archive) if cut_off(p)]
-    return sorted({*(p.relative_to(archive).as_posix() for p in damaged), *(kept.rpartition(".damaged-")[0] for kept in state.get("rebuilding", {}).values())})
+    """The records that the next merge rebuilds."""
+    return sorted({*(p.relative_to(archive).as_posix() for p in damaged_records(archive)), *(kept.rpartition(".damaged-")[0] for kept in state.get("rebuilding", {}).values())})
 
 
 def was_damaged(what, source, kept, lost=()):
@@ -1259,7 +1258,7 @@ def saved_captures(n):
 def set_records_aside(archive, state, history):
     """Set the damaged records aside, and make sure that this merge, or the next one, rebuilds them. Each damaged file stays
     where it is until all that is needed for that is written."""
-    damaged = [p for p in [*(archive / n for n in RECORDS if n != "messages.json"), *conv_files(archive)] if load_record(p) is False]
+    damaged = damaged_records(archive)
     if not damaged:
         return
     directory, unusable = names_in_copies(archive, history) if archive / "directory.json" in damaged else (None, [])
