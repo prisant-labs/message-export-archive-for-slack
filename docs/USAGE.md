@@ -316,7 +316,7 @@ The files hold other people's messages, **including direct messages**. Use only 
 
 Open the conversation on the Messages page and press **Share**. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. **Copy** puts the conversation on the clipboard, to paste into a document, a mail or a chat. **Save as Markdown** saves it as a text file named after the conversation and its dates. **Print or save as PDF** opens the browser's print window with just what is being shared, threads open and saved pictures shown; choose Save as PDF there for a file. Above 2,000 messages it asks first. The person who receives it needs no tool.
 
-To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as above: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
+To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as below: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
 
 - **It follows the filters at the top**, and holds every message that fits them, also the ones the page has not loaded yet.
 - **With a person or a text filter on**, matching messages go out with their whole threads. Choose **Only the matching messages** to leave out the rest of each thread.
