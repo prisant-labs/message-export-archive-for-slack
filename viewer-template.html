@@ -1302,7 +1302,7 @@ td.files a{white-space:nowrap}
       for (const m of message ? [message, ...replies] : replies) {
         const on = dayWords(m.ms);
         yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
-          marks: [m.o && '(from another company)', m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
+          marks: [m.o && '(from another company)', m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e ? '(edited)' : m.v && '(changed)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
           note: m.x.trim() || m.a.length || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
             : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
           files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => (sel.show.files ? p : { ...p, files: [] })),

@@ -695,7 +695,9 @@ const appContent = async () => {
   const other = await open(pathToFileURL(path.join(changed, 'viewer.html')).href);
   try {
     const shown = await other.evaluate(`document.getElementById('transcript').innerText`);
-    quiet('77. a message that changed without Slack marking it says how many earlier versions are kept', /2 earlier versions kept/.test(shown) && !/\(edited\)/.test(shown), shown.slice(0, 200));
+    const md = (await other.evaluate(`window.__share({}, true)`)).md;
+    quiet('77. a message that changed without Slack marking it says how many earlier versions are kept, and a share that it changed', /2 earlier versions kept/.test(shown) && !/\(edited\)/.test(shown)
+      && /\(changed\)/.test(md) && !/\(edited\)|earlier version/.test(md), [shown.slice(0, 200), md.slice(0, 300)]);
   } finally { await other.close(); }
 };
 

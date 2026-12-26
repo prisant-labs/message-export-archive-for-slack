@@ -2031,6 +2031,8 @@ def write_markdown(archive, directory, existing_only=False):
                 flags.append("also sent to the channel")
             if m.get("edited"):
                 flags.append("edited")
+            elif rec.get("versions"):
+                flags.append("changed")  # apps change their messages, and Slack does not mark those as edited
             if gone(rec):
                 flags.append("not seen in a later capture")
             head = f"**{md_safe(author_of(m, directory))}** {t.strftime('%d %B %Y %H:%M' if other_day else '%H:%M')}" + (f" _({', '.join(flags)})_" if flags else "")
@@ -2085,6 +2087,8 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
         notes.append("earlier message, shown for context")
     if m.get("edited"):
         notes.append("edited")
+    elif rec.get("versions"):
+        notes.append("changed")
     if gone(rec):
         notes.append("not seen in a later capture")
     head = f"[{when(m['ts'])}] {label_of(conv)} | {author_of(m, directory)}" + (f" ({'; '.join(notes)})" if notes else "")

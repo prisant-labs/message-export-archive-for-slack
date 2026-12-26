@@ -1556,6 +1556,10 @@ class Safety(unittest.TestCase):
         self.assertEqual([len(recs[i]["versions"]) for i in range(6)], [1, 0, 0, 0, 1, 0])
         self.assertEqual(recs[0]["versions"][0]["msg"]["attachments"][0]["title"], "build running")
         self.assertEqual(recs[0]["msg"]["attachments"][0]["title"], "build passed")
+        self.merge("--markdown")
+        for name, mark in (("conversation.md", "(changed)"), (merge.ALL_FILE, "(changed)")):  # Slack does not mark these as edited
+            text = next(self.archive.rglob(name)).read_text(encoding="utf-8").replace("_(changed)_", "(changed)")
+            self.assertEqual(text.count(mark), 2, (name, text))
 
         # an older save that is merged late: the same rule
         recs = save(1, [bot(0, card("build queued")), bot(1, picture, preview)])
