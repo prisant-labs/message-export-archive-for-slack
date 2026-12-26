@@ -27,6 +27,7 @@ It takes about 20 minutes for each browser.
 
 Open Edge yourself, make a new profile there too, and do the same in it, with these differences:
 
+- Edge can sign a new profile in by itself with the account you use in Windows. Look at the profile picture before you start. If it shows your account, open `edge://settings/profiles/sync` and turn sync off in this profile first.
 - The extensions page is `edge://extensions`, and **Developer mode** is at the left or bottom.
 - Pick the folder `folder-checks-test-edge`.
 - For **T4**, look at `edge://settings/downloads` for the setting that asks what to do with each download.

@@ -162,6 +162,14 @@ It saves one message with six files while a second small server plays another si
 
 If a browser test says the fake Slack does not answer, another program may be using its port. Set `PORT` to a free one.
 
+### The folder checks
+
+```bash
+node tests/test_folder_checks.mjs
+```
+
+One plan is to let the extension save straight into a folder the person picks ([docs/plans/simpler-install.md](docs/plans/simpler-install.md)). Seven things about how browsers treat such a folder must be known first, and most of them need a person. `tests/folder-checks/` is a small extension, apart from the real one, that takes a person through them, and [its checklist](tests/folder-checks/CHECKLIST.md) is one page. This test presses the same cards in a browser with no window (35 checks, about 20 seconds). It shows that the cards work, not that the plan does.
+
 ## Finding your way around the code
 
 There is no build step: the files in `extension/` are what runs.
