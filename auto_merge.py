@@ -127,9 +127,13 @@ def wait_until_settled(inbox, archive):
 
 # ---------------------------------------------------------------- one run
 def work_waiting(inbox, archive):
-    """Captures not merged yet, and merged captures still in the save folder."""
-    records = archive, *merge.load_records(archive)
-    new, left = [], []
+    """Captures not merged yet; and what else there is to do: merged captures still in the save folder, and damaged records
+    of the archive. When a record cannot be read, the merge says why."""
+    try:
+        records = archive, *merge.load_records(archive)
+        new, left = [], merge.to_rebuild(archive, records[1])
+    except OSError:
+        return [], [archive]
     for p, d in merge.find_captures(inbox, skip=archive):
         (new if merge.is_new(p, d, *records) else left).append(p)
     for p, inside, _ in merge.find_batches(inbox, skip=archive):
@@ -178,6 +182,7 @@ def run_once(quiet_when_idle=True):
     new_msgs = sum(int(m.group(1)) for ln in merged for m in [re.search(r"new (\d+)", ln)] if m)
     kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in out.splitlines() if ln.strip().startswith("kept ")]
     late = [ln for ln in out.splitlines() if ln.startswith("  ~ ")]
+    rebuilt = [ln[4:] for ln in out.splitlines() if ln.startswith("  * ")]  # damaged records and copies in the archive
     convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+(?: \(\d+\))?\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
@@ -190,10 +195,15 @@ def run_once(quiet_when_idle=True):
         summary = f"Attachments that arrived late were added for {len(late)} capture{'s' if len(late) != 1 else ''}."
     elif kept or "  skip " in out:
         summary = "Nothing new was merged."
+    elif rebuilt:
+        summary = ""
     else:
         summary = "Tidied the save folder: merged files removed."
     if kept:
         summary += f" {len(kept)} file{'s' if len(kept) != 1 else ''} stayed in the save folder; the log says why."
+    if rebuilt:
+        more = f"{len(rebuilt) - 1} more damaged file{'s' if len(rebuilt) != 2 else ''} in the archive: the log says more." if rebuilt[1:] else ""
+        summary = " ".join(filter(None, (rebuilt[0], more, summary)))
 
     log(summary)
     for ln in out.strip().splitlines():
@@ -201,7 +211,7 @@ def run_once(quiet_when_idle=True):
     LOCAL.mkdir(exist_ok=True)
     merge.write_json(LAST, {"at": datetime.now().isoformat(timespec="seconds"), "ok": ok, "summary": summary,
                             "merged": len(merged), "new_messages": new_msgs, "kept": kept})
-    if not ok or merged or kept or late:
+    if not ok or merged or kept or late or rebuilt:
         notify("Message Archive", summary)
     if not quiet_when_idle:
         print(summary)

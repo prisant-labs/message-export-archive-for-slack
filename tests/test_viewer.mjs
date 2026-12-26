@@ -640,6 +640,20 @@ const mergePage = async () => {
       return document.querySelector('#result .note')?.textContent || '';
     })()`, 30000);
     check('30. the merge page says that a file that arrived late was added', /^Done\. Attachments that arrived late were added\./.test(late) && late.includes('chatexport_cap-3_C1.json: attachments added late'), late.slice(0, 160));
+    // a record of the archive is cut off
+    writeFileSync(path.join(work, 'ui-archive', 'history.json'), '{"runs": [');
+    const damaged = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), notes = (id) => [...document.querySelectorAll('#' + id + ' .note')].map((e) => e.textContent).join(' | ');
+      document.getElementById('refresh').click();
+      for (let k = 0; k < 100 && !/damaged/.test(notes('waiting')); k++) await tick();
+      const before = notes('waiting');
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && (!notes('result') || /damaged/.test(notes('waiting'))); k++) await tick();
+      return { before, result: notes('result'), after: notes('waiting') };
+    })()`, 30000);
+    check('31. the merge page says that a record of the archive is damaged, and what a merge made of it', /^A record of the archive is damaged: history\.json\. /.test(damaged.before)
+      && damaged.result.includes('The history of merges (history.json) was damaged. It was rebuilt from 3 saved captures; the damaged file is kept as history.json.damaged-1.') && !damaged.after, JSON.stringify(damaged).slice(0, 300));
   } finally { await page?.close(); server.kill(); }
 };
 
