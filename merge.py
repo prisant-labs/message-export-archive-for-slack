@@ -2214,11 +2214,13 @@ def save_choice(archive, leave_out_direct, leave_out, recent_days):
             set_aside(archive / CHOICE_FILE)
         write_json(archive / CHOICE_FILE, {"format": "chat-export-ai-choice", "format_version": 1, "leave_out_direct": leave_out_direct,
                                            "leave_out": sorted(set(leave_out)), "recent_days": recent_days})
-        state, history = load_records(archive)
-        if not there or to_rebuild(archive, state):  # with a damaged record, the next merge makes them, after it rebuilt it
+        try:
+            state, history = load_records(archive)
+            if not there or to_rebuild(archive, state):  # with a damaged record, the next merge makes them, after it rebuilt it
+                return False
+            return not write_llm_files(archive, load_directory(archive), history)
+        except OSError:  # the choice is saved all the same, and the emptied files say that a merge makes them
             return False
-        write_llm_files(archive, load_directory(archive), history)
-    return True
 
 
 def choosable(archive):

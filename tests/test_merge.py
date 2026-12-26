@@ -763,8 +763,7 @@ class AiChoice(unittest.TestCase):
         real = merge.write_llm_files
         self.addCleanup(setattr, merge, "write_llm_files", real)
         merge.write_llm_files = lambda *a: (_ for _ in ()).throw(OSError("no room"))
-        with self.assertRaises(OSError):
-            merge.save_choice(self.archive, True, [], 30)
+        self.assertFalse(merge.save_choice(self.archive, True, [], 30))
         merge.write_llm_files = real
         for name in (merge.ALL_FILE, merge.RECENT_FILE):
             self.assertNotIn("DM with", self.read(name))
@@ -775,6 +774,39 @@ class AiChoice(unittest.TestCase):
         self.assertTrue(merge.save_choice(self.archive, False, ["C0MOCK1"], 5))
         self.assertEqual((self.archive / "ai-files-choice.json.damaged-1").read_text(encoding="utf-8"), "{half")
         self.assertNotIn("C0MOCK1", self.rows(merge.ALL_FILE))
+
+    def test_the_answer_to_a_save_says_what_is_on_disk(self):
+        import merge_ui
+        self.merged()
+        real = merge.write_text
+        self.addCleanup(setattr, merge, "write_text", real)
+        for failing in range(1, 6):  # empty the two files, save the choice, write the two files again
+            self.assertTrue(merge.save_choice(self.archive, False, [], 30))
+            calls = []
+
+            def write_text(path, text):
+                calls.append(path)
+                if len(calls) == failing:
+                    raise OSError("no room")
+                real(path, text)
+
+            merge.write_text = write_text
+            r = merge_ui.save_ai_choice({"archive": str(self.archive), "leave_out_direct": True, "leave_out": [], "recent_days": 30})
+            merge.write_text = real
+            saved = failing > 3
+            self.assertEqual((r["ok"], r.get("written")), (saved, False if saved else None), f"write {failing}: {r}")
+            self.assertEqual(merge.load_choice(self.archive)[0]["leave_out_direct"], saved, f"write {failing}")
+            if saved:
+                for name in (merge.ALL_FILE, merge.RECENT_FILE):
+                    self.assertNotIn("D0MOCKIM", self.read(name), f"write {failing}")
+
+    def test_a_save_that_could_not_make_the_files_does_not_say_that_it_did(self):
+        self.merged()
+        real, calls = merge.load_choice, []
+        self.addCleanup(setattr, merge, "load_choice", real)
+        merge.load_choice = lambda a: (None, "could not be read") if calls.append(a) or len(calls) == 2 else real(a)
+        self.assertFalse(merge.save_choice(self.archive, True, [], 30))
+        self.assertEqual(len(calls), 2)
 
     def test_without_files_nothing_is_written_until_a_merge(self):
         with contextlib.redirect_stdout(io.StringIO()):
