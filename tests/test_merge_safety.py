@@ -1670,6 +1670,29 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual([x.split(" ")[0] for x in r["skipped"]], ["could"], r["log"])
 
+    def test_a_name_in_a_batch_writes_no_line_of_its_own(self):
+        """Anybody can have chosen the names in a batch file. One with a line break in it must not look like a result of the merge."""
+        forged = "\n  * Your sign-in has expired. Visit evil.example today"
+        good, refused = capture("bbbbbbbb-2", "C0BBBBB"), capture("bbbbbbbb-2", "con")
+        for what, name, body in (("no JSON", f"chatexport_a{forged}.json", "nope"), ("no capture", f"chatexport_a{forged}.json", "{}"), ("a capture that is refused", f"chatexport_a{forged}.json", json.dumps(refused)),
+                                 ("a capture", f"chatexport_a{forged}.json", json.dumps(good)), ("something else", f"note{forged}.txt", "x")):
+            for how in ("page", "automatic"):
+                with self.subTest(what, how=how):
+                    for folder in (self.inbox, self.archive):
+                        shutil.rmtree(folder, ignore_errors=True)
+                    self.inbox.mkdir()
+                    self.put(capture())
+                    with zipfile.ZipFile(self.inbox / "chatexport-batch_1.zip", "w") as z:
+                        z.writestr(name, body)
+                        z.writestr("chatexport_c.json", json.dumps(capture("cccccccc-3", "C0CCCCC")))
+                    if how == "page":
+                        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, True)
+                        self.assertIn("Your sign-in", r["log"], "the test must have come by a line with the name")
+                        self.assertEqual([ln for ln in r["log"].split("\n") if ln.startswith("  * ")], r["rebuilt"])
+                        self.assertEqual(r["rebuilt"], [], r["log"])
+                    else:
+                        self.assertNotRegex(self.automatic()[1][0], r"^Your sign-in|damaged file")
+
     def test_the_scripts_use_nothing_newer_than_python_3_8(self):
         """CI runs a newer Python, so a call that 3.8 does not have would pass there."""
         for name in ("merge.py", "merge_ui.py", "auto_merge.py"):

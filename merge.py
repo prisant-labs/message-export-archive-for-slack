@@ -98,6 +98,12 @@ def print_any_name():
         sys.stdout.reconfigure(errors="replace")
 
 
+def say(line):
+    """Print a line of the result that holds the name of a file, which somebody else can have chosen. A line break or another
+    control character in it becomes a space, because the merge page and automatic merging go by how each line starts."""
+    print(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line))
+
+
 def ts_float(ts):
     try:
         return float(ts)
@@ -562,20 +568,20 @@ def find_captures(inbox, skip=None, failed=None):
         try:
             data = load_json(p, None)
         except (ValueError, RecursionError) as e:
-            print(f"  skip {p.name}: not valid JSON ({e})")
+            say(f"  skip {p.name}: not valid JSON ({e})")
             continue
         except OSError as e:
-            print(f"  skip {p.name}: it could not be read ({e})")
+            say(f"  skip {p.name}: it could not be read ({e})")
             if failed is not None and p.is_file():
                 failed.append(p.name)
             continue
         if not is_capture(data):
             continue
         if not readable_version(data):
-            print(f"  skip {p.name}: format_version {str(data.get('format_version'))[:20]} is newer than this merge.py understands")
+            say(f"  skip {p.name}: format_version {str(data.get('format_version'))[:20]} is newer than this merge.py understands")
             continue
         if capture_problem(data):
-            print(f"  skip {p.name}: {capture_problem(data)}")
+            say(f"  skip {p.name}: {capture_problem(data)}")
             continue
         found.append((p, data))
     found.sort(key=lambda x: x[1]["capture"]["finished_at"])
@@ -602,7 +608,7 @@ def find_batches(inbox, skip=None, failed=None):
                     if not name.startswith(CAPTURE_STARTS):
                         continue
                     if too_large(z.getinfo(name)):
-                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        say(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
                         unreadable += 1
                         continue
                     try:
@@ -610,32 +616,32 @@ def find_batches(inbox, skip=None, failed=None):
                         copy_entry(z, name, body)
                         data = json.loads(body.getvalue().decode("utf-8"))
                     except (ValueError, RecursionError) as e:
-                        print(f"  skip {name} in {p.name}: not valid JSON ({e})")
+                        say(f"  skip {name} in {p.name}: not valid JSON ({e})")
                         unreadable += 1
                         continue
                     except ZIP_ERRORS as e:  # this one is damaged: the others can still be read
                         if isinstance(e, OSError):
                             raise  # the computer could not read the batch file
-                        print(f"  skip {name} in {p.name}: it could not be read ({e})")
+                        say(f"  skip {name} in {p.name}: it could not be read ({e})")
                         unreadable += 1
                         continue
                     if not is_capture(data) or not readable_version(data):
-                        print(f"  skip {name} in {p.name}: not a capture this merge.py understands")
+                        say(f"  skip {name} in {p.name}: not a capture this merge.py understands")
                         unreadable += 1
                         continue
                     if capture_problem(data):
-                        print(f"  skip {name} in {p.name}: {capture_problem(data)}")
+                        say(f"  skip {name} in {p.name}: {capture_problem(data)}")
                         unreadable += 1
                         continue
                     caps.append((name, data))
         except ZIP_ERRORS as e:
-            print(f"  skip {p.name}: the batch file could not be read ({e})")
+            say(f"  skip {p.name}: the batch file could not be read ({e})")
             unreadable += 1
             if failed is not None and isinstance(e, OSError) and p.is_file():
                 failed.append(p.name)
         if not caps and not unreadable:
             # a batch file cut short can still open as the last whole zip inside it, which holds no capture
-            print(f"  skip {p.name}: the batch file could not be read (no captures in it; it may be incomplete)")
+            say(f"  skip {p.name}: the batch file could not be read (no captures in it; it may be incomplete)")
             unreadable += 1
         out.append((p, caps, unreadable))
     return out
@@ -815,12 +821,12 @@ def open_batches(batches, archive, state, history, tmp, failed):
                     if name.startswith(CAPTURE_STARTS) and name not in dict(caps):
                         continue  # find_batches has said why it cannot be used
                     if too_large(z.getinfo(name)):
-                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        say(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
                         continue
                     with open(folder / name, "wb") as fout:
                         copy_entry(z, name, fout)
         except ZIP_ERRORS as e:
-            print(f"  skip {p.name}: the batch file could not be unpacked ({e})")
+            say(f"  skip {p.name}: the batch file could not be unpacked ({e})")
             if isinstance(e, OSError):
                 failed.append(p.name)
             continue
@@ -1354,7 +1360,7 @@ def import_capture(path, data, archive, state, directory, history, failed, attac
         kept = set_aside(raw_path) if damaged else None
         put_file(path, raw_path, replace=damaged)
         if kept:
-            print(f"  * The archive's copy of {one_line(path.name)} was damaged. It was replaced by the one in the save folder; the damaged file is kept as {kept.relative_to(archive).as_posix()}.")
+            say(f"  * The archive's copy of {path.name} was damaged. It was replaced by the one in the save folder; the damaged file is kept as {kept.relative_to(archive).as_posix()}.")
         if not same_bytes(path, raw_path):
             raise ValueError("the archive already has another capture with this file name")
 
@@ -1432,7 +1438,7 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                 else:
                     put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
-                print(f"  could not copy {one_line(f.get('zip_entry')) or 'the file'} from {name}: {e}")
+                say(f"  could not copy {one_line(f.get('zip_entry')) or 'the file'} from {name}: {e}")
                 if os.name == "nt" and len(str(dest)) > 250:
                     print("    Its place in the archive is longer than Windows may allow. Move the archive to a folder with a shorter path, then merge again.")
                 if isinstance(e, OSError):
@@ -1503,14 +1509,14 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
             continue  # it is inside a batch file, below
         copy = merged_copy(d["capture"], lambda c: same_bytes(p, c), archive, state, history)
         if not copy:
-            print(f"    kept {p.name}: it was not merged")
+            say(f"    kept {p.name}: it was not merged")
             continue
         try:
             stay = tidy(p, d, archive, copy)
         except OSError as e:  # another program has a file open, for example
             stay = {p.name: f"it could not be removed ({e})"}
         for name, why in stay.items():
-            print(f"    kept {name}: {why}")
+            say(f"    kept {name}: {why}")
     for p, caps, unreadable in batches:
         if not caps or unreadable:
             continue  # it said why when it was read
@@ -1521,7 +1527,7 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
         except ZIP_ERRORS as e:
             why = f"it could not be read or removed ({e})"
         if why:
-            print(f"    kept {p.name}: {why}")
+            say(f"    kept {p.name}: {why}")
 
 
 def why_batch_stays(path, caps, archive, state, history, tmp):
@@ -2045,7 +2051,7 @@ def run_in(args, archive, inbox, tmp):
     print(f"Inbox {inbox}: {len(captures)} capture files, {len(new)} new.")
     for p, caps, _ in batches:
         if caps:
-            print(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
+            say(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
     if left:
         print(f"  {len(left)} cop{'y' if len(left) == 1 else 'ies'} in the archive without a run in its history: merged now, unless already done")
     again_paths, tried, oldest_first = {p for p, _ in again}, set(), lambda x: x[1]["capture"]["finished_at"]
@@ -2062,11 +2068,11 @@ def run_in(args, archive, inbox, tmp):
         try:
             stats = import_capture(p, read_copy(p) if p in left_paths else d, archive, state, directory, history, failed, inbox if p in left_paths else None)
         except (OSError, RecursionError) as e:  # nothing says it was merged, so the next merge takes it again
-            print(f"  skip {p.name}: it could not be merged ({e})")
+            say(f"  skip {p.name}: it could not be merged ({e})")
             failed.append(p.name)
             continue
         except (ValueError, TypeError, KeyError, AttributeError) as e:  # one bad capture must not stop the others
-            print(f"  skip {p.name}: it could not be merged ({e})")
+            say(f"  skip {p.name}: it could not be merged ({e})")
             continue
         # save progress after each capture so an interruption loses nothing
         try:
@@ -2074,16 +2080,16 @@ def run_in(args, archive, inbox, tmp):
             write_records(archive, state, history)
         except OSError as e:
             # the archive does not say that this capture was merged, so stop here: the next merge takes it again
-            print(f"  skip {p.name}: the archive could not record it ({e})")
-            print(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
+            say(f"  skip {p.name}: the archive could not record it ({e})")
+            say(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
             return 1
         if p in again_paths:
             continue  # nothing new: say_what_was_rebuilt counts it
         status = cap.get("status") if cap.get("status") in (*PROVING, "cancelled") else "unknown"  # a capture can hold any text here
-        print(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
-              + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
-              + (f", files {stats['files']}" if stats["files"] else "")
-              + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
+        say(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
+            + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
+            + (f", files {stats['files']}" if stats["files"] else "")
+            + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
 
     if rebuilding:
         say_what_was_rebuilt(rebuilding, state, directory, history)
@@ -2091,8 +2097,8 @@ def run_in(args, archive, inbox, tmp):
             state.pop("rebuilding", None)
     unread = [(copy, e) for copy, e in [*unread, *unnamed_copies(archive, state, history)[1]] if not isinstance(e, FileNotFoundError)]
     if unread:
-        print(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} may be missing. "
-              f"The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
+        say(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} may be missing. "
+            f"The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
 
     # captures merged on an earlier run that still lack attachments: add any that have arrived since
     for p, d in captures:
@@ -2101,7 +2107,7 @@ def run_in(args, archive, inbox, tmp):
         try:
             attach_late(p, d, archive, failed)
         except OSError as e:
-            print(f"  could not add the attachments of {p.name}: {e}")
+            say(f"  could not add the attachments of {p.name}: {e}")
             failed.append(p.name)
 
     try:
@@ -2118,7 +2124,7 @@ def run_in(args, archive, inbox, tmp):
     convs = len(conv_files(archive))
     print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
     if failed:
-        print(not_merged(failed))
+        say(not_merged(failed))
     return 1 if failed else 0
 
 
@@ -2140,7 +2146,7 @@ def attach_late(path, data, archive, failed):
     held, missing = attach_files(data, conv, conv_dir, path.parent, archive, failed)
     if any(dict(v.get("local_files") or {}) != before.get(k, {}) for k, v in conv["messages"].items()):
         write_json(conv_dir / "messages.json", conv)
-        print(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
+        say(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
 
 
 def write_pages(args, archive, state, directory, history):
