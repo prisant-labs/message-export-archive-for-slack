@@ -9,6 +9,7 @@ Python 3 standard library only; no browser needed.
 """
 import contextlib
 import io
+import itertools
 import json
 import shutil
 import sys
@@ -274,6 +275,105 @@ class Periods(unittest.TestCase):
         merge.write_json(self.archive / "history.json", history)
         self.save([1], who="T1/U1", run=12)
         self.assertEqual(self.gone(), ["day 3"], "who had day 2 is not known")
+
+    # ------------------------------------------------------------ an older save that is merged after a newer one
+    def in_any_order(self, **saves):
+        """Merge the saves one at a time, in every order, and return which of them no longer found each message. That must be the same each time."""
+        shutil.rmtree(self.archive, True)
+        self.empty_inbox()
+        for cid, how in saves.items():
+            self.save(**{"cid": cid, **how})
+        files, first = {p: p.read_bytes() for p in sorted(self.inbox.iterdir())}, None
+        for order in itertools.permutations(files):
+            shutil.rmtree(self.archive, True)
+            for p in order:
+                self.empty_inbox()
+                p.write_bytes(files[p])
+                self.items()
+            marks = {r["msg"]["text"]: [(n["capture"], n["at"]) for n in r["not_seen_in"]] for r in self.conversation().values() if r["not_seen_in"]}
+            first = marks if first is None else first
+            self.assertEqual(marks, first, f"merged in the order {[p.stem[-1] for p in order]}")
+        return {text: "".join(cid for cid, _ in notes) for text, notes in first.items()}
+
+    def test_a_deletion_shows_in_whatever_order_the_saves_are_merged(self):
+        whole, none = dict(days=[1, 2], run=10), dict(days=[1])
+        self.assertEqual(self.in_any_order(a=whole, b=dict(none, run=20), c=dict(none, run=30)), {"day 2": "bc"})
+        self.assertEqual(self.in_any_order(a=whole, b=dict(none, run=20), c=dict(whole, run=30), d=dict(none, run=40)), {"day 2": "bd"}, "it came back for a while")
+        self.assertEqual(self.in_any_order(a=whole, b=dict(none, run=20, cid="x"), c=dict(whole, run=30, cid="x")), {"day 2": "x"}, "two saves with one ID")
+
+    def test_an_older_save_never_marks_what_a_newer_one_could_not_find(self):
+        whole, none = dict(days=[1, 2, 8], run=10), dict(days=[1], run=20)
+        self.assertEqual(self.in_any_order(a=whole, b=dict(none, mode="dates", oldest=at(0), latest=at(5))), {"day 2": "b"}, "only within its range")
+        posted, busy = dict(days=[1, 20.0005], run=20), dict(none, mode="dates", oldest=at(0), latest=at(25))
+        self.assertEqual(self.in_any_order(a=posted, b=busy), {}, "posted while the longer save was running, which had read that part")
+        for what in (dict(status="partial"), dict(status="cancelled"), dict(who="T1/U2"), dict(who="T1/"), dict(kind="thread", mode="thread")):
+            with self.subTest(what):
+                self.assertEqual(self.in_any_order(a=whole, b={**none, **what}), {})
+        self.assertEqual(self.in_any_order(a=dict(whole, who="T1/U2"), b=none, c=dict(whole, run=30), d=dict(none, run=40)), {"day 2": "d", "day 8": "d"}, "only what that person had by then")
+
+    def test_a_deleted_reply_shows_in_whatever_order_the_saves_are_merged(self):
+        both, one = dict(days=[1], replies=[1], threads=self.thread(5, 6)), dict(days=[1], replies=[1], threads=self.thread(5))
+        unread, thread = dict(days=[1], replies={1: at(1, 6)}), dict(days=[1], kind="thread", mode="thread", threads={at(1): []})
+        self.assertEqual(self.in_any_order(a=dict(both, run=10), b=dict(one, run=20), c=dict(unread, run=30), d=dict(thread, run=40)), {"reply 5": "d", "reply 6": "bd"})
+        whole, thread = dict(days=[1], extra=[self.SENT]), dict(days=[1], kind="thread", mode="thread", threads={at(1): [self.SENT]})
+        self.assertEqual(self.in_any_order(a=dict(whole, run=10), b=dict(thread, run=20, threads={at(1): []}), c=dict(days=[1], run=30)), {"for everyone": "bc"})
+        self.assertEqual(self.in_any_order(a=dict(thread, run=10), b=dict(days=[1], run=20), c=dict(whole, run=30)), {"for everyone": "b"})
+
+    def test_a_record_that_does_not_say_who_had_a_message_is_not_marked_wrongly(self):
+        """An earlier version kept only the first and the last capture that held it. The one between them held it too."""
+        for who, run in (("T1/U2", 5), ("T1/U1", 20), ("T1/U1", 30)):
+            self.save([1, 2], who=who, run=run)
+        self.items()
+        self.forget()
+        self.save([1, 2], run=10)
+        self.items()
+        self.assertEqual([r["not_seen_in"] for r in self.conversation().values()], [[], []])
+
+    def test_a_newer_save_marks_nothing_when_its_copy_cannot_say_so(self):
+        def gone(copy):
+            copy.unlink()
+
+        def damaged(copy):
+            copy.write_bytes(copy.read_bytes()[:-9])
+
+        def another(copy):
+            copy.write_bytes(copy.read_bytes().replace(b"00000001-x", b"00000009-x"))
+        self.save([1], run=20)
+        newer = next(self.inbox.iterdir()).read_bytes()
+        self.empty_inbox()
+        self.save([1, 2], run=10)
+        older = next(self.inbox.iterdir()).read_bytes()
+        for change in (None, gone, damaged, another):
+            with self.subTest(change and change.__name__):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                (self.inbox / "chatexport_a_newer.json").write_bytes(newer)
+                self.items()
+                self.empty_inbox()
+                if change:  # what the history says of it was worked out before
+                    change(next((self.archive / "raw").rglob("*.json")))
+                (self.inbox / "chatexport_a_older.json").write_bytes(older)
+                self.assertEqual(self.gone(), [] if change else ["day 2"])
+
+    def test_a_newer_copy_is_read_only_when_it_is_needed_and_once(self):
+        for how in (dict(run=20), dict(run=30), dict(run=21, who="T1/U2"), dict(run=22, status="partial")):
+            self.save([1, 2, 3], replies={1: at(1, 9)}, **how)  # each knows of a reply that it did not read
+        self.items()
+        self.empty_inbox()
+        reads, name = self.reading("chatexport_a_"), "chatexport_a_{:08d}.json".format
+        again = lambda first: sorted(n for n in (Path(p).name for p in reads) if n < name(first))  # copies of what was merged before
+        for days, how in (([1], dict(run=5)), ([1, 2, 3], dict(run=40)), ([1, 2, 3], dict(run=6, replies=[1], threads=self.thread(5)))):
+            self.save(days, **how)  # nothing that the newer ones looked for
+        self.items()
+        self.assertEqual(again(5), [])
+        self.empty_inbox()
+        reads.clear()
+        for n in range(7, 11):  # each holds one more message that was deleted before the newer ones
+            self.save([1, 2, 3, *(k / 100 for k in range(7, n + 1))], run=n)
+        self.items()
+        self.assertEqual(again(8), [name(1), name(2), name(6)])
+        self.assertEqual([ln.partition("  new ")[2] for ln in self.said.splitlines() if ln.startswith("  + ")],
+                         [f"1, edited 0, unchanged {n}, flagged not seen 1 (1 by newer captures)" for n in range(4)])
 
     # ------------------------------------------------------------ when a thread is complete
     @staticmethod

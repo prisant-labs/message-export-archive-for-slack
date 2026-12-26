@@ -1161,6 +1161,16 @@ const mergePage = async () => {
     })()`, 30000);
     check('31. the merge page says that a record of the archive is damaged, and what a merge made of it', /^A record of the archive is damaged: history\.json\. /.test(damaged.before)
       && damaged.result.includes('The history of merges (history.json) was damaged. It was rebuilt from 3 saved captures; the damaged file is kept as history.json.damaged-1.') && !damaged.after, JSON.stringify(damaged).slice(0, 300));
+    // a save from before all of them, with a message that they no longer found
+    save('cap-0', 10, (c) => { c.messages.push({ ...c.messages[1], ts: ts(2), text: 'deleted later' }); });
+    const older = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result table tr')].map((e) => e.textContent).find((t) => t.includes('chatexport_cap-0_C1.json')) || '';
+    })()`, 30000);
+    check('32. a row says how many messages of an older save a newer one no longer found', /json1 message not seen in a newer save1/.test(older), older.slice(0, 160));
   } finally { await page?.close(); server.kill(); }
 };
 

@@ -5,7 +5,7 @@
 
 Each run makes up a small workspace from a seed: conversations, replies (some also sent to the channel), edits,
 deletions, files shared in several messages, renames. While time passes it captures what a person would see, in
-the ways the panel saves, with batch files and attachments. The captures are merged in a random order and in
+the ways the panel saves, with batch files and attachments. Two people save. The captures are merged in a random order and in
 random groups, some of them twice, and some merges are stopped half way. The archive is then compared with what
 the captures held, worked out here, and with an archive made from the same captures in one merge that is never
 stopped. SEED=<n> runs one seed, RUNS=<n> runs seeds 1 to n, and TOOL_DIR=<folder> checks another merge.py.
@@ -16,7 +16,6 @@ import io
 import json
 import os
 import random
-import re
 import shutil
 import sys
 import tempfile
@@ -30,18 +29,13 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, os.path.abspath(os.environ.get("TOOL_DIR") or HERE.parent))
 import merge  # noqa: E402
 
-# Something merge.py does not do yet. While this is False the runs leave that case out. Set it to True (and in the
-# end remove it) when merge.py does it.
-# A complete save merged before an older one that had a message it did not find: the message is not flagged.
-FLAGS_FROM_LATE_SAVES = False
-
 FIXED = 200  # the seeds 1 to FIXED run every time, and FRESH new ones beside them
 FRESH = 6
 T = 1748736000  # 1 June 2025, midnight UTC
 DAY = 86400
 CHANNELS = ("C0AAAAA", "C0BBBBB", "C0CCCCC")
 USERS = ("U1", "U2", "U3")
-SAVER = "U1"  # one person makes every save, so that flags mean the same however a merge counts people
+SAVERS = ("U1", "U1", "U2")  # who makes a save: only a message that the same person had before can be missed in it
 FIELDS = ("text", "edited", "files", "blocks")  # a change in one of these makes an earlier version
 dumps = lambda v: json.dumps(v, sort_keys=True)
 iso = lambda t: datetime.fromtimestamp(t, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
@@ -78,6 +72,7 @@ class World:
         self.labels = {c: f"#room-{i}" for i, c in enumerate(self.channels)}
         self.names = {u: f"person-{u.lower()}" for u in USERS}
         self.messages = {c: {} for c in self.channels}  # ts -> message, as it is now; a deleted one is taken out
+        self.deleted = []  # (channel, message): one of these can come back, as when Slack left it out of an answer
         self.files = {}  # file ID -> (name, bytes)
         self.newest = {}  # channel -> the newest message of the last conversation save
         self.known = {c: set() for c in self.channels}  # the threads a save has read
@@ -129,7 +124,7 @@ class World:
         elif what == "delete":
             free = [t for t in sorted(msgs) if not self.replies(c, t)]  # one with replies stays, as on Slack
             if free:
-                del msgs[rng.choice(free)]
+                self.deleted.append((c, msgs.pop(rng.choice(free))))
         elif what == "share":
             shared = sorted({f["id"] for m in msgs.values() for f in m.get("files", ())})
             if shared:
@@ -140,6 +135,10 @@ class World:
                 self.labels[c] = f"#room-{self.token()}"
             else:
                 self.names[rng.choice(USERS)] = f"person-{self.token()}"
+        if self.deleted and rng.random() < 0.1:
+            where, m = self.deleted.pop(rng.randrange(len(self.deleted)))
+            if m.get("thread_ts", m["ts"]) in {m["ts"], *self.messages[where]}:  # not a reply to a message that is gone
+                self.messages[where][m["ts"]] = m
 
     def capture(self, c, zipped):
         """One capture of `c` as it is now: (its file name, the capture, its attachment files)."""
@@ -210,7 +209,7 @@ class World:
                 attachments[rec["downloaded_as"]] = archive.getvalue()
         data = {"format": "chat-export-capture", "format_version": 1,
                 "capture": {"id": cid, "status": status, "partial_reason": reason, "started_at": iso(self.now), "finished_at": iso(self.now + 0.5),
-                            "workspace": {"team_id": "T1"}, "captured_by": {"user_id": SAVER}, "target": {"kind": kind, "channel": c, "thread_ts": thread_ts},
+                            "workspace": {"team_id": "T1"}, "captured_by": {"user_id": rng.choice(SAVERS)}, "target": {"kind": kind, "channel": c, "thread_ts": thread_ts},
                             "range": span, "options": {"attachments": option}, "counts": {}, "errors": [], "threads_missing": {}},
                 "conversation": {"id": c, "name": self.labels[c][1:]},
                 "directory": {"users": {u: {"name": self.names[u]} for u in USERS}, "bots": {}, "conversations": {c: {"label": self.labels[c], "type": "channel"}}},
@@ -275,36 +274,27 @@ def is_top(had):
 
 
 def not_found(d, c, ts, had):
-    """(by the conversation, by the thread): whether this capture is complete, covers the message and lacks it."""
+    """Whether a capture is complete, looked where the message was, and did not find it."""
     cap, span = d["capture"], d["capture"]["range"]
     if cap["status"] != "complete" or cap["target"]["channel"] != c:
-        return False, False
+        return False
     started = datetime.fromisoformat(cap["started_at"].replace("Z", "+00:00")).timestamp()
     by_conversation = (cap["target"]["kind"] == "conversation" and shown_in_channel(had) and ts not in {m["ts"] for m in d["messages"]}
                        and float(span["oldest"] or 0) <= float(ts) <= float(span["latest"] or started))
     parent = had[-1][1].get("thread_ts")
     by_thread = parent not in (None, ts) and parent in d["threads"] and ts not in {r["ts"] for r in d["threads"][parent]} and float(ts) <= started
-    return by_conversation, by_thread
+    return by_conversation or by_thread
 
 
-def flags(captures, held, order):
-    """{(channel, ts): (the captures that must flag it, the captures that may)}. `order` is the capture IDs in the
-    order they were merged."""
-    place = {cid: i for i, cid in enumerate(order)}
-    out = {}
-    for (c, ts), had in held.items():
-        must, may = set(), set()
-        for d in captures:
-            cap = d["capture"]
-            earlier = [x["capture"]["id"] for x, _, _ in had if x["capture"]["finished_at"] < cap["finished_at"]]
-            if not earlier or any(x is d for x, _, _ in had):
-                continue
-            by_conversation, by_thread = not_found(d, c, ts, had)
-            if by_conversation or by_thread:
-                may.add(cap["id"])
-            if (by_conversation or by_thread) and (FLAGS_FROM_LATE_SAVES or min(place[i] for i in earlier) < place[cap["id"]]):
-                must.add(cap["id"])
-        out[c, ts] = must, may
+def flags(captures, c, ts, had):
+    """The captures that flag a message, as (ID, date), oldest first: whatever the order of the merges, those that did not
+    find it any more after one of the same person held it."""
+    held, out = {d["capture"]["id"] for d, _, _ in had}, []
+    for d in captures:
+        cap = d["capture"]
+        before = any(x["capture"]["captured_by"] == cap["captured_by"] and x["capture"]["finished_at"] < cap["finished_at"] for x, _, _ in had)
+        if before and cap["id"] not in held and not_found(d, c, ts, had):
+            out.append((cap["id"], cap["finished_at"]))
     return out
 
 
@@ -325,8 +315,7 @@ def check(world, archive, order, seen):
     """Compare an archive with what the captures held."""
     captures = every(world.deliveries)
     held, convs = holders(captures), records(archive)
-    want_flags = flags(captures, held, order)
-    ended = {d["capture"]["id"]: d["capture"]["finished_at"] for d in captures}
+    place = {cid: i for i, cid in enumerate(order)}
     same("the conversations", sorted(convs), sorted({c for c, _ in held} | {d["capture"]["target"]["channel"] for d in captures}))
     same("the messages", sorted((c, ts) for c, conv in convs.items() for ts in conv["messages"]), sorted(held))
 
@@ -349,11 +338,8 @@ def check(world, archive, order, seen):
         same(f"{where}: its kind", rec["kind"], "top" if is_top(had) else "reply")
         if msg.get("thread_ts") not in (None, ts):
             same(f"{where}: its thread", rec["thread_ts"], msg["thread_ts"])
-        noted = [n["capture"] for n in rec["not_seen_in"]]
-        same(f"{where}: the dates of its flags", [n["at"] for n in rec["not_seen_in"]], [ended.get(cid) for cid in noted])
-        must, may = want_flags[c, ts]
-        same(f"{where}: flags that are missing, or twice", (sorted(must - set(noted)), len(noted) - len(set(noted))), ([], 0))
-        same(f"{where}: flags nothing justifies", sorted(set(noted) - may), [])
+        noted = flags(captures, c, ts, had)
+        same(f"{where}: its flags", [(n["capture"], n["at"]) for n in rec["not_seen_in"]], noted)
         links = rec["local_files"]
         for f in msg.get("files", ()):
             fid = f["id"]
@@ -364,6 +350,9 @@ def check(world, archive, order, seen):
             same(f"{where}: its link to {fid}", (archive / rel).read_bytes() if (archive / rel).is_file() else rel, world.files[fid][1])
         seen["versions"] += len(rec["versions"])
         seen["flags"] += bool(noted)
+        # and those of a capture that was merged before all the older ones that held the message
+        seen["flags late"] += sum(all(place[cid] < place[d["capture"]["id"]] for d, _, _ in had if d["capture"]["finished_at"] < at) for cid, at in noted)
+        seen["came back"] += any(at < last["capture"]["finished_at"] for _, at in noted)
 
     for c, folder in folders(archive).items():
         page = (folder / "conversation.md").read_text(encoding="utf-8")
@@ -412,19 +401,14 @@ def comparable(archive):
       - the order of keys and lists: messages, runs and names are added as they come;
       - when each merge ran (imported_at, exported_at) and the file name a state entry last saw;
       - a version's date, capture and other fields: they are those of the capture that brought that text first;
-      - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since.
-    While the switch above is False, the flags are left out too: check() looks at them in each archive by itself, except
-    in the order that the switch leaves out."""
+      - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since."""
     out = {}
     load = lambda name: json.loads((archive / name).read_text(encoding="utf-8"))
     for c, conv in records(archive).items():
         for ts, rec in conv["messages"].items():
             rec["versions"] = sorted(dumps([v["msg"].get(k) for k in FIELDS]) for v in rec["versions"])
-            rec["not_seen_in"] = sorted(map(dumps, rec["not_seen_in"]))
             if rec["thread_ts"] == ts:
                 rec["thread_ts"] = None
-            if not FLAGS_FROM_LATE_SAVES:
-                del rec["not_seen_in"]
         out[f"conversations/{c}"] = conv
     directory = load("directory.json")
     for group in ("users", "bots", "conversations"):
@@ -441,10 +425,7 @@ def comparable(archive):
         if name.startswith("raw/") or "/attachments/" in name:
             out[name] = p.read_bytes()
         elif name.endswith(".md"):
-            text = p.read_text(encoding="utf-8")
-            if not FLAGS_FROM_LATE_SAVES:
-                text = re.sub(r" _\(not seen in a later capture\)_|, not seen in a later capture(?=\)_)|; not seen in a later capture| \(not seen in a later capture\)", "", text)
-            out[name] = text.split("\n")
+            out[name] = p.read_text(encoding="utf-8").split("\n")
     return out
 
 
@@ -481,7 +462,7 @@ def fill(inbox, deliveries):
 def run_seed(seed):
     """One random workspace, merged at random. Returns (seed, what differs or None, what the run covered)."""
     rng = random.Random(seed)
-    seen = dict.fromkeys(("versions", "flags", "linked", "stops", "removals", "late", "batches", "repeats", "moves"), 0)
+    seen = dict.fromkeys(("versions", "flags", "flags late", "came back", "linked", "stops", "removals", "late", "batches", "repeats", "moves"), 0)
     story = []
     tmp = Path(tempfile.mkdtemp(prefix="sb-random-")).resolve()
     try:
@@ -544,14 +525,12 @@ def run_seed(seed):
         if got != want:
             raise AssertionError("it differs from the archive made by one merge in order of time:\n    " + first_difference(got, want))
 
-        before = comparable(archive)
         fill(tmp / "again", world.deliveries)
         story.append("  then everything once more")
         run_merge(tmp / "again", archive)
         after = comparable(archive)
-        if before != after:
-            raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, before, ("after that", "before that")))
-        check(world, archive, order, dict(seen))  # flags and transcripts, which the comparison above can leave out
+        if after != got:
+            raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, got, ("after that", "before that")))
         return seed, None, seen
     except Exception as e:
         why = str(e) if isinstance(e, AssertionError) else f"{type(e).__name__}: {e}"
@@ -585,7 +564,7 @@ class Random(unittest.TestCase):
         if not os.environ.get("SEED") and not os.environ.get("RUNS"):
             covered = {k: sum(seen[k] for seed, _, seen in results if seed <= FIXED) for k in results[0][2]}
             # the runs must really have done these, or passing would prove nothing
-            for k, least in {"versions": 100, "flags": 100, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50}.items():
+            for k, least in {"versions": 100, "flags": 100, "flags late": 40, "came back": 10, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50}.items():
                 self.assertGreater(covered[k], least, f"{k} in the fixed seeds: {covered}")
 
 

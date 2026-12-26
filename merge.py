@@ -933,41 +933,92 @@ def upsert(conv, msg, kind, cap, who):
     return result
 
 
-def mark_not_seen(conv, data, who):
+def what_it_read(data):
+    """What marking needs of a capture: (what it says about itself, the times of all its messages, the threads it read)."""
+    threads = data.get("threads") or {}
+    return data["capture"], {m["ts"] for m in [*(data.get("messages") or []), *(r for rs in threads.values() for r in rs)]}, set(threads)
+
+
+def part_read(cap):
+    """From when to when a capture read the conversation itself, as two times: never past its start, because more can have been
+    posted while it ran. None of it when it read one thread."""
+    rng = cap.get("range") or {}
+    if (cap.get("target") or {}).get("kind") != "conversation":
+        return float("inf"), float("-inf")
+    return (ts_float(rng["oldest"]) if rng.get("oldest") and rng.get("mode") != "all" else float("-inf"),
+            min(ts_float(rng["latest"]) if rng.get("latest") else float("inf"), iso_to_ts(cap.get("started_at"))))
+
+
+def looked_for(cap, threads):
+    """A test for a record: whether a capture that read `threads` looked where that message is. A reply also sent to the
+    channel is in both places, whichever of the two the archive has it from."""
+    (lo, hi), started = part_read(cap), iso_to_ts(cap.get("started_at"))
+
+    def test(ts, rec):
+        sent, parent, when = also_sent(rec), rec.get("thread_ts"), ts_float(ts)
+        return bool((rec["kind"] == "top" or sent) and lo <= when <= hi
+                    or (rec["kind"] == "reply" or sent) and isinstance(parent, str) and parent != ts and parent in threads and when <= started)
+    return test
+
+
+def mark_not_seen(recs, read, who):
     """Flag archived messages a complete capture should have returned but did not. Only a message that the same person had
-    in an earlier save counts: another may never have been able to see it. A reply also sent to the channel is looked for there
-    and in its thread, whichever of the two the archive has it from."""
-    cap = data["capture"]
-    person = account_of(cap)
+    in an earlier save counts: another may never have been able to see it. Returns the times of those it flagged."""
+    cap, found, threads = read
+    person, flagged = account_of(cap), set()
     if cap.get("status") != "complete" or not person:
-        return 0
-    def had(rec):
+        return flagged
+    looked, note = looked_for(cap, threads), {"capture": cap["id"], "at": cap["finished_at"]}
+    for ts, rec in recs.items():
+        if ts in found or not looked(ts, rec) or note in rec["not_seen_in"]:  # a merge that was stopped comes by twice
+            continue
         since = seen_by(rec, who).get(person)
-        return since is not None and real_date(since) < cap["finished_at"]
-    flagged = set()
-    note = {"capture": cap["id"], "at": cap["finished_at"]}
-    if cap["target"]["kind"] == "conversation":
-        rng = cap.get("range") or {}
-        lo = ts_float(rng.get("oldest")) if rng.get("oldest") else float("-inf")
-        hi = ts_float(rng.get("latest")) if rng.get("latest") else iso_to_ts(cap["started_at"])
-        if rng.get("mode") == "all":
-            lo = float("-inf")
-        seen = {m["ts"] for m in data["messages"]}
-        for ts, rec in conv["messages"].items():
-            if rec["kind"] != "top" and not also_sent(rec) or ts in seen:
-                continue
-            if lo <= ts_float(ts) <= hi and had(rec):
-                rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []  # a merge that was stopped comes by twice
-                flagged.add(ts)
-    for parent, replies in (data.get("threads") or {}).items():
-        seen = {r["ts"] for r in replies} | {parent}
-        hi = iso_to_ts(cap["started_at"])
-        for ts, rec in conv["messages"].items():
-            if rec.get("thread_ts") == parent and (rec["kind"] == "reply" or also_sent(rec)) and ts not in seen and ts_float(ts) <= hi:
-                if had(rec):
-                    rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []
-                    flagged.add(ts)
-    return len(flagged)
+        if since is not None and real_date(since) < cap["finished_at"]:
+            rec["not_seen_in"] = sorted([*rec["not_seen_in"], note], key=lambda n: n["at"])
+            flagged.add(ts)
+    return flagged
+
+
+# An older capture can come late: from a second folder, another computer or a backup. The newer ones that were merged
+# before it could not miss a message that nothing showed yet, so they are asked again.
+def newer_runs(history, cap):
+    """The runs of the same person and conversation that are newer than this capture, oldest first. One that names no copy
+    counts as not merged: its conversation is being rebuilt, and it comes later."""
+    person, channel = account_of(cap), cap["target"]["channel"]
+    return sorted((h for h in history if person and channel_of(h) == channel and h.get("status") == "complete" and h.get("raw_path")
+                   and real_date(h.get("finished_at")) > cap["finished_at"] and account_of(h) == person), key=lambda h: h["finished_at"])
+
+
+def read_again(run, archive, copies):
+    """What a run of the history read, from the archive's own copy of its capture, or None when that copy is gone, damaged or
+    of another capture. `copies` keeps it: no merge reads a copy twice for this."""
+    place = run["raw_path"]
+    if place not in copies:
+        copies[place] = None
+        with contextlib.suppress(OSError, ValueError):
+            copies[place] = what_it_read(read_copy(archive / place))
+    read = copies[place]
+    return read if read and all(read[0].get(k) == run.get(k) for k in ("id", "finished_at")) else None
+
+
+def mark_not_seen_since(conv, read, before, runs, who, archive, copies):
+    """Flag the messages of an older capture that `runs`, the newer ones, did not find. `before` says since when the person was
+    known to have had a message without this capture: from then on it was looked for already. The history says which runs can
+    have missed one, and their copies whether they did. Without its copy a run flags nothing: a flag that is missing is better
+    than a wrong one."""
+    cap, found, _ = read
+    late, flagged = {ts: conv["messages"][ts] for ts in found if before.get(ts) is None or before[ts] > cap["finished_at"]}, set()
+    newest, parents = max(map(ts_float, late), default=0), {rec.get("thread_ts") for rec in late.values()}
+    for run in runs:
+        threads = {ts for ts, t in (run.get("threads_read") or {}).items() if "whole" in t or "last" in t}
+        if part_read(run)[0] > newest and not threads & parents:
+            continue  # most updates: they read only what came after these messages
+        looked = looked_for(run, threads)
+        missed = {ts: rec for ts, rec in late.items() if (before.get(ts) is None or before[ts] > run["finished_at"]) and looked(ts, rec)}
+        newer = missed and read_again(run, archive, copies)
+        if newer:
+            flagged |= mark_not_seen(missed, newer, who)
+    return flagged
 
 
 def gone(rec):
@@ -1348,14 +1399,15 @@ def same_run(run, entry, archive):
         return False
 
 
-def import_capture(path, data, archive, state, directory, history, failed, attachments=None):
-    """Merge one capture. The names of files that the computer could not copy are added to `failed`. For a copy that is
-    in the archive already, `attachments` is the folder where its attachments may be."""
+def import_capture(path, data, archive, state, directory, history, failed, copies, attachments=None):
+    """Merge one capture. The names of files that the computer could not copy are added to `failed`. `copies` holds what this merge
+    has read again of the archive's copies. For a copy that is in the archive already, `attachments` is the folder where its
+    attachments may be."""
     cap = data["capture"]
     cid = cap["id"]
     channel = cap["target"]["channel"]
     at = cap["finished_at"]
-    stats = {"new": 0, "edited": 0, "same": 0, "older": 0, "not_seen": 0, "files": 0, "files_missing": 0}
+    stats = {"new": 0, "edited": 0, "same": 0, "older": 0, "not_seen": 0, "not_seen_since": 0, "files": 0, "files_missing": 0}
 
     raw_path = path if attachments else raw_file(archive, cap, path.name)
     if not attachments:
@@ -1382,14 +1434,16 @@ def import_capture(path, data, archive, state, directory, history, failed, attac
         conv["type"] = dconv.get("type") or conv.get("type")
         conv["info_as_of"] = at
 
-    who = who_saved(history)
+    who, read, newer = who_saved(history), what_it_read(data), newer_runs(history, cap)
+    before = {ts: seen_by(conv["messages"][ts], who).get(account_of(cap)) for ts in read[1] if ts in conv["messages"]} if newer else {}
     for m in data.get("messages") or []:
         kind = "reply" if m.get("thread_ts") and m.get("thread_ts") != m.get("ts") and m.get("subtype") != "thread_broadcast" else "top"
         stats[upsert(conv, m, kind, cap, who) or "same"] += 1
     for parent, replies in (data.get("threads") or {}).items():
         for r in replies:
             stats[upsert(conv, r, "reply", cap, who) or "same"] += 1
-    stats["not_seen"] = mark_not_seen(conv, data, who)
+    since = mark_not_seen_since(conv, read, before, newer, who, archive, copies) if newer else ()
+    stats["not_seen"], stats["not_seen_since"] = len(mark_not_seen(conv["messages"], read, who)) + len(since), len(since)
 
     # attachments: they sit next to the capture file
     stats["files"], stats["files_missing"] = attach_files(data, conv, conv_dir, attachments or path.parent, archive, failed)
@@ -2080,7 +2134,7 @@ def run_in(args, archive, inbox, tmp):
             say(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
     if left:
         print(f"  {len(left)} cop{'y' if len(left) == 1 else 'ies'} in the archive without a run in its history: merged now, unless already done")
-    again_paths, tried = {p for p, _ in again}, set()
+    again_paths, tried, copies = {p for p, _ in again}, set(), {}
     left_paths = again_paths | {p for p, _ in left}
     for p, d in sorted(again + new + left, key=lambda x: x[1]["capture"]["finished_at"]):
         cap = d["capture"]
@@ -2092,7 +2146,7 @@ def run_in(args, archive, inbox, tmp):
             continue  # the same capture under another name was merged before this one, or a moment ago
         tried.add(p)
         try:
-            stats = import_capture(p, read_copy(p) if p in left_paths else d, archive, state, directory, history, failed, inbox if p in left_paths else None)
+            stats = import_capture(p, read_copy(p) if p in left_paths else d, archive, state, directory, history, failed, copies, inbox if p in left_paths else None)
         except (OSError, RecursionError) as e:  # nothing says it was merged, so the next merge takes it again
             say(f"  skip {p.name}: it could not be merged ({e})")
             failed.append(p.name)
@@ -2113,7 +2167,7 @@ def run_in(args, archive, inbox, tmp):
             continue  # nothing new: say_what_was_rebuilt counts it
         status = cap.get("status") if cap.get("status") in (*PROVING, "cancelled") else "unknown"  # a capture can hold any text here
         say(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
-            + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
+            + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "") + (f" ({stats['not_seen_since']} by newer captures)" if stats["not_seen_since"] else "")
             + (f", files {stats['files']}" if stats["files"] else "")
             + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
 
