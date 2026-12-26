@@ -483,18 +483,19 @@ const searches = async () => {
   try {
     const got = await page.evaluate(`(async () => {
       const q = document.getElementById('q'), texts = () => [...document.querySelectorAll('#transcript .body, #transcript .fcard')].map((e) => e.textContent);
-      const before = texts(), out = [];
+      const linked = () => [...document.querySelectorAll('#transcript .body a')].filter((a) => /[(\\x60]/.test(a.getAttribute('href'))).map((a) => [a.getAttribute('href'), a.getAttributeNames().join(' ')]);
+      const before = texts(), unsearched = linked(), out = [];
       for (const word of ${JSON.stringify(WANTED.map(([w]) => w))}) {
         q.value = word; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
         const n = document.getElementById('count').textContent.split(' ')[0];
-        const links = [...document.querySelectorAll('#transcript .body a')].filter((a) => /[(\\x60]/.test(a.getAttribute('href'))).map((a) => [a.getAttribute('href'), a.getAttributeNames().join(' ')]);
-        out.push([word, Number(n), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t)), links]);
+        out.push([word, Number(n || -1), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t)), linked()]);
       }
-      return out;
+      return { out, unsearched };
     })()`, 30000);
-    const wrong = got.filter(([word, n, marks, same, links], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same
+    const wrong = got.out.filter(([word, n, marks, same, links], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same
       || ((word === 'hello' || word === 'tail') && JSON.stringify(links) !== JSON.stringify(LINKS)));
-    check('22. search finds names, files, link addresses and text as shown, and marks it without changing it', got.length === WANTED.length && !wrong.length, JSON.stringify(wrong.slice(0, 4)));
+    check('22. search finds names, files, link addresses and text as shown, and marks it without changing it', got.out.length === WANTED.length && !wrong.length
+      && JSON.stringify(got.unsearched) === JSON.stringify(LINKS), JSON.stringify([got.unsearched, ...wrong.slice(0, 4)]));
   } finally { await page.close(); }
 };
 
