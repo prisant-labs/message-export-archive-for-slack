@@ -700,10 +700,13 @@ const PARTS = {
       const link = async (value) => { await tab.run(`const l = $('[data-in=link]'); l.value = ${JSON.stringify(value)}; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return true;`); return chosen(); };
       const chosen = () => tab.run(`const t = $('.body:not(.hidden) .target'); return { to: t ? t.nextElementSibling.textContent.trim() : '', off: $('[data-act=start]').disabled, said: /not a link to a Slack message or conversation/.test(text()) };`);
       const M = '/archives/C0MOCK1/p1700000000000100', refusedLinks = {};
-      for (const v of ['not a link', `https://example.com${M}`, `https://fernwood-labs.slack.com.example.com${M}`, 'https://fernwood-labs.slack.com/files/U01SELF/F0AAAAAAA']) refusedLinks[v] = await link(v);
+      for (const v of ['not a link', `https://example.com${M}`, `https://fernwood-labs.slack.com.example.com${M}`, 'https://fernwood-labs.slack.com/files/U01SELF/F0AAAAAAA',
+        // Half a link to a thread is not a link to the whole conversation
+        ...['', '/C0MOCK1-broken', '/C0MOCK1-1700000000'].map((x) => `https://app.slack.com/client/T0MOCK/C0MOCK1/thread${x}`)]) refusedLinks[v] = await link(v);
       check('12. a link that is not one to a Slack message or conversation is said to be wrong, and nothing can be started', Object.values(refusedLinks).every((x) => !x.to && x.off && x.said), refusedLinks);
       const taken = {};
-      for (const v of [rig.origin + M, `https://fernwood-labs.slack.com${M}`, `https://fernwood.enterprise.slack.com${M}`, 'https://fernwood-labs.slack.com/archives/C0MOCK1']) taken[v] = await link(v);
+      for (const v of [rig.origin + M, `https://fernwood-labs.slack.com${M}`, `https://fernwood.enterprise.slack.com${M}`, 'https://fernwood-labs.slack.com/archives/C0MOCK1',
+        'https://app.slack.com/client/T0MOCK/C0MOCK1/thread/C0MOCK1-1700000000.000100']) taken[v] = await link(v);
       check('13. links to a message or a conversation at a Slack address are taken', Object.values(taken).every((x) => x.to.startsWith('C0MOCK1') && !x.off && !x.said), taken);
       await link('not a link'); await tab.run(`$('[data-act=clear-link]').click(); await wait(400); return true;`);
       const cleared = await chosen(), emptied = (await link('not a link'), await link(''));

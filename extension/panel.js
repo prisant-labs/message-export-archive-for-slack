@@ -301,7 +301,7 @@
       if (only) return { channel: only[1], ts: null, threadTs: null };
       const c = parseClientPath(u.pathname);
       if (c && c.threadTs) return { channel: c.threadChannel, ts: c.threadTs, threadTs: c.threadTs };
-      if (c && c.channel) return { channel: c.channel, ts: null, threadTs: null };
+      if (c && c.channel && !/\/thread(\/|$)/.test(u.pathname)) return { channel: c.channel, ts: null, threadTs: null }; // half a thread link is no link
     } catch (e) { /* not a URL */ }
     return null;
   };
