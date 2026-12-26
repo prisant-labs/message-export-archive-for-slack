@@ -233,6 +233,24 @@ class Periods(unittest.TestCase):
                 self.save([1], who=who, run=11, replies=[1], threads=self.thread(5))
                 self.assertEqual(self.gone(), [])
 
+    def test_a_save_without_its_list_of_messages_marks_nothing(self):
+        gone, null, empty = lambda d: d.pop("messages"), lambda d: d.update(messages=None), lambda d: d.update(messages=[])
+        for change, who, merged, marked in ((gone, "T1/U1", False, []), (null, "T1/U1", False, []), (null, "T1/", True, []), (empty, "T1/U1", True, ["day 1", "day 2"])):
+            with self.subTest(merged=merged, marked=marked):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1, 2], run=10)
+                self.items()
+                self.empty_inbox()
+                self.save([], run=20, who=who)
+                path = next(self.inbox.iterdir())
+                data = json.loads(path.read_text(encoding="utf-8"))
+                change(data)
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.assertEqual(self.gone(), marked)
+                self.assertIn(f"  + {path.name}" if merged else f"  skip {path.name}: it could not be merged (it has no list of messages)", self.said)
+                self.assertEqual(len(self.runs()), 1 + merged)
+
     def test_an_id_that_slack_would_not_use_is_not_copied_into_the_records(self):
         self.save(range(1, 51), who="T" * 100_000 + "/U1", run=60)
         self.items()

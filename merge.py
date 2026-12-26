@@ -934,9 +934,12 @@ def upsert(conv, msg, kind, cap, who):
 
 
 def what_it_read(data):
-    """What marking needs of a capture: (what it says about itself, the times of all its messages, the threads it read)."""
-    threads = data.get("threads") or {}
-    return data["capture"], {m["ts"] for m in [*(data.get("messages") or []), *(r for rs in threads.values() for r in rs)]}, set(threads)
+    """What marking needs of a capture: (what it says about itself, the times of all its messages, the threads it read). One that
+    lacks its list of messages is damaged: taken for an empty list, it would mark the whole conversation."""
+    cap, threads = data["capture"], data.get("threads") or {}
+    if data.get("messages") is None and cap.get("status") == "complete" and cap["target"].get("kind") == "conversation" and account_of(cap):
+        raise ValueError("it has no list of messages")
+    return cap, {m["ts"] for m in [*(data.get("messages") or []), *(r for rs in threads.values() for r in rs)]}, set(threads)
 
 
 def part_read(cap):
