@@ -325,6 +325,8 @@ Open the conversation on the Messages page and press **Share**. A window shows w
 
 **Save as web page** makes one `.html` file to send to someone who wants to read it: it opens in any browser, holds its own layout, the same as in print, and loads nothing from the internet. It says what Copy says. Pictures and files are given by name.
 
+**Save as JSON** is for another program to read: the messages with names filled in, times as text with their offset from UTC and each message's own time stamp, with no paths, email addresses or addresses of files in Slack. It is a copy of a part of the archive, so `merge.py` does not take it back: when such a file is in the save folder, it says so, adds nothing and leaves the file where it is.
+
 To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as below: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
 
 - **It follows the filters at the top**, and holds every message that fits them, also the ones the page has not loaded yet.

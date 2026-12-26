@@ -291,11 +291,11 @@ td.files a{white-space:nowrap}
       <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
       <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
     <p id="sh-caution"></p>
-    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line. A web page is one file to send, that opens in any browser.</p>
+    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line. A web page is one file to send, that opens in any browser. JSON is for other programs, and is not taken back into the archive.</p>
     <h3>Preview of the first messages</h3>
     <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
-  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><button type="button" id="sh-web">Save as web page</button><span id="sh-said" role="status"></span></div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><button type="button" id="sh-web">Save as web page</button><button type="button" id="sh-json">Save as JSON</button><span id="sh-said" role="status"></span></div>
 </dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
@@ -1428,6 +1428,27 @@ td.files a{white-space:nowrap}
     return `\ufeff${rows.map((r) => r.join(',')).join('\r\n')}\r\n`; // the mark at the start tells Excel that accents and emoji are UTF-8
   };
 
+  // JSON for other programs. A time is given as text with the offset of its own date, and message stamps stay as Slack wrote them.
+  const isoAt = (ms) => { const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${offsetAt(ms)}`; };
+  const jsonPart = (p) => ({ kind: p.k, from: asRead(p.by), channel: p.k === 'forward' ? asRead(p.n) : '', sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
+    fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files, buttons: p.b, footer: p.k === 'forward' ? '' : asRead(p.n), left_out: p.more });
+  // merge.py knows the file by how it starts and refuses it, so that a filtered copy never enters an archive as a save
+  const shareJson = (sel) => {
+    const { about: a, leftOut: l } = sel, messages = [];
+    let gap = '';
+    for (const s of steps(sel)) {
+      const { m, reply, started, who, marks, note, files, parts, reactions } = s;
+      if (!m) { gap = s.gap || gap; continue; }
+      if (!reply) gap = '';
+      messages.push({ message_id: `${a.id}-${m.t}`, ts: m.t, sent_at: isoAt(m.ms), author: who, text: asRead(shownText(m)), note, is_reply: reply, thread_started: started ? isoAt(started) : '', thread_note: gap,
+        edited: m.e, possibly_deleted: !!m.d, marks: otherMarks(marks), files, reactions: reactions.map(([name, count]) => ({ name, count })), parts: parts.map(jsonPart) });
+    }
+    return `${JSON.stringify({ format: 'chat-export-selection', format_version: 1, conversation: { id: a.id, name: a.name, type: a.type },
+      thread: a.thread ? { started_by: a.thread.who, started_at: isoAt(a.thread.started) } : null, message_count: a.count, people: a.people, from: a.count ? isoAt(a.from) : '', to: a.count ? isoAt(a.to) : '', time_zone: a.zone,
+      filters: a.filters, left_out: { outside_dates: l.dates, not_matching: l.others, notices: l.notices, possibly_deleted: l.gone, file_names: l.files, reactions_on_messages: l.reacts, replies_not_in_archive: l.unsaved },
+      notes: shareTop(sel), messages }, null, 2)}\n`;
+  };
+
   // ------------------------------------------------------------ a share as a web page
   // One file that needs nothing else: the formatted text, the layout of the printed page, and no script. Its policy lets
   // nothing load, and pictures are names, since this page cannot read the files to put them in.
@@ -1460,7 +1481,7 @@ ${shareDoc(sel)}
     $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel, byName))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
     for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
     showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
-    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv', 'sh-web']) $(id).disabled = !about.count;
+    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv', 'sh-web', 'sh-json']) $(id).disabled = !about.count;
     $('sh-said').textContent = '';
   };
   const showCopy = (html) => {
@@ -1547,6 +1568,7 @@ ${shareDoc(sel)}
   const saveShare = () => saveAs(sharing.sel, 'md', 'text/markdown', shareMd(sharing.sel));
   const saveCsv = () => saveAs(sharing.sel, 'csv', 'text/csv;charset=utf-8', shareCsv(sharing.sel));
   const saveWeb = () => saveAs(sharing.sel, 'html', 'text/html;charset=utf-8', shareWeb(sharing.sel));
+  const saveJson = () => saveAs(sharing.sel, 'json', 'application/json', shareJson(sharing.sel));
   addEventListener('afterprint', printDone);
   $('sh-print').addEventListener('click', printShare);
   $('share').addEventListener('change', drawShare);
@@ -1554,6 +1576,7 @@ ${shareDoc(sel)}
   $('sh-save').addEventListener('click', saveShare);
   $('sh-csv').addEventListener('click', saveCsv);
   $('sh-web').addEventListener('click', saveWeb);
+  $('sh-json').addEventListener('click', saveJson);
   $('sh-close').addEventListener('click', () => $('share').close());
   $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
     if ($('share').open) return; // the word of an earlier closing, which came after the window was opened again

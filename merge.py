@@ -553,6 +553,16 @@ def downloads_of(data, conv_dir):
 
 # ---------------------------------------------------------------- discovery
 MAX_DEPTH = 4  # the save folder plus three levels of subfolders
+# How the JSON that the viewer's Share saves begins: a filtered part of an archive, which is never taken back into one
+SELECTION = re.compile(rb'(\xef\xbb\xbf)?\s*\{\s*"format"\s*:\s*"chat-export-selection"')
+
+
+def is_selection(path):
+    try:
+        with open(path, "rb") as f:
+            return bool(SELECTION.match(f.read(200)))
+    except OSError:  # nothing says that it is one
+        return False
 
 
 def find_captures(inbox, skip=None, failed=None):
@@ -562,11 +572,17 @@ def find_captures(inbox, skip=None, failed=None):
     inbox = Path(inbox)
     skip = Path(skip).resolve() if skip else None
     found = []
-    for p in sorted(p for x in PREFIXES for p in inbox.rglob(f"{x}_*.json")):
+    named = {p for x in PREFIXES for p in inbox.rglob(f"{x}_*.json")}  # as captures are named
+    for p in sorted(named | set(inbox.rglob("*.json"))):
         rel = p.relative_to(inbox)
         if len(rel.parts) > MAX_DEPTH or any(part.startswith(".") for part in rel.parts[:-1]):
             continue
         if skip and (p.resolve() == skip or skip in p.resolve().parents):
+            continue
+        if is_selection(p):  # whatever it is called
+            say(f"  skip {p.name}: it is a copy made with Share in the viewer, not a save from Slack, so it is not added to the archive. It stays where it is")
+            continue
+        if p not in named:
             continue
         try:
             data = load_json(p, None)

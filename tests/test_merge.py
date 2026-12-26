@@ -526,6 +526,41 @@ class MergeBatchFile(unittest.TestCase):
         self.assertEqual([(c["folder"], c["imported"], [z["present"] for z in c["zips"]]) for c in d["captures"]], [(path.name, False, [True])])
 
 
+class SharedCopy(unittest.TestCase):
+    """The JSON that the viewer's Share saves holds a filtered part of an archive. It is not a capture, and is never merged."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sb-share-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.inbox, self.archive = self.tmp / "inbox", self.tmp / "archive"
+        self.inbox.mkdir()
+
+    def test_it_is_refused_whatever_it_is_called(self):
+        copy = json.dumps({"format": "chat-export-selection", "format_version": 1, "message_count": 0, "messages": []}, indent=2)
+        names = ["team_2026-03-03_2026-03-04.json", "chatexport_copy.json", "deeper/renamed.json"]
+        (self.inbox / "deeper").mkdir()
+        for name in names:
+            (self.inbox / name).write_text(copy, encoding="utf-8")
+        (self.inbox / "with-a-mark.json").write_text(copy, encoding="utf-8-sig")
+        # other JSON files of a save folder are none of its business, broken ones included
+        (self.inbox / "notes.json").write_text("{ not json", encoding="utf-8")
+        (self.inbox / "settings.json").write_text('{"format": "something else"}', encoding="utf-8")
+        (self.inbox / "folder.json").mkdir()
+        for more in ([], ["--move"]):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                code = merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", *more])
+            out = buf.getvalue()
+            self.assertEqual(code, 0, out)
+            for name in [*names, "with-a-mark.json"]:
+                self.assertIn(f"  skip {Path(name).name}: it is a copy made with Share in the viewer", out)
+                self.assertTrue((self.inbox / name).is_file(), name)
+            self.assertNotIn("notes.json", out)
+            self.assertNotIn("settings.json", out)
+            self.assertIn("0 capture files", out)
+            self.assertIn("0 conversations, 0 captures imported", out)
+
+
 class Versions(unittest.TestCase):
     def test_every_version_number_agrees(self):
         found = {}
