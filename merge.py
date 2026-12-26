@@ -582,6 +582,12 @@ def find_batches(inbox, skip=None, failed=None):
                         print(f"  skip {name} in {p.name}: not valid JSON ({e})")
                         unreadable += 1
                         continue
+                    except ZIP_ERRORS as e:  # this one is damaged: the others can still be read
+                        if isinstance(e, OSError):
+                            raise  # the computer could not read the batch file
+                        print(f"  skip {name} in {p.name}: it could not be read ({e})")
+                        unreadable += 1
+                        continue
                     if not is_capture(data) or not readable_version(data):
                         print(f"  skip {name} in {p.name}: not a capture this merge.py understands")
                         unreadable += 1

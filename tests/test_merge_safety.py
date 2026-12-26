@@ -1608,6 +1608,20 @@ class Safety(unittest.TestCase):
         self.merge("--move")
         self.assertEqual((path.exists(), self.held("F1_notes.json")), (False, [DOC]))
 
+    def test_a_damaged_capture_in_a_batch_leaves_out_only_itself(self):
+        path = self.inbox / "chatexport-batch_1.zip"
+        with zipfile.ZipFile(path, "w") as z:  # stored, so that a byte can be changed
+            for cid, channel in (("aaaaaaaa-1", "C0AAAAA"), ("bbbbbbbb-2", "C0BBBBB"), ("cccccccc-3", "C0CCCCC")):
+                z.writestr(f"chatexport_{cid[0]}_{cid[:8]}.json", json.dumps(capture(cid, channel)))
+        body = bytearray(path.read_bytes())
+        at = body.index(b'"bbbbbbbb-2"')
+        body[at + 1] = ord("x")
+        path.write_bytes(bytes(body))
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, True)
+        self.assertEqual([x["file"] for x in r["rows"]], ["chatexport_a_aaaaaaaa.json", "chatexport_c_cccccccc.json"], r["log"])
+        self.assertEqual([x.split(": ")[0] for x in r["skipped"]], ["chatexport_b_bbbbbbbb.json in chatexport-batch_1.zip"], r["log"])
+        self.assertTrue(path.exists())
+
     def test_copying_from_a_zip_stops_at_the_size_it_gives(self):
         """Python's own reader stops there too. This holds even for one that does not."""
         class Longer(zipfile.ZipFile):
