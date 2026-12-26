@@ -1546,6 +1546,7 @@ def attachment_parts(a, new, depth=0):
     part = {"k": "forward" if shared else "preview" if preview else "app", "t": title, "l": link, "f": fields, "files": files}
     blocks = dict_list(a.get("blocks"))
     if shared:
+        new = adds_to("")  # another message is shown whole, also where the one it is in says the same
         who, at = said(a.get("author_id")), said(a.get("ts"))
         part["by"] = author or (f"<@{who}>" if ID.fullmatch(who) else "")
         part["n"] = said(a.get("footer")) or (f"#{channel}" if channel else "")
@@ -1566,8 +1567,10 @@ def attachment_parts(a, new, depth=0):
         part["t"] = title if new(title) or link else ""
         part["n"] = said(a.get("footer"))
         part["b"] = button_names(a.get("actions"))
-    # inside the attachment, what it says itself is what would be twice
-    inner, unknown = layout_parts(blocks, adds_to(text) if text else new, not text)
+    # what the message or the attachment's own text says would be twice; the text of a forward or a preview is what a
+    # person typed, so there the typed-out text only repeats it
+    own = adds_to(text)
+    inner, unknown = layout_parts(blocks, lambda s: new(s) and own(s), not text or not (shared or preview))
     if not (shared or preview):
         picture = address(a.get("image_url"))
         if picture and not (text or fields):  # the picture is the content

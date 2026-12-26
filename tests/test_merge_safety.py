@@ -1548,6 +1548,24 @@ class Safety(unittest.TestCase):
         odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
         self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
 
+    def test_an_attachment_says_everything_once(self):
+        section = lambda s: {"type": "section", "text": {"type": "mrkdwn", "text": s}}
+        typed = lambda s: {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": s}]}]}
+        cases = [  # what the message says, its attachment, and the texts that are shown
+            ("Deploy finished", {"text": "details below", "blocks": [section("Deploy finished")]}, ["details below"]),
+            ("", {"text": "Deployment done", "blocks": [typed("Deployment done"), section("Deployment done")]}, ["Deployment done"]),
+            ("", {"text": "Deployment", "blocks": [typed("Rollback required")]}, ["Deployment", "Rollback required"]),
+            # a forwarded message is another message: it is shown whole, also where the one it is in says the same
+            ("Disk full", {"is_share": True, "text": "Alert", "blocks": [section("Disk full")]}, ["Alert", "Disk full"]),
+            ("Disk full", {"is_share": True, "author_name": "Bea", "blocks": [section("Disk full")]}, ["", "Disk full"]),
+            ("Disk full", {"is_share": True, "text": "Alert", "attachments": [{"text": "Disk full"}]}, ["Alert", "Disk full"]),
+            # but what a person typed is not shown again from its blocks, which can word it differently
+            ("", {"is_share": True, "text": "Hi *all*", "blocks": [typed("Hi all, once more")]}, ["Hi *all*"]),
+        ]
+        for text, attachment, texts in cases:
+            with self.subTest(attachment):
+                self.assertEqual([p.get("x", "") for p in merge.shown_parts(msg(0, text, attachments=[attachment], bot_id="B1"))], texts)
+
     def test_a_code_block_never_swallows_the_next_message(self):
         lone = "\\`" * 3
         cases = {  # Slack writes the marks of a code block against its text; on a page they need lines of their own
