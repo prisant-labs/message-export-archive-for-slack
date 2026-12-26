@@ -258,7 +258,7 @@ const FIELDS = [
   ['conversation id', 'conversations.0.id', TEXT], ['conversation label', 'conversations.0.label', TEXT], ['conversation type', 'conversations.0.type', TEXT],
   ['a person’s name', 'names.U1', TEXT],
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
-  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```']],
+  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
   ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
   ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
@@ -465,12 +465,15 @@ const searches = async () => {
     at(day(1), 'the plan is *very* important :tada:', { f: [['Q&A plan.pdf', 'conversations/a_C1/attachments/plan.pdf', 10, 'application/pdf', '']] }),
     at(day(2), 'base camp: <https://x.test/report?q=1&amp;z=2|here> R&amp;D'),
     at(day(3), '&lt;draft&gt; run `_init_` first'),
+    at(day(4), 'hello <https://x.test/(*a*)|one> then *bold* and <https://x.test/```|two> ``` tail'),
   ]) }]);
   const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
-  // what is typed, how many of the four messages match, and what is marked
+  // what is typed, how many of the messages match, and what is marked
   const WANTED = [['r&d', 2, ['R&D', 'R&D']], ['@bea', 1, ['@Bea']], ['ops-room', 1, ['ops-room']], ['@crew', 1, ['@crew']],
     ['very important', 1, []], ['very', 1, ['very']], ['🎉', 1, ['🎉']], [':tada:', 1, []], ['q&a plan', 1, ['Q&A plan']], ['x.test/report?q=1&z=2', 1, []],
-    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []]];
+    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []], ['hello', 1, ['hello']], ['tail', 1, ['tail']]];
+  // the links of the last message, whose addresses hold marks of formatting: each keeps its address and nothing else
+  const LINKS = [['https://x.test/(*a*)', 'href target rel'], ['https://x.test/```', 'href target rel']];
   try {
     const got = await page.evaluate(`(async () => {
       const q = document.getElementById('q'), texts = () => [...document.querySelectorAll('#transcript .body, #transcript .fcard')].map((e) => e.textContent);
@@ -478,11 +481,13 @@ const searches = async () => {
       for (const word of ${JSON.stringify(WANTED.map(([w]) => w))}) {
         q.value = word; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
         const n = document.getElementById('count').textContent.split(' ')[0];
-        out.push([word, Number(n || 4), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t))]);
+        const links = [...document.querySelectorAll('#transcript .body a')].filter((a) => /[(\\x60]/.test(a.getAttribute('href'))).map((a) => [a.getAttribute('href'), a.getAttributeNames().join(' ')]);
+        out.push([word, Number(n), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t)), links]);
       }
       return out;
     })()`, 30000);
-    const wrong = got.filter(([, n, marks, same], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same);
+    const wrong = got.filter(([word, n, marks, same, links], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same
+      || ((word === 'hello' || word === 'tail') && JSON.stringify(links) !== JSON.stringify(LINKS)));
     check('22. search finds names, files, link addresses and text as shown, and marks it without changing it', got.length === WANTED.length && !wrong.length, JSON.stringify(wrong.slice(0, 4)));
   } finally { await page.close(); }
 };

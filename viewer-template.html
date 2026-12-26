@@ -734,7 +734,9 @@ td.files a{white-space:nowrap}
     while ((mt = re.exec(raw))) {
       parts.push(fmt(raw.slice(last, mt.index)));
       const t = token(mt[1]);
-      if (t.url != null && /^(https?:|mailto:)/i.test(t.url)) parts.push(`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.shown)}</a>`);
+      // The passes below look for * and ``` in the whole page, so an address must not hold them as they are
+      const href = t.url != null && esc(t.url).replace(/[*`]/g, (c) => `&#${c.charCodeAt(0)};`);
+      if (t.url != null && /^(https?:|mailto:)/i.test(t.url)) parts.push(`<a href="${href}" target="_blank" rel="noopener">${esc(t.shown)}</a>`);
       else parts.push(t.cls ? `<span class="${t.cls}">${esc(t.shown)}</span>` : esc(t.shown));
       last = re.lastIndex;
     }
