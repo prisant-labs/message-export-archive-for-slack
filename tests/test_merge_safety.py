@@ -1274,6 +1274,32 @@ class Safety(unittest.TestCase):
         self.merge()
         self.assertEqual(self.whole(self.archive), want)
 
+    def test_a_rebuild_waits_for_a_copy_that_the_computer_cannot_read(self):
+        """Another program has one of the copies open. It is as good as ever, so the rebuilding goes on by itself once it can be read."""
+        base = self.an_archive(self.tmp / "base")
+        for name in (self.RECORDS[1], self.RECORDS[3]):
+            with self.subTest(name):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                shutil.copytree(base, self.archive)
+                texts = self.texts()
+                (self.archive / name).write_bytes(b"{")
+                end = self.cannot_read("chatexport_a_aaaaaaaa.json")
+                for _ in range(2):  # it stays open for a while
+                    code, said = self.automatic()
+                    self.assertEqual((code, len(said)), (1, 1))
+                    self.assertIn("Not everything was merged: chatexport_a_aaaaaaaa.json could not be read", said[0])
+                    self.assertEqual(self.texts().count("deleted later"), 0 if name == self.RECORDS[3] else 1)
+                    self.assertEqual(auto_merge.work_waiting(self.inbox, self.archive), ([], [name]))
+                    self.assertEqual(merge_ui.scan(self.inbox, self.archive)["damaged"], [name])
+                end()
+                self.assertEqual(self.automatic()[0], 0)
+                self.assertEqual((self.texts(), auto_merge.work_waiting(self.inbox, self.archive)), (texts, ([], [])))
+                self.assertEqual(self.outcome(self.archive)[1:], self.outcome(base)[1:], "all that was saved counts again")
+        # without a rebuilding, such a copy is nothing to wait for
+        (self.archive / "raw" / "2026-12" / "chatexport_a_more.json").write_text("{", encoding="utf-8")
+        self.cannot_read("chatexport_a_more.json")
+        self.assertIn("could not be used", self.merge())
+
     def test_the_page_and_the_automatic_merge_say_that_a_record_was_damaged(self):
         self.an_archive(self.tmp / "base").rename(self.archive)
         sure = "It was rebuilt from {}; the damaged file is kept as {}.damaged-{}."

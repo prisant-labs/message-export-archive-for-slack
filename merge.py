@@ -2042,7 +2042,9 @@ def run_in(args, archive, inbox, tmp):
     batches = find_batches(inbox, skip=archive, failed=failed)
     captures = find_captures(inbox, skip=archive, failed=failed) + open_batches(batches, archive, state, history, tmp, failed)
     captures.sort(key=lambda x: x[1]["capture"]["finished_at"])
-    left, _ = unnamed_copies(archive, state, history)
+    left, bad = unnamed_copies(archive, state, history)
+    unreadable = [place.rpartition("/")[2] for place, e in bad if rebuilding and isinstance(e, OSError) and not isinstance(e, FileNotFoundError)]
+    failed += unreadable  # it may be as good as ever, and part of what is being rebuilt: the next merge goes on with it
     again, left = [x for x in left if needed(x[1])], [x for x in left if not needed(x[1])]  # merged before, and left by a stop
     held = {}
     for p, d in again:
@@ -2093,7 +2095,7 @@ def run_in(args, archive, inbox, tmp):
 
     if rebuilding:
         say_what_was_rebuilt(rebuilding, state, directory, history)
-        if not {p.name for p in again_paths} & set(failed):
+        if not {*unreadable, *(p.name for p in again_paths)} & set(failed):
             state.pop("rebuilding", None)
     unread = [(copy, e) for copy, e in [*unread, *unnamed_copies(archive, state, history)[1]] if not isinstance(e, FileNotFoundError)]
     if unread:
