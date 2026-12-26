@@ -247,7 +247,7 @@
     const items = [];
     for (const k of keys) if (k !== 'checkpoint' && (OWNED.test(k) || /^(settings|exports|calls:[\d-]+)$/.test(k))) {
       const v = await PAGE_DB.get(k);
-      if (v && k.startsWith('conv:')) ['saved', 'asked', 'leftOut', 'unsure'].forEach((x) => delete v[x]); // which periods were saved is worked out from the history
+      if (v && k.startsWith('conv:')) ['saved', 'asked', 'leftOut', 'unsure', 'fingerprint', 'checkedAt'].forEach((x) => delete v[x]); // which periods were saved is worked out from the history
       items.push([k, v]);
     }
     if (items.length) await RAW.setMany(items);
@@ -615,23 +615,25 @@
     }
     if (job.range === 'gap') return { mode: 'dates', oldest: tsNum(job.gap[0]) ? job.gap[0] : null, latest: job.gap[1] };
     if (job.range === 'since_last') {
-      const st = await savedOf(db, job.channel);
-      // Start before the last save, so a first reply, an edit or a deletion on a message already saved is
-      // seen. Counted back from the last save, not from today, so a long gap between updates misses nothing. Never
-      // back into a period that was not saved: files on messages read again are not fetched, so they would be missed.
-      const since = st && st.lastLatestTs ? st.lastLatestTs : null;
-      const days = Math.max(0, Number(settings.recheckDays) || 0);
-      if (!since || !days) return { mode: 'since_last', oldest: since, since, latest: null };
-      const from = Math.min(tsNum(since), Math.max(tsNum(since) - days * 86400, savedStart(st, since)));
-      return { mode: 'since_last', oldest: from.toFixed(6), since, latest: null };
+      return sinceLast(await savedOf(db, job.channel), Math.max(0, Number(settings.recheckDays) || 0));
     }
     return { mode: 'all', oldest: null, latest: null };
+  };
+  // Start before the last save, so a first reply, an edit or a deletion on a message already saved is
+  // seen. Counted back from the last save, not from today, so a long gap between updates misses nothing. Never
+  // back into a period that was not saved: files on messages read again are not fetched, so they would be missed.
+  const sinceLast = (rec, days) => {
+    const since = rec.lastLatestTs || null;
+    if (!since || !days) return { mode: 'since_last', oldest: since, since, latest: null };
+    const from = Math.min(tsNum(since), Math.max(tsNum(since) - days * 86400, savedStart(rec, since)));
+    return { mode: 'since_last', oldest: from.toFixed(6), since, latest: null };
   };
 
   // ------------------------------------------------------------------
   // Which periods of a conversation were saved
   // ------------------------------------------------------------------
-  // conv:<id> holds { lastLatestTs, lastSavedAt, saved, asked, leftOut, unsure }. saved, asked and leftOut are lists of
+  // conv:<id> holds { lastLatestTs, lastSavedAt, saved, asked, leftOut, unsure, fingerprint, checkedAt }. The last two are
+  // explained under "Is there anything new?". saved, asked and leftOut are lists of
   // [from, to] in Slack's times, "0" for the start of the conversation: periods in which every message was saved,
   // that somebody asked for, and that somebody chose to leave out. lastLatestTs is where the next update starts: the
   // end of the newest saved period. Anything asked for or between two saved periods, and not saved, is a gap.
@@ -1268,6 +1270,46 @@
     return { capture, name, label, counts, missing: await saysMissing(db, st, files, status) }; // said before the save is on record
   };
 
+  // ---------------- Is there anything new? ----------------
+  // An update reads the days before the last save again, and often finds just what that save had. So every save leaves a
+  // fingerprint beside the starting point: a hash over what the next update reads if nothing changes in Slack. An update
+  // that reads just that needs no file. A wrong "different" costs a file, a wrong "the same" can lose the mark of a
+  // deleted message. So everything counts: all that Slack sent, the names, and the choices and limits that decide what is
+  // read. Left out is only what belongs to the run, and `files`: when none was downloaded or is missing, it says nothing that
+  // the messages and the choices do not. The version of the tool counts too: with another one, these lines can be different.
+  const OF_THE_RUN = ['id', 'resumed_from', 'started_at', 'finished_at', 'duration_ms', 'source_url', 'saved', 'pacing', 'counts', 'errors'];
+  // Messages and replies are in the order of their times. Fields, reactions and the people behind them are as Slack sent them, in any order.
+  const inOrder = (v) => JSON.stringify(v, (k, x) => (Array.isArray(x) ? (/^(reactions|users|reply_users)$/.test(k) ? x.map(inOrder).sort() : x)
+    : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((y) => [y, x[y]])) : x));
+  const fingerprintOf = async ({ capture, conversation, directory, messages, threads }, range = capture.range) => {
+    if (!crypto.subtle) return null;
+    const about = { ...capture, range }, conv = { ...directory.conversations[capture.target.channel], looked_up_at: null };
+    for (const k of OF_THE_RUN) delete about[k];
+    const people = new Set([...collectUserIds([...messages, ...Object.values(threads).flat()], conversation), ...conv.members]);
+    const names = [...people].sort().map((id) => [id, { ...directory.users[id], looked_up_at: null }]);
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inOrder([about, conversation, conv, names, messages, threads])));
+    return btoa(String.fromCharCode(...new Uint8Array(hash)));
+  };
+  // The fingerprint that a save leaves: of the part of it that the next update reads again, going by the records as this save
+  // leaves them. None when it did not read all of that part, up to the present, itself.
+  const nextFingerprint = (capture, rec, known) => {
+    const { status, target, range, options: { recheck_days: days } } = capture.capture, next = sinceLast(rec, days), since = tsNum(next.since);
+    if (status !== 'complete' || target.kind !== 'conversation' || range.latest || !since || tsNum(range.oldest) > tsNum(next.oldest)) return null;
+    const messages = capture.messages.filter((m) => tsNum(m.ts) >= tsNum(next.oldest));
+    const again = [...Object.keys(known).filter((ts) => days && tsNum(known[ts]) >= since - days * 86400), ...messages.filter((m) => tsNum(m.ts) >= since && m.reply_count > 0 && (m.thread_ts || m.ts) === m.ts).map((m) => m.ts)];
+    if (!again.every((ts) => capture.threads[ts])) return null;
+    return fingerprintOf({ ...capture, messages, threads: Object.fromEntries(again.map((ts) => [ts, capture.threads[ts]])) }, next);
+  };
+  // Did an update read just what the last save had? In any doubt it did not: a thread or an attachment was or is missing, one was
+  // downloaded, or the last merge does not have all that was saved.
+  const nothingNew = async (db, st, { capture }) => {
+    const { channel } = st.job, { fingerprint } = await savedOf(db, channel), { status, threads_missing: threads } = capture.capture;
+    if (!fingerprint || status !== 'complete' || capture.files.some((f) => /^(downloaded|failed)/.test(f.status))) return false;
+    const missing = [threads, await db.get(`missing:${channel}`), await db.get(`files-missing:${channel}`)];
+    if (missing.some((x) => Object.keys(x || {}).length) || (await archiveSays(db, [{ channel }])).length) return false;
+    return fingerprint === await fingerprintOf(capture);
+  };
+
   // ---------------- Zip of attachments ----------------
   // One zip per capture instead of one download per file. Files are stored, not compressed
   // (images and documents are compressed already). Kept in memory until the capture is saved.
@@ -1461,7 +1503,7 @@
     const { capture, name, label, counts } = built;
     const { channel } = st.job, proven = capture.capture.saved;
     const savedAt = nowIso(); // the file is on disk now. In a one-file update that can be long after the capture finished
-    const rec = await savedOf(db, channel); // before this run is in the history
+    const { fingerprint: old, checkedAt, ...rec } = await savedOf(db, channel); // before this run is in the history
     const hist = (await db.get('history')) || [];
     const missing = (await db.get(`missing:${channel}`)) || {};
     const known = (await db.get(`threads:${channel}`)) || {};
@@ -1480,15 +1522,16 @@
     // A save that a limit stopped can prove nothing, and was still asked for. Without that on record, a later save of
     // other dates would leave no gap before it. One that the person cancelled has the status cancelled: they called it off.
     const stopped = status === 'partial' && st.job.kind === 'conversation';
+    let after = rec; // the record as this save leaves it
     if (proven || stopped) {
       const r = st.range, from = askedFrom(r), began = new Date(st.startedAt).getTime() / 1000;
       const until = Math.max(tsNum(from), Math.min(tsNum(r.latest) || Infinity, began)).toFixed(6);
       const asked = [from, stopped ? until : proven.to];
-      items.push([`conv:${channel}`, settled({
+      after = settled({
         ...rec, ...(proven ? { lastSavedAt: savedAt, saved: joinPeriods([...rec.saved, [proven.from, proven.to]]) } : {}),
         asked: joinPeriods([...rec.asked, asked]),
         leftOut: without(rec.leftOut, [asked]), // what is asked for now is no longer left out
-      })]);
+      });
     }
     for (const [ts, why] of Object.entries(capture.capture.threads_missing)) {
       if (/^failed/.test(why) && (st.failedThreads || {})[ts]) missing[ts] = { why, tries: ((missing[ts] || {}).tries || 0) + 1 };
@@ -1502,6 +1545,8 @@
       known[ts] = tsNum(last) > tsNum(known[ts]) ? last : (known[ts] || last);
     }
     items.push([`missing:${channel}`, missing], [`threads:${channel}`, known]);
+    const fingerprint = await nextFingerprint(capture, after, known);
+    if (proven || stopped || fingerprint || old) items.push([`conv:${channel}`, { ...after, ...(fingerprint ? { fingerprint } : {}) }]); // also to take away the old one
     const w = watch.find((x) => x.channel === channel);
     if (w) {
       Object.assign(w, { label, lastSavedAt: savedAt, runs: (w.runs || 0) + 1 });
@@ -2564,9 +2609,14 @@
       const status = st.partialReason ? 'partial' : 'complete';
       outcome = status;
       const built = await buildCapture(st, ctx, status, st.partialReason || null);
-      await keep(built, status, st.partialReason || null);
+      // Only in a watch-list update, and not when it fills gaps too: a save by hand always writes its file
+      const same = !!item && !item.gaps.length && await nothingNew(db, st, built);
+      if (same) { // the records stay as they are, so the next update starts from the same place
+        await db.set(`conv:${st.job.channel}`, { ...await db.get(`conv:${st.job.channel}`), checkedAt: nowIso() });
+        Object.assign(item, { state: 'same', note: 'No file was saved' });
+      } else await keep(built, status, st.partialReason || null);
       await dropUnfinished(db);
-      log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
+      log(same ? 'Nothing new, so no file was saved' : `${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
       if (!item) {
         const rest = await restAction(db, st).catch(() => null); // the save is done, with or without the button
@@ -2790,7 +2840,7 @@
     const go = (use) => async () => {
       for (const { channel, lacks, saved, asked } of list) {
         const rec = await savedOf(db, channel);
-        if (use) await db.set(`conv:${channel}`, { ...rec, saved, asked: joinPeriods([...rec.asked, ...rec.saved, ...lacks, ...asked]), leftOut: [], unsure: false, lastLatestTs: saved.length ? saved[saved.length - 1][1] : null });
+        if (use) await db.set(`conv:${channel}`, { ...rec, saved, asked: joinPeriods([...rec.asked, ...rec.saved, ...lacks, ...asked]), leftOut: [], unsure: false, fingerprint: null, lastLatestTs: saved.length ? saved[saved.length - 1][1] : null });
         else await db.set(`conv:${channel}`, { ...rec, keepMine: JSON.stringify(lacks) });
       }
       flash(use ? 'The next update saves them again.' : 'Left as they are.', 'ok');
@@ -2804,7 +2854,7 @@
   // conversation, in order. held has the finished conversations whose files are not on disk yet: their
   // history and since-last-save points are written only once the one batch file holding them has finished
   // downloading, so a cancelled or failed save never moves a starting point past messages not saved.
-  // item.state: waiting, running, held, saved, partial, failed, cancelled, skipped, notrun
+  // item.state: waiting, running, held, saved, same, partial, failed, cancelled, skipped, notrun
   const BATCH_MAX_MB = 500; // save what is held and carry on in another file past this size
   let batch = null;
   let batchStop = false;
@@ -2923,13 +2973,17 @@
   const updateAll = async (db) => { const watch = (await db.get('watch')) || []; if (watch.length) await runWatch(db, watch); };
 
   const BATCH_STATE = {
-    waiting: ['&#9675;', 'waiting'], running: ['&#9679;', 'working'], held: ['&#10003;', 'collected'], saved: ['&#10003;', 'saved'],
+    waiting: ['&#9675;', 'waiting'], running: ['&#9679;', 'working'], held: ['&#10003;', 'collected'], saved: ['&#10003;', 'saved'], same: ['&#10003;', 'nothing new'],
     partial: ['&#9888;', 'partial'], failed: ['&#10005;', 'failed'], cancelled: ['&#10005;', 'cancelled'], skipped: ['&#8211;', 'skipped'], notrun: ['&#8211;', 'not reached'],
   };
   const plural = (n, one, many = `${one}s`) => `${nf(n)} ${n === 1 ? one : many}`;
-  const isDone = (i) => /^(held|saved|partial|skipped)$/.test(i.state);
+  const isDone = (i) => /^(held|saved|same|partial|skipped)$/.test(i.state);
   const batchEnd = (b, done = b.items.filter(isDone).length) => (b.held.length ? 'Collected, not saved yet' : done === b.items.length ? `All ${b.items.length} done` : `Stopped after ${done} of ${b.items.length}`);
-  const announceBatch = (b) => announce(`Update: ${batchEnd(b)}.${b.error ? ` ${b.error}` : ''}`);
+  const leftOutText = (b) => {
+    const n = b.items.filter((i) => i.state === 'same').length, others = b.items.some((i) => /^(held|saved|partial)$/.test(i.state));
+    return n ? `Nothing new in ${plural(n, 'conversation')}. No file was saved${others ? ` for ${n === 1 ? 'it' : 'them'}` : ''}.` : '';
+  };
+  const announceBatch = (b) => announce([`Update: ${batchEnd(b)}.`, leftOutText(b), b.error].filter(Boolean).join(' '));
   const batchBody = () => {
     const b = batch;
     const frac = (i) => (i.state === 'running' ? (i.total ? Math.min(1, i.done / i.total) * 0.9 : 0.1) : isDone(i) ? 1 : 0);
@@ -2941,13 +2995,14 @@
       const [icon, text] = BATCH_STATE[i.state];
       let d = esc(i.note || '');
       if (i.state === 'running') d = `${esc(i.phase || 'Starting')}${i.total ? `, ${nf(i.done)} of ${nf(i.total)} ${esc(i.unit)}` : i.done ? `, ${nf(i.done)} ${esc(i.unit)}` : ''}`;
-      else if (i.fresh !== undefined) d = `${i.fresh ? plural(i.fresh, 'new message') : 'Nothing new'}${i.files ? `, ${plural(i.files, 'file')}` : ''}, ${esc(fmtDuration(i.ms))}${i.note ? `. ${esc(i.note)}` : ''}`;
+      else if (i.fresh !== undefined) d = `${i.fresh ? plural(i.fresh, 'new message') : 'No new messages'}${i.files ? `, ${plural(i.files, 'file')}` : ''}, ${esc(fmtDuration(i.ms))}${i.note ? `. ${esc(i.note)}` : ''}`;
       return `<li class="bitem ${i.state}" data-bitem="${esc(i.channel)}" data-state="${i.state}"><span class="bi" aria-hidden="true">${icon}</span><b title="${esc(i.label)}">${esc(i.label)}</b><span class="bs">${text}</span>
         ${d ? `<span class="bd">${d}</span>` : ''}${i.state === 'running' ? `<div class="bar ${i.total ? '' : 'indet'}"><i style="width:${i.total ? Math.min(100, (i.done / i.total) * 100) : 0}%"></i></div>` : ''}</li>`;
     }).join('');
     return `<div class="row"><b>${word}</b><span class="muted">${plural(fresh, 'new message')}${b.live ? '' : `, ${esc(fmtDuration(b.ms))}`}</span></div>
       <div class="bar" role="progressbar" aria-label="Update progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
       <ul class="blist">${rows}</ul>
+      ${!b.live && leftOutText(b) ? `<div class="muted">${leftOutText(b)}</div>` : ''}
       ${b.files.map((f) => `<div class="muted">Saved as one file: <code>${esc(f)}</code></div>`).join('')}
       ${b.error ? `<div class="banner err" data-batch-error>${esc(b.error)}${b.held.length ? ' What was collected is still here: save it again before closing or reloading this tab.' : ''}</div>` : ''}
       ${b.live && b.one ? '<div class="muted">Everything is saved as one file at the end. Keep this tab open until then; if it closes first, nothing is marked as saved and the next update collects it again.</div>' : ''}`;
@@ -3174,6 +3229,7 @@
             <div><i>Saved so far</i>${esc(savedText(o))}</div>
             <div><i>Slack ID</i>${ch}</div>
           </div>
+          ${cs.checkedAt ? `<div class="muted" data-checked="${ch}">Checked ${esc(shortWhen(new Date(cs.checkedAt)).replace(/ (?=\d\d:)/, ' at '))}: nothing new, so no file was saved.</div>` : ''}
           ${holes.length ? `<div data-gaps="${ch}"><b>Not saved:</b> ${holes.map((g) => `${esc(periodText(g))}${without([g], cs.leftOut).length ? '' : ' <span class="muted">(left out)</span>'}`).join('; ')}</div>` : ''}
           ${cs.unsure ? `<div class="muted" data-unsure="${ch}">What was saved before the last update is not known here: it was saved by an earlier version. Your next merge settles it.</div>` : ''}
           ${noReplies.length ? `<div data-noreplies="${ch}"><b>Without their replies:</b> ${nf(noReplies.length)} thread${noReplies.length === 1 ? '' : 's'}${retried ? ` (the next update tries ${nf(retried)} again)` : ''}</div>` : ''}
@@ -3207,9 +3263,10 @@
     const restoreCard = rn ? `<div class="card"><h4>Restore from your last merge</h4>
       <div class="muted">Your last merge${restore.exported_at ? ` (${esc(fmtDateTime(new Date(restore.exported_at)))})` : ''} lists ${rn} conversation${rn === 1 ? '' : 's'} and where each one left off. Restoring adds them to this list, so <b>Update all since last save</b> carries on from there instead of saving whole histories again.</div>
       <div class="row"><button class="btn primary" data-act="w-restore">Restore ${rn} conversation${rn === 1 ? '' : 's'}</button></div></div>` : '';
-    const how = n ? `<div class="muted">Saves what is new in each of these ${n} conversation${n === 1 ? '' : 's'}, one after another${settings.batchZip !== false ? ', into one zip file' : '. Each one writes its own files'}, even when nothing is new.</div>
+    const how = n ? `<div class="muted">Saves what is new in each of these ${n} conversation${n === 1 ? '' : 's'}, one after another${settings.batchZip !== false ? ', into one zip file' : '. Each one writes its own files'}. No file is saved for a conversation with nothing new.</div>
       <details class="how" data-how ${howOpen ? 'open' : ''}><summary>What to expect</summary><ul>
-        <li><b>Where each starts:</b> at its newest saved message, shown on each card.${Number(settings.recheckDays) > 0 ? ` The ${esc(settings.recheckDays)} days before it are read again, which catches first replies, edits and deletions on messages already saved.` : ' That message is fetched again as an overlap.'} Every file holds at least one message.</li>
+        <li><b>Where each starts:</b> at its newest saved message, shown on each card.${Number(settings.recheckDays) > 0 ? ` The ${esc(settings.recheckDays)} days before it are read again, which catches first replies, edits and deletions on messages already saved.` : ' That message is fetched again as an overlap.'}</li>
+        <li><b>Nothing new:</b> when all it reads is the same as at the last save, no file is saved for that conversation, and its card says when it was checked. A new message or reply counts, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file.</li>
         <li><b>Threads:</b> ${Number(settings.recheckDays) > 0 ? `new replies are fetched for threads active in those ${esc(settings.recheckDays)} days or since (${nf(rechecks)} thread${rechecks === 1 ? '' : 's'} now). Replies, edits and deletions in anything older` : 'replies, edits and deletions on messages already saved'} are not picked up; save the whole conversation again for those, or raise the number of days in Settings.</li>
         ${never ? `<li><b>Not saved yet (${never}):</b> asks first, then saves the whole history, which takes longer.</li>` : ''}
         <li><b>Time and API calls:</b> at least about ${nf(minCalls)} calls, ${dur} at the current pace (${pace}s between calls)${never ? ', plus the whole-history saves' : ''}; busy conversations need more. ${nf(left)} calls are left today. It asks first only when one conversation would take over ${esc(settings.confirmMinutes)} min or hit a limit.</li>
@@ -3561,7 +3618,10 @@
   // conversation counts as not saved, and is read from the start.
   const soundRecord = (k, v) => {
     const maybe = (t) => t == null || goodTime(t);
-    if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
+    if (/^conv:/.test(k)) { // without the fingerprint: files can have been saved since. So the next update writes one
+      const { fingerprint, checkedAt, ...rec } = v || {};
+      return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? rec : undefined;
+    }
     if (k === 'settings') return v && capSizes({ ...v });
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
     // Only what a capture may list: one odd ID or name would keep the merge from using the whole file

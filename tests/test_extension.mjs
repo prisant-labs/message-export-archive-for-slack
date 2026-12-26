@@ -172,7 +172,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
   // What code in the page can leave where an early version kept its records, for check 2b
   await evalIn(page, `new Promise((res, rej) => { const r = indexedDB.open('chat-export', 1); r.onerror = () => rej(r.error); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'), st = t.objectStore('kv');
     st.put({ captureId: 'planted', job: { channel: 'C0MOCK1', kind: 'conversation' }, phase: 'threads', messages: [{ ts: '1700000000.000100', text: 'planted' }], threads: {}, counts: {} }, 'o:T0MOCK/U01SELF:checkpoint');
-    if (${PART === 'panel'}) st.put({ lastLatestTs: '1700000000.000100', lastSavedAt: '2026-01-01T00:00:00Z', saved: [['0', '1700000000.000100']], asked: [['0', '1700000000.000100']], leftOut: [] }, 'conv:C0RANDOM');
+    if (${PART === 'panel'}) st.put({ lastLatestTs: '1700000000.000100', lastSavedAt: '2026-01-01T00:00:00Z', saved: [['0', '1700000000.000100']], asked: [['0', '1700000000.000100']], leftOut: [], fingerprint: 'x', checkedAt: '2026-01-01T00:00:00Z' }, 'conv:C0RANDOM');
     st.put({ text: 99, at: 'planted' }, 'agreed'); st.put({ T0MOCK: 'T0MOCK/U0PLANTED' }, 'owners'); t.oncomplete = () => { r.result.close(); res(true); }; }; })`);
   if (PART === 'panel') {
     // 22. The question before the first use. The page tells who reads Slack's sign-in from it.
@@ -214,7 +214,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const yes = (await store())['kv:agreed'], counted = await atPanel(page, 'window.__signIn');
     check('22c. after agreeing it reads the sign-in and connects, and remembers which words were agreed to', !!yes && yes.text >= 1 && !!yes.at && await asked() > 0 && counted > 0, `${JSON.stringify(yes)}, read ${counted} times`);
     const took = (await store())['kv:conv:C0RANDOM'];
-    check('2c. an early starting point comes along, and a claim of which periods were saved does not', !!took && took.lastLatestTs === '1700000000.000100' && !took.saved && !took.asked && !took.leftOut, JSON.stringify(took));
+    check('2c. an early starting point comes along, and a claim of which periods were saved, or of what was last read, does not', !!took && took.lastLatestTs === '1700000000.000100' && !took.saved && !took.asked && !took.leftOut && !took.fingerprint && !took.checkedAt, JSON.stringify(took));
     await evalIn(swSid, `chrome.storage.local.remove('kv:conv:C0RANDOM').then(() => true)`);
     await atPanel(page, 'window.__chatExport.stop()'); await click(); await sleep(1500);
     const again = await atPanel(page, asking);

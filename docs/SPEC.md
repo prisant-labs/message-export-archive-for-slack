@@ -109,7 +109,7 @@ For each conversation the panel keeps three lists of periods, in Slack's times: 
 
 The capture of such a save lists the file with the `message_ts` of its message, which is usually not in that capture. It is in the archive already, and `merge.py` links the file from every message there that has it.
 
-**Written together.** The history, the periods, the known threads, the missing threads and attachments, and the watch list of one save go to storage in one write. So does everything one import brings. An interruption leaves all of it or none.
+**Written together.** The history, the periods, the fingerprint, the known threads, the missing threads and attachments, and the watch list of one save go to storage in one write. So does everything one import brings. An interruption leaves all of it or none.
 
 ### Volume limits (defaults, all editable in Settings)
 
@@ -162,8 +162,17 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 - Shown as one collapsible card per item (see [UI.md](UI.md)), with per-item **Save new messages**, **Open in Slack**, **New tab** and **Remove** (with Undo).
 - **Update all since last save** runs each item in turn, with the same limits, stopping cleanly when one is hit or a run ends partial, cancelled or failed. Items never saved in this browser ask first and save their whole history. The panel explains, from local data only, the starting points, the days read again, which threads are re-checked, the least number of calls and time next to the calls left today, and that starting points belong to the browser profile.
 - A watch-list update is saved as one file (v1.3.0, setting `batchZip`, on by default): `chatexport-batch_<date-time>_<code8>.zip`, stored uncompressed, holding every capture file and attachments zip under the names they would have had on their own, plus `batch.json` (format `chat-export-batch`: the captures, their status and files). History, known threads and since-last-save points for all of them are written only after that download finishes. A failed save keeps the collected files in memory to save again or discard. After every save it looks at what it holds: past 500 MB it writes that and carries on in another file, so a large update is more than one batch file. If that file cannot be saved, the update stops, and a conversation with more to fetch stays marked as partial. One row per conversation shows its state and progress.
-- Every since-last-save run fetches its starting message again (the API's `oldest` bound is inclusive), so every run writes a capture file even when nothing is new.
+- Every since-last-save run fetches its starting message again (the API's `oldest` bound is inclusive), and the days before it. So an update often finds just what the last save had. **When nothing is new, a watch-list update saves no file for that conversation** (below). A save from the Save tab always writes its file.
 - Export and import the watch list as JSON. Each item says whose it is, and carries its known and missing threads. The attachments that failed are left out, because their entries hold addresses; **Export everything** has them. Importing leaves out conversations that belong only to another workspace or person, and says how many. It is refused while a save runs.
+
+### Updates that find nothing new
+
+- Every complete save leaves a **fingerprint** with the starting point, in the same write: a SHA-256 hash over what the next update would read if nothing changed in Slack. An update that reads just that is left out: no capture file, and no place in the batch file. When every conversation is left out there is no file at all, and the panel says so.
+- The hash covers the messages from where the next update starts to read, and the replies of every thread it reads again, all as Slack sent them: text, edits, reactions, files, reply counts, and which messages are there at all. It also covers the conversation's own details, the names of the people, whose save it is, the choices and limits that decide what is read, and the version of the tool. It leaves out what belongs to the run: its ID, times, counters, errors and pace. Slack can send along how far you have read, and then reading a conversation in Slack costs one more file. Fields, reactions, who gave them and who replied can come from Slack in another order, so they are sorted first. Messages and replies are in the order of their times in every capture.
+- A file is written whenever there is a doubt: the save is not complete; it fills a gap; a thread or an attachment was missing before or is missing now; an attachment was downloaded (one on the newest message is, every time); the last merge lacks something that was saved; or there is no fingerprint.
+- The fingerprint belongs to the last save of that conversation in this browser, whatever kind that was. A save that did not read up to the present, or not all that the next update reads, such as one of chosen dates, of one thread or of a gap, takes the fingerprint away. So do **Save them again with the next update** and **Import everything**: files can have been saved since the export. Records from earlier versions have none. In all these cases the next update writes its file.
+- An update that is left out moves nothing on record: not the starting point, the periods, the known threads, the watch list or the history. Only `checkedAt` is stored, and the card says when that was. The next update starts from the same place and reads the same days, so a change that comes later is in its file.
+- `merge.py` needs nothing from a file that was not written. The last save read all that it would have held, from the same or an earlier time on, so it proves the same period and marks the same deleted messages. There is one difference: when another browser saved a message since and that message was then deleted, the mark comes with the next file that is written.
 
 ### Conversations tab
 
@@ -213,7 +222,7 @@ These belong to one person in one workspace, so their keys start with `o:<worksp
 | `watch` | The watch list |
 | `history` | The runs on the History tab |
 | `checkpoint` | The unfinished save, with `tab`, the tab that worked on it last, and `mark`, a new random ID with every write. `half` is the thread it is part way through: its time and the place where the next page starts |
-| `conv:<conversation>` | Its periods and starting point |
+| `conv:<conversation>` | Its periods and starting point, the `fingerprint` of what the next update reads if nothing changes, and `checkedAt`, when an update last found nothing new |
 | `threads:<conversation>` | Known threads and the newest reply saved of each |
 | `missing:<conversation>` | Threads without their replies |
 | `files-missing:<conversation>` | Attachments that failed |

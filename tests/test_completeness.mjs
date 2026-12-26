@@ -5,7 +5,7 @@
 // The parts run side by side, each with its own browser and fake Slack, on PORT and the ports after it. At most
 // four run at once; BROWSERS=2 is kinder to a busy computer.
 // PART=accounts runs one.
-import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runParts } from './browser_tools.mjs';
@@ -152,7 +152,8 @@ const PARTS = {
       await agree(tab);
       await tab.show('settings');
       const said = await tab.importJson('s-restore', file);
-      check('15. Import everything puts it all back', same(skip(await rig.store()), skip(full)) && /Put back/.test(said), said);
+      const bare = (o) => Object.fromEntries(Object.entries(skip(o)).map(([k, v]) => [k, /:conv:/.test(k) ? { ...v, fingerprint: undefined } : v])); // part unchanged says why
+      check('15. Import everything puts it all back, except the fingerprints of the last saves', same(bare(await rig.store()), bare(full)) && !same(skip(await rig.store()), skip(full)) && /Put back/.test(said), said);
       const refused = await tab.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, items: [['surprise', 1]] });
       check('16. a file that is not one is refused, and stores nothing', /Could not import/.test(refused) && !('surprise' in await rig.store()), refused);
 
@@ -874,7 +875,7 @@ const PARTS = {
           const after = links(), held = after[0] && readFileSync(path.join(archive, after[0]), 'utf8'), f = c.files.find((x) => x.file_id === id) || {};
           const right = /1 attachment was not downloaded; the next update tries again/.test(said) && first === 'failed: HTTP 500' && listed && listed.tries === 1 && !left.length && before.every((x) => !x)
             && f.status === 'downloaded' && f.message_ts === ts && ![...c.messages, ...Object.values(c.threads).flat()].some((m) => m.ts === ts) && c.capture.status === 'complete' && c.format_version === 1
-            && c.capture.counts.files_seen === c.files.length && c.capture.counts.files_downloaded === n && told.includes(`Nothing new, ${n} file`) && !(await lacking())[id]
+            && c.capture.counts.files_seen === c.files.length && c.capture.counts.files_downloaded === n && told.includes(`No new messages, ${n} file`) && !(await lacking())[id]
             && after[0] && after[0] === after[1] && /^what \d+ holds$/.test(held) && !rig.files().length;
           out.push({ right: !!right, said, first, listed, left, before, after, held, got: c.files.map((x) => [x.file_id, x.status]), counts: c.capture.counts, told });
         }
@@ -887,7 +888,7 @@ const PARTS = {
         const u4 = await update(), after = await requests(id);
         return [/tries again/.test(said) && /1 attachment was not downloaded; the next update tries again/.test(u2) && c2.text === 'Not downloaded: 1 attachment (the next update tries 1 again)' && !c2.get && /1 attachments not downloaded/.test(h2) && !/not tried again/.test(h2)
           && /1 attachment was not downloaded\. That was the last try/.test(u3) && !/tries again/.test(u3) && c3.text === 'Not downloaded: 1 attachment' && c3.get && /1 attachments not downloaded1 not tried again/.test(h3)
-          && m.tries === 3 && /got a web page/.test(m.why) && !after && !status(rig.captures().at(-1), id) && /Nothing new/.test(u4) && !/not downloaded/.test(u4),
+          && m.tries === 3 && /got a web page/.test(m.why) && !after && !status(rig.captures().at(-1), id) && /No new messages/.test(u4) && !/not downloaded/.test(u4),
         { said, u2, c2, h2: h2.slice(0, 300), u3, c3, h3: h3.slice(0, 300), m, after, u4 }];
       });
       await step('12. also when it is on the newest message, or on a reply in a thread that every update reads again, older or newer than that message', async () => {
@@ -1193,6 +1194,214 @@ const PARTS = {
       await tab.show('watch'); await tab.until(`/Not saved:/.test($('[data-pane=watch]').textContent)`, 'the archive to settle it');
       html = await tab.show('watch');
       check('7. the archive then settles it, and the gap shows', !/not known here/.test(html) && !/Not in your archive/.test(html), html.slice(0, 500));
+    } finally { await rig.stop(); }
+  },
+
+  // ------------------------------------------------------------ an update that finds nothing new
+  async unchanged(check) {
+    const rig = await startRig(PORT), step = stepper(check);
+    const A = 'C0ENGBE', B = 'C0RANDOM', Q = 'D0FORMER', now = Math.floor(Date.now() / 1000);
+    const ago = (days) => `${now - Math.round(days * 86400)}.000100`;
+    let tab;
+    const post = (ts, text, more = {}, channel = A) => rig.mock('/mock/post', { channel, ts, text, ...more });
+    const change = (ts, what, channel = A) => rig.mock('/mock/change', { channel, ts, ...what });
+    const noFiles = () => rmSync(rig.folder, { recursive: true, force: true });
+    const conv = async (c = A) => (await rig.store())[`${SAM}conv:${c}`] || {};
+    // What is on record of one person. Not the names, which every run may look up, and not when a conversation was looked at
+    const records = async () => Object.fromEntries(Object.entries(await rig.store()).filter(([k]) => /^o:/.test(k) && !/:(user|conv-name):/.test(k))
+      .map(([k, v]) => { const { checkedAt, ...rest } = /:conv:/.test(k) ? v : {}; return [k, /:conv:/.test(k) ? rest : v]; }));
+    // Opens a conversation with nothing on record but these on the watch list, and saves everything in each by hand
+    const begin = async (watch = [W(A)], fault = {}) => {
+      if (tab) await tab.close();
+      await rig.mock('/mock/fault', {}); await rig.mock('/mock/fault', fault); noFiles();
+      await afresh(rig, { [`${SAM}watch`]: watch });
+      for (const w of watch) { tab = await rig.open(`/client/T0MOCK/${w.channel}`); await tab.save({ range: 'all', attachments: w.attachments }); if (w !== watch.at(-1)) await tab.close(); }
+    };
+    // One update: the files and captures it wrote, what it moved on record, and which conversations it noted as looked at
+    const looks = async () => Object.entries(await rig.store()).filter(([k]) => /:conv:/.test(k)).map(([k, v]) => `${k.split(':').at(-1)} ${v.checkedAt}`);
+    const update = async (press) => {
+      const files = rig.files(), had = rig.captures().length, was = await records(), before = await looks(), u = press ? await press() : await tab.update(), is = await records();
+      const rows = await tab.run(`return $$('[data-pane=watch] [data-bitem]').map((n) => n.dataset.bitem + ':' + n.dataset.state);`);
+      const looked = (await looks()).filter((x) => !before.includes(x) && !/undefined/.test(x)).map((x) => x.split(' ')[0]);
+      return { ...u, rows, looked, files: rig.files().filter((f) => !files.includes(f)), wrote: rig.captures().slice(had), moved: Object.keys({ ...was, ...is }).filter((k) => !same(was[k], is[k])).map((k) => k.replace(SAM, '')) };
+    };
+    const left = (u) => !u.files.length && !u.moved.length && u.looked.length > 0 && same(u.rows, u.looked.map((c) => `${c}:same`));
+    const wroteOne = (u, c = A) => u.files.length === 1 && u.wrote.length === 1 && u.wrote[0].capture.target.channel === c && u.rows.join() === `${c}:saved` && !u.looked.length;
+    const tell = (u) => ({ files: u.files, moved: u.moved, looked: u.looked, rows: u.rows, text: u.text.slice(0, 260) });
+    const settings = async (k, v) => { await tab.show('settings'); await tab.run(`$('[data-set=${k}]').value = ${v}; $('[data-act=s-save]').click(); return true;`); await tab.until('/Settings saved/.test(said())', 'the settings to be saved'); };
+
+    // What the fake Slack holds of #eng-backend for these checks: a thread that began a month ago and went on since, a
+    // message with reactions, and plain ones
+    const [old, late, usual, spare, reacted, going, newest] = [ago(30), ago(6), ago(4), ago(3.2), ago(3), ago(2), ago(0.01)], reply = ago(1.9);
+    try {
+      await post(old, 'an old question'); await post(late, 'an answer, weeks later', { thread_ts: old });
+      await post(usual, 'a plain message'); await post(spare, 'one more'); await post(reacted, 'good news');
+      for (const [reaction, user] of [['tada', 'gus'], ['tada', 'bea'], ['eyes', 'hana']]) await change(reacted, { reaction, user });
+      await post(going, 'a newer question'); await post(reply, 'its answer', { thread_ts: going, user: 'gus' }); await post(ago(1.8), 'and one more', { thread_ts: going, user: 'bea' });
+      await post(newest, 'the newest message');
+      await rig.open(`/client/T0MOCK/${A}`).then((t) => t.close()); // the rig puts its settings in with the first tab
+
+      await step('1. an update that finds nothing new saves no file and says so. On record it moves nothing: the card says when it looked', async () => {
+        await begin();
+        const all = await update(), card = await tab.run(`return ($('[data-checked=${A}]') || {}).textContent || '';`), cp = (await rig.store())[`${SAM}checkpoint`];
+        const one = await update(async () => { await tab.run(`$('[data-act=b-close]').click(); await wait(200); $('[data-wsave=${A}]').click(); return begun();`);
+          await tab.until(`!window.__chatExport.isRunning() && !!$('[data-act=b-close]')`, 'the update to finish'); return { text: await tab.show('watch') }; });
+        const said = /Nothing new in 1 conversation\. No file was saved\./;
+        return [left(all) && left(one) && said.test(all.text) && said.test(one.text) && /^Checked (today|yesterday) at \d\d:\d\d: nothing new, so no file was saved\.$/.test(card) && !cp, { all: tell(all), one: tell(one), card, cp: !!cp }];
+      });
+      await step('2. two updates with nothing between them write one file, and the starting point stays. A save by hand always writes its file', async () => {
+        await post(ago(0.005), 'something new');
+        const first = await update(), at = (await conv()).lastLatestTs, second = await update(), still = (await conv()).lastLatestTs, had = rig.files().length;
+        await tab.save({ range: 'since_last' });
+        const byHand = rig.files().length - had, card = await tab.show('watch').then(() => tab.run(`return !!$('[data-checked=${A}]');`));
+        return [wroteOne(first) && /1 new message/.test(first.text) && at === ago(0.005) && left(second) && still === at && byHand === 1 && !card && left(await update()), { first: tell(first), second: tell(second), at, still, byHand, card }];
+      });
+      await step('3. whatever changes in what an update reads, the next update writes a file with it, and the one after that writes none', async () => {
+        const person = `${SAM}user:U01BBB`, top = (c, ts) => c.messages.find((m) => m.ts === ts), re = (c, ts) => Object.values(c.threads).flat().find((m) => m.ts === ts), out = {};
+        const turns = {
+          'an edit': [() => change(usual, { text: 'a plain message, put right' }), (c) => /put right/.test(top(c, usual).text)],
+          'an edited reply': [() => change(reply, { text: 'its answer, put right' }), (c) => /put right/.test(re(c, reply).text)],
+          'a new reaction': [() => change(usual, { reaction: 'wave' }), (c) => top(c, usual).reactions.length === 1],
+          'one more person with the same reaction': [() => change(usual, { reaction: 'wave', user: 'bea' }), (c) => top(c, usual).reactions[0].count === 2],
+          'a first reply': [() => post(ago(0.9), 'a first reply', { thread_ts: usual }), (c) => !!re(c, ago(0.9))],
+          'a late reply in an old thread': [() => post(ago(0.001), 'months later', { thread_ts: old }), (c) => !!re(c, ago(0.001)) && !top(c, old)],
+          'a deleted reply': [() => change(reply, { gone: true }), (c) => c.threads[going].length === 1 && !re(c, reply)],
+          'a deleted message': [() => change(spare, { gone: true }), (c) => !top(c, spare) && !!top(c, reacted)],
+          'the deletion of the message it starts from': [() => change(ago(0.005), { gone: true }), (c) => !top(c, ago(0.005)) && !!top(c, newest)],
+          'a new name of the channel': [() => rig.mock('/mock/rename', { channel: A, name: 'eng-platform' }), (c) => c.conversation.name === 'eng-platform'],
+          'a new name of a person': [async () => rig.put({ [person]: { ...(await rig.store())[person], display_name: 'Bea B.' } }), (c) => c.directory.users.U01BBB.display_name === 'Bea B.'],
+          'other files to save': [() => tab.run(`const s = $('[data-watt=${A}]'); s.value = 'images'; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); return true;`), (c) => c.capture.options.attachments === 'images'],
+          'more days to read again': [() => settings('recheckDays', 20), (c) => c.capture.options.recheck_days === 20],
+          'another limit': [() => settings('maxThreads', 399), (c) => c.capture.limits.max_threads === 399],
+          'no days to read again': [() => settings('recheckDays', 0), (c) => c.capture.range.oldest === c.capture.range.since],
+        };
+        for (const [what, [turn, seen]] of Object.entries(turns)) {
+          await turn();
+          const one = await update(), two = await update();
+          if (!(wroteOne(one) && seen(one.wrote[0]) && left(two))) out[what] = [tell(one), tell(two)];
+        }
+        return [Object.keys(turns).length === 15 && !Object.keys(out).length, out];
+      });
+      await step('4. the same things in another order are nothing new', async () => {
+        await begin();
+        for (const ts of [reacted, going]) await change(ts, { turn: true });
+        const u = await update();
+        await tab.save({ range: 'since_last' });
+        const [a, b] = [rig.captures()[0], rig.captures().at(-1)].map((c) => [reacted, going].map((ts) => c.messages.find((m) => m.ts === ts)));
+        const turned = JSON.stringify(a) !== JSON.stringify(b) && a[0].reactions[0].name === 'tada' && b[0].reactions[0].name === 'eyes' && a[0].reactions[0].users[0] !== b[0].reactions[1].users[0];
+        return [turned && left(u) && left(await update()), { turned, u: tell(u), a: a[0].reactions, b: b[0].reactions }];
+      });
+      await step('5. as long as a thread or an attachment is missing, and when it comes at last, a file is written', async () => {
+        const file = (await post(ago(3.5), 'with a file', { file: 'what it holds' })).file, out = [];
+        const fails = { thread: { method: 'conversations.replies', match: { ts: going }, kind: 'error', code: 'internal_error', times: 2 }, file: { method: 'files', match: { id: file }, kind: 'error', times: 2 } };
+        for (const what of ['thread', 'file']) {
+          await begin([{ ...W(A), attachments: 'all' }], fails[what]);
+          const lacks = async () => Object.keys((await rig.store())[`${SAM}${what === 'file' ? 'files-' : ''}missing:${A}`] || {}).length;
+          const u = [], n = [await lacks()];
+          for (let k = 0; k < 3; k++) { u.push(await update()); n.push(await lacks()); }
+          out.push({ what, n, right: same(n, [1, 1, 0, 0]) && u.slice(0, 2).every((x) => wroteOne(x)) && left(u[2]), u: u.map(tell) });
+        }
+        // The newest message is read as a new one every time, so a file on it is downloaded every time
+        await post(ago(0.0005), 'the newest has a file', { file: 'more' });
+        const u = [await update(), await update()];
+        return [out.every((x) => x.right) && u.every((x) => x.files.length === 1 && x.wrote[0].capture.counts.files_downloaded === 1), { out, u: u.map(tell) }];
+      });
+      await step('6. of two conversations, the one file holds only the one with something new, and the panel names the other', async () => {
+        await begin([W(A), W(B)]);
+        await post(ago(0.0004), 'new in the second', {}, B);
+        const u = await update(), names = await tab.run(`return $$('[data-pane=watch] [data-bitem]').map((n) => n.textContent.replace(/\\s+/g, ' '));`);
+        return [u.files.length === 1 && u.wrote.length === 1 && u.wrote[0].capture.target.channel === B && u.rows.join() === `${A}:same,${B}:saved` && /Nothing new in 1 conversation\. No file was saved for it\./.test(u.text)
+          && /nothing new No file was saved/.test(names[0]) && /1 new message/.test(names[1]) && !u.moved.includes(`conv:${A}`) && !!(await conv(A)).checkedAt && !(await conv(B)).checkedAt, { u: tell(u), names }];
+      });
+      await step('7. when none has anything new there is no file at all, also with a file for each conversation', async () => {
+        const one = await update(), read = await tab.run(`return root().querySelector('.said').textContent;`); // what a screen reader is told
+        await tab.show('settings'); await tab.run(`$('[data-set-check=batchZip]').checked = false; $('[data-act=s-save]').click(); return true;`); await tab.until('/Settings saved/.test(said())', 'the settings to be saved');
+        const each = await update(), said = /Nothing new in 2 conversations\. No file was saved\./;
+        await change(newest, { text: 'the newest message, put right' });
+        const again = await update();
+        return [left(one) && left(each) && read === 'Update: All 2 done. Nothing new in 2 conversations. No file was saved.' && said.test(one.text) && said.test(each.text) && again.files.length === 1 && /^chatexport_.*C0ENGBE/.test(again.files[0]) && again.rows.join() === `${A}:saved,${B}:same` && /No new messages/.test(again.text), [read, ...[one, each, again].map(tell)]];
+      });
+      await step('8. an update that fills a gap writes its files, and so does the next one: the last save did not read up to the present', async () => {
+        if (tab) await tab.close();
+        noFiles(); await afresh(rig, { [`${SAM}watch`]: [W(A)] }); tab = await rig.open(`/client/T0MOCK/${A}`);
+        await tab.save({ range: 'dates', from: day(now - 45 * 86400), to: day(now - 35 * 86400) });
+        await tab.run(`const l = $('[data-in=to]'); l.value = ''; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); return true;`);
+        await tab.save({ range: 'dates', from: day(now - 5 * 86400) }); // up to the present, so it leaves a fingerprint beside the gap
+        const had = !!(await conv()).fingerprint;
+        const [fills, next, last] = [await update(), await update(), await update()];
+        return [had && fills.wrote.length === 2 && fills.asked.length === 1 && !gaps(await conv()).length && wroteOne(next) && left(last), [had, ...[fills, next, last].map(tell)]];
+      });
+      await step('9. after a save of only a part of the days that an update reads, a message deleted in the rest of them is noticed', async () => {
+        const q = [ago(8), ago(4), ago(0.02)]; // nothing else was said there for months
+        for (const ts of q) await post(ts, `on its own ${ts}`, {}, Q);
+        await begin([W(Q)]);
+        const cap = () => rig.captures().at(-1).messages.map((m) => m.ts), out = [];
+        for (const [range, there, gone] of [[{ from: day(now - 6 * 86400) }, q.slice(1), q[0]], [{ from: day(now - 20 * 86400), to: day(now - 2 * 86400) }, [q[1]], q[2]]]) {
+          await tab.save({ range: 'dates', ...range });
+          const read = cap(); await change(gone, { gone: true }, Q);
+          const u = await update();
+          out.push({ right: same(read, there) && wroteOne(u, Q) && Number(u.wrote[0].capture.range.oldest) < Number(gone) && !cap().includes(gone) && left(await update()), read, u: tell(u) });
+        }
+        return [out.every((x) => x.right), out];
+      });
+      await step('10. it goes by the last save of all: after one of a thread or of dates, or without a fingerprint that fits, the next update writes', async () => {
+        await begin();
+        const out = [], { fingerprint, ...bare } = await conv(), put = (x) => rig.put({ [`${SAM}conv:${A}`]: x });
+        for (const between of [() => put(bare), () => put({ ...bare, fingerprint: 7 }), () => put({ ...bare, fingerprint: `${fingerprint}`.split('').reverse().join('') }),
+          () => tab.save({ range: 'dates', from: day(now - 3 * 86400), to: day(now - 2 * 86400) }),
+          async () => { await tab.show('save'); await tab.run(`const l = $('[data-in=link]'); l.value = '${rig.origin}/archives/${A}/p${going.replace('.', '')}'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); $('[data-act=start]').click(); return begun();`); await tab.settle(); }]) {
+          await between(); out.push(tell(await update()), left(await update()));
+        }
+        return [!!fingerprint && out.length === 10 && out.every((x) => x === true || (x.files && x.files.length === 1)), out];
+      });
+      await step('11. after Import everything the next update writes a file: the last save here can be a later one than the file knows', async () => {
+        await tab.show('settings'); await tab.run(`await hush(); $('[data-act=s-backup]').click(); return true;`); await tab.until('/records to/.test(said())', 'the export');
+        const items = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((x) => x.startsWith('chatexport-everything_'))), 'utf8')).items;
+        const said = await tab.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, exported_at: new Date().toISOString(), items });
+        const back = await conv(), was = Object.fromEntries(items)[`${SAM}conv:${A}`], [one, two] = [await update(), await update()];
+        return [/^ ?Put back/.test(said) && !!was.fingerprint && !!back.lastLatestTs && back.lastLatestTs === was.lastLatestTs && same(back.saved, was.saved) && wroteOne(one) && left(two), { said, back, was, one: tell(one), two: tell(two) }];
+      });
+      await step('12. when the last merge does not have what was saved, a file is written, whether or not the panel is asked to save it again', async () => {
+        const { saved } = await conv(), short = [[saved[0][0], ago(2.5)]], restore = path.join(rig.ext, 'restore-watchlist.json');
+        writeFileSync(restore, JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: new Date(Date.now() + 600000).toISOString(), items: [{ channel: A, label: '#eng', attachments: 'none', saved: short, from: short[0][0], lastLatestTs: short[0][1], accounts: ['T0MOCK/U01SELF'], threads: {}, missing_threads: {} }] }));
+        try {
+          await sleep(5100); await tab.show('save'); await tab.show('watch'); await tab.until(`!!$('[data-archive]')`, 'the panel to compare with the archive');
+          const one = await update();
+          await tab.run(`$('[data-act=arch-use]').click(); return true;`); await tab.until('/saves them again/.test(said())', 'the answer');
+          const back = await conv(), two = await update();
+          return [wroteOne(one) && back.lastLatestTs === ago(2.5) && !back.fingerprint && wroteOne(two) && two.wrote[0].messages.some((m) => m.ts === newest), { one: tell(one), back, two: tell(two) }];
+        } finally { rmSync(restore, { force: true }); }
+      });
+      await step('13. merged, the files hold all that they would hold with one from every update, marks for deleted messages included', async () => {
+        // Whatever an update leaves out is written after all, to a folder of its own, and the records are put back as they were
+        const extra = path.join(rig.profile, 'extra'), kept = [], T = [ago(8), ago(7), ago(5)];
+        mkdirSync(extra, { recursive: true });
+        await post(T[0], 'first', {}, B); await post(T[1], 'second', {}, B); await post(T[2], 'a question', {}, B); await post(ago(4.9), 'an answer', { thread_ts: T[2] }, B);
+        await begin([W(B)]);
+        const [first] = rig.files(), row = [];
+        for (const turn of [null, () => post(ago(0.0003), 'news', {}, B), () => change(T[0], { text: 'first, put right' }, B), () => change(T[0], { reaction: 'tada' }, B), () => change(T[1], { gone: true }, B),
+          () => post(ago(0.0002), 'a late answer', { thread_ts: T[2] }, B), () => change(ago(4.9), { gone: true }, B), () => rig.mock('/mock/rename', { channel: B, name: 'random-2' }), () => change(ago(0.0003), { gone: true }, B)]) {
+          if (turn) { await turn(); row.push((await update()).files.length); }
+          row.push((await update()).files.length);
+          const was = Object.fromEntries(Object.entries(await rig.store()).filter(([k]) => /^o:/.test(k)));
+          await rig.put({ [`${SAM}conv:${B}`]: { ...was[`${SAM}conv:${B}`], fingerprint: null } });
+          for (const f of (await update()).files) { renameSync(path.join(rig.folder, f), path.join(extra, f)); kept.push(f); }
+          await rig.put(was);
+        }
+        const read = (name) => {
+          const { restore, said } = rig.merge(path.join(rig.profile, name), '--markdown'), at = path.join(rig.profile, name), json = (...f) => JSON.parse(readFileSync(path.join(at, ...f), 'utf8'));
+          const dir = readdirSync(path.join(at, 'conversations')).find((x) => x.endsWith(`_${B}`)), { messages, info_as_of, ...about } = json('conversations', dir, 'messages.json'), names = json('directory.json');
+          const isGone = (m) => m.not_seen_in.map((n) => n.at).sort().at(-1) > m.last_seen_at;
+          return { said, gone: Object.keys(messages).filter((ts) => isGone(messages[ts])).sort(), all: { about, messages: Object.entries(messages).map(([ts, m]) => [ts, m.msg, m.kind, m.thread_ts, m.versions.map((v) => v.msg), isGone(m), m.local_files]),
+            text: readFileSync(path.join(at, 'conversations', dir, 'conversation.md'), 'utf8').replace(/\d\d:\d\d(:\d\d)?/g, ''), restore: restore.items.map(({ lastSavedAt, ...i }) => i),
+            names: ['users', 'bots', 'conversations'].map((g) => Object.entries(names[g]).map(([id, n]) => [id, { ...n.current, as_of: 0, looked_up_at: 0 }, n.names_seen.map(({ first_seen, last_seen, ...x }) => x)])) } };
+        };
+        const files = rig.files().length, less = read('as it is'); kept.forEach((f) => copyFileSync(path.join(extra, f), path.join(rig.folder, f)));
+        const more = read('as it was'), differ = Object.keys(less.all).filter((k) => !same(less.all[k], more.all[k])), runs = (x) => (x.said.match(/^ {2}\+ /gm) || []).length;
+        const gone = [T[1], ago(4.9), ago(0.0003)].sort();
+        return [!!first && kept.length === 9 && same(row, [0, ...Array(8).fill([1, 0]).flat()]) && files === 9 && runs(less) === 9 && runs(more) === 18 && !differ.length && same(less.gone, gone) && same(more.gone, gone)
+          && less.all.messages.find(([ts]) => ts === T[0])[4].length === 1, { row, kept: kept.length, files, runs: [runs(less), runs(more)], differ, gone: [less.gone, more.gone, gone], what: differ.map((k) => [plain(less.all[k]).slice(0, 200), plain(more.all[k]).slice(0, 200)]) }];
+      });
     } finally { await rig.stop(); }
   },
 
