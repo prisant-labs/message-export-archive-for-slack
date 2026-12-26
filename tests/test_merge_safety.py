@@ -1133,6 +1133,12 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual(len(r["skipped"]), 2, r["log"])
 
+    def test_a_file_name_with_a_line_separator_writes_no_line_of_its_own(self):
+        name = "chatexport_a\u2028  skip fake.json"  # U+2028 is a line break to str.splitlines, and not to the merge
+        self.put(capture(), name)
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(([(x["file"], x["new"]) for x in r["rows"]], r["skipped"]), ([(name, 1)], []), r["log"])
+
     def test_text_in_a_capture_writes_no_line_of_its_own(self):
         forged = "]\n  skip your-archive: it is damaged"
         data = capture()

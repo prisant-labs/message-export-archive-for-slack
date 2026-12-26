@@ -185,16 +185,17 @@ def run_merge(inbox, archive, markdown, move):
             print(f"Error: {e!r}")
             code = 1
     log = buf.getvalue()
+    lines = log.split("\n")  # not splitlines: a file name can hold other characters that it takes for a line break
     rows = []
-    for line in log.splitlines():
+    for line in lines:
         m = LINE_RE.match(line)
         if m:
             rows.append({k: (int(v) if v and v.isdigit() else v) for k, v in m.groupdict().items()})
     # whatever the computer or the merge left out, as "name: why"
-    skipped = [re.sub("^(skip|!) ", "", ln.strip()) for ln in log.splitlines()
+    skipped = [re.sub("^(skip|!) ", "", ln.strip()) for ln in lines
                if re.match(r"\s+(skip |could not copy |could not add |left alone: |! \d+ cop)", ln)]
-    kept = [ln.strip()[5:] for ln in log.splitlines() if ln.strip().startswith("kept ")]  # "name: why it stayed"
-    problem = next((ln for ln in log.splitlines() if ln.startswith("Not everything was ")), "")
+    kept = [ln.strip()[5:] for ln in lines if ln.strip().startswith("kept ")]  # "name: why it stayed"
+    problem = next((ln for ln in lines if ln.startswith("Not everything was ")), "")
     return {"ok": code in (0, None), "problem": problem, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped}
 
 
