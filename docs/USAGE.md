@@ -394,7 +394,7 @@ A mock Slack page loads the real panel against Fernwood Labs, a fictional compan
 python3 tests/mock_slack_server.py
 ```
 
-Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge them into a test archive with:
+Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge what is in `tests/out` into a test archive with the command below. For captures from the extension, put that folder after `--inbox` instead:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
@@ -424,7 +424,7 @@ It makes 86 checks: the toolbar button opens a connected panel, page storage mov
 
 **Run on a real archive (version 1.5.0):** the two files for AI assistants, with every message present exactly once.
 
-**Not yet tried on a real workspace:** **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1). Both pass their tests on the mock.
+**Not yet tried on a real workspace:** version 1.7.0 itself, and most of what is new since 1.4.1. That covers the question before the first use, the panel out of reach of the page's code, and the named gaps. **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1) have not been tried either. All of it passes its tests on the mock. The table in the [README](../README.md#status) has the detail.
 
 Reports from real use are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
