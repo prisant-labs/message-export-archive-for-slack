@@ -211,6 +211,8 @@ def run_once(quiet_when_idle=True):
     if rebuilt:
         more = f"{len(rebuilt) - 1} more damaged file{'s' if len(rebuilt) != 2 else ''} in the archive: the log says more." if rebuilt[1:] else ""
         summary = " ".join(filter(None, (rebuilt[0], more, summary)))
+    newer = [ln.strip() for ln in lines if ln.startswith("  " + merge.NEWER_EXTENSION)]
+    summary = " ".join(filter(None, (summary, *newer)))
 
     log(summary)
     for ln in out.strip().split("\n"):
@@ -218,7 +220,7 @@ def run_once(quiet_when_idle=True):
     LOCAL.mkdir(exist_ok=True)
     merge.write_json(LAST, {"at": datetime.now().isoformat(timespec="seconds"), "ok": ok, "summary": summary,
                             "merged": len(merged), "new_messages": new_msgs, "kept": kept})
-    if not ok or merged or kept or late or rebuilt:
+    if not ok or merged or kept or late or rebuilt or newer:
         notify("Message Archive", summary)
     if not quiet_when_idle:
         print(summary)

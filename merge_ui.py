@@ -231,7 +231,8 @@ def run_merge(inbox, archive, markdown, move):
     late = [ln[4:].strip() for ln in lines if ln.startswith("  ~ ")]  # attachments added to a capture merged earlier
     rebuilt = [ln[4:].strip() for ln in lines if ln.startswith("  * ")]  # damaged records and copies in the archive
     problem = " ".join(ln for ln in lines if ln.startswith("Not everything was "))
-    return {"ok": code in (0, None), "problem": problem, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped, "late": late, "rebuilt": rebuilt}
+    newer = " ".join(ln.strip() for ln in lines if ln.startswith("  " + merge.NEWER_EXTENSION))
+    return {"ok": code in (0, None), "problem": problem, "newer": newer, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped, "late": late, "rebuilt": rebuilt}
 
 
 def merge_request(settings, asked):
@@ -634,6 +635,7 @@ $('merge').addEventListener('click', async () => {
     const skipped = r.skipped || [], late = r.late || [], rebuilt = r.rebuilt || [];
     const merged = r.rows.length ? `Done. ${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : late.length ? 'Done. Attachments that arrived late were added.' : skipped.length ? 'Nothing was merged. The viewer was rebuilt.' : 'Done. Nothing new to merge; the viewer was rebuilt.';
     $('result').innerHTML = (r.ok ? `<div class="note ${skipped.length ? 'warn' : 'ok'}">${merged}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${late.length ? `<ul>${late.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} file${r.kept.length === 1 ? '' : 's'} stayed in the save folder:<ul>${r.kept.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}</div>` : `<div class="note bad">${esc(r.problem || 'The merge stopped with an error.')} The details are below.</div>`)
+      + (r.newer ? `<div class="note warn">${esc(r.newer)}</div>` : '')
       + (rebuilt.length ? `<div class="note warn"><b>Damaged in the archive (${nf(rebuilt.length)}):</b><ul>${rebuilt.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
       + (skipped.length ? `<div class="note warn"><b>Skipped (${nf(skipped.length)}):</b><ul>${skipped.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
       + (rows ? `<table><tr><th>Conversation and file</th><th class="num">New</th><th class="num">Edited</th><th class="num">Already had</th><th class="num">Files</th></tr>${rows}</table>` : '')

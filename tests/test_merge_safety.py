@@ -2516,6 +2516,50 @@ class Safety(unittest.TestCase):
             self.assertEqual(auto_merge.run_once(), 1)
         self.assertRegex(said[0], "Not everything was merged: chatexport_b_bbbbbbbb.json")
 
+    # ------------------------------------------------------------ a newer extension than these scripts
+    def versioned(self, i, version, folder=None):
+        data = capture(f"cap{i:05}-1", f"C0V{i:05}")
+        data["capture"]["tool_version"] = version
+        return self.put(data, folder=folder)
+
+    def test_a_save_from_a_newer_extension_is_named_once(self):
+        said = lambda out: [ln for ln in out.split("\n") if "newer than the merge scripts" in ln]
+        with mock.patch.object(merge, "TOOL_VERSION", "1.9.0"):
+            # nothing to say for an older or the same version, one that is missing, or one that is not a version
+            for i, version in enumerate(("1.5.4", "1.9.0", "1.9", None, 17, True, ["2.0.0"], {"v": "2.0.0"}, "", "v2.0", "2.0.0-beta", "2..0", "2.0\n", "\u0662.0", "9" * 5000)):
+                self.versioned(i, version)
+            self.assertEqual(said(self.merge()), [])
+            self.assertEqual(len(self.imported()), 15)
+            self.versioned(20, "1.10.0")  # as text it would come before 1.9.0
+            self.versioned(21, "2.0")
+            self.versioned(22, "1.9.1")
+            out = self.merge()
+            self.assertEqual(said(out), ["  The extension is newer than the merge scripts: it is version 2.0, they are version 1.9.0. Update the merge scripts."])
+            self.assertEqual(len(self.imported()), 18)
+            self.assertEqual(said(self.merge()), [], "those saves were merged before")
+            with zipfile.ZipFile(self.inbox / "chatexport-batch_1.zip", "w") as z:  # as an update of the watch list saves them
+                data = capture("cap00023-1", "C0V00023")
+                data["capture"]["tool_version"] = "3.0.0"
+                z.writestr("chatexport_a_cap00023.json", json.dumps(data))
+            self.assertEqual(len(said(self.merge())), 1)
+
+    def test_the_merge_page_and_the_automatic_merge_say_that_the_extension_is_newer(self):
+        notice = "The extension is newer than the merge scripts: it is version 99.0.0, they are version " + merge.TOOL_VERSION + ". Update the merge scripts."
+        self.versioned(1, "99.0.0")
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual((r["ok"], r.get("newer")), (True, notice))
+        self.versioned(2, merge.TOOL_VERSION)
+        self.assertEqual(merge_ui.run_merge(str(self.inbox), str(self.archive), False, False).get("newer"), "")
+        said = []
+        for name, fake in (("notify", lambda t, x: said.append(x)), ("log", lambda line: None), ("LOCAL", self.tmp / "auto"), ("LAST", self.tmp / "auto" / "last.json"),
+                           ("settings", lambda: (self.inbox, self.archive)), ("wait_until_settled", lambda i, a: True)):
+            self.addCleanup(setattr, auto_merge, name, getattr(auto_merge, name))
+            setattr(auto_merge, name, fake)
+        self.versioned(3, "99.0.0")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(auto_merge.run_once(), 0)
+        self.assertRegex(said[0], "^1 capture merged.* " + re.escape(notice) + "$")
+
     # ------------------------------------------------------------ zips that unpack to far more than they are
     def declare(self, path, name, size):
         """Make a zip say that an entry unpacks to `size` bytes."""

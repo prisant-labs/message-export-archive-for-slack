@@ -1569,6 +1569,17 @@ const mergePage = async () => {
     check('94. what the merge page leaves out of the files for AI assistants is out of them at once', had && chosen.before && !chosen.after && chosen.unsaved === 'Not saved yet.'
       && chosen.said === 'Saved. The two files were written again.' && chosen.count === 'Conversations (0 of 1 go in)' && /every conversation\.md and the viewer still hold everything/.test(chosen.page)
       && !/\| C1 \|/.test(ai('all-conversations.md')) && /1 conversation was left out by choice/.test(ai('all-conversations.md')) && /the 7 days before/.test(ai('recent-conversations.md')) && !chosen.csp.length, JSON.stringify(chosen).slice(0, 200));
+    // a save made by a newer extension than the scripts
+    save('cap-4', 13, (c) => { c.capture.tool_version = '99.0.0'; });
+    const newer = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
+    })()`, 30000);
+    check('95. the merge page says once that the extension is newer than the merge scripts', /^Done\. 1 capture merged\./.test(newer[0])
+      && newer.filter((t) => /^The extension is newer than the merge scripts: it is version 99\.0\.0, they are version [\d.]+\. Update the merge scripts\.$/.test(t)).length === 1, newer.join(' | ').slice(0, 200));
   } finally { await page?.close(); server.kill(); }
 };
 

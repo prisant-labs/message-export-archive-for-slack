@@ -515,6 +515,25 @@ def capture_problem(data):
     return None
 
 
+# How the line begins that says so. The merge page and automatic merging look for it
+NEWER_EXTENSION = "The extension is newer than the merge scripts"
+
+
+def version_numbers(v):
+    """A version such as "1.7.0" as numbers that can be compared, or None for a value that is not one."""
+    if not isinstance(v, str) or not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,6}){0,3}", v):
+        return None
+    return tuple(map(int, f"{v}.0.0.0".split(".")[:4]))  # "1.7" is the same version as "1.7.0"
+
+
+def say_if_newer(captures):
+    """One line when the extension that saved any of these captures is newer than this merge.py."""
+    versions = [v for v in (d["capture"].get("tool_version") for _, d in captures) if version_numbers(v)]
+    newest = max(versions, key=version_numbers, default=None)
+    if newest and version_numbers(newest) > version_numbers(TOOL_VERSION):
+        say(f"  {NEWER_EXTENSION}: it is version {newest}, they are version {TOOL_VERSION}. Update the merge scripts.")
+
+
 def is_capture(data):
     """True for a file the panel wrote, of a kind and version this merge.py reads."""
     return isinstance(data, dict) and isinstance(data.get("format"), str) and data["format"] in CAPTURE_FORMATS
@@ -2580,6 +2599,7 @@ def run_in(args, archive, inbox, tmp):
     for p, caps, _ in batches:
         if caps:
             say(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
+    say_if_newer(new)
     if left:
         print(f"  {len(left)} cop{'y' if len(left) == 1 else 'ies'} in the archive without a run in its history: merged now, unless already done")
     again_paths, tried, copies = {p for p, _ in again}, set(), {}
