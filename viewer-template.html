@@ -401,7 +401,7 @@ td.files a{white-space:nowrap}
     }).join('');
     const bare = read.replace(/```/g, '').replace(/`([^`\n]+)`/g, '$1').replace(/(^|\n)> ?/g, '$1')
       .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1$2').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2').replace(/(^|[\s(])~([^~\n]+)~/g, '$1$2')
-      .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => emojiFor(n) || all);
+      .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => (/^skin-tone-\d$/i.test(n) ? '' : emojiFor(n) || all)); // as emoText shows them
     const files = m.f.flatMap(([name, local]) => (isPage(local) ? [name, local.split(/[\\/]/).pop()] : [name])); // a saved page's card shows its real name
     return (m.find = [read, bare === read ? '' : bare, ...links, ...files].join('\n').toLowerCase());
   };

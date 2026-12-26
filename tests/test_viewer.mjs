@@ -466,12 +466,13 @@ const searches = async () => {
     at(day(2), 'base camp: <https://x.test/report?q=1&amp;z=2|here> R&amp;D'),
     at(day(3), '&lt;draft&gt; run `_init_` first'),
     at(day(4), 'hello <https://x.test/(*a*)|one> then *bold* and <https://x.test/```|two> ``` tail'),
+    at(day(5), 'shipped :+1::skin-tone-2: great'),
   ]) }]);
   const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
   // what is typed, how many of the messages match, and what is marked
   const WANTED = [['r&d', 2, ['R&D', 'R&D']], ['@bea', 1, ['@Bea']], ['ops-room', 1, ['ops-room']], ['@crew', 1, ['@crew']],
     ['very important', 1, []], ['very', 1, ['very']], ['🎉', 1, ['🎉']], [':tada:', 1, []], ['q&a plan', 1, ['Q&A plan']], ['x.test/report?q=1&z=2', 1, []],
-    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []], ['hello', 1, ['hello']], ['tail', 1, ['tail']]];
+    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []], ['hello', 1, ['hello']], ['tail', 1, ['tail']], ['👍 great', 1, []]];
   // the links of the last message, whose addresses hold marks of formatting: each keeps its address and nothing else
   const LINKS = [['https://x.test/(*a*)', 'href target rel'], ['https://x.test/```', 'href target rel']];
   try {
