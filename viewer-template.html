@@ -1217,7 +1217,7 @@ td.files a{white-space:nowrap}
     for (const [k, it] of itemOf) {
       const m = byKey.get(k); // the thread's first message, whether or not it goes out
       if (!it.message) { it.missing = why.get(m) || 'unsaved'; it.started = m ? m.ms : 0; }
-      if (m && !o.only) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length);
+      if (m) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length); // these may match the filters too: nobody can tell
     }
     const named = []; // the filters, in words
     if (dated) named.push(`Dates: ${!F.from ? `up to ${dayWords(end - 1)}` : !F.to ? `from ${dayWords(lo)}` : daySpan(lo, end - 1)}${!o.whole ? '' : thread ? ', and the whole thread, also outside these dates' : ', and whole threads, also outside these dates'}`);

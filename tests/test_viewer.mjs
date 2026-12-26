@@ -755,6 +755,7 @@ Reactions: 🎉 2, :own: 1
     quiet('34. with a word filter: whole threads or only what matches, as the window says', threads.count === 7 && JSON.stringify(bare(threads)) === '["the question","zebra one","late answer","told everyone","zebra regret","taken back","a zebra too"]' && /messages that match "zebra", with their whole threads/.test(threads.words)
       && matches.count === 3 && JSON.stringify(bare(matches)) === '["zebra one","zebra regret","a zebra too"]' && /4 other messages of these threads do not match and were left out/.test(matches.words) && [matches.words, matches.md].every((t) => /messages that match "zebra"\./.test(t))
       && !/the question|taken back/.test(matches.md + matches.html) && matches.md.split('_(the first message of this thread does not match the filters)_').length === 3, [threads.words, matches.words, bare(threads), bare(matches)]);
+    quiet('70. replies that were never saved are named also when only what matches goes out, because they may match too', [threads, matches].every((s) => [s.words, s.md, s.html].every((x) => x.includes('Slack counts 5 more replies to these messages than the archive has.'))), [threads.words, matches.words]);
     const typed = await page.evaluate(`(async () => {
       const q = document.getElementById('q'), type = (v) => { q.value = v; q.dispatchEvent(new Event('input')); };
       document.getElementById('reset').click(); type('regret'); const { md } = await window.__share({ 'sh-only': true });
@@ -868,6 +869,7 @@ const threadShares = async () => {
     quiet('51. with a word filter, the whole thread unless only what matches is asked for, and the window says which', JSON.stringify(texts(all)) === WHOLE && all.words.includes('The whole thread, not only messages that match "zebra".')
       && all.labels.join('|') === 'The whole thread|Only the matching messages' && JSON.stringify(texts(only)) === '["zebra one","zebra regret"]' && only.words.includes('Only messages that match "zebra".')
       && /3 other messages of this thread do not match and were left out/.test(only.words) && /one thread started on 3 March 2026 at 10:00, 2 messages/.test(only.words) && !/by Ada|the question/.test(only.words + only.md + only.html), [all.words, all.labels, only.words, only.md]);
+    quiet('71. the same for one thread', [all, only].every((s) => [s.words, s.md, s.html].every((x) => x.includes('Slack counts 5 more replies to this thread than the archive has.'))), [all.words, only.words]);
     const [inside, around] = await ask({ from: '2026-04-02', to: '2026-04-03' }, q, {}, { 'sh-whole': true });
     quiet('52. with dates, only what is inside them, and no name of a starter who is outside', JSON.stringify(texts(inside)) === '["late answer","told everyone","zebra regret"]' && inside.md.includes('_(the thread started on 3 March 2026, outside these dates)_')
       && /one thread started on 3 March 2026 at 10:00, 3 messages/.test(inside.words) && /2 messages of this thread are outside the dates and were left out/.test(inside.words) && !/by Ada|the question/.test(inside.words + inside.md + inside.html)
