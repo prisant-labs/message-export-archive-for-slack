@@ -578,13 +578,18 @@ def downloads_of(data, conv_dir, folder=None):
     """Each attachment a capture says it downloaded: (its record, its file name in the save folder, its place
     in the archive). The file name is None when it is not one of this capture's own files. folder: where those
     files are to be read, moved or deleted."""
+    agrees = {}  # one zip can hold thousands of them, and is looked into once
     for f in data.get("files") or []:
         name = f.get("downloaded_as")
         if name:
             dest, before = (conv_dir / "attachments" / f"{f['file_id']}_{make(f.get('name'))}" for make in (short_name, safe_name))
             if dest != before and before.exists():
                 dest = before  # merged by a version that cut the ending off
-            mine = own_file(name, data["capture"], f) and (folder is None or not f.get("zip_entry") or holds_what_it_says(Path(folder) / name, data))
+            mine = own_file(name, data["capture"], f)
+            if mine and folder is not None and f.get("zip_entry"):
+                if name not in agrees:
+                    agrees[name] = holds_what_it_says(Path(folder) / name, data)
+                mine = agrees[name]
             yield f, name if mine else None, dest
 
 
