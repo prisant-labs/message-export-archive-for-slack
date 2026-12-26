@@ -1068,6 +1068,116 @@ const PARTS = {
   },
 
   // ------------------------------------------------------------ whose data it is, when that changes at a bad moment, and two tabs at once
+  // ------------------------------------------------------------ the names the browser writes files under
+  async names(check) {
+    const rig = await startRig(PORT);
+    const step = stepper(check);
+    const file = (name) => path.join(rig.folder, name);
+    // From here on, a download whose name is like `taken` finds somebody else's file there, so the browser picks another
+    // name. One whose name is like `refused` fails once, as on a full disk.
+    const downloads = (taken, refused = '') => rig.inWorker(`(() => { const real = self.realDownload = self.realDownload || chrome.downloads.download.bind(chrome.downloads);
+      let refused = ${JSON.stringify(refused)};
+      chrome.downloads.download = async (o) => {
+        if (refused && new RegExp(refused).test(o.filename)) { refused = ''; throw new Error('download interrupted: FILE_NO_SPACE'); }
+        if (${JSON.stringify(taken)} && new RegExp(${JSON.stringify(taken)}).test(o.filename)) {
+          const id = await real({ url: 'data:application/octet-stream,somebody%20else', filename: o.filename, conflictAction: 'overwrite', saveAs: false });
+          while ((await chrome.downloads.search({ id }))[0].state !== 'complete') await new Promise((r) => setTimeout(r, 20));
+        }
+        return real(o);
+      }; return true; })()`);
+    const elses = (like) => rig.files().filter((f) => like.test(f) && readFileSync(file(f), 'utf8') === 'somebody else');
+    const dropElses = (like) => elses(like).forEach((f) => rmSync(file(f)));
+    let n = 0, tab;
+    const fresh = async (settings = {}) => {
+      if (tab) await tab.close();
+      await downloads('');
+      rmSync(rig.folder, { recursive: true, force: true });
+      await afresh(rig, { settings: { delayMs: 5, jitter: 0, ...settings } });
+      tab = await rig.open('/client/T0MOCK/C0MOCK2');
+    };
+    const history = async () => (await rig.store())[`${SAM}history`] || [];
+    const named = (cap) => [...new Set(cap.files.map((f) => f.downloaded_as).filter(Boolean))].sort();
+    const numbered = / \(1\)(\.\w+)?$/;
+    // merge.py takes every file the captures say they downloaded
+    const merged = () => {
+      const archive = path.join(rig.profile, `names-${++n}`), { said } = rig.merge(archive);
+      const held = readdirSync(archive, { recursive: true }).filter((f) => /[\\/]attachments[\\/]/.test(f)).length;
+      const want = new Set(rig.captures().flatMap((c) => c.files.filter((f) => f.status === 'downloaded').map((f) => f.file_id))).size;
+      return { ok: want > 0 && held === want && !/left alone|could not copy/.test(said), held, want };
+    };
+    try {
+      await rig.open('/client/T0MOCK/C0MOCK2').then((t) => t.close()); // the rig puts its settings in with the first tab
+      await step('1. a capture names its zip, and the history both files, as the browser wrote them when the names were taken', async () => {
+        await fresh();
+        await downloads('chatexport');
+        const said = await tab.save({ attachments: 'all' });
+        dropElses(/\.json$/);
+        const [cap] = rig.captures(), [h] = await history(), zips = named(cap), disk = rig.files(), m = merged();
+        return [zips.length === 1 && numbered.test(zips[0]) && numbered.test(h.file) && [...zips, h.file].every((f) => disk.includes(f))
+          && same(h.attachments, zips) && said.includes(h.file) && m.ok, { zips, file: h.file, attachments: h.attachments, disk, said, m }];
+      });
+      await step('2. the same for attachments saved one by one', async () => {
+        await fresh({ zipAttachments: false });
+        await downloads('chatexport-file_');
+        await tab.save({ attachments: 'all' });
+        const [cap] = rig.captures(), [h] = await history(), names = named(cap), disk = rig.files(), theirs = elses(/./), m = merged();
+        return [names.length > 1 && names.every((f) => numbered.test(f) && disk.includes(f) && !theirs.includes(f)) && same([...h.attachments].sort(), names) && m.ok, { names, attachments: h.attachments, m }];
+      });
+      await step('3. the one file of a watch-list update is on record under the name it has', async () => {
+        await fresh();
+        await rig.put({ [`${SAM}watch`]: [{ ...W('C0MOCK2'), attachments: 'all' }] });
+        await downloads('chatexport-batch_');
+        const u = await tab.update();
+        dropElses(/\.zip$/);
+        const [h] = await history(), m = merged();
+        return [numbered.test(h.batch || '') && rig.files().includes(h.batch) && u.text.includes(h.batch) && m.ok, { batch: h.batch, disk: rig.files(), m }];
+      });
+      await step('4. the name comes back also when the browser stopped the worker before it could answer', async () => {
+        await fresh();
+        await downloads('chatexport');
+        await tab.run(`const rt = chrome.runtime, real = rt.sendMessage.bind(rt); window.__lost = 0;
+          rt.sendMessage = (m) => { if (m.op !== 'download') return real(m); window.__lost++; real(m); return Promise.resolve(undefined); }; return true;`);
+        await tab.save({ attachments: 'all' });
+        const lost = await tab.run('return window.__lost;');
+        dropElses(/\.json$/);
+        const [cap] = rig.captures(), [h] = await history(), zips = named(cap), disk = rig.files();
+        return [lost === 2 && zips.length === 1 && numbered.test(zips[0]) && numbered.test(h.file) && [...zips, h.file].every((f) => disk.includes(f)), { lost, zips, file: h.file, disk }];
+      });
+      await step('5. a zip that was written before the capture file failed is named as it is when the save is resumed', async () => {
+        await fresh();
+        await downloads('chatexport-files_', 'chatexport_');
+        const first = await tab.save({ attachments: 'all' });
+        await tab.run(`await hush(); $('.body:not(.hidden) [data-act=resume]').click(); return begun();`);
+        await tab.settle();
+        const [cap] = rig.captures(), zips = named(cap), disk = rig.files(), m = merged();
+        return [/was not saved/.test(first) && zips.length === 1 && numbered.test(zips[0]) && disk.includes(zips[0]) && disk.filter((f) => /\.zip$/.test(f)).length === 2 && m.ok, { first, zips, disk, m }];
+      });
+      await step('6. a resumed save that writes a second zip of the same name says which file is in which', async () => {
+        await fresh();
+        await downloads('', 'chatexport_');
+        await rig.mock('/mock/fault', { method: 'files', kind: 'error', code: 500 }); // one attachment fails, the first time
+        await tab.save({ attachments: 'all' });
+        await tab.run(`await hush(); $('.body:not(.hidden) [data-act=resume]').click(); return begun();`);
+        await tab.settle();
+        const [cap] = rig.captures(), zips = named(cap), disk = rig.files(), [h] = await history(), m = merged();
+        return [zips.length === 2 && zips.some((z) => numbered.test(z)) && zips.every((z) => disk.includes(z)) && same([...h.attachments].sort(), zips) && m.ok, { zips, disk, attachments: h.attachments, m }];
+      });
+      await step('7. an export is on record under the name it has, and the worker gives a name without its folder', async () => {
+        await downloads('chatexport-(history|everything)_');
+        await tab.show('history');
+        await tab.run(`await hush(); $('[data-act=h-export]').click(); return true;`);
+        await tab.until(`(await chrome.storage.local.get('kv:exports'))['kv:exports']`, 'the history export to be on record');
+        await tab.show('settings');
+        await tab.run(`await hush(); $('[data-act=s-backup]').click(); return true;`);
+        const said = await tab.until('said()', 'the export of everything');
+        const exports = (await rig.store()).exports.map((e) => e.file), disk = rig.files();
+        const answers = await tab.run(`const url = URL.createObjectURL(new Blob(['x']));
+          return [await chrome.runtime.sendMessage({ op: 'download', url, name: 'probe.txt' }), await chrome.runtime.sendMessage({ op: 'downloaded', url })];`);
+        return [exports.length === 2 && exports.every((f) => numbered.test(f) && disk.includes(f)) && said.includes(exports[0]) && answers.every((a) => a && a.name === 'probe.txt'), { exports, said, answers }];
+      });
+    } finally { await rig.stop(); }
+  },
+
   async people(check) {
     const rig = await startRig(PORT);
     const start = (items) => afresh(rig, items), step = stepper(check);

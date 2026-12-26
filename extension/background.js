@@ -71,6 +71,9 @@ const finished = (id) => new Promise((resolve) => {
   });
 });
 
+// The name a download was written under, without its folder: the browser picks another one when the name is taken.
+const nameOf = (d) => String((d && d.filename) || '').split(/[\\/]/).pop();
+
 // The copy of archive/restore-watchlist.json that merge.py keeps in this folder (read fresh each
 // time: an unpacked extension serves its files from disk). null when there is none.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -119,7 +122,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (!d) reply({ error: 'the browser has no record of this download' });
     else if (d.state === 'complete' && d.exists === false) reply({ error: 'download finished, but its file is gone' });
     else if (d.state === 'interrupted') reply({ error: `download interrupted${d.error ? ': ' + d.error : ''}` });
-    else reply({ id: d.id, state: d.state });
+    else reply({ id: d.id, state: d.state, name: nameOf(d) });
   }).catch((e) => reply({ error: e.message }));
   return true;
 });
@@ -129,7 +132,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const name = String(msg.name || 'chat-export-file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
   chrome.downloads.download({ url: msg.url, filename: `chat-export/${name}`, conflictAction: 'uniquify', saveAs: false })
     .then(finished)
-    .then((r) => reply(r.state === 'complete' ? r : { error: `download ${r.state}${r.error ? ': ' + r.error : ''}` }))
+    .then(async (r) => reply(r.state === 'complete' ? { ...r, name: nameOf((await chrome.downloads.search({ id: r.id }))[0]) } : { error: `download ${r.state}${r.error ? ': ' + r.error : ''}` }))
     .catch((e) => reply({ error: e.message }));
   return true;
 });

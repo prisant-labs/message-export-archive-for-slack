@@ -167,7 +167,7 @@ With `--move`, each capture and zip is deleted from the folder once the archive 
 Questions that come up:
 
 - **Should a new capture or zip replace the older one?** No. The newer file does not contain the older one's messages or files. Replacing an older file before it is merged loses that part of the history.
-- **Can I rename a zip, or move it to another folder?** No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and `merge.py` looks for it there. If the browser adds ` (1)` to a name, the same run was saved twice: delete the copy with ` (1)`.
+- **Can I rename a zip, or move it to another folder?** No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and `merge.py` looks for it there. A name that ends in ` (1)` need not be a spare copy: the browser adds a number when a name is taken, and the capture file records the name the file got. Leave the files as they are and merge.
 - **Do I need to put the zips together?** No. Merge them all at once; each attachment ends up once in `archive/conversations/<name>_<id>/attachments/`.
 - **When can I delete files?** After `merge.py` has imported them (`--move` does it for you). The archive then holds everything.
 - **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
@@ -197,7 +197,7 @@ All limits are in **Settings**.
 
 - A chart of Slack calls per day for the last 14 days, with the daily cap line.
 - One card per run: status, conversation, when, range, time taken, and counts (messages, replies, threads, attachments saved, API calls, slow-downs, errors).
-- **Files saved to your computer** on each card lists the capture file and the attachments zip (or each attachment file), with **Copy path**, **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command** (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default `~/Downloads`); if a file of the same name already existed, the browser adds a number such as (1). The merge command uses the **Tool folder** set in Settings; when it is blank, run the command from the tool folder.
+- **Files saved to your computer** on each card lists the capture file and the attachments zip (or each attachment file), with **Copy path**, **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command** (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default `~/Downloads`); the names listed are the ones the files got, so one ends in a number such as (1) when its name was taken. The merge command uses the **Tool folder** set in Settings; when it is blank, run the command from the tool folder.
 - **Your exports** lists watch-list and history exports you saved, with Copy path.
 - Web pages cannot open files on your computer, so the panel offers paths to copy. (The extension can open one: the viewer, with **Open viewer**.) After merging, the viewer's runs table links each run's capture, attachments folder, transcript and merged messages.
 - **Export history JSON** saves the list. It lives in the browser; the permanent record is inside each capture file, and `merge.py` builds the full history from them.

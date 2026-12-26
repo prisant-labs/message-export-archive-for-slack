@@ -547,8 +547,9 @@ def readable_version(data):
 def own_file(name, cap, f):
     """True when `name` is one the panel gives attachments of this conversation. A capture can name any file in the
     save folder, so only these are ever read, moved or deleted. The ID in the name can be an earlier one: a run that
-    is resumed gets a new ID, and what it had saved before keeps its name."""
-    mine = f"_{re.escape(cap['target']['channel'])}_[A-Za-z0-9-]{{1,8}}\\.zip" if f.get("zip_entry") else f"[A-Za-z0-9-]{{1,8}}_{re.escape(f['file_id'])}_"
+    is resumed gets a new ID, and what it had saved before keeps its name. A zip whose name was taken has the number
+    that the browser adds; holds_what_it_says() then has to agree."""
+    mine = f"_{re.escape(cap['target']['channel'])}_[A-Za-z0-9-]{{1,8}}(?: \\([1-9][0-9]{{0,3}}\\))?\\.zip" if f.get("zip_entry") else f"[A-Za-z0-9-]{{1,8}}_{re.escape(f['file_id'])}_"
     kind = f"-files_[^/\\\\:]*{mine}" if f.get("zip_entry") else f"-file_{mine}[^/\\\\:]+"
     return re.fullmatch(f"(?:{'|'.join(PREFIXES)}){kind}", name) is not None
 
@@ -559,16 +560,32 @@ def entry_of(f):
     return f["zip_entry"].encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
-def downloads_of(data, conv_dir):
+def holds_what_it_says(path, data):
+    """False for a numbered zip that lacks a file the capture says is in it, or has it in another size. The file that
+    had the name first can be anything, so the number alone does not make a zip the capture's own."""
+    if not re.search(r" \([0-9]+\)\.zip$", path.name):
+        return True
+    try:
+        with zipfile.ZipFile(path) as z:
+            sizes = {i.filename: i.file_size for i in z.infolist()}
+    except ZIP_ERRORS:  # it is not there, or is damaged: reading it says so
+        return True
+    return all(entry_of(f) in sizes and (not f.get("size") or sizes[entry_of(f)] == f["size"])
+               for f in data.get("files") or [] if f.get("zip_entry") and f.get("downloaded_as") == path.name)
+
+
+def downloads_of(data, conv_dir, folder=None):
     """Each attachment a capture says it downloaded: (its record, its file name in the save folder, its place
-    in the archive). The file name is None when it is not one of this capture's own files."""
+    in the archive). The file name is None when it is not one of this capture's own files. folder: where those
+    files are to be read, moved or deleted."""
     for f in data.get("files") or []:
         name = f.get("downloaded_as")
         if name:
             dest, before = (conv_dir / "attachments" / f"{f['file_id']}_{make(f.get('name'))}" for make in (short_name, safe_name))
             if dest != before and before.exists():
                 dest = before  # merged by a version that cut the ending off
-            yield f, name if own_file(name, data["capture"], f) else None, dest
+            mine = own_file(name, data["capture"], f) and (folder is None or not f.get("zip_entry") or holds_what_it_says(Path(folder) / name, data))
+            yield f, name if mine else None, dest
 
 
 # ---------------------------------------------------------------- discovery
@@ -1535,7 +1552,7 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
     could not be written (a full disk, for example) is lacking too, and its name is added to `failed`."""
     held = missing = 0
     users = file_users(conv["messages"])
-    for f, name, dest in downloads_of(data, conv_dir):
+    for f, name, dest in downloads_of(data, conv_dir, folder):
         src = Path(folder) / name if name else None
         if src is None:
             print(f"  left alone: {f['downloaded_as']!r}, which is not a file this capture saved")
@@ -1585,7 +1602,7 @@ def tidy(path, data, archive, copy):
     holds the same bytes, and the capture file goes last. `copy` is the archive's copy of it. Returns the names that
     had to stay, and why."""
     folder, stay, zips = path.parent, {}, {}
-    for f, name, dest in downloads_of(data, conv_folder(archive, data["capture"]["target"]["channel"])):
+    for f, name, dest in downloads_of(data, conv_folder(archive, data["capture"]["target"]["channel"]), folder):
         if not name:
             stay[path.name] = "it names a file it did not save"
         elif f.get("zip_entry"):

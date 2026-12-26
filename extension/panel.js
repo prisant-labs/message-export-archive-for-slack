@@ -142,7 +142,7 @@
       wipe: () => call('wipe', async () => chrome.storage.local.remove(await allKeys())).then(() => seen.clear()),
       restore: () => call('restore', async () => (await chrome.runtime.sendMessage({ op: 'restore' })) || { value: null, why: 'no answer from the extension' }),
       viewer: (settings) => call('viewer', async () => (await chrome.runtime.sendMessage({ op: 'viewer', settings: !!settings })) || { why: 'no answer from the extension' }),
-      // Ends well only once the browser has written the file
+      // Ends well only once the browser has written the file, and gives the name it has there
       download: (name, blob) => call('download', async () => {
         const url = URL.createObjectURL(blob);
         try {
@@ -156,6 +156,7 @@
             lost = r ? 0 : lost + 1;
           }
           if (r.state !== 'complete') throw new Error(r.error || 'no answer from the extension');
+          return r.name || name; // a worker from before an update names none
         } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
       }, 600000),
       // The extension has gone: everything still waiting for it fails now
@@ -1120,9 +1121,8 @@
               rec.zip_entry = entry;
             } else {
               const name = `chatexport-file_${st.captureId.slice(0, 8)}_${f.id}_${safeFile(rec.name)}`;
-              await saveDownload(name, blob);
+              rec.downloaded_as = await saveDownload(name, blob);
               rec.status = 'downloaded';
-              rec.downloaded_as = name;
             }
             runBytes += blob.size;
           } catch (e) {
@@ -1360,22 +1360,27 @@
     return [entry('README.txt', lines.join('\n') + '\n'), entry('manifest.json', JSON.stringify(manifest, null, 1))];
   };
   // The files one capture saves: its attachments zip (if any), then the capture file itself.
+  const captureFile = (built) => [built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })];
   const captureFiles = (st, built) => {
     const zipName = zipNameFor(st);
     const claimed = new Set(built.capture.files.filter((f) => f.downloaded_as === zipName).map((f) => f.zip_entry));
     const entries = [...(zipStore.get(zipName) || [])].filter(([entry]) => claimed.has(entry));
     const out = [];
     if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries])]);
-    out.push([built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })]);
+    out.push(captureFile(built));
     return out;
   };
   // Once the zip is on disk the run remembers what it holds, so it still counts if the capture file then fails.
   // checkpointed: write that into the unfinished run too, for after a reload.
   const saveCaptureDownloads = async (db, st, built, checkpointed) => {
     for (const [name, blob] of captureFiles(st, built)) {
-      await saveDownload(name, blob);
-      if (name === built.name) continue;
-      st.savedZips = { ...st.savedZips, [name]: built.capture.files.filter((f) => f.downloaded_as === name).map((f) => f.zip_entry) };
+      // The capture is written out only now, so that it names the zip as it is on disk
+      if (name === built.name) { built.name = await saveDownload(...captureFile(built)); continue; }
+      const saved = await saveDownload(name, blob);
+      // Only what this zip holds: an earlier one of this run can have had the same name, and its files are still in it
+      const held = built.capture.files.filter((f) => f.downloaded_as === name && zipStore.get(name).has(f.zip_entry));
+      held.forEach((f) => { f.downloaded_as = saved; });
+      st.savedZips = { ...st.savedZips, [saved]: [...((st.savedZips || {})[saved] || []), ...held.map((f) => f.zip_entry)] };
       zipStore.delete(name);
       if (checkpointed) await putUnfinished(db, st);
     }
@@ -1387,8 +1392,7 @@
       // written. Anything else stops the save here, so nothing is recorded for messages that may not be on disk.
       try {
         await RAW.get('settings'); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
-        await Ext.download(name, blob);
-        return;
+        return await Ext.download(name, blob);
       } catch (e) {
         const why = scrub(e.message).replace(/^download /, '');
         if (/^download /.test(e.message)) throw new SaveError(`${name} was not saved (${why}). Nothing was recorded; save again.`, why, false);
@@ -1396,6 +1400,7 @@
       }
     }
     pageDownload(name, blob); // outside the extension: the mock page, development
+    return name;
   };
   // An ordinary download from the page, with no way to know how it ended
   const pageDownload = (name, blob) => {
@@ -1411,8 +1416,7 @@
   // An export (watch list or history): listed only once it is saved
   const saveExport = async (kind, name, data) => {
     try {
-      await saveDownload(name, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-      await recordExport(kind, name);
+      await recordExport(kind, await saveDownload(name, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })));
       render(true);
     } catch (e) { flash(scrub(e.message), 'err'); }
   };
@@ -2825,13 +2829,13 @@
     try {
       const held = b.held.slice();
       const [name, zip] = await batchFile(held);
-      await saveDownload(name, zip);
+      const saved = await saveDownload(name, zip);
       for (const h of held) {
-        await recordSaved(h.db, h.st, h.built, h.status, h.reason, name);
+        await recordSaved(h.db, h.st, h.built, h.status, h.reason, saved);
         if (h.item && h.item.state === 'held') h.item.state = 'saved';
         b.held.splice(b.held.indexOf(h), 1);
       }
-      b.files.push(name);
+      b.files.push(saved);
       return true;
     } catch (e) {
       b.error = scrub(e.message);
@@ -3464,7 +3468,7 @@
         ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
         ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
         <div class="row"><button class="btn" data-act="h-export" ${hist.length ? '' : 'disabled'}>Export history JSON</button></div>
-        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). If a file of the same name already existed, Chrome adds a number such as (1). A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
+        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). The names are the ones the files have: one can end in a number such as (1), when the name was taken. A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
         <div class="muted">This list lives in this browser. The permanent record is inside each capture file; merge.py builds the full history.</div></div>
       ${exportsHtml}`;
     bindTips(pane);
@@ -3619,8 +3623,7 @@
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
         const items = (await everything()).filter(([k]) => k !== 'agreed');
-        const name = `chatexport-everything_${stamp()}.json`;
-        await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
+        const name = await saveDownload(`chatexport-everything_${stamp()}.json`, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
         await recordExport('Everything', name);
         flash(`Saved ${items.length} records to ${name}.`, 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
