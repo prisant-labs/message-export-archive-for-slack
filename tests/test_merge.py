@@ -815,6 +815,12 @@ class AiChoice(unittest.TestCase):
         self.assertTrue(save(shown(), recent_days=7)["ok"])
         self.assertEqual(shown(), dict(first, leave_out_direct=True, recent_days=7))
 
+    def test_conversations_with_one_name_can_be_told_apart(self):
+        for cid, label in (("D1AAA", "DM with Bea"), ("D2BBB", "DM with Bea"), ("C1CCC", "#general")):
+            merge.write_json(self.archive / "conversations" / f"x_{cid}" / "messages.json", {"id": cid, "label": label, "type": "im", "messages": {}})
+        self.assertEqual({c["id"]: c["label"] for c in merge.choosable(self.archive)},
+                         {"D1AAA": "DM with Bea (D1AAA)", "D2BBB": "DM with Bea (D2BBB)", "C1CCC": "#general"})
+
     def test_the_answer_to_a_save_says_what_is_on_disk(self):
         import merge_ui
         self.merged()

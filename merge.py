@@ -2245,6 +2245,10 @@ def choosable(archive):
         except (ValueError, RecursionError):  # a damaged one: the next merge rebuilds it
             conv = {}
         out.append({"id": folder_id(path.parent), "label": one_line(conv.get("label") or path.parent.name), "direct": direct_or_unknown(conv)})
+    labels = [c["label"] for c in out]
+    for c in out:
+        if labels.count(c["label"]) > 1:  # the ID also ends the folder's name and stands in the table of all-conversations.md
+            c["label"] += f" ({c['id']})"
     return sorted(out, key=lambda c: c["label"].lower())
 
 
