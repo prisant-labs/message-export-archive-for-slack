@@ -196,10 +196,8 @@
       setMany: (items) => run('readwrite', (s) => { for (const [k, v] of items) s.put(v, k); return null; }),
       del: (k) => run('readwrite', (s) => { s.delete(k); return null; }),
       keys: () => run('readonly', (s) => s.getAllKeys()),
-      wipe: async () => {
-        if (dbp) { (await dbp).close(); dbp = null; }
-        await new Promise((res) => { const r = indexedDB.deleteDatabase('chat-export'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
-      },
+      // Emptied, not deleted: a deletion would wait for every other tab that has it open
+      wipe: () => run('readwrite', (s) => { s.clear(); return null; }),
     };
   })();
 
@@ -215,9 +213,12 @@
   const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   // ids: how an archive can name this person (an organisation has its own ID beside the one of the workspace).
   const Owner = { id: null, sure: false, ids: [] };
+  let forgotten = 0; // how often the local data was forgotten. What began before that writes no records and calls no more
   const storeOf = ({ id, sure, ids }) => {
+    const made = forgotten;
     const key = (k) => {
       if (SHARED.test(k)) return k;
+      if (made !== forgotten) throw new Error('The local data was forgotten meanwhile, so nothing was stored.');
       if (!sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Test connection and try again.');
       return `o:${id}:${k}`;
     };
@@ -261,7 +262,14 @@
     apiBase: '', sendCookies: true,
   };
   let settings = { ...DEFAULTS };
-  const loadSettings = async () => { settings = { ...DEFAULTS, ...((await DB.get('settings')) || {}) }; };
+  // One save and one file: a zip is put together in memory, and the format ends at 4 GB
+  const MAX_SIZE_MB = 1000;
+  // Sizes as they may be used, whoever wrote them: the Settings tab, an earlier version or an imported file
+  const capSizes = (s) => {
+    for (const k of ['maxFileMB', 'maxRunMB']) if (k in s) s[k] = Number(s[k]) >= 0 ? Math.min(MAX_SIZE_MB, Number(s[k])) : DEFAULTS[k];
+    return s;
+  };
+  const loadSettings = async () => { settings = capSizes({ ...DEFAULTS, ...((await DB.get('settings')) || {}) }); };
   const saveSettings = async () => DB.set('settings', settings);
 
   // ------------------------------------------------------------------
@@ -279,17 +287,21 @@
     return { teamOrEnt: m[1], channel, threadChannel: tm ? tm[1] : null, threadTs: tm ? tm[2] : null };
   };
 
+  // A link to a message or a conversation at a Slack address, or null
   const parseMessageLink = (link) => {
     try {
+      if (!isSlackAddress(link.trim())) return null;
       const u = new URL(link.trim());
       const m = u.pathname.match(/\/archives\/([A-Z0-9]+)\/p([0-9]{10})([0-9]{6})/);
       if (m) {
         const ts = `${m[2]}.${m[3]}`;
         return { channel: m[1], ts, threadTs: u.searchParams.get('thread_ts') || ts };
       }
+      const only = u.pathname.match(/^\/archives\/([CDG][A-Z0-9]{6,})\/?$/);
+      if (only) return { channel: only[1], ts: null, threadTs: null };
       const c = parseClientPath(u.pathname);
       if (c && c.threadTs) return { channel: c.threadChannel, ts: c.threadTs, threadTs: c.threadTs };
-      if (c && c.channel) return { channel: c.channel, ts: null, threadTs: null };
+      if (c && c.channel && !/\/thread(\/|$)/.test(u.pathname)) return { channel: c.channel, ts: null, threadTs: null }; // half a thread link is no link
     } catch (e) { /* not a URL */ }
     return null;
   };
@@ -355,6 +367,7 @@
     };
     return {
       get: () => s,
+      drop: () => { s = null; },
       // The workspace this tab is for, read from the page without asking Slack, or null
       here: () => { try { return read().teamId; } catch (e) { return null; } },
       // True when the tab has moved to another workspace, or someone else signed in, since the panel connected
@@ -363,8 +376,9 @@
       // Try each API base with auth.test until one answers ok.
       connect: async () => {
         const base = read();
-        const tried = [];
+        const tried = [], made = forgotten;
         for (const apiBase of candidates(base.team)) {
+          if (made !== forgotten) throw new CancelError();
           try {
             const fd = new FormData();
             fd.append('token', base.token);
@@ -372,7 +386,7 @@
             await Budget.add(1);
             const res = await fetch(...call);
             const j = await res.json();
-            if (j.ok) {
+            if (j.ok && made === forgotten) { // an answer that comes after the local data was forgotten signs nobody in
               const owner = `${j.team_id}/${j.user_id}`;
               // What is running, or collected and not saved yet, still has to be recorded as the first person's
               if (Owner.sure && owner !== Owner.id && (isBusy() || (batch && batch.held.length))) throw new Error('this tab is signed in to another workspace or account now, and a capture or update from the first one is not finished. Save or discard it first');
@@ -383,6 +397,7 @@
             tried.push(`${apiBase}: ${j.error}`);
           } catch (e) { tried.push(`${apiBase}: ${scrub(e.message)}`); }
         }
+        if (made !== forgotten) throw new CancelError();
         // Every address failed before answering. One call without cookies or token tells a blocked
         // connection (this fails too) apart from a cookie or cross-site rule (this answers).
         let probe = '';
@@ -426,7 +441,7 @@
   // API caller with pacing, limits, retries, cancel
   // ------------------------------------------------------------------
   // db and sess: whose records it writes, and whose sign-in it uses. Both stay those of the person it began with.
-  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get() });
+  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get(), made: forgotten });
 
   const pace = async (ctx) => {
     const base = Math.max(200, Number(settings.delayMs) || DEFAULTS.delayMs);
@@ -446,13 +461,14 @@
 
   const api = async (method, params, ctx) => {
     const now = Session.get();
-    const sess = ctx.sess && now.owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
+    const sess = ctx.sess && (now || {}).owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
     if (!sess) throw new Error('Not connected. Press Test connection first.');
     for (let attempt = 0; attempt < 6; attempt++) {
-      if (ctx.cancelled) throw new CancelError();
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError();
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
       await Budget.check();
       await pace(ctx);
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError(); // either can come while it waits
       const fd = new FormData();
       fd.append('token', sess.token);
       for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') fd.append(k, String(v));
@@ -1014,6 +1030,7 @@
         hooks.progress(i, ids.length, 'names');
       }
       const label = await convLabel(db, st.conversation, st.members);
+      st.label = st.named = label; // one answer names the zip and the capture, whatever is stored about names meanwhile
       await Names.putConv(db, job.channel, { label, name: st.conversation.name || '', type: convType(st.conversation), looked_up_at: nowIso() });
       st.phase = 'files';
       await checkpoint(st, ctx);
@@ -1144,7 +1161,7 @@
       rate_limit_waits: ctx.calls ? (st.counts.waits_base || 0) + ctx.waits : (st.counts.rate_limit_waits || 0),
     };
     const conv = st.conversation || { id: st.job.channel };
-    const label = (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
+    const label = st.named || (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
     const directory = {
       users: st.users,
       bots: collectBots(allMessages(st)),
@@ -1240,6 +1257,8 @@
       offset += 30 + nb.length + e.size;
     }
     const cdSize = central.reduce((a, b) => a + (b.byteLength !== undefined ? b.byteLength : b.length), 0);
+    // Without ZIP64 the format holds no more. Past it the numbers above are cut short, and nothing could open the file
+    if (entries.length >= 0xffff || offset + cdSize >= 0xffffffff) throw new Error('This is too much for one zip file, so it was not written and nothing is recorded as saved. Discard it, then save a shorter date range or fewer conversations at a time.');
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
     end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
@@ -1440,9 +1459,11 @@
     take: () => {
       const beat = () => localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() }));
       beat();
+      clearInterval(Lock.timer); // it can be taken again while it is held
       Lock.timer = setInterval(beat, 4000);
     },
     release: () => {
+      if (isBusy() || (batch && batch.saving)) return; // an update holds it until its file is written
       clearInterval(Lock.timer); Lock.timer = null;
       try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); if (l && l.tab === TAB_ID) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
     },
@@ -1795,14 +1816,16 @@
     const who = $('[data-id=who]');
     who.textContent = 'Connecting...';
     try {
-      const j = await Session.connect();
+      const made = forgotten, j = await Session.connect();
       const moved = !me || me.user_id !== j.user_id || me.team_id !== j.team_id;
       me = { user_id: j.user_id, user: j.user, team: j.team, team_id: j.team_id, url: j.url };
       if (moved) { await ownerChanged(); await render(true); }
+      if (made !== forgotten) return false; // the same: forgotten while their data was being shown
       who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`; // once what the panel shows is theirs
       await refreshBudget();
       return true;
     } catch (e) {
+      if (e.kind === 'cancel') return false; // the local data was forgotten meanwhile, and the first question is up
       who.innerHTML = `<span style="color:#b42828">Not connected</span>`;
       flash(scrub(e.message), 'err');
       return false;
@@ -1811,7 +1834,7 @@
 
   // Show this person's own data, and nothing left on screen from someone else's
   const ownerChanged = async () => {
-    const db = myStore(), here = Session.info().teamId;
+    const db = myStore(), here = Session.info().teamId, made = forgotten;
     // Before anything that waits, so that no button on the screen can still use what is the last person's
     finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; finder.asked = new Set(); lookedUp.clear();
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
@@ -1821,6 +1844,7 @@
     legacy = null;
     if (flashMsg && flashMsg.act) flashMsg = null; // an Undo, for example
     const owners = (await DB.get('owners')) || {};
+    if (made !== forgotten) return;
     if (owners[here] !== db.owner) await DB.set('owners', { ...owners, [here]: db.owner });
     const old = await findLegacy(db), cp = (await db.get('checkpoint')) || null;
     if (db.owner !== Owner.id) return; // it changed again meanwhile, and that change does the rest
@@ -1927,7 +1951,8 @@
   const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; announce(text); render(true); };
 
   // ---------------- Save tab ----------------
-  const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const SAVE_FORM = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const saveForm = { ...SAVE_FORM };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
   // asked: the people it has looked up since the list was read. naming: the `asked` that a look-up is going on for.
   // cut: Slack gave no way to read the rest of the list.
@@ -2002,10 +2027,12 @@
   let resumeOffer = null; // checkpoint found at start
   let afterCancel = null; // st waiting for a decision
 
+  const BAD_LINK = 'That is not a link to a Slack message or conversation. In Slack, use Copy link on a message, or press Clear to use the open conversation.';
   const detectTarget = () => {
     if (saveForm.pick && !saveForm.link) return { kind: 'conversation', channel: saveForm.pick, from: 'finder' };
-    const linked = saveForm.link ? parseMessageLink(saveForm.link) : null;
-    if (linked) {
+    if (saveForm.link) { // nothing else is chosen instead of a link that is wrong
+      const linked = parseMessageLink(saveForm.link);
+      if (!linked) return null;
       if (linked.threadTs) return { kind: 'thread', channel: linked.channel, threadTs: linked.threadTs, from: 'link' };
       return { kind: 'conversation', channel: linked.channel, from: 'link' };
     }
@@ -2043,8 +2070,9 @@
     const label = t ? await Names.label(db, t.channel) : '';
     const convState = t ? await savedOf(db, t.channel) : null;
     const holes = convState && t.kind === 'conversation' ? gapsOf(convState) : [];
-    if (!saveForm.range) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
-    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs)) saveForm.range = 'dates';
+    const badLink = !t && !!saveForm.link; // the range chosen stays while the link is being put right
+    if (!saveForm.range && !badLink) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
+    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs) && !badLink) saveForm.range = 'dates';
     const watch = (await db.get('watch')) || [];
     const inWatch = t && watch.some((w) => w.channel === t.channel);
     const busy = isBusy();
@@ -2064,6 +2092,8 @@
           <label><input type="radio" name="scope" value="thread" ${saveForm.scope === 'thread' ? 'checked' : ''}> Just the open thread</label></div>`;
       }
       if (t.from === 'finder') html += `<div class="row muted">Chosen with Find. <button class="btn" data-act="unpick">Use the open conversation instead</button></div>`;
+    } else if (badLink) {
+      html += `<div class="banner err">${esc(BAD_LINK)}</div>`;
     } else {
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
@@ -2108,7 +2138,7 @@
     $$('input[name=scope]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.scope = r.value; render(true); }));
     $$('input[name=range]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.range = r.value; }));
     const li = $('[data-in=link]', pane);
-    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) saveForm.pick = null; render(true); });
+    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) { saveForm.pick = null; if (!parseMessageLink(saveForm.link)) announce(BAD_LINK); } render(true); });
     const pl = $('[data-act=paste-link]', pane); if (pl) pl.addEventListener('click', async () => {
       try {
         const text = (await navigator.clipboard.readText()).trim();
@@ -2382,7 +2412,10 @@
       await db.del('checkpoint');
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
+      if (!item) {
+        const rest = await restAction(db, st).catch(() => null); // the save is done, with or without the button
+        flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok', rest);
+      }
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2435,6 +2468,23 @@
     return outcome;
   };
 
+  // For a save that the message limit stopped: a button that saves what it left, with the same choices. The message
+  // stays while Slack moves on, so the button carries the conversation and the person with it.
+  const restAction = async (db, st) => {
+    if (!String(st.partialReason).startsWith('Messages per run limit')) return null;
+    // Between what this save asked for and the oldest message it got. Other periods that are missing are not its own
+    const from = askedFrom(st.range), upTo = st.messages[0].ts;
+    const left = gapsOf(await savedOf(db, st.job.channel)).filter(([a, b]) => tsNum(b) > tsNum(from) && tsNum(a) < tsNum(upTo));
+    if (!left.length) return null;
+    const end = left[left.length - 1][1];
+    const gap = [tsNum(left[0][0]) > tsNum(from) ? left[0][0] : from, tsNum(end) < tsNum(upTo) ? end : upTo];
+    return { label: 'Get the rest', fn: async () => {
+      if (Session.changed() && !(await connect())) return;
+      if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err'); return; }
+      await startJob(gapJob(st.job.channel, st.job.attachments, gap, st.job.threads !== false && !st.skipThreads), { confirmAlways: true });
+    } };
+  };
+
   const stopText = (e) => (/^the extension did not answer/.test(e.message)
     ? 'The extension stopped answering, so this stopped too. What was collected is still in this tab: press the extension\'s toolbar button, then try again.' : scrub(e.message));
 
@@ -2482,7 +2532,7 @@
       await db.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
       resumeOffer = st;
       said = [stopText(e), 'err'];
-    } finally { running = null; }
+    } finally { running = null; Lock.release(); } // a file saved again meanwhile may have left the lock to this
     flash(...said);
   };
 
@@ -2633,7 +2683,7 @@
   const saveBatch = async () => {
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
-    b.saving = true; b.error = ''; render(true);
+    b.saving = true; b.error = ''; Lock.take(); render(true);
     try {
       const held = b.held.slice();
       const [name, zip] = await batchFile(held);
@@ -2650,6 +2700,7 @@
       return false;
     } finally {
       b.saving = false;
+      Lock.release();
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       if (!b.live) announceBatch(b);
       render(true);
@@ -2674,6 +2725,7 @@
     if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now, so nothing was updated.', 'err'); return; }
     batchStop = false;
     const b = batch = { live: true, one: settings.batchZip !== false, items, held: [], files: [], saving: false, error: '', startedAt: Date.now(), ms: 0 };
+    Lock.take();
     window.addEventListener('beforeunload', keepTabOpen);
     flashMsg = null;
     render(true);
@@ -2683,14 +2735,20 @@
         if (batchStop) break;
         item.state = 'running';
         let out = 'complete';
-        for (const job of [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))]) {
+        const jobs = [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))];
+        for (const job of jobs) {
           item.state = 'running';
           out = await startJob(job, { replaceCheckpoint: false, lockOk: true, batch: b, item });
           if (out !== 'complete') break;
+          // After every save, not only every conversation: one with gaps takes several, and together they may not fit a zip
+          if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) {
+            // Saving the file again records what it holds. That is not all of this conversation if more of it was to come
+            if (job !== jobs[jobs.length - 1]) Object.assign(item, { state: 'partial', note: [item.note, 'Stopped before all its missing periods were fetched. The next update gets them'].filter(Boolean).join('. ') });
+            break;
+          }
         }
         if (out === false) { item.state = 'notrun'; item.note = 'Could not start.'; break; }
-        if (out !== 'complete') break;
-        if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
+        if (out !== 'complete' || b.error) break; // b.error: the file so far could not be saved
       }
       items.forEach((i) => { if (i.state === 'waiting') i.state = 'notrun'; });
       if (b.held.length && !b.error) await saveBatch();
@@ -2699,6 +2757,7 @@
       items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
     } finally {
       b.live = false; b.ms = Date.now() - b.startedAt;
+      Lock.release();
       announceBatch(b);
       if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       render(true);
@@ -3318,8 +3377,8 @@
     ['maxThreads', 'Threads per run', ''],
     ['maxCallsRun', 'API calls per run', ''],
     ['maxCallsDay', 'Requests to Slack per day', 'API calls, attachments and sign-in checks, in all tabs.'],
-    ['maxFileMB', 'Max size per file (MB)', ''],
-    ['maxRunMB', 'Max files per run (MB)', ''],
+    ['maxFileMB', 'Max size per file (MB)', 'At most 1,000.'],
+    ['maxRunMB', 'Max files per run (MB)', 'All the files of one save together. At most 1,000.'],
     ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],
     ['confirmMinutes', 'Ask before runs longer than (min)', 'Watch-list updates only. Manual saves always show the estimate.'],
   ];
@@ -3343,6 +3402,7 @@
   const soundRecord = (k, v) => {
     const maybe = (t) => t == null || goodTime(t);
     if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
+    if (k === 'settings') return v && capSizes({ ...v });
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
     if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
@@ -3382,6 +3442,8 @@
       $$('[data-set]', pane).forEach((i) => { const v = Number(i.value); if (!Number.isNaN(v) && v >= 0) settings[i.dataset.set] = v; });
       settings.jitter = Math.min(0.9, Math.max(0, settings.jitter));
       settings.delayMs = Math.max(200, settings.delayMs);
+      const tooBig = Math.max(settings.maxFileMB, settings.maxRunMB) > MAX_SIZE_MB;
+      capSizes(settings);
       const override = $('[data-set-text=apiBase]', pane).value.trim();
       const refused = !!override && !isSlackAddress(override);
       if (!refused) settings.apiBase = override;
@@ -3395,7 +3457,7 @@
       await saveSettings();
       await refreshBudget();
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
-      else flash('Settings saved.', 'ok');
+      else flash(tooBig ? 'Settings saved. One save and one file can be 1,000 MB at most, so that is what was set.' : 'Settings saved.', 'ok');
     });
     $('[data-act=s-reset]', pane).addEventListener('click', async () => {
       taken(pane);
@@ -3408,10 +3470,7 @@
       if (v !== 'float') settings.dockPush = v === 'room';
       await setPanelMode(v === 'float' ? 'float' : 'dock');
     });
-    $('[data-act=s-wipe]', pane).addEventListener('click', async () => {
-      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser, for every workspace and account? Saved files are not touched.')) return;
-      await RAW.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; legacy = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
-    });
+    $('[data-act=s-wipe]', pane).addEventListener('click', forgetAll);
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
         const items = (await everything()).filter(([k]) => k !== 'agreed');
@@ -3438,6 +3497,58 @@
       } catch (err) { flash(`Could not import that file: ${scrub(err.message)}.`, 'err'); }
     });
   };
+
+  // ---------------- Forget all local data ----------------
+  // Today's count of requests stays: the daily limit protects the account, not the data.
+  let forgetting = false; // this tab is doing it, and says itself when it is done
+  const forgetAll = async () => {
+    try {
+      notWhileSaving();
+      if (batch && batch.held.length) throw new Error('The last update is collected but not saved. On the Watch list tab, save the file or discard it first');
+      if (Lock.other()) throw new Error('A capture is running in another Slack tab. Wait for it to finish');
+      if (!confirm('Forget everything this tool keeps in this browser, for every workspace and account? That is the settings, history, watch list, starting points for updates, names of people and conversations, any unfinished capture and your answer to the first question.\n\nFiles you have saved stay, and so does today\'s count of requests to Slack. If another Slack tab has a save that is not finished, finish or close it first: it can write some of this back.')) return;
+      forgetting = true;
+      forgotten++; // already now: nothing that began before may write while the storage is being emptied
+      const day = Budget.key(), used = await DB.get(day);
+      // First the copy that an early version left in the page's own storage, or it would be moved back
+      let left = '';
+      if (EXT) await PAGE_DB.wipe().catch((e) => { left = ` An old copy in the page's own storage could not be cleared (${scrub((e && e.message) || String(e))}).`; });
+      await RAW.wipe();
+      if (used) await DB.set(day, used).catch(() => {});
+      forget(`Your local data was forgotten. Files you have saved stay.${left}`);
+    } catch (e) { flash(`Could not forget: ${scrub(e.message)}.`, 'err'); }
+    finally { forgetting = false; }
+  };
+  // Drops all this panel holds of what was forgotten, and asks the first question again
+  const forget = (note) => {
+    forgotten++;
+    agreed = false;
+    settings = { ...DEFAULTS };
+    Object.assign(Owner, { id: null, sure: false, ids: [] });
+    Session.drop();
+    me = null; legacy = null; resumeOffer = null; afterCancel = null; batch = null; flashMsg = null; lastEstimate = null;
+    progress = { phase: '', done: 0, total: null, unit: '', log: [] };
+    Object.assign(saveForm, { ...SAVE_FORM });
+    Object.assign(finder, { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false });
+    Object.assign(restoreOffer, { value: null, why: '', at: 0 });
+    Object.assign(convFilter, { q: '', type: 'all' });
+    lookedUp.clear(); openCards.clear(); zipStore.clear();
+    $$('[data-pane]').forEach((p) => { p.innerHTML = ''; });
+    $('[data-id=who]').textContent = 'Not connected';
+    panel.classList.add('asking');
+    setTab('save');
+    applyLayout();
+    askFirst(note).then(start);
+    announce(note);
+  };
+  // Forgotten in another tab: this one asks again too, so that it writes nothing back. Not while it still holds
+  // something it has not saved.
+  const forgottenElsewhere = (changes, area) => {
+    const gone = changes['kv:agreed'];
+    if (area !== 'local' || !gone || gone.newValue !== undefined || forgetting || !agreed || lost) return;
+    if (!isBusy() && !(batch && batch.held.length)) forget('The local data was forgotten in another tab. Files you have saved stay.');
+  };
+  if (EXT) chrome.storage.onChanged.addListener(forgottenElsewhere);
 
   // ---------------- Losing the extension ----------------
   // When the extension is loaded again, updated or removed, this panel stays in the tab without it: it can store nothing
@@ -3595,7 +3706,7 @@
       saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
     }
     // While a save runs, or waits to be written, the panel stays with the person it belongs to
-    if (lookAgain && !isBusy() && !(batch && batch.held.length)) {
+    if (lookAgain && agreed && !isBusy() && !(batch && batch.held.length)) {
       lookAgain = false;
       if (Session.get() && Session.changed()) { connect().then(() => render()); return; } // another workspace in the same tab
     }
@@ -3607,7 +3718,7 @@
   // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
   const AGREEMENT = 1;
   const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
-  const askFirst = () => new Promise((resolve) => {
+  const askFirst = (note = 'Nothing has been read yet.') => new Promise((resolve) => {
     const save = $('[data-pane=save]'), pane = document.createElement('div');
     pane.className = 'body';
     pane.innerHTML = `<div class="card" style="gap:10px"><h4 tabindex="-1" style="outline:none">Before you start</h4>
@@ -3617,7 +3728,7 @@
       <div><a href="${DOCS}RISKS.md" target="_blank" rel="noopener noreferrer">How it works and the risks</a> &#183; <a href="${DOCS}PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></div>
       <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
       <button class="btn" data-act="not-now">Not now</button>
-      <div class="muted">Nothing has been read yet.</div></div>`;
+      <div class="muted">${esc(note)}</div></div>`;
     save.classList.add('hidden'); panel.appendChild(pane);
     $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
     $('[data-act=agree]', pane).addEventListener('click', async () => {
@@ -3652,17 +3763,15 @@
     clearInterval(pathTimer);
     GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
     window.removeEventListener('resize', onResize);
+    if (EXT && !extensionGone()) chrome.storage.onChanged.removeListener(forgottenElsewhere);
     window.removeEventListener('beforeunload', keepTabOpen);
     if (!lost) setRoom(0); // give Slack its full width back. A panel that lost its extension did so then; the room may be the next one's now
     host.remove();
     delete window.__chatExport;
   };
 
-  (async () => {
-    await loadSettings();
-    applyLayout();
-    const said = await DB.get('agreed').catch(() => null);
-    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+  // What happens once the first question is answered, at the start and again after the local data was forgotten
+  const start = async () => {
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();
@@ -3673,5 +3782,13 @@
     await connect();
     render();
     if (moved) flash(`Moved ${moved} saved items (watch list, history, since-last-save points) into the extension's storage.`, 'ok');
+  };
+
+  (async () => {
+    await loadSettings();
+    applyLayout();
+    const said = await DB.get('agreed').catch(() => null);
+    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+    await start();
   })();
 })();

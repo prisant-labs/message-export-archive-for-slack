@@ -122,6 +122,8 @@ try {
   const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
   const loose = () => readdirSync(downloads).filter((f) => f !== 'chat-export');
   const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
+  // Everything stored but the answer to the first question: a panel that is open would ask it again
+  const CLEAR = `chrome.storage.local.get(null).then((s) => chrome.storage.local.remove(Object.keys(s).filter((k) => k !== 'kv:agreed'))).then(() => true)`;
   const setSetting = (over) => evalIn(swSid, `chrome.storage.local.get('kv:settings').then((r) => chrome.storage.local.set({ 'kv:settings': { ...r['kv:settings'], ...${JSON.stringify(over)} } })).then(() => true)`);
   // From now on, downloads whose name starts like this fail as they would on a full disk. '' lets all through again.
   const refuse = (start) => evalIn(swSid, `(() => { self.realDownload = self.realDownload || chrome.downloads.download.bind(chrome.downloads);
@@ -757,7 +759,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 700)); return true; })()`);
       const slow = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const l = root().querySelector('[data-in=link]'), b = root().querySelector('[data-act=find]');
         b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true })); l.value = 'x'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); const there = b.isConnected;
-        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); return [there, b.isConnected].join(); })()`);
+        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); const got = [there, b.isConnected].join();
+        const l2 = root().querySelector('[data-in=link]'); l2.value = ''; l2.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return got; })()`);
       check('25d. a button is not replaced between pressing the mouse and letting it go', slow === 'true,false', slow);
       const late = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = () => root().querySelector('[data-pane=save] .target').textContent, was = shown(), at = location.href;
         const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
@@ -800,7 +803,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       }
       check('23b. it warns when a folder name can be changed by the Windows command line', warns.join() === (win ? 'false,true,true' : 'false,false,false'), warns.join());
 
-      await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+      await evalIn(swSid, CLEAR);
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
     }
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
@@ -813,7 +816,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     check('7. a Slack tab opened before the extension still gets extension storage', !!oldWatch);
 
     // 8. Empty watch list: no restore offer without the file; with it, one click brings the list back.
-    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    await evalIn(swSid, CLEAR);
     const watchText = () => atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 300));
       root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 1200)); return root().textContent; })()`);
     const before = await watchText();
@@ -876,7 +879,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       && dock.fixedright <= dock.panelLeft + 1 && dock.afterFloat === dock.full, JSON.stringify(dock));
 
     // 9. The list draws at once even if the extension never answers about a restore file.
-    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    await evalIn(swSid, CLEAR);
     await atPanel(page, `(() => { const send = chrome.runtime.sendMessage;
       chrome.runtime.sendMessage = (m) => (m.op === 'restore' ? new Promise(() => {}) : send(m)); return true; })()`);
     const hung = await watchText();
