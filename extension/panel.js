@@ -1375,20 +1375,22 @@
   };
   // manifest.json and README.txt at the top of the zip, so it explains itself without the capture file:
   // which conversation or thread, which range, who captured it, and for each file who posted it and when.
-  const zipMeta = (zipName, built) => {
+  // An earlier zip of a resumed run can have had the same name, so what is in this one goes by its entries.
+  const zipMeta = (zipName, built, entries) => {
+    const here = new Set(entries.map(([entry]) => entry)), isIn = (f) => f.downloaded_as === zipName && here.has(f.zip_entry);
     const cap = built.capture;
     const c = cap.capture;
     const users = (cap.directory && cap.directory.users) || {};
     const uname = (u) => (u && users[u] ? (users[u].display_name || users[u].real_name || users[u].name || u) : (u || ''));
     const conv = cap.conversation || {};
     const dconv = ((cap.directory && cap.directory.conversations) || {})[c.target.channel] || {};
-    const inZip = cap.files.filter((f) => f.zip_entry && f.downloaded_as === zipName);
-    const notInZip = cap.files.filter((f) => !(f.zip_entry && f.downloaded_as === zipName));
+    const inZip = cap.files.filter(isIn);
+    const notInZip = cap.files.filter((f) => !isIn(f));
     const fileOut = (f) => ({
       entry: f.zip_entry || null, file_id: f.file_id, name: f.name, mimetype: f.mimetype, size: f.size,
       posted_by: f.user || null, posted_by_name: uname(f.user), message_ts: f.message_ts,
       posted_at: f.message_ts ? tsDate(f.message_ts).toISOString() : null, permalink: f.permalink || null,
-      ...(f.zip_entry && f.downloaded_as === zipName ? {} : { status: f.status, downloaded_as: f.downloaded_as || null }),
+      ...(isIn(f) ? {} : { status: f.status, downloaded_as: f.downloaded_as || null }),
     });
     const manifest = {
       format: 'chat-export-files', format_version: 1,
@@ -1412,7 +1414,7 @@
       `Range: ${rangeText(c.range)}`,
       `Captured: ${fmtDateTime(new Date(c.finished_at))} (${c.timezone}) by ${(c.captured_by && c.captured_by.name) || ''}, ${c.status}${c.partial_reason ? ` (${c.partial_reason})` : ''}`,
       `Capture file (messages and threads): ${built.name}`,
-      `Files in this zip: ${inZip.length}${notInZip.length ? `; ${notInZip.length} more listed in manifest.json under not_in_zip with the reason` : ''}`,
+      `Files in this zip: ${inZip.length}${notInZip.length ? `; ${notInZip.length} more listed in manifest.json under not_in_zip with the reason or the zip that has them` : ''}`,
       '',
       'Posted            By                    File',
       ...inZip.map((f) => `${when(f.message_ts).padEnd(17)} ${uname(f.user).slice(0, 20).padEnd(21)} ${f.zip_entry}`),
@@ -1430,7 +1432,7 @@
     const claimed = new Set(built.capture.files.filter((f) => f.downloaded_as === zipName).map((f) => f.zip_entry));
     const entries = [...(zipStore.get(zipName) || [])].filter(([entry]) => claimed.has(entry));
     const out = [];
-    if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries])]);
+    if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built, entries), ...entries])]);
     out.push(captureFile(built));
     return out;
   };

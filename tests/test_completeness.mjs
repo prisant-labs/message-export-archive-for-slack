@@ -5,10 +5,11 @@
 // The parts run side by side, each with its own browser and fake Slack, on PORT and the ports after it. At most
 // four run at once; BROWSERS=2 is kinder to a busy computer.
 // PART=accounts runs one.
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runParts } from './browser_tools.mjs';
+import { PYTHON, runParts } from './browser_tools.mjs';
 import { runChecks, sleep, startRig } from './panel_rig.mjs';
 
 const PORT = Number(process.env.PORT || 8765);
@@ -1497,7 +1498,6 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
-  // ------------------------------------------------------------ whose data it is, when that changes at a bad moment, and two tabs at once
   // ------------------------------------------------------------ the names the browser writes files under
   async names(check) {
     const rig = await startRig(PORT);
@@ -1528,6 +1528,14 @@ const PARTS = {
     const history = async () => (await rig.store())[`${SAM}history`] || [];
     const named = (cap) => [...new Set(cap.files.map((f) => f.downloaded_as).filter(Boolean))].sort();
     const numbered = / \(1\)(\.\w+)?$/;
+    // What a zip of attachments holds, what its manifest.json lists as in it and as not in it, and the numbers its README.txt gives
+    const inside = (name) => JSON.parse(execFileSync(PYTHON, ['-c', `
+import json, re, sys, zipfile
+sys.stdout.reconfigure(encoding="utf-8")
+with zipfile.ZipFile(sys.argv[1]) as z:
+    m, readme = json.loads(z.read("manifest.json")), z.read("README.txt").decode("utf-8")
+    print(json.dumps({"held": sorted(n for n in z.namelist() if n not in ("manifest.json", "README.txt")), "listed": sorted(f["entry"] for f in m["files"]), "counts": m["counts"],
+        "rest": [[f["entry"], f["status"], f["downloaded_as"]] for f in m["not_in_zip"]], "says": [int(x) for x in re.search(r"Files in this zip: (\\d+)(?:; (\\d+) more)?", readme).groups(0)], "rows": sorted(n for n in z.namelist() if n + "\\n" in readme)}))`, file(name)], { encoding: 'utf8' }));
     // merge.py takes every file the captures say they downloaded
     const merged = () => {
       const archive = path.join(rig.profile, `names-${++n}`), { said } = rig.merge(archive);
@@ -1590,7 +1598,11 @@ const PARTS = {
         await tab.run(`await hush(); $('.body:not(.hidden) [data-act=resume]').click(); return begun();`);
         await tab.settle();
         const [cap] = rig.captures(), zips = named(cap), disk = rig.files(), [h] = await history(), m = merged();
-        return [zips.length === 2 && zips.some((z) => numbered.test(z)) && zips.every((z) => disk.includes(z)) && same([...h.attachments].sort(), zips) && m.ok, { zips, disk, attachments: h.attachments, m }];
+        const [first, second] = [...zips].sort((a, b) => numbered.test(a) - numbered.test(b)), is = [first, second].map(inside), all = is.flatMap((z) => z.held).length;
+        const honest = is.every((z) => z.held.length && same(z.listed, z.held) && same(z.rows, z.held) && z.counts.files_in_zip === z.held.length && z.counts.files_not_in_zip === z.rest.length && same(z.says, [z.held.length, z.rest.length]));
+        // The second names the zip that has each of the others. The first was written when the one that failed was in none
+        const named2 = same(is[1].rest.filter(([, s]) => s === 'downloaded').map(([e]) => e).sort(), is[0].held) && is[1].rest.every(([, s, z]) => s !== 'downloaded' || z === first) && is[0].rest.some(([, s]) => /^failed/.test(s));
+        return [zips.length === 2 && zips.some((z) => numbered.test(z)) && zips.every((z) => disk.includes(z)) && same([...h.attachments].sort(), zips) && m.ok && all === m.want && honest && named2, { zips, disk, attachments: h.attachments, m, honest, named2, is }];
       });
       await step('7. an export is on record under the name it has, and the worker gives a name without its folder', async () => {
         await downloads('chatexport-(history|everything)_');
@@ -1647,6 +1659,7 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
+  // ------------------------------------------------------------ whose data it is, when that changes at a bad moment, and two tabs at once
   async people(check) {
     const rig = await startRig(PORT);
     const start = (items) => afresh(rig, items), step = stepper(check);
