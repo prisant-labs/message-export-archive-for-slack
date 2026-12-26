@@ -159,6 +159,9 @@ try {
     await press('t4', 'silent:no');
     check('T4: a Save window for the folder is a cross', (await card('t4')).mark === 'fail');
     await press('t4', 'silent:yes');
+    await press('t4', 'asked:no');
+    check('T4: a download setting that was not on leaves the check not done', (await card('t4')).mark === 'open');
+    await press('t4', 'asked:yes');
   });
 
   await group('T2 and T3 before a restart', async () => {
@@ -211,6 +214,8 @@ try {
     check('T3: the setting really cleared what a web page had kept', !left[0] && !left[1], JSON.stringify(left));
     ({ sid: page } = await open());
     await press('t3', 'check');
+    await press('t3', 'cleared:no');
+    check('T3: a setting that was not on leaves the check not done', (await card('t3')).mark === 'open');
     await press('t3', 'cleared:yes');
     const c = await card('t3');
     check('T3: the folder is still remembered', c.mark === 'pass' && /still remembered/.test(c.found), said(c));

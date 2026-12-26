@@ -123,7 +123,7 @@ const CARDS = [
   { id: 't4', title: '"Ask where to save each file" makes no difference',
     steps: ['In the browser\'s settings, under Downloads, turn on the setting that asks where to save each file.', 'Press Write to the folder. No Save window should open.', 'Press Normal download. A Save window should open, which shows that the setting is on. Press Cancel in it.', 'Answer below, then turn the setting off again.'],
     buttons: { write: 'Write to the folder', download: 'Normal download' },
-    asks: { asked: ['Did Normal download open a Save window?', 'yes'], silent: ['Did Write to the folder open no window at all?', 'yes'] },
+    asks: { asked: ['Did Normal download open a Save window?', 'yes', true], silent: ['Did Write to the folder open no window at all?', 'yes'] },
     run: {
       async write() {
         await writeAndRead(await folder(), 'folder-checks-t4.txt', 'written into the folder');
@@ -158,7 +158,7 @@ const CARDS = [
 
   { id: 't3', title: 'The folder is remembered when site data is cleared on closing',
     steps: ['In the browser\'s settings, turn on clearing site data (cookies) when you close the browser.', 'Quit the browser completely, open it again, and open this page.', 'Press Check after restart and answer below. Then turn the setting off again.', 'If this whole page is blank of results after the restart, write that down: it means the check failed.'],
-    buttons: { check: 'Check after restart' }, asks: { cleared: ['Was the setting on when you quit the browser?', 'yes'] },
+    buttons: { check: 'Check after restart' }, asks: { cleared: ['Was the setting on when you quit the browser?', 'yes', true] },
     run: {
       async check() {
         const run = await thisRun();
@@ -191,12 +191,13 @@ const CARDS = [
     } },
 ];
 
-// A tick needs what the page measured and, where it asks, the person's answers.
+// A tick needs what the page measured and, where it asks, the person's answers. A third item marks a question about
+// the set-up: a wrong answer to it means that the check was not done, not that it failed.
 const markOf = (c, r = {}) => {
   if (c.mark) return c.mark(r);
   const asks = Object.entries(c.asks || {});
-  if (r.ok === false || asks.some(([k, [, good]]) => r[k] && r[k] !== good)) return 'fail';
-  return r.ok && asks.every(([k]) => r[k]) ? 'pass' : 'open';
+  if (r.ok === false || asks.some(([k, [, good, setUp]]) => !setUp && r[k] && r[k] !== good)) return 'fail';
+  return r.ok && asks.every(([k, [, good]]) => r[k] === good) ? 'pass' : 'open';
 };
 const foundOf = (c, r = {}) => (c.found ? c.found(r) : r.text || 'Not tried yet.');
 const VERDICT = { pass: '✓ Passed', fail: '✗ Failed', open: 'Not done yet' };
