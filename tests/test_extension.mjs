@@ -553,9 +553,9 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         await silence(true); await press('w-export'); await sleep(2500);
         const e1 = await atPanel(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; })()`);
         const x1 = ((await store())['kv:exports'] || []).length;
-        await silence(false); await press('w-export'); await sleep(1500);
-        const x2 = ((await store())['kv:exports'] || []).length;
-        check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, e1.slice(0, 80));
+        await silence(false); await press('w-export');
+        let x2 = 0; for (const end = Date.now() + 15000; !x2 && Date.now() < end; await sleep(200)) x2 = ((await store())['kv:exports'] || []).length; // it is listed when the download is done
+        check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, `${e1.slice(0, 80)}; listed ${x1}, then ${x2}; loose: ${loose().join(', ')}`);
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(settingsWas)} }).then(() => true)`);
 
         // Attachments saved one by one instead of in a zip: one is refused, then the capture file fails and the tab is reloaded.
