@@ -333,7 +333,7 @@ To share one thread, press **Share thread** beside it, folded or not. It goes ou
 - **With a person or a text filter on**, matching messages go out with their whole threads. Choose **Only the matching messages** to leave out the rest of each thread.
 - **With dates set**, nothing from outside them goes out. When a thread began earlier, a line says on which day. Tick **Include whole threads, also outside these dates** to add the rest of those threads.
 - **You choose what goes with it**: file names, reactions, Slack's notices (joins, renames), and messages possibly deleted in Slack. Those are marked, and leaving them out here does not change the setting beside the filters.
-- **Files go out by name only** (printing also shows saved pictures; untick **File names** to leave both out), never the files themselves, their place on your computer or their address in Slack. Links that people typed in a message stay. Times are in your computer's time zone, which the copy names.
+- **Files go out by name only** (printing also shows saved pictures; untick **File names** to leave both out), never the files themselves, their place on your computer or their address in Slack. A picture that an app showed from Slack goes out by its title. Links written in the text of a message stay. Times are in your computer's time zone, which the copy names.
 - For direct messages, group messages and private channels, the window reminds you to check that the people in them are happy for you to share.
 
 If the browser does not allow copying, the window shows all of the text, selected, for you to copy by hand.

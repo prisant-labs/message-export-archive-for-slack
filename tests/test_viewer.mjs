@@ -1400,6 +1400,32 @@ const jsonFile = async () => {
   quiet('92. merge.py refuses a saved JSON, says why, and leaves it where it is', names.every((name) => said.includes(`skip ${name}: it is a copy made with Share in the viewer`) && existsSync(path.join(inbox, name))) && /Archive .*: 0 conversations, 0 captures imported/.test(said), said);
 };
 
+// An app can show a picture by its address in Slack. A share gives its title, and never that address
+const fileAddresses = async () => {
+  const files = ['https://files.slack.com/files-pri/T1-F1/plan.png', 'https://FILES-edge.Slack.com/T1/F1', 'https://team.slack.com:8443/files/U1/F1/plan.png?a=1', 'https://slack-files.com/T1-F1-0a1b'];
+  const others = ['https://team.slack.com/archives/C1/p1774699200000100', 'https://x.test/files/slack.com', 'https://notslack.com/files/plan.png'];
+  const links = [...files, ...others], archive = path.join(work, 'addresses');
+  build([{ archive, data: only([at('2026-03-03T10:00:00Z', 'see', { a: links.map((l, i) => ({ k: i % 2 ? 'preview' : 'app', t: `title ${i}`, l })) })]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = { shown: [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href')), sent: [] };
+      for (const on of [true, false]) {
+        const { md, html } = await window.__share({ 'sh-files': on }, true);
+        const texts = { md, html, print: (await window.__print()) && document.getElementById('print').innerHTML };
+        window.dispatchEvent(new Event('afterprint'));
+        for (const id of ['sh-csv', 'sh-web', 'sh-json']) texts[id] = (await window.__save(id)).text;
+        document.getElementById('sh-close').click();
+        out.sent.push(texts);
+      }
+      return out;
+    })()`, 30000);
+    const wrong = r.sent.flatMap((texts, i) => Object.entries(texts).flatMap(([format, text]) => [/F1/.test(text) && 'an address of a file', !links.every((_, k) => String(text).includes(`title ${k}`)) && 'a title is missing',
+      !others.every((l) => String(text).includes(l)) && 'another link is missing'].filter(Boolean).map((what) => `${format}, file names ${i ? 'off' : 'on'}: ${what}`)));
+    quiet('93. no format gives the address of a file in Slack, also of a picture that an app shows, and other links stay', !wrong.length && r.sent.every((texts) => Object.keys(texts).length === 6) && JSON.stringify(r.shown) === JSON.stringify(links), [wrong, r.shown]);
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -1516,7 +1542,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames, webPage, jsonFile], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames, webPage, jsonFile, fileAddresses], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
