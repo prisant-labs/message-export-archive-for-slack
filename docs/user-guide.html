@@ -404,6 +404,7 @@ aside.ok{background:var(--ok-soft)}
   <ul class="checks"><li><label><input type="checkbox" data-t="open-viewer"><span><b>Open viewer</b> opened my viewer from the panel on real Slack.</span></label></li></ul>
   <ul>
     <li><b>Filters</b> at the top apply to everything: conversations, dates (with presets), person, and text search.</li>
+    <li><b>Possibly deleted messages</b>, beside the filters: <b>Show and mark</b> (the default) or <b>Hide</b>. Hiding leaves them out of the transcript, the counts and everything you share, and the page says how many are hidden. Nothing is removed from the archive. The viewer remembers your choice in that browser.</li>
     <li><b>Totals</b> for the current filters.</li>
     <li><b>Activity over time</b>: messages per week (per month for long spans), stacked by conversation. Hover for counts, click a bar to zoom to that period, click a legend item to hide or show a conversation. <b>Show as a table</b> gives the numbers.</li>
     <li><b>When people post</b>: weekday by hour.</li>
@@ -411,9 +412,20 @@ aside.ok{background:var(--ok-soft)}
     <li><b>Biggest threads</b>: click to read the thread in Messages.</li>
     <li><b>Conversations</b>: click to read it in Messages.</li>
     <li><b>Coverage and captures</b>: for each conversation, which date ranges have been captured (gaps are visible) and each capture run; the full run list is in the table below it.</li>
-    <li><b>Messages</b> (pick it in the left nav; <b>Insights</b> holds the charts): conversations grouped into Channels and Direct messages on the left; in the middle a header with <b>Jump to a month</b>, <b>Newest ↓</b>, <b>Open all threads</b> and <b>Details</b>, and a transcript that opens at the newest messages and is laid out month, day, then person, with initials per person, mentions as tags, emoji, file cards, reaction chips, thread bars and Slack notices as one quiet line; on the right, Details: facts, messages by month (click to jump), people (click to filter), biggest threads and latest files (click to go there).</li>
+    <li><b>Messages</b> (pick it in the left nav; <b>Insights</b> holds the charts): conversations grouped into Channels and Direct messages on the left; in the middle a header with <b>Jump to a month</b>, <b>Newest ↓</b>, <b>Open all threads</b>, <b>Share</b> and <b>Details</b>, and a transcript that opens at the newest messages and is laid out month, day, then person, with initials per person, mentions as tags, emoji, file cards, reaction chips, thread bars and Slack notices as one quiet line; on the right, Details: facts, messages by month (click to jump), people (click to filter), biggest threads and latest files (click to go there).</li>
     <li><b>Pictures</b>: saved images show as previews in the transcript. Click one to enlarge it; arrow keys or the side buttons step through the pictures shown; Esc or a click outside closes it; <b>Open full size</b> opens the file.</li>
   </ul>
+  <h3>Sharing a conversation</h3>
+  <p>Open the conversation in Messages and press <b>Share</b>. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. <b>Copy</b> puts the conversation on the clipboard, to paste into a document, a mail or a chat. <b>Save as Markdown</b> saves it as a text file named after the conversation and its dates. The person who receives it needs no tool.</p>
+  <ul>
+    <li><b>It follows the filters at the top</b>, and holds every message that fits them, also the ones the page has not loaded yet.</li>
+    <li><b>With a person or a text filter on</b>, matching messages go out with their whole threads. Choose <b>Only the matching messages</b> to leave out the rest of each thread.</li>
+    <li><b>With dates set</b>, nothing from outside them goes out. When a thread began earlier, a line says on which day. Tick <b>Include whole threads, also outside these dates</b> to add the rest of those threads.</li>
+    <li><b>You choose what goes with it</b>: file names, reactions, Slack's notices (joins, renames), and messages possibly deleted in Slack. Those are marked, and leaving them out here does not change the setting beside the filters.</li>
+    <li><b>Files go out by name only</b>, never the files themselves, their place on your computer or their address in Slack. Links that people typed in a message stay. Times are in your computer's time zone, which the copy names.</li>
+    <li>For direct messages, group messages and private channels, the window reminds you to check that the people in them are happy for you to share.</li>
+  </ul>
+  <p>If the browser does not allow copying, the window shows all of the text, selected, for you to copy by hand.</p>
   <p>To browse captures without clearing the folder they are in, merge without <code>--move</code>. The originals stay put, and merging again later skips what is already in.</p>
   <div class="code" data-cmd="mergeBrowse" data-rel="1" data-label="Build or refresh the archive from your captures folder and open the viewer (keeps the originals)"></div>
 </section>

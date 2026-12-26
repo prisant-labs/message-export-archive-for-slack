@@ -49,6 +49,7 @@
   .filters input, .filters select, .filters button { font: inherit; padding: 5px 8px; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: var(--text); }
   .filters button { cursor: pointer; }
   .filters button:hover { background: #f0f0f0; }
+  .filters button.link { border: 0; padding: 0; background: none; color: var(--accent-dark); text-decoration: underline; }
   .filters .on { background: #eef4fc; border-color: var(--accent); }
   .filters input[type=search] { width: 220px; }
   .dd { position: relative; }
@@ -213,6 +214,29 @@ td.files a{white-space:nowrap}
 #lightbox button{position:absolute;font:inherit;font-size:22px;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:8px;width:44px;height:44px;cursor:pointer}
 #lightbox button:hover{background:rgba(255,255,255,.25)}
 #lb-close{top:16px;right:16px} #lb-prev{left:16px;top:50%} #lb-next{right:16px;top:50%}
+#share{width:min(680px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 24px);border:1px solid var(--line);border-radius:10px;padding:0;color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#share[open]{display:flex;flex-direction:column}
+#share::backdrop{background:rgba(20,20,20,.45)}
+#share [hidden]{display:none}
+.sh-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sh-body{padding:12px 16px;overflow:auto;min-height:0}
+.sh-body p{margin:0 0 10px;overflow-wrap:anywhere}
+.sh-body fieldset{border:0;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:2px 18px}
+.sh-body legend,.sh-body h3{padding:0;margin:0 0 2px;font-size:12px;font-weight:600;color:var(--text-2)}
+.sh-body label{display:inline-flex;gap:6px;align-items:baseline;cursor:pointer}
+#share button{font:inherit;padding:5px 12px;border:1px solid #c8c8c8;border-radius:6px;background:#fff;color:var(--text);cursor:pointer}
+#share button:hover:enabled{background:#f3f6fa;border-color:#9fb9da}
+#share button:disabled{color:#999;cursor:default}
+#share #sh-copy:enabled{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+#share #sh-close{border:0;font-size:20px;line-height:1;padding:2px 8px}
+.sh-body #sh-caution{color:#6b4b00;background:#fff6dc;border:1px solid #f2d27a;border-radius:8px;padding:6px 10px}
+#sh-preview{max-height:240px;min-height:80px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfbfc;font-size:13px}
+#sh-preview h2,#sh-preview h3{font-size:14px;color:var(--text);margin:0 0 8px}
+#sh-preview p,#sh-preview div{margin:0 0 8px;overflow-wrap:anywhere}
+#sh-preview pre{margin:4px 0;white-space:pre-wrap;font-size:12px}
+#sh-preview blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #d5d8dd}
+.sh-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+#sh-said{flex:1 1 200px;font-size:12.5px;color:#444;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -223,6 +247,26 @@ td.files a{white-space:nowrap}
   <div class="cap" id="lb-cap"></div>
   <button type="button" id="lb-next" aria-label="Next picture">&#8250;</button>
 </div>
+<dialog id="share" aria-labelledby="sh-title">
+  <div class="sh-head"><h2 id="sh-title">Share this conversation</h2><button type="button" id="sh-close" aria-label="Close">&times;</button></div>
+  <div class="sh-body">
+    <p id="sh-about" aria-live="polite"></p>
+    <fieldset id="sh-scope"><legend>Which messages</legend>
+      <label><input type="radio" name="sh-which" id="sh-threads">Matching messages with their whole threads</label>
+      <label><input type="radio" name="sh-which" id="sh-only">Only the matching messages</label></fieldset>
+    <fieldset id="sh-dates"><legend>Dates</legend>
+      <label><input type="checkbox" id="sh-whole">Include whole threads, also outside these dates</label></fieldset>
+    <fieldset><legend>Include</legend>
+      <label><input type="checkbox" id="sh-files">File names</label>
+      <label><input type="checkbox" id="sh-reacts">Reactions</label>
+      <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
+      <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
+    <p id="sh-caution"></p>
+    <h3>Preview of the first messages</h3>
+    <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
+  </div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><span id="sh-said" role="status"></span></div>
+</dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
   <div class="brand"><b>Message Archive</b><span>for Slack</span></div>
@@ -239,7 +283,8 @@ td.files a{white-space:nowrap}
   <select id="person"><option value="">Everyone</option></select>
   <input type="search" id="q" placeholder="Search text">
   <button id="reset">Reset</button>
-  <span class="muted" id="count"></span>
+  <label class="muted">Possibly deleted messages <select id="gone"><option value="show">Show and mark</option><option value="hide">Hide</option></select></label>
+  <span class="muted" id="count"></span><span class="muted" id="goneNote"></span>
 </div>
 <div class="page" id="page-insights">
 <div class="phead"><h1>Insights</h1><div class="sub">Everything on this page follows the filters above.</div></div>
@@ -357,6 +402,15 @@ td.files a{white-space:nowrap}
   const threadOf = (m) => m.p || m.b;
   for (const m of msgs) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
 
+  // Messages possibly deleted in Slack are shown and marked, or hidden everywhere: whatever puts messages on the page
+  // goes through filtered(), topOf() or repsOf(). The browser remembers the choice.
+  const GONE = 'chat-export-possibly-deleted', NO_FIRST = '(first message possibly deleted in Slack, hidden)';
+  let hideGone = false;
+  try { hideGone = localStorage.getItem(GONE) === 'hide'; } catch (e) { /* some browsers keep nothing for a page opened from a file */ }
+  const isHidden = (m) => hideGone && !!m.d;
+  const topOf = (k) => { const m = byKey.get(k); return m && !isHidden(m) ? m : null; };
+  const repsOf = (k) => (repliesOf.get(k) || []).filter((m) => !isHidden(m));
+
   // Fixed colour per conversation by total size (colour follows the entity, never the filter)
   const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -411,13 +465,16 @@ td.files a{white-space:nowrap}
   const marked = (text, q) => (q ? String(text).split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'))
     .map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join('') : esc(text));
 
-  const filtered = () => {
+  // The filters at the top, but for the choice of conversations: the dates, and the person and the text
+  const filters = () => {
     const q = F.q.trim().toLowerCase();
     const lo = F.from ? new Date(`${F.from}T00:00:00`).getTime() : -Infinity;
     const [y, mo, d] = (F.to || '').split('-').map(Number);
     const end = F.to ? new Date(y, mo - 1, d + 1).getTime() : Infinity; // the next day's start: the last hour of a day can come twice
-    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || findText(m).includes(q) || nameOf(m.u).toLowerCase().includes(q)));
+    return { lo, end, inDates: (m) => m.ms >= lo && m.ms < end, fits: (m) => (!F.person || m.u === F.person) && (!q || findText(m).includes(q) || nameOf(m.u).toLowerCase().includes(q)) };
   };
+  const matching = () => { const { inDates, fits } = filters(); return msgs.filter((m) => F.convs.has(m.c) && inDates(m) && fits(m)); };
+  const filtered = () => matching().filter((m) => !isHidden(m));
 
   // ------------------------------------------------------------ tooltip
   const tip = $('tip');
@@ -439,7 +496,7 @@ td.files a{white-space:nowrap}
   const convMenu = $('convMenu');
   const convOrder = ranked.map((t) => t.i);
   convMenu.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:6px"><button data-all="1">All</button><button data-all="0">None</button></div>` +
-    convOrder.map((i) => `<label><input type="checkbox" data-conv="${i}" checked><span class="swatch" style="background:${colourOf[i]}"></span>${esc(convs[i].label)}<span class="muted" style="margin-left:auto">${fmtNum(totals[i].n)}</span></label>`).join('');
+    convOrder.map((i) => `<label><input type="checkbox" data-conv="${i}" checked><span class="swatch" style="background:${colourOf[i]}"></span>${esc(convs[i].label)}<span class="muted" style="margin-left:auto" data-n="${i}"></span></label>`).join('');
   $('convBtn').addEventListener('click', (e) => { e.stopPropagation(); $('convDD').classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!$('convDD').contains(e.target)) $('convDD').classList.remove('open'); });
   convMenu.addEventListener('change', (e) => {
@@ -449,9 +506,22 @@ td.files a{white-space:nowrap}
   convMenu.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => {
     F.convs = b.dataset.all === '1' ? new Set(convs.map((_, i) => i)) : new Set(); update();
   }));
-  const people = new Map();
-  for (const m of msgs) people.set(m.u, (people.get(m.u) || 0) + 1);
-  $('person').innerHTML += [...people.entries()].sort((a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]))).map(([u, n]) => `<option value="${esc(u)}">${esc(nameOf(u))} (${fmtNum(n)})</option>`).join('');
+  const people = [...new Set(msgs.map((m) => m.u))].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  $('person').innerHTML += people.map((u) => `<option value="${esc(u)}"></option>`).join('');
+  // How many messages each conversation and each person has, without the hidden ones
+  const fillCounts = () => {
+    const perConv = new Map(), perPerson = new Map(), add = (map, k) => map.set(k, (map.get(k) || 0) + 1);
+    for (const m of msgs) if (!isHidden(m)) { add(perConv, m.c); add(perPerson, m.u); }
+    convMenu.querySelectorAll('[data-n]').forEach((s) => { s.textContent = fmtNum(perConv.get(Number(s.dataset.n))); });
+    people.forEach((u, i) => { $('person').options[i + 1].textContent = `${nameOf(u)} (${fmtNum(perPerson.get(u))})`; });
+  };
+  fillCounts();
+  const setGone = (hide) => {
+    hideGone = hide;
+    try { localStorage.setItem(GONE, hide ? 'hide' : 'show'); } catch (e) { /* then the choice is for this visit only */ }
+    fillCounts(); update();
+  };
+  $('gone').addEventListener('change', (e) => setGone(e.target.value === 'hide'));
   $('person').addEventListener('change', (e) => { F.person = e.target.value; update(); });
   $('from').addEventListener('change', (e) => { F.from = e.target.value || null; update(); });
   $('to').addEventListener('change', (e) => { F.to = e.target.value || null; update(); });
@@ -624,9 +694,9 @@ td.files a{white-space:nowrap}
     const top = [...keys.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     if (!top.length) { $('threads').innerHTML = '<div class="empty">No thread replies in the current filters.</div>'; return; }
     $('threads').innerHTML = `<table><tr><th>Thread</th><th>Conversation</th><th class="num">Replies</th></tr>${top.map(([k, n]) => {
-      const p = byKey.get(k);
+      const p = topOf(k);
       const [c] = k.split(':');
-      return `<tr class="click" data-open="${esc(k)}"><td>${p ? `<b>${esc(nameOf(p.u))}</b> <span class="muted">${esc(fmtDate(new Date(p.ms)))}</span><br>${esc(snippet(p))}` : '<span class="muted">(parent not saved)</span>'}</td><td>${esc(convs[Number(c)].label)}</td><td class="num">${fmtNum(n)}</td></tr>`;
+      return `<tr class="click" data-open="${esc(k)}"><td>${p ? `<b>${esc(nameOf(p.u))}</b> <span class="muted">${esc(fmtDate(new Date(p.ms)))}</span><br>${esc(snippet(p))}` : `<span class="muted">${byKey.has(k) ? NO_FIRST : '(parent not saved)'}</span>`}</td><td>${esc(convs[Number(c)].label)}</td><td class="num">${fmtNum(n)}</td></tr>`;
     }).join('')}</table>`;
     $('threads').querySelectorAll('[data-open]').forEach((r) => r.addEventListener('click', () => openThread(r.dataset.open)));
   };
@@ -802,8 +872,8 @@ td.files a{white-space:nowrap}
     'channel_archive', 'channel_unarchive', 'group_archive', 'group_unarchive', 'tabbed_canvas_updated', 'pinned_item', 'unpinned_item', 'bot_add', 'bot_remove', 'tombstone',
     'channel_convert_to_private', 'channel_convert_to_public']);
   const JOINS = new Set(['channel_join', 'group_join']);
-  const hasReplies = (m) => (repliesOf.get(`${m.c}:${m.t}`) || []).length > 0;
-  const isSys = (m) => SYS.has(m.s) && !hasReplies(m);
+  const hasReplies = (m) => repsOf(`${m.c}:${m.t}`).length > 0;
+  const isSys = (m) => SYS.has(m.s) && !repliesOf.has(`${m.c}:${m.t}`);
   const SYS_ICON = { channel_leave: '←', group_leave: '←', channel_name: '✎', group_name: '✎', channel_purpose: '✎', group_purpose: '✎', channel_topic: '✎', group_topic: '✎', tabbed_canvas_updated: '🗒️', pinned_item: '📌', unpinned_item: '📌', tombstone: '🗑️' };
   const sysHtml = (m, hl) => {
     const d = new Date(m.ms);
@@ -821,6 +891,7 @@ td.files a{white-space:nowrap}
     return `<div class="sys" id="${msgId(arr[0])}"><span class="sys-ic">→</span><span class="sys-text">${list} joined</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>`;
   };
 
+  const shownText = (m) => m.x.replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
   const msgHtml = (m, hl, o = {}) => {
     const d = new Date(m.ms);
     const meta = [];
@@ -841,7 +912,7 @@ td.files a{white-space:nowrap}
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
-    const text = String(m.x || '').replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
+    const text = shownText(m);
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
     const extra = o.after || '';
     if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
@@ -864,7 +935,7 @@ td.files a{white-space:nowrap}
     const key = `${p.c}:${p.t}`;
     const who = [...new Set(reps.map((r) => r.u))];
     const last = reps[reps.length - 1];
-    const ofSlack = p.r && p.r > reps.length ? ` of ${fmtNum(p.r)}` : '';
+    const ofSlack = p.r > repliesOf.get(key).length ? ` of ${fmtNum(p.r)}` : ''; // some were never saved
     const bar = `<button type="button" class="tbar" data-thread="${esc(key)}" aria-expanded="${open}"><span class="tav">${who.slice(0, 4).map((u) => avatar(u, 'xs')).join('')}</span><b>${fmtNum(reps.length)}${ofSlack} repl${reps.length === 1 && !ofSlack ? 'y' : 'ies'}</b><span class="tmeta">${plural(who.length, 'person', 'people')} · last reply ${esc(fmtShortDay(new Date(last.ms)))}</span><span class="caret">${open ? 'Hide' : 'Show'}</span></button>`;
     return { bar, box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
   };
@@ -909,7 +980,7 @@ td.files a{white-space:nowrap}
       const top = ppl[0][1];
       h += `<div class="rsec"><h4>People</h4>${ppl.slice(0, 8).map(([u, n]) => `<button type="button" class="rrow${F.person === u ? ' on' : ''}" data-person="${esc(u)}" title="${F.person === u ? 'Show everyone again' : 'Show only this person\'s messages'}">${avatar(u, 'sm')}<span class="rt"><b>${esc(nameOf(u))}</b><small>${plural(n, 'message')}</small><span class="pbar"><i style="width:${Math.round(n / top * 100)}%"></i></span></span></button>`).join('')}${ppl.length > 8 ? `<div class="rmore">and ${ppl.length - 8} more</div>` : ''}</div>`;
     }
-    const big = tops.filter((p) => !p.orphan && hasReplies(p)).map((p) => [p, repliesOf.get(`${p.c}:${p.t}`)]).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+    const big = tops.filter((p) => !p.orphan && hasReplies(p)).map((p) => [p, repsOf(`${p.c}:${p.t}`)]).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
     if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(`${p.c}:${p.t}`)}">${avatar(p.u, 'sm')}<span class="rt"><b>${esc(plainText(p.x).slice(0, 90) || 'Message with no text')}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
     const fl = [];
     for (let i = inConv.length - 1; i >= 0 && fl.length < 6; i--) for (const f of (inConv[i].f || [])) if (fl.length < 6) fl.push([inConv[i], f]);
@@ -955,9 +1026,9 @@ td.files a{white-space:nowrap}
       if (!m.p) topKeys.add(`${m.c}:${m.t}`);
     }
     const matched = new Set(inConv.map((m) => `${m.c}:${m.t}`));
-    const tops = [...topKeys].map((k) => byKey.get(k) || { orphan: k, ms: (repliesOf.get(k) || [{ ms: 0 }])[0].ms }).sort((a, b) => a.ms - b.ms);
+    const tops = [...topKeys].map((k) => topOf(k) || { orphan: k, ms: (repsOf(k)[0] || { ms: 0 }).ms }).sort((a, b) => a.ms - b.ms);
     if (focusKey) {
-      const idx = tops.findIndex((p) => `${p.c}:${p.t}` === focusKey);
+      const idx = tops.findIndex((p) => (p.orphan || `${p.c}:${p.t}`) === focusKey);
       if (idx >= 0 && tops.length - idx > shown) shown = tops.length - idx + 10;
     }
     if (pendingMonth) {
@@ -978,7 +1049,7 @@ td.files a{white-space:nowrap}
     head.innerHTML = `<div class="cid"><div class="ctitle"><span class="cic" style="color:${colourOf[F.open]};font-weight:700;font-size:18px">${ICONS[c.type] ? `<span style="display:inline-block;width:16px;height:16px">${ICONS[c.type]}</span>` : '#'}</span><h3>${esc(cleanLabel(c))}</h3><span class="ctype">${esc(TYPE_LABEL[c.type] || 'Conversation')}</span>${filteredNow ? '<span class="filtered" title="Only messages that match the filters at the top, with the threads they are in">Filtered</span>' : ''}</div>
       <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''} · times in ${esc(zoneAt(s.hi))}</div></div>
       <div class="tools"><select id="jumpMonth" aria-label="Jump to a month"><option value="">Jump to a month…</option>${months.map(([k, d, n]) => `<option value="${k}">${esc(fmtMonth(d))} (${fmtNum(n)})</option>`).join('')}</select>
-      <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
+      <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="shareBtn">Share</button><button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
     renderRail(c, s, inConv, tops, months, threads, people, nFiles);
 
     // Transcript
@@ -991,8 +1062,8 @@ td.files a{white-space:nowrap}
     for (const p of visible) {
       if (p.orphan) {
         flushJoins();
-        const reps = repliesOf.get(p.orphan) || [];
-        html += `<div class="thread orphan"><div class="note">Replies to a message that was not saved</div>${runHtml(reps, hl, true)}</div>`;
+        const at = p.orphan.indexOf(':'), t = p.orphan.slice(at + 1);
+        html += `<div class="thread orphan" id="${msgId({ c: F.open, t })}"><div class="note">${byKey.has(p.orphan) ? NO_FIRST : 'Replies to a message that was not saved'}</div>${runHtml(repsOf(p.orphan), hl, true)}</div>`;
         prev = null;
         continue;
       }
@@ -1010,7 +1081,7 @@ td.files a{white-space:nowrap}
         flushJoins(); html += sysHtml(p, hl); prev = null; continue;
       }
       flushJoins();
-      const reps = repliesOf.get(`${p.c}:${p.t}`) || [];
+      const reps = repsOf(`${p.c}:${p.t}`);
       const cont = prev && prev.u === p.u && p.ms - prev.ms < GROUP_MS && !p.s && !prev.s && !hasReplies(prev);
       let after = '';
       if (reps.length) {
@@ -1030,6 +1101,7 @@ td.files a{white-space:nowrap}
     tr.querySelectorAll('.thumb').forEach((b) => b.addEventListener('click', () => openLightbox(b)));
     $('jumpMonth').addEventListener('change', (e) => { if (e.target.value) { pendingMonth = e.target.value; renderReader(filtered()); } });
     $('toNewest').addEventListener('click', () => tr.scrollTo({ top: tr.scrollHeight, behavior: 'smooth' }));
+    $('shareBtn').addEventListener('click', () => openShare());
     $('railBtn').addEventListener('click', () => { railOn = !railOn; $('rail').hidden = !railOn; $('railBtn').classList.toggle('on', railOn); $('railBtn').setAttribute('aria-pressed', String(railOn)); });
     if ($('openAll')) $('openAll').addEventListener('click', () => tr.querySelectorAll('[data-thread]').forEach((b) => setThread(b, true)));
     if ($('closeAll')) $('closeAll').addEventListener('click', () => tr.querySelectorAll('[data-thread]').forEach((b) => setThread(b, false)));
@@ -1085,6 +1157,201 @@ td.files a{white-space:nowrap}
     if (el) { setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2000); }, 50); }
   };
 
+  // ------------------------------------------------------------ what a share holds
+  // The window, its count and every format read what buildSelection() returns and nothing else, so they cannot disagree.
+  const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+  const dayWords = (ms) => DATE.format(new Date(ms));
+  const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
+
+  // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
+  // o: only = just the messages that match, not their threads; whole = threads also outside the dates; files, reacts,
+  // notices and gone = whether file names, reactions, Slack's own notices and possibly deleted messages go out.
+  const buildSelection = (c, o, thread = '') => {
+    const { inDates, fits, lo, end } = filters(), narrowed = !!(F.person || F.q.trim()), dated = !!(F.from || F.to);
+    const rootOf = (m) => `${c}:${threadOf(m) || m.t}`, hit = (m) => inDates(m) && fits(m);
+    const unwanted = (m) => (isSys(m) && !o.notices ? 'notices' : m.d && !o.gone ? 'gone' : '');
+    const mine = msgs.filter((m) => m.c === c && (!thread || rootOf(m) === thread));
+    const roots = new Set(mine.filter((m) => hit(m) && !unwanted(m)).map(rootOf)); // the threads with a match in them
+    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
+    for (const m of mine) {
+      if (!hit(m) && !roots.has(rootOf(m))) continue; // the filters leave it out, and they are named
+      const no = !inDates(m) && !o.whole ? 'dates' : !hit(m) && o.only ? 'others' : unwanted(m);
+      if (no) { leftOut[no]++; why.set(m, no); } else out.push(m);
+    }
+    const items = [], itemOf = new Map();
+    for (const m of out) {
+      const k = rootOf(m), first = !threadOf(m);
+      let it = itemOf.get(k);
+      if (!it || (first && it.message)) { items.push(it = { message: null, replies: [], missing: '', started: 0 }); if (!itemOf.has(k)) itemOf.set(k, it); }
+      if (first) it.message = m; else it.replies.push(m);
+      if (!o.files) leftOut.files += m.f.length;
+      if (!o.reacts && m.re.length) leftOut.reacts++;
+      if (first && !o.only) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length);
+    }
+    for (const [k, it] of itemOf) if (!it.message) { const m = byKey.get(k); it.missing = why.get(m) || 'unsaved'; it.started = m ? m.ms : 0; }
+    const named = []; // the filters, in words
+    if (dated) named.push(`Dates: ${!F.from ? `up to ${dayWords(end - 1)}` : !F.to ? `from ${dayWords(lo)}` : daySpan(lo, end - 1)}${o.whole ? ', and whole threads, also outside these dates' : ''}`);
+    if (narrowed) named.push(`Only messages${F.person ? ` from ${nameOf(F.person)}` : ''}${F.q.trim() ? ` that match "${F.q.trim()}"` : ''}${o.only ? '' : dated && !o.whole ? ', with their threads inside these dates' : ', with their whole threads'}`);
+    const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
+    return {
+      about: { name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
+        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, filters: named, zone: zoneAt(to) },
+      items, leftOut, show: { files: o.files, reacts: o.reacts },
+    };
+  };
+
+  // The same facts in words, for the window and for the top of every copy
+  const shareSize = (a) => [plural(a.count, 'message'), ...(a.count ? [daySpan(a.from, a.to)] : []), ...(a.people ? [plural(a.people, 'person', 'people')] : [])].join(', ');
+  const shareWords = ({ about: a, leftOut: l }) => {
+    const were = (n, one, rest = '') => (n ? [`${plural(n, one)}${rest} ${n === 1 ? 'was' : 'were'} left out.`] : []);
+    return [...a.filters.map((f) => `${f}.`),
+      ...(l.dates ? [`${plural(l.dates, 'message')} of these threads ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
+      ...(l.others ? [`${plural(l.others, 'other message')} of these threads ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
+      ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
+      ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
+      ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to these messages than the archive has.`] : []),
+      ...(a.files ? ['Files are given by name only.'] : []), `Times are in ${a.zone}.`].join(' ');
+  };
+  const shareTop = (sel) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel)];
+
+  // What each format writes one after the other: a day, a line where the first message of a thread is missing, or a message
+  function* steps(sel) {
+    let day = '';
+    for (const { message, replies, missing, started } of sel.items) {
+      const ms = (message || replies[0]).ms;
+      if (dayWords(ms) !== day) { day = dayWords(ms); yield { day: `${WEEKDAY.format(new Date(ms))} ${day}` }; }
+      if (!message) yield { gap: { gone: NO_FIRST, dates: `(the thread started on ${dayWords(started)}, outside these dates)`, others: '(the first message of this thread does not match the filters)' }[missing] || '(the message that started this thread is not in the archive)' };
+      for (const m of message ? [message, ...replies] : replies) {
+        const d = new Date(m.ms), on = dayWords(m.ms);
+        yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${pad(d.getHours())}:${pad(d.getMinutes())}`,
+          marks: [m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
+          note: m.x.trim() || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
+            : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
+          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [],
+          reacts: sel.show.reacts ? m.re.map(([n, count]) => `${emojiFor(n) || `:${oneLine(n.split('::')[0])}:`} ${fmtNum(count)}`).join(', ') : '' };
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ a share as Markdown
+  // The text of a message comes out as merge.py writes it in a transcript: these are its one_line(), web_links_only(),
+  // no_tags(), md_safe(), mrkdwn_to_md() and md_body(). The tests compare the two, so change them together.
+  const SPACE = '\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000'; // what Python takes for a space
+  const RUNS = new RegExp(`[${SPACE}\\x00-\\x1f\\x7f-\\x9f]+`, 'g'), NOT_WEB = new RegExp(`\\]\\((?![${SPACE}]*(?:https?|mailto):)`, 'giu');
+  const oneLine = (s) => String(s || '').replace(RUNS, ' ').replace(/^ | $/g, '');
+  const noTags = (s) => s.replace(/<(?=[A-Za-z/!?])/g, '&lt;');
+  const mdSafe = (s) => noTags(s.replace(NOT_WEB, ']\\(').replaceAll('![', '!\\[').replaceAll(']:', ']\\:'));
+  const mrkdwnToMd = (text) => unent(text.replace(/<([^<>]+)>/g, (_, inner) => {
+    const bar = inner.indexOf('|'), first = bar < 0 ? inner : inner.slice(0, bar), rest = bar < 0 ? null : inner.slice(bar + 1);
+    if (inner[0] === '@') return `@${oneLine(names[first.slice(1)] || first.slice(1))}`;
+    if (inner[0] === '#') return `#${oneLine(rest == null ? first.slice(1) : rest.split('|')[0])}`;
+    if (inner[0] === '!') return rest == null ? `@${first.slice(1).split('^')[0]}` : oneLine(rest);
+    if (rest == null) return inner;
+    return /^(https?|mailto):/iu.test(first) ? `[${oneLine(rest)}](${first})` : oneLine(rest) || first;
+  }));
+  const mdBody = (text) => mdSafe(mrkdwnToMd(text));
+  const shareMd = (sel) => {
+    const out = [`# ${mdSafe(sel.about.name)}`, ...shareTop(sel).map((s) => mdSafe(oneLine(s)))];
+    for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {
+      if (!m) { out.push(day ? `## ${day}` : `_${gap}_`); continue; }
+      const lines = [`**${mdSafe(who)}** ${when}${marks.map((s) => ` _${s}_`).join('')}`, note || mdBody(m.x), files.map((f) => `📎 ${noTags(f.replace(/[[\]\\]/g, '\\$&'))}`).join(' '), reacts && `Reactions: ${mdSafe(reacts)}`];
+      const text = lines.filter(Boolean).join('  \n');
+      out.push(reply ? text.split('\n').map((l) => `> ${l}`).join('\n') : text);
+    }
+    return `${out.join('\n\n')}\n`;
+  };
+
+  // ------------------------------------------------------------ a share as formatted text
+  // A message as the page draws it, rebuilt from the few plain tags that a document or a mail keeps when it is pasted
+  const PLAIN = new Set(['a', 'b', 'i', 's', 'code', 'pre']);
+  const plainHtml = (raw) => {
+    const t = document.createElement('template');
+    t.innerHTML = linkify(raw);
+    const walk = (node, inPre) => [...node.childNodes].map((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return inPre ? esc(n.data) : esc(n.data).replace(/\n/g, '<br>');
+      const tag = n.className === 'quote' ? 'blockquote' : PLAIN.has(n.localName) ? n.localName : '', inner = walk(n, inPre || tag === 'pre');
+      return tag ? `<${tag}${tag === 'a' ? ` href="${esc(n.getAttribute('href'))}"` : ''}>${inner}</${tag}>` : inner;
+    }).join('');
+    return walk(t.content, false).replace(/<\/blockquote><br><blockquote>/g, '<br>'); // lines quoted one after the other
+  };
+  function* shareHtml(sel) {
+    for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {
+      if (!m) { yield day ? `<h3>${esc(day)}</h3>` : `<p><i>${esc(gap)}</i></p>`; continue; }
+      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), files.map((f) => `📎 ${esc(f)}`).join(' '), reacts && `Reactions: ${esc(reacts)}`];
+      const text = lines.filter(Boolean).join('<br>').replace(/<br>(?=<(?:pre|blockquote)>)|(<\/(?:pre|blockquote)>)<br>/g, '$1');
+      const box = /<(?:pre|blockquote)>/.test(text) ? 'div' : 'p'; // a paragraph cannot hold those two
+      yield reply ? `<blockquote><${box}>${text}</${box}></blockquote>` : `<${box}>${text}</${box}>`;
+    }
+  }
+  const shareDoc = (sel) => [`<h2>${esc(sel.about.name)}</h2>`, ...shareTop(sel).map((s) => `<p>${esc(s)}</p>`), ...shareHtml(sel)].join('');
+
+  // ------------------------------------------------------------ the Share window
+  const PREVIEW = 8; // days and messages shown of what will go out
+  let sharing = null; // what the window is open for: { c, thread, sel }
+  const drawShare = () => {
+    const on = (id) => $(id).checked;
+    const sel = sharing.sel = buildSelection(sharing.c, { only: !$('sh-scope').hidden && on('sh-only'), whole: !$('sh-dates').hidden && !on('sh-only') && on('sh-whole'),
+      files: on('sh-files'), reacts: on('sh-reacts'), notices: on('sh-notices'), gone: on('sh-gone') }, sharing.thread);
+    const { about } = sel, first = [];
+    $('sh-whole').disabled = !$('sh-scope').hidden && on('sh-only');
+    $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
+    for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
+    showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
+    $('sh-copy').disabled = $('sh-save').disabled = !about.count;
+    $('sh-said').textContent = '';
+  };
+  const showCopy = (html) => {
+    $('sh-preview').innerHTML = html; $('sh-preview').scrollTop = 0;
+    for (const a of $('sh-preview').querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener'; }
+  };
+  const openShare = (thread = '') => {
+    const c = F.open;
+    if ($('q').value !== F.q) { clearTimeout(qTimer); F.q = $('q').value; update(); } // typed a moment ago, and not searched for yet
+    if (F.open !== c) return; // nothing here matches that, so another conversation is on the screen now
+    sharing = { c, thread, sel: null };
+    $('sh-scope').hidden = !(F.person || F.q.trim()); $('sh-dates').hidden = !(F.from || F.to);
+    for (const id of ['sh-threads', 'sh-files']) $(id).checked = true;
+    for (const id of ['sh-whole', 'sh-reacts', 'sh-notices']) $(id).checked = false;
+    $('sh-gone').checked = !hideGone;
+    const type = convs[c].type;
+    $('sh-caution').hidden = type === 'channel';
+    $('sh-caution').textContent = type === 'channel' ? '' : `This ${type ? 'is' : 'may be'} a private conversation. Check that the people in it are happy for you to share it.`;
+    drawShare();
+    $('share').showModal();
+  };
+  // A name without what a file name cannot hold, and not too long: safe_name() in merge.py
+  const safeName = (s) => (s || 'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, '');
+  const copyShare = async () => {
+    const { sel } = sharing, html = shareDoc(sel), blob = (type, text) => new Blob([text], { type });
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob('text/html', html), 'text/plain': blob('text/plain', shareMd(sel)) })]);
+      if (sharing && sharing.sel === sel) $('sh-said').textContent = `Copied ${plural(sel.about.count, 'message')}. You can paste ${sel.about.count === 1 ? 'it' : 'them'} into a document, a mail or a chat.`;
+    } catch (e) { // the browser refuses, or does not know how
+      if (!sharing || sharing.sel !== sel) return;
+      showCopy(html); $('sh-preview').focus();
+      getSelection().selectAllChildren($('sh-preview'));
+      $('sh-said').textContent = 'The browser did not allow copying. All of the text is selected above: press Ctrl+C, or Cmd+C on a Mac.';
+    }
+  };
+  const saveShare = () => {
+    const { sel } = sharing, { name, from, to } = sel.about, a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([shareMd(sel)], { type: 'text/markdown' }));
+    a.download = `${safeName(name.replace(/^#/, ''))}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000); // once the browser has surely begun
+    $('sh-said').textContent = `The browser saves ${plural(sel.about.count, 'message')} as ${a.download}.`;
+  };
+  $('share').addEventListener('change', drawShare);
+  $('sh-copy').addEventListener('click', copyShare);
+  $('sh-save').addEventListener('click', saveShare);
+  $('sh-close').addEventListener('click', () => $('share').close());
+  $('share').addEventListener('close', () => { sharing = null; $('sh-preview').innerHTML = ''; if ($('shareBtn')) $('shareBtn').focus(); });
+  $('share').addEventListener('keydown', (e) => { // Tab goes round inside the window
+    if (e.key !== 'Tab') return;
+    const all = [...$('share').querySelectorAll('button, input, a[href], [tabindex]')].filter((n) => !n.disabled && n.getClientRects().length), last = all[all.length - 1];
+    if (document.activeElement === (e.shiftKey ? all[0] : last)) { e.preventDefault(); (e.shiftKey ? last : all[0]).focus(); }
+  });
+
   // ------------------------------------------------------------ pages
   const showPage = (pg) => {
     if (pg !== 'messages') pg = 'insights';
@@ -1100,12 +1367,15 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ update
   const update = () => {
-    const list = filtered();
+    const all = matching(), list = all.filter((m) => !isHidden(m)), hidden = all.length - list.length, total = msgs.filter((m) => !isHidden(m)).length;
     $('from').value = F.from || ''; $('to').value = F.to || ''; $('person').value = F.person;
     convMenu.querySelectorAll('[data-conv]').forEach((cb) => { cb.checked = F.convs.has(Number(cb.dataset.conv)); });
     $('convBtn').textContent = F.convs.size === convs.length ? `All conversations (${convs.length})` : `${F.convs.size} of ${convs.length} conversations`;
     $('convBtn').classList.toggle('on', F.convs.size !== convs.length);
-    $('count').textContent = list.length === msgs.length ? '' : `${fmtNum(list.length)} of ${fmtNum(msgs.length)} messages match`;
+    $('count').textContent = list.length === total ? '' : `${fmtNum(list.length)} of ${fmtNum(total)} messages match`;
+    $('gone').value = hideGone ? 'hide' : 'show';
+    $('goneNote').innerHTML = hidden ? `${plural(hidden, 'possibly deleted message')} ${hidden === 1 ? 'is' : 'are'} hidden. <button type="button" class="link">Show ${hidden === 1 ? 'it' : 'them'}</button>` : '';
+    if (hidden) $('goneNote').querySelector('button').addEventListener('click', () => { setGone(false); $('gone').focus(); });
     tiles(list); activity(list); heat(list); peopleChart(list); threadsTable(list); convTable(list); coverage();
     $('navMsgs').textContent = fmtNum(list.length);
     shown = PAGE; renderReader(list);
