@@ -354,6 +354,15 @@ const PARTS = {
           return [f.first && who === 'Not connected' && await nothingLeft(), { f, who, left: await records() }];
         } finally { await tab.signIn('sam'); }
       });
+      await step('34. the sign-in to Slack is forgotten too: after moving to another workspace, only that one’s is used', async () => {
+        await fresh('/client/T0MOCK/C0RANDOM?teams=both'); await sleep(500);
+        const f = await forget(tab);
+        await tab.run(`history.pushState(null, '', '/client/T0TIDE/C0TIDEHQ'); await wait(300);
+          const real = window.fetch; window.__tokens = []; window.fetch = (url, o) => { const t = o && o.body && o.body.get && o.body.get('token'); if (t) window.__tokens.push(t.slice(10, 14) + ' ' + url.split('/api/')[1]); return real(url, o); }; return true;`);
+        await agree(tab); await sleep(2500);
+        const sent = await tab.run('return window.__tokens;');
+        return [f.first && sent.some((x) => x.startsWith('2222')) && !sent.some((x) => x.startsWith('0000')), sent];
+      });
     } finally { await rig.stop(); }
   },
 

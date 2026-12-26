@@ -367,6 +367,7 @@
     };
     return {
       get: () => s,
+      drop: () => { s = null; },
       // The workspace this tab is for, read from the page without asking Slack, or null
       here: () => { try { return read().teamId; } catch (e) { return null; } },
       // True when the tab has moved to another workspace, or someone else signed in, since the panel connected
@@ -460,7 +461,7 @@
 
   const api = async (method, params, ctx) => {
     const now = Session.get();
-    const sess = ctx.sess && now.owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
+    const sess = ctx.sess && (now || {}).owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
     if (!sess) throw new Error('Not connected. Press Test connection first.');
     for (let attempt = 0; attempt < 6; attempt++) {
       if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError();
@@ -3523,6 +3524,7 @@
     agreed = false;
     settings = { ...DEFAULTS };
     Object.assign(Owner, { id: null, sure: false, ids: [] });
+    Session.drop();
     me = null; legacy = null; resumeOffer = null; afterCancel = null; batch = null; flashMsg = null; lastEstimate = null;
     progress = { phase: '', done: 0, total: null, unit: '', log: [] };
     Object.assign(saveForm, { ...SAVE_FORM });
