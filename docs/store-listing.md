@@ -32,7 +32,7 @@ Chrome allows [132 characters](https://developer.chrome.com/docs/extensions/refe
 > - Saves a channel, direct message, group message or single thread that you choose
 > - Adds only what is new the next time
 > - Keeps threads, edits and, if you want, pictures and files
-> - Builds a page you can search and read offline
+> - Works with a separate Python program, from the project's GitHub repository, that builds a page you can search and read offline
 >
 > **What it does not do**
 >
@@ -56,7 +56,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 >
 > **I understand, and I am allowed to save these conversations** / **Not now**
 
-- Shown once, before the first request to Slack, and again if what the tool collects changes.
+- Shown before the first request to Slack, and again after **Forget all local data** or if what the tool collects changes.
 - **Not now** removes the panel. Nothing has been read.
 - The two links lead to this repository, so they work for others only once it is public.
 

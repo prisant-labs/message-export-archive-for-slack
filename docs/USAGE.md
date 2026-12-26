@@ -81,7 +81,7 @@ The panel connects by itself. The top line shows **Signed in as ...**. If it say
 
 ## Saving a conversation
 
-1. Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's **DMs** list, for example, does not put the conversation in the address), press **Find a conversation**, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Opening another conversation in Slack replaces a Find choice.
+1. Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's **DMs** list, for example, does not put the conversation in the address), press **Find a conversation**, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Find does not list archived channels, and it finds a DM by a name only when the panel has seen that name before. Open those in Slack instead. Opening another conversation in Slack replaces a Find choice.
 2. On the **Save** tab, the panel shows the conversation's name. To save from a link instead, click in the link box and paste, or press **Paste** (Chrome asks once to allow clipboard access). A link to a whole conversation saves that conversation, and a link to a message saves its thread. Anything else is refused, also half a link to a thread: the panel says so, and the save button is off until you put the link right or press **Clear**.
 3. Choose the **date range**:
    - **Since last save** (available once the conversation has been saved)
@@ -93,11 +93,11 @@ The panel connects by itself. The top line shows **Signed in as ...**. If it say
    - a chart of messages per day (hover a bar for its count)
    - how many more Slack calls and roughly how many minutes
 6. Press **Continue**, **Save without threads**, or **Cancel**.
-7. When it finishes, the capture file is in the `chat-export` folder in your downloads folder as `chatexport_<name>_<id>_<date>_<code>.json`.
+7. When it finishes, the capture file is in the `chat-export` folder in your downloads folder as `chatexport_<name>_<id>_<date-time>_<code>.json`.
 
 Downloaded attachments are saved as **one zip per capture** (`chatexport-files_<name>_<id>_<code>.zip`, named like the capture file, for example `chatexport-files_design-crit_C0MOCK2_3190d2a8.zip`) next to the capture file, so the browser asks about one file instead of one per attachment. After a rename, both carry the new name. `merge.py` unzips it into the archive. The zip also holds `README.txt` (the conversation or thread, workspace, date range, who captured it, the capture file it belongs to, and each file with when it was posted and by whom) and `manifest.json` (the same details for programs, with Slack IDs, topic, purpose, members, each file's message time and link, and any files left out with the reason), so the zip makes sense on its own. Turn zips off in Settings to get one download per file.
 
-The first time a run downloads more than one file, Chrome asks whether Slack may download multiple files; allow it. If your browser asks what to do with each download (Open, Save As, Save), choose **Save**; files left unanswered are not saved. The panel keeps each file available to the browser for an hour, so a slow answer to a Save dialog still works.
+The first time a run downloads more than one file, Chrome asks whether Slack may download multiple files; allow it. If your browser asks what to do with each download (Open, Save As, Save), choose **Save**; files left unanswered are not saved. The panel waits at most 10 minutes for a Save dialog. After that it says that the save was not confirmed and records nothing, so save again.
 
 ## Saving one thread
 
@@ -115,7 +115,7 @@ Then press **Save thread**. No estimate step; threads are small.
 - An open card shows the newest message saved (where the next update starts), the last run and its result, how much has been saved (number of saves, from the start or from which date), the Slack ID, and the **Files to save with updates** setting. Its buttons: **Save new messages** (this conversation only, from its newest saved message; **Save whole history** if it has never been saved here), **Open in Slack**, **New tab ↗**, and **Remove**. After Remove, the message at the top has **Undo**, which puts it back in the same place with its starting point.
 - **Update all since last save** saves each conversation in turn. The line under the button says how many conversations it will run. **What to expect** opens the details, worked out from your own list (no Slack calls):
   - each conversation starts at its newest saved message, and the 14 days before it are read again, which catches first replies, edits and deletions on messages already saved;
-  - when all it reads is the same as at the last save, no file is saved for that conversation. Its card says when it was checked, and the next update starts from the same place. A new message or reply counts as new, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file;
+  - when all it reads is the same as at the last save, no file is saved for that conversation. Its card says when it was checked, and the next update starts from the same place. A new message or reply counts as new, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file. A conversation also gets a file from every update, even with nothing new, while replies or attachments of it are missing, or when its newest message has a file that the update downloads;
   - new replies are also fetched for older threads that were active in those 14 days or since (it shows how many that is now); replies, edits and deletions in anything older are not picked up, so save the whole conversation again for those, or raise the number of days in Settings for one run;
   - conversations never saved in this browser ask first, then save their whole history;
   - the least number of Slack calls it will make and roughly how long that takes at the current pace, next to the calls left today; busy conversations need more;
@@ -176,7 +176,7 @@ Questions that come up:
 - **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update saves what the limit left, and asks once before it saves what lies between two periods. **Get them** saves it whenever you like.
 - **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only. When Slack says that one was deleted, or that the plan hides it, it goes off the card, and the result of that update says so.
 - **Another workspace, or someone else in this browser?** Each has a watch list, history and starting points of their own.
-- **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, use **From / to** dates for the first save.
+- **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, import `archive/restore-watchlist.json` on the Watch list tab, or use **From / to** dates for the first save. To take everything the panel keeps, use **Export everything** and **Import everything** in **Settings**.
 
 ## Limits, pacing and the daily budget
 
@@ -199,7 +199,7 @@ All limits are in **Settings**.
 - A chart of Slack calls per day for the last 14 days, with the daily cap line.
 - One card per run: status, conversation, when, range, time taken, and counts (messages, replies, threads, attachments saved, API calls, slow-downs, errors).
 - **Files saved to your computer** on each card lists the capture file and the attachments zip (or each attachment file), with **Copy path**, **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command** (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default `~/Downloads`); the names listed are the ones the files got, so one ends in a number such as (1) when its name was taken. The merge command uses the **Tool folder** set in Settings; when it is blank, run the command from the tool folder.
-- **Your exports** lists watch-list and history exports you saved, with Copy path.
+- **Your exports** lists the watch-list, history and **Export everything** files you saved, with Copy path.
 - Web pages cannot open files on your computer, so the panel offers paths to copy. (The extension can open one: the viewer, with **Open viewer**.) After merging, the viewer's runs table links each run's capture, attachments folder, transcript and merged messages.
 - **Export history JSON** saves the list. It lives in the browser; the permanent record is inside each capture file, and `merge.py` builds the full history from them.
 
@@ -224,7 +224,7 @@ It runs only on this computer (127.0.0.1, with a random key in its address that 
 
 Double-click **Automatic merging on or off.command** in the tool folder, or run `python3 auto_merge.py --install`. A background job then watches the save folder set on the merge page. When a file lands there, and every 30 minutes in case one was missed, it waits until downloads have finished, merges with `--move --markdown`, and shows a notification with what it added. With nothing waiting it does nothing and says nothing.
 
-- The routine becomes: run **Update all since last save** on the Watch list tab; a minute later the archive, the transcripts and the viewer are up to date and the save folder is empty again.
+- The routine becomes: run **Update all since last save** on the Watch list tab; a minute later the archive, the transcripts and the viewer are up to date and the save folder is empty again. For this, set the save folder on the merge page to `chat-export` in your downloads folder. With the whole downloads folder it can take up to 30 minutes.
 - Results: the notification, `_local/auto-merge.log` (each run's merge output), and `python3 auto_merge.py --status`.
 - A capture whose zip has not arrived is kept and finished when the zip lands.
 - Only one merge writes to the archive at a time, so the merge page, a Terminal run and the job never collide.
@@ -243,7 +243,7 @@ Useful options:
 
 | Option | Does |
 |---|---|
-| `--move` | After each capture or attachment is safely copied into the archive, delete it from Downloads, including captures and zips merged on an earlier run |
+| `--move` | After each capture or attachment is safely copied into the archive, delete it from the folder it was read from, including captures and zips merged on an earlier run |
 | `--markdown` | Also write `conversation.md` for each conversation, threads nested, and the two files for AI assistants (with what you [chose](#choosing-what-goes-into-these-two-files) for this archive) |
 | `--inbox <folder>` | Read captures from another folder (and its subfolders, up to three levels down) |
 | `--archive <folder>` | Use another archive folder |
@@ -359,7 +359,7 @@ If the browser does not allow copying, the window shows all of the text, selecte
 To browse captures without clearing the folder they are in, merge without `--move`; the originals stay put and merging again later skips what is already in:
 
 ```bash
-python3 merge.py --inbox ~/slack-conversations --markdown --open
+python3 merge.py --inbox ~/Downloads/chat-export --markdown --open
 ```
 
 ## Where things live
@@ -408,6 +408,8 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | The merge says **skip ...** and a reason | That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with **From / to** dates. |
 | The merge says **kept ...** and a reason | The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished. |
 | The merge says that a record or a copy in the archive **was damaged** | Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in `archive/raw/`. The damaged file is kept beside it, with `.damaged-1` after its name. If the line names captures it could not use, what only they held is missing: save that period again with **From / to** dates, or put those files back into `archive/raw/` from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too. |
+| The merge says that **the extension is newer than the merge scripts** | The browser extension was updated and `merge.py` was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension. |
+| The merge says that **the files for AI assistants were not made** | The saved choice of what goes into them is damaged. Everything else was merged. Choose again on the merge page and press **Save choice** (see [Choosing what goes into these two files](#choosing-what-goes-into-these-two-files)). |
 | Automatic merging says **Nothing was merged** and mentions settings | Its settings file could not be read. Open the merge page, check both folders, and merge once. |
 | Slack looks wrong with the panel docked | Settings > Panel > Position: **Docked on the right, on top of Slack**, or float it with **⇱**. Reloading the Slack tab undoes the docking completely. |
 | **That is not a link to a Slack message or conversation** | In Slack, use **Copy link** on a message, or press **Clear** to use the open conversation. |
@@ -436,7 +438,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | **The extension did not confirm that ... was saved** | The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then **Resume** or **Save what was collected**. If the file is in `chat-export` after all, that does no harm: merging removes the overlap. |
 | **The extension stopped answering** | The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then **Resume**. |
 | **Whose are these?** | Data stored by a version before 1.5.4 does not say which workspace it belongs to. Tick the conversations of the workspace on the screen, and the unfinished save if it is yours. The rest are offered when you open the panel in another one. Nothing is deleted. |
-| **This browser is not signed in to the workspace in the address** | You signed out of it, perhaps in another tab. Sign in again in Slack, then press **Test connection** in Settings. |
+| **This browser is not signed in to the workspace in the address** | You signed out of it, perhaps in another tab. Sign in again in Slack, then press **Test connection** at the top of the panel. |
 | **... without a starting point, because the file does not say who saved them** | Several people saved into that archive, and some captures do not name anyone. Their starting points could be someone else's, so they are not used. The first update asks, then saves everything. |
 | **Left out the starting point of ...: it has a date that cannot be right** | The file has a date in the future. With it, updates would skip messages, so it is not used. |
 | **The replies of ... threads could not be fetched** | Slack refused them this time. The next two updates try again. After that, press **Get them** on the watch-list card. |
@@ -463,7 +465,7 @@ The extension has its own test, which loads it into a throwaway headless Chrome 
 node tests/test_extension.mjs
 ```
 
-It makes 86 checks: the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `chat-export` with no dialog, the since-last-save point is kept, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, and an empty watch list offers **Restore from your last merge** only once `merge.py` has written its copy, and restores in one click, the list draws at once even if that check never answers, and the docked panel leaves the page beside it (nothing reaches under it, even parts sized to the window). `PROMPT=1 node tests/test_extension.mjs` runs it as a browser that asks where to save, and checks that a cancelled dialog records nothing (44 checks). It also checks that one update saves one batch file and records nothing until it is saved, that an update catches first replies, edits and deletions on messages already saved, that another copy of the tool in the same browser never stores this panel's data, that the session token goes to Slack addresses only, that a save counts only once the extension confirms its file, that a capture never names an attachment that is not there, and that **Open viewer** opens the viewer and never tells the page where it is.
+It makes 86 checks: the toolbar button opens a connected panel, page storage moves into the extension, a capture saves into `chat-export` with no dialog, the since-last-save point is kept, Import JSON restores a watch list and where each conversation left off, the watch list survives the site data being cleared, a Slack tab opened before the extension still gets its storage, and an empty watch list offers **Restore from your last merge** only once `merge.py` has written its copy, and restores in one click, the list draws at once even if that check never answers, and the docked panel leaves the page beside it (nothing reaches under it, even parts sized to the window). `PROMPT=1 node tests/test_extension.mjs` (in PowerShell: `$env:PROMPT='1'; node tests/test_extension.mjs; $env:PROMPT=''`) runs it as a browser that asks where to save, and checks that a cancelled dialog records nothing (44 checks). It also checks that one update saves one batch file and records nothing until it is saved, that an update catches first replies, edits and deletions on messages already saved, that another copy of the tool in the same browser never stores this panel's data, that the session token goes to Slack addresses only, that a save counts only once the extension confirms its file, that a capture never names an attachment that is not there, and that **Open viewer** opens the viewer and never tells the page where it is.
 
 [CONTRIBUTING.md](../CONTRIBUTING.md) lists the mock's options for testing specific behaviour.
 
@@ -481,7 +483,7 @@ It makes 86 checks: the toolbar button opens a connected panel, page storage mov
 
 **Run on a real archive (version 1.5.0):** the two files for AI assistants, with every message present exactly once.
 
-**Not yet tried on a real workspace:** version 1.7.0 itself, and most of what is new since 1.4.1. That covers the question before the first use, the panel out of reach of the page's code, and the named gaps. **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1) have not been tried either. All of it passes its tests on the mock. The table in the [README](../README.md#status) has the detail.
+**Not yet tried on a real workspace:** versions 1.7.0 and 1.8.0 themselves, and most of what is new since 1.4.1. That covers the question before the first use, the panel out of reach of the page's code, the named gaps, sharing from the viewer, attachments that are tried again, and an archive that repairs itself. How a shared conversation looks after pasting it into another program has not been looked at either. **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1) have not been tried either. All of it passes its tests on the mock. The table in the [README](../README.md#status) has the detail.
 
 Reports from real use are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 

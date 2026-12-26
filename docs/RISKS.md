@@ -1,6 +1,6 @@
 # How it reads Slack, and the risks
 
-Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.7.0 and is not legal advice.
+Read this before you use the tool. The short version is first; the detail follows for anyone who wants it, including a security team. It describes version 1.8.0 and is not legal advice.
 
 ## The short version
 

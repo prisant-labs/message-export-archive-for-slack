@@ -2,6 +2,71 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
+## v1.8.0 - share a conversation, see everything in it (not released)
+
+You can hand one conversation to someone else, the viewer shows what it left out before, and saves and merges look after more of what can go wrong. Tested with a fake Slack only, not yet on a real one.
+
+**After updating:** merge once, with readable transcripts on if you use them. That adds the content of app messages, link previews and forwards to the archive you already have. Nothing needs to be saved again.
+
+**Sharing**
+
+- **New: Share, on each conversation and each thread in the viewer.** A window shows what will go out and what is left out, with a preview. Then you copy it for a document, a mail or a chat, save it as Markdown, or print it, also as a PDF with the saved pictures. It follows the filters and dates on the screen.
+- **Also as a CSV, a web page or JSON:** a table for a spreadsheet, one file to send that opens in any browser, or data for another program. Text in a CSV cannot run as a formula. `merge.py` does not take a shared JSON back into the archive, because it is only a part of it. It says so and leaves the file where it is.
+- Every share but a CSV says how many messages it holds, which dates and filters were used, what was left out, and which time zone the times are in. A CSV holds only the messages. A share names files and leaves out their address in Slack. Links written in the text of a message stay.
+- **New setting beside the filters: Possibly deleted messages.** Show and mark them, or hide them in the viewer and in what you share. Hiding deletes nothing.
+
+**A viewer that shows more**
+
+- **App messages, link previews and forwarded messages show what they say,** in the viewer, its search, the transcripts, the files for AI assistants and everything you share. Before, an incident channel could read as empty lines. Buttons are named but cannot be pressed, and no picture is loaded from the internet.
+- **The coverage chart no longer claims too much.** It draws a bar only for a period that was saved in full. A save that stopped at the message limit has a bar only for the part it saved in full. A save that another limit stopped, a cancelled one and one of a single thread have none.
+- **A reply that was also sent to the channel shows in both places,** in its thread and in the channel, and is marked. It is counted once.
+- Search finds what you can read on the screen: names of mentioned people and channels, file names, link addresses, and text next to an emoji.
+- The viewer and the transcripts say which time zone their times are in.
+- A file that Slack no longer hands over says what happened to it. Your direct message with yourself reads as **Notes to yourself**. People from another company are marked in the channels you share with them, where the saved messages prove it.
+- **Fix: links that hold `&` open the right page,** and names and labels no longer show codes such as `&amp;`. A label that holds `|` is shown whole.
+- Fix: a code block of several lines keeps its first line in the transcripts, and neither it nor a line of `~~~` swallows the messages after it. An old transcript is corrected the next time it is written.
+- Fix: **Details** counts and lists threads whose first message was never saved.
+
+**Saves**
+
+- **New: Get the rest.** When a save stops at the message limit, a button saves the older part that was left out, with the same choices for threads and attachments.
+- **An update that finds nothing new saves no file,** and says so. A conversation still gets a file while replies or attachments of it are missing, or when its newest message has an attachment that updates download. The card shows when the conversation was last checked. An edit, a deletion, a reaction or a new name counts as new. **Save** on the Save tab always writes its file.
+- **A save that stopped inside a long thread goes on inside that thread** when you press **Resume**. Before, it read the thread again from its start, and a thread longer than the limit could never be finished. The file of the stopped save now holds the replies that were read, and says that the thread is partly saved.
+- **Fix: the capture names the files that are really on your disk.** When a name is taken, the browser adds a number such as ` (1)`. The capture still gave the name without it, so the merge could miss attachments, for example after **Resume**. The guide told you to delete a file that ends in ` (1)`. Please do not: it can be the only copy.
+- **An attachment that could not be downloaded is tried again** by the next updates that save files of its kind, three times in all with the first try. The card of the conversation says how many are missing, and **Get them** asks once more. When Slack says that one was deleted, the panel says so and stops asking. Before, updates did not ask for it again, and the Watch list did not show it.
+- **One Slack tab at a time works on your unfinished save.** Another tab says that a save is running, and cannot discard, resume or replace it. It offers the unfinished save as soon as the first tab is closed. When its own offer is out of date, it shows what is there now. Before, a second tab could delete what the first was collecting.
+- **Forget all local data forgets everything** that the tool keeps in the browser. Before, an old copy could come back after a reload. It also drops the Slack sign-in it held in the tab, and asks the first question again. It does not start while a save runs in any Slack tab, and says so. The day's request count stays, and so do your files.
+- **Fix: a pasted link that is not a link to a conversation is refused,** and the panel says why. Before, the conversation that was open was chosen in its place. A link to a whole conversation now also works in the form `.../archives/<conversation ID>`.
+- Fix: when a resumed save writes a second zip of attachments, its `README.txt` and `manifest.json` no longer list files of the other zip as if they were in this one. `manifest.json` names the other zip for those, under `not_in_zip`.
+- The extension saves only files that its own panel made, and refuses any other address.
+- Fix: after a channel is renamed, the zip and the capture carry the same, current name.
+- The size limits for one attachment and for all attachments of one save can be set to 1,000 MB at most. A large update is split into more files, now also halfway through a conversation. Before, a zip could grow too large to open.
+- Fix: in **Whose are these?**, the button takes what you chose. Pressed right after changing tabs, it could take over a conversation you had unticked.
+- When a large update cannot save its file halfway through a conversation, that conversation is shown as not finished.
+
+**Merges**
+
+- **A damaged archive repairs itself.** When a file in which the archive keeps its records is damaged, for example by a full disk or a power cut, the next merge builds it again from the saved captures in the archive and says so. The damaged file is kept beside it. Before, every merge stopped there.
+- **New: choose what goes into the files for AI assistants.** On the merge page you can leave out all direct and group messages, or single conversations, and set how many days the recent file covers. The choice is kept with the archive, and every way of merging follows it. Until you change it, everything goes in, as before.
+- **The merge says when your extension is newer than the merge scripts,** and so do the merge page and automatic merging. Update both together.
+- **Fix: messages are no longer marked as possibly deleted because someone else saved the conversation.** Only a message that your own earlier save had counts. Marks that are wrong already stay.
+- **Fix: the order of merging no longer matters for deleted messages.** When you merged an old backup, or saves from a second computer, after newer ones, a message that was deleted in between looked as if it was still there. A save of one thread now also notices that its last reply was deleted.
+- Fix: a reply that was also sent to the channel always shows in the channel, whichever of your saves is merged first.
+- **An app that changes its message leaves a trace.** The archive keeps the earlier version, as it does for an edit, and the viewer and transcripts say that the message changed.
+- **The merge page says what it skipped and why,** how many messages were not seen, and how many files have not arrived. It no longer says that all is done when something was left out.
+- A file shared in several messages is linked from all of them, also when the saves were merged at different times.
+- A damaged capture inside a batch file leaves out only that capture.
+- Text or a file name in a capture can no longer write a line of its own into the results of a merge.
+- Merging into very large conversations with many threads is much faster. One of 100,000 made-up messages took 11 seconds instead of three minutes.
+- Fix: a conversation whose name has letters that a Windows console cannot show no longer stops the merge.
+- Fix: the merge page no longer fails with "Failed to fetch" when two of its requests come together.
+
+**For developers**
+
+- A new test merges made-up saves in a random order, stops some merges half way and damages some archives, and compares the result with a plain merge. It found several of the faults above.
+- `tests/folder-checks/` is a small test extension with a one-page checklist, for the seven checks that a simpler install waits on.
+- GitHub also runs the extension test with a cancelled Save dialog.
+
 ## v1.7.0 - it asks first, and Slack's page cannot reach it
 
 The first public release, marked as a pre-release.

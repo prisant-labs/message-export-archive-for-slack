@@ -11,7 +11,7 @@ One document per picked idea, plus notes on the getting-started flow. The [backl
 |---|---|---|---|---|---|
 | 1 | P2.14 | A guided getting-started flow, worked out together first | [Notes](getting-started.md) | Not sized | A working session |
 | 2 | P2.15 | A full-page experience | [Backlog](../../BACKLOG.md#p2---easier-to-install-and-use), no spec yet | Not sized | Agreement on what the page is for |
-| 3 | P2.8, P2.7 | A simpler install, then a store page | [Approach](simpler-install.md), [draft store text](../store-listing.md) | L | Seven browser checks; for the store page, Slack's rules and P0.9 |
+| 3 | P2.8, P2.7 | A simpler install, then a store page | [Approach](simpler-install.md), [draft store text](../store-listing.md) | L | Seven browser checks; for the store page, the name and Slack's rules |
 
 **When someone needs it:** P2.11, [a zip with attachments](file-formats.md) of many conversations at once. Size M.
 

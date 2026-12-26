@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Message Archive - merge captures into one local archive (v1.7.0).
+"""Message Archive - merge captures into one local archive (v1.8.0).
 
 Reads capture files written by the panel (extension/panel.js) (chatexport_*.json,
 usually in ~/Downloads, including subfolders up to three levels down) and batch files
@@ -43,7 +43,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-TOOL_VERSION = "1.7.0"
+TOOL_VERSION = "1.8.0"
 CAPTURE_FORMATS = {"chat-export-capture", "slack-backup-capture"}  # the second is from before v1.5.0
 PREFIXES = ("chatexport", "slackbackup")  # how capture files start; the second is from before v1.5.0
 SUPPORTED_VERSIONS = {1}
