@@ -1272,7 +1272,7 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ a share as Markdown
   // The text of a message comes out as merge.py writes it in a transcript: these are its one_line(), web_links_only(),
-  // no_tags(), md_safe(), mrkdwn_to_md() and md_body(). The tests compare the two, so change them together.
+  // no_tags(), md_safe(), mrkdwn_to_md(), code_blocks() and md_body(). The tests compare the two, so change them together.
   const SPACE = '\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000'; // what Python takes for a space
   const RUNS = new RegExp(`[${SPACE}\\x00-\\x1f\\x7f-\\x9f]+`, 'g'), NOT_WEB = new RegExp(`\\]\\((?![${SPACE}]*(?:https?|mailto):)`, 'giu');
   const oneLine = (s) => String(s || '').replace(RUNS, ' ').replace(/^ | $/g, '');
@@ -1286,7 +1286,12 @@ td.files a{white-space:nowrap}
     if (rest == null) return inner;
     return /^(https?|mailto):/iu.test(first) ? `[${oneLine(rest)}](${first})` : oneLine(rest) || first;
   }));
-  const mdBody = (text) => mdSafe(mrkdwnToMd(text));
+  const codeBlocks = (text) => text.replace(/```(.*?)```|```/gs, (marks, code, at) => {
+    const alone = (near) => (!near || '\r\n'.includes(near) ? '' : '\n');
+    if (!code) return '\\`'.repeat(marks.length);
+    return code.includes('\n') ? `${alone(text[at - 1])}\`\`\`${alone(code[0])}${code}${alone(code[code.length - 1])}\`\`\`${alone(text[at + marks.length])}` : marks;
+  });
+  const mdBody = (text) => codeBlocks(mdSafe(mrkdwnToMd(text)));
   const shareMd = (sel) => {
     const out = [`# ${mdSafe(sel.about.name)}`, ...shareTop(sel).map((s) => mdSafe(oneLine(s)))];
     for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {

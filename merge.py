@@ -1370,9 +1370,25 @@ def mrkdwn_to_md(text, directory):
     return out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
+def code_blocks(text):
+    """Slack writes a code block of several lines with its marks against the text. On a markdown page the first line would
+    be lost, and the block would run on into the next message. So the marks get lines of their own, and marks with no
+    partner, or with nothing between them, become plain text."""
+    alone = lambda near: "" if near in "\r\n" else "\n"  # `near` is empty where the text begins or ends
+
+    def block(m):
+        code, at, end = m[1], m.start(), m.end()
+        if not code:
+            return "\\`" * len(m[0])
+        if "\n" not in code:
+            return m[0]
+        return f"{alone(text[at - 1:at])}```{alone(code[0])}{code}{alone(code[-1])}```{alone(text[end:end + 1])}"
+    return re.sub(r"```(.*?)```|```", block, text, flags=re.DOTALL)
+
+
 def md_body(text, directory):
     """The text of a message for a markdown page."""
-    return md_safe(mrkdwn_to_md(text, directory))
+    return code_blocks(md_safe(mrkdwn_to_md(text, directory)))
 
 
 def author_of(msg, directory):
