@@ -7,6 +7,7 @@ Everything here is made up and lives in temporary folders. The largest check sto
 file operation in turn, runs it again with --move, and expects the same archive as a merge that was never
 stopped. Python 3 standard library only; no browser needed.
 """
+import ast
 import contextlib
 import copy
 import errno
@@ -1134,6 +1135,13 @@ class Safety(unittest.TestCase):
         (self.inbox / f["downloaded_as"]).write_text("no zip", encoding="utf-8")
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual([x.split(" ")[0] for x in r["skipped"]], ["could"], r["log"])
+
+    def test_the_scripts_use_nothing_newer_than_python_3_8(self):
+        """CI runs a newer Python, so a call that 3.8 does not have would pass there."""
+        for name in ("merge.py", "merge_ui.py", "auto_merge.py"):
+            tree = ast.parse((HERE.parent / name).read_text(encoding="utf-8"))
+            used = [(n.attr, n.lineno) for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr in ("removeprefix", "removesuffix")]
+            self.assertEqual(used, [], name)
 
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")

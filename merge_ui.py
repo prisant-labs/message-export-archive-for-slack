@@ -191,7 +191,7 @@ def run_merge(inbox, archive, markdown, move):
         if m:
             rows.append({k: (int(v) if v and v.isdigit() else v) for k, v in m.groupdict().items()})
     # whatever the computer or the merge left out, as "name: why"
-    skipped = [ln.strip().removeprefix("skip ") for ln in log.splitlines()
+    skipped = [re.sub("^skip ", "", ln.strip()) for ln in log.splitlines()
                if ln.strip().startswith(("skip ", "could not copy ", "could not add ", "left alone: "))]
     kept = [ln.strip()[5:] for ln in log.splitlines() if ln.strip().startswith("kept ")]  # "name: why it stayed"
     problem = next((ln for ln in log.splitlines() if ln.startswith("Not everything was ")), "")
