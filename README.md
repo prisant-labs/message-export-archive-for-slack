@@ -48,13 +48,13 @@ Slack tab in Chrome           Your computer
 
 ## Try it in two minutes, on fake data
 
-You need Google Chrome (or another Chromium browser) and Python 3. No Slack account is involved.
+You need Google Chrome (or another Chromium browser) and Python 3. No Slack account is involved. Get the tool with **Code**, then **Download ZIP**, on its GitHub page, extract it, and run the commands from that folder. On Windows, write `py` where they say `python3`.
 
 ```bash
 python3 tests/mock_slack_server.py
 ```
 
-Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Save a conversation from the panel, then merge and open the viewer:
+Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Agree to the panel's question and save a conversation. Then, in a second terminal, merge and open the viewer:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
@@ -64,11 +64,13 @@ python3 merge.py --inbox tests/out --archive tests/archive --open
 
 1. Load the extension once: `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, pick the `extension` folder, and pin it.
 2. Open `https://app.slack.com` in Chrome and sign in, then click the **Message Archive** toolbar button. Captures arrive in `chat-export` in your Downloads folder. The watch list and since-last-save points live in the extension's own storage, so a browser that clears site data on close does not lose them.
-3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (on Windows, `py` instead of `python3`).
+3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (`py` on Windows).
 
 The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). A good first run: a small DM, the **7 days** range, attachments **details only**.
 
 ## Status
+
+**This is a pre-release. It has only been tested on a fake Slack, not yet on a real workspace.** The ticks below are for earlier versions.
 
 Version 1.7.0. What has been used where:
 
@@ -119,7 +121,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 
 ## Roadmap
 
-[BACKLOG.md](BACKLOG.md) is the prioritized list: what has to happen before a public release (such as clearing the name, and a consent screen), what makes it trustworthy on more workspaces, and bigger ideas such as saving straight into a folder you pick and other chat apps.
+[BACKLOG.md](BACKLOG.md) is the prioritized list: what is still open around publishing (such as clearing the name), what makes it trustworthy on more workspaces, and bigger ideas such as saving straight into a folder you pick and other chat apps.
 
 ## Contributing
 
@@ -135,7 +137,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 | [docs/file-saving-guide.html](docs/file-saving-guide.html) | How an extension can save files: limits, approaches, parts, store and Slack rules |
 | [docs/plans/](docs/plans/README.md) | Specs and approaches for the next features, in order |
 | [docs/plans/how-it-reads-slack.md](docs/plans/how-it-reads-slack.md) | For maintainers: store approval, Slack's rules, and what another method would cost |
-| [docs/store-listing.md](docs/store-listing.md) | Draft words for a store page and the consent screen. Not submitted |
+| [docs/store-listing.md](docs/store-listing.md) | Draft words for a store page. Not submitted |
 | [docs/SPEC.md](docs/SPEC.md) | Behaviour, limits, the capture and zip file formats, merge rules, safety commitments |
 | [docs/UI.md](docs/UI.md) | Every screen of the panel and the viewer |
 | [BACKLOG.md](BACKLOG.md) | What is planned, in priority order |

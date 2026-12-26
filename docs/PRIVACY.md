@@ -1,6 +1,6 @@
 # Privacy policy
 
-For the browser extension Message Export & Archive for Slack, and the programs that come with it. **Draft, not in force yet:** it takes effect with the first public release.
+For the browser extension Message Export & Archive for Slack, and the programs that come with it. In force since version 1.7.0, the first public release.
 
 **In short:** there is no online service behind this tool. What you save goes from Slack to your own computer. The people who make the tool receive nothing.
 
