@@ -426,7 +426,7 @@ td.files a{white-space:nowrap}
   const part = (p) => ({ k: ['forward', 'preview'].includes(p.k) ? p.k : 'app', by: str(p.by), at: stamp(p.at), t: str(p.t), l: /^(https?|mailto):[^\s<>|]+$/i.test(str(p.l)) ? str(p.l) : '',
     x: str(p.x), f: arr(p.f).filter(Array.isArray).map(([name, value]) => [str(name), str(value)]), files: texts(p.files), b: texts(p.b), n: str(p.n), more: str(p.more) });
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
-    c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
+    c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e, o: !!m.o,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
     a: arr(m.a).map(obj).map(part),
@@ -952,6 +952,7 @@ td.files a{white-space:nowrap}
   const msgHtml = (m, hl, o = {}) => {
     const d = new Date(m.ms);
     const meta = [];
+    if (m.o && !o.cont) meta.push('<span class="tag">From another company</span>');
     if (m.e) meta.push(`<span class="edited" title="${m.v ? `Edited; ${plural(m.v, 'earlier version')} kept in the archive` : 'Edited in Slack'}">(edited)</span>`);
     else if (m.v) meta.push(`<span class="edited" title="Changed without being marked as edited, as apps do; the archive keeps what it said before">(${plural(m.v, 'earlier version')} kept)</span>`);
     if (m.s === 'bot_message') meta.push('<span class="tag app-tag">App</span>');
@@ -965,8 +966,8 @@ td.files a{white-space:nowrap}
       if (isPicture(mime, local)) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
       else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
       else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
-      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (!link) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else cards.push(`<a class="fcard remote" href="${esc(link)}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
@@ -1299,7 +1300,7 @@ td.files a{white-space:nowrap}
       for (const m of message ? [message, ...replies] : replies) {
         const on = dayWords(m.ms);
         yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
-          marks: [m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
+          marks: [m.o && '(from another company)', m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
           note: m.x.trim() || m.a.length || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
             : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
           files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => (sel.show.files ? p : { ...p, files: [] })),

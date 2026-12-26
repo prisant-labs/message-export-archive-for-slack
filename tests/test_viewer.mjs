@@ -260,6 +260,24 @@ const normal = async () => {
       return { bars: bars.length, runs: JSON.parse(document.getElementById('data').textContent).runs.length, later: later.map((b) => Number(b.getAttribute('x'))) };
     })()`);
     check('73. a complete save has its bar, also one made before captures said what they saved', drawn.runs === 19 && drawn.bars === 19 && drawn.later.length === 1 && drawn.later[0] > 200, JSON.stringify(drawn));
+    const gaps = await page.evaluate(`(() => {
+      const pick = (name) => {
+        [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === name)?.click();
+        while (document.getElementById('more')) document.getElementById('more').click();
+        document.getElementById('openAll')?.click();
+      };
+      const cards = [], listed = [...document.querySelectorAll('#convList .crow b')].map((b) => b.textContent);
+      for (const name of ['support', 'design-crit']) { pick(name); cards.push(...[...document.querySelectorAll('#transcript .fcard')].map((c) => [c.querySelector('b').textContent, c.getAttribute('href')])); }
+      pick('ext-tidewater-maps');
+      const tagged = new Set(), plain = new Set();
+      for (const head of document.querySelectorAll('#transcript .msg:not(.cont) .head')) ([...head.querySelectorAll('.tag')].some((t) => t.textContent === 'From another company') ? tagged : plain).add(head.querySelector('.who').textContent);
+      return { cards, listed, tagged: [...tagged], plain: [...plain], runs: document.getElementById('runsTable').textContent };
+    })()`, 30000);
+    const nameless = gaps.cards.filter(([title]) => /^File (deleted|hidden)/.test(title));
+    quiet('78. a file Slack hands over no name for says what it is, is no link, and never shows an ID', !gaps.cards.some(([title]) => /^F[0-9A-Z]{8}$/.test(title))
+      && nameless.length === 2 && nameless.every(([, link]) => link === null), gaps.cards);
+    quiet('79. people from another company are marked, and nobody else', gaps.tagged.length >= 2 && gaps.plain.includes('Sam') && !gaps.tagged.some((w) => gaps.plain.includes(w)), [gaps.tagged, gaps.plain]);
+    quiet('80. the direct message with yourself reads as notes to yourself', gaps.listed.includes('Notes to yourself (Sam)') && !gaps.listed.includes('DM with Sam') && !gaps.runs.includes('DM with Sam'), gaps.listed);
   } finally { await page.close(); }
 };
 
@@ -337,7 +355,7 @@ const FIELDS = [
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
   ['message text', 'messages.0.x', [MARK, TYPED, MARKDOWN, `\`${TYPED}\` \`\`\`${TYPED}\`\`\`\n&gt; ${TYPED}`, `<https://example.com|${TYPED}>`, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
   ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
-  ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
+  ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['other company mark', 'messages.0.o', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
   ['file name', 'messages.0.f.0.0', [...TEXT, MARKDOWN]], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
   ['picture path', 'messages.0.f.0.1', PATH], ['file path', 'messages.0.f.1.1', PATH], ['file size', 'messages.0.f.1.2', NUM], ['file type', 'messages.0.f.1.3', TEXT], ['file link', 'messages.0.f.2.4', LINK],

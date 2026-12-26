@@ -111,6 +111,66 @@ class MergeFernwood(unittest.TestCase):
         users = merge.load_json(self.archive / "directory.json", {}).get("users", {})
         self.assertEqual(users.get("U0TTOMAS", {}).get("current", {}).get("real_name"), "Tomás Ibáñez")
 
+    def viewer(self):
+        return merge.viewer_data(self.archive, merge.load_json(self.archive / "directory.json", {}), merge.load_json(self.archive / "history.json", {})["runs"])
+
+    def page_of(self, cid):
+        return next((self.archive / "conversations").glob(f"*_{cid}/conversation.md")).read_text(encoding="utf-8")
+
+    def test_a_file_with_no_name_says_what_it_is(self):
+        names = [f[0] for m in self.viewer()["messages"] for f in m.get("f", [])]
+        self.assertFalse([n for n in names if re.fullmatch(r"F[0-9A-Z]{8}", n)])
+        text = self.page_of("C0SUPPORT") + self.page_of("C0MOCK2") + (self.archive / "all-conversations.md").read_text(encoding="utf-8")
+        for said in ("File deleted in Slack", "File hidden by the storage limit of the Slack plan"):
+            self.assertIn(said, names)
+            self.assertIn(f"📎 {said}", text)
+            self.assertIn(f"[file: {said}, not saved]", text)
+        self.assertFalse(re.search(r"(📎 |\[file: )F[0-9A-Z]{8}\b", text))
+
+    def test_the_direct_message_with_yourself_reads_as_notes(self):
+        data = self.viewer()
+        labels = {c["id"]: c["label"] for c in data["conversations"]}
+        self.assertEqual((labels["D0SELFDM"], labels["D0MOCKIM"]), ("Notes to yourself (Sam)", "DM with Bea"))
+        self.assertEqual({r["label"] for r in data["runs"] if r["target"]["channel"] == "D0SELFDM"}, {"Notes to yourself (Sam)"})
+        self.assertTrue(self.page_of("D0SELFDM").startswith("# Notes to yourself (Sam)\n"))
+        text = (self.archive / "all-conversations.md").read_text(encoding="utf-8")
+        self.assertIn("\n## Notes to yourself (Sam)\n", text)
+        self.assertNotIn("DM with Sam", text)
+        self.assertEqual(self.convs["D0SELFDM"]["label"], "DM with Sam")  # only what is shown changes
+
+    def test_people_from_another_company_are_marked(self):
+        data = self.viewer()
+        ext = next(i for i, c in enumerate(data["conversations"]) if c["id"] == "C0EXTMAPS")
+        marked = {data["names"][m["u"]] for m in data["messages"] if m.get("o")}
+        unmarked = {data["names"][m["u"]] for m in data["messages"] if m["c"] == ext and not m.get("o")}
+        self.assertEqual({m["c"] for m in data["messages"] if m.get("o")}, {ext})
+        self.assertTrue(marked and unmarked and not marked & unmarked and "Sam" in unmarked, (marked, unmarked))
+        page = self.page_of("C0EXTMAPS")
+        for who in marked:
+            self.assertRegex(page, rf"\*\*{re.escape(who)}\*\* [^\n]*from another company")
+        self.assertNotRegex(page, r"\*\*Sam\*\* [^\n]*from another company")
+        self.assertRegex((self.archive / "all-conversations.md").read_text(encoding="utf-8"), rf"\| {re.escape(sorted(marked)[0])} \(from another company")
+
+    def test_no_mark_and_no_new_name_without_proof(self):
+        path = self.tmp / "proof" / "messages.json"
+        msg = lambda n, who, team: {"msg": {"ts": f"178900000{n}.000100", "user": who, "user_team": team, "text": "x"}, "kind": "top"}
+        def shown(runs, records=(("U2", "T0OTHER"),), **info):
+            msgs = {r["msg"]["ts"]: r for r in (msg(n, *who) for n, who in enumerate(records))}
+            merge.write_json(path, {"id": "D1", "label": "DM with Ann", "type": "im", "conversation": {"is_im": True, "user": "U1", **info}, "messages": msgs})
+            conv = merge.load_shown(path, {"users": {"U1": {"current": {"display_name": "Ann"}}}, "bots": {}}, runs)
+            return conv["label"], conv["outside"]
+        run = lambda by="U1", **ws: {"target": {"channel": "D1"}, "captured_by": {"user_id": by}, "workspace": {"team_id": "T0MINE", **ws}}
+        self.assertEqual(shown([run()]), ("Notes to yourself (Ann)", {"U2"}))
+        self.assertEqual(shown([]), ("DM with Ann", set()))
+        self.assertEqual(shown([run(), run(by="U9")])[0], "DM with Ann")  # someone else saved it too: it is between two people
+        self.assertEqual(shown([run(by=["U1"])])[0], "DM with Ann")
+        self.assertEqual(shown([run()], is_im=False)[0], "DM with Ann")
+        for runs in ([run(enterprise_id="E0BIG")], [run(team_id=None)], [run(), run(team_id="T0OTHER")]):
+            self.assertEqual(shown(runs)[1], set(), runs)
+        self.assertEqual(shown([run()], is_org_shared=True)[1], set())
+        self.assertEqual(shown([run()], records=(("U2", "T0OTHER"), ("U2", "T0MINE")))[1], set())  # in doubt
+        self.assertEqual(shown([run()], records=(("U2", None), ("U3", ["T0X"]), ("U4", "E0BIG")))[1], set())
+
     def test_app_messages_keep_their_layout(self):
         kinds = {b["type"] for r in self.recs("C0REVIEWS").values() for b in r["msg"].get("blocks") or []}
         self.assertTrue({"header", "section", "context", "actions"} <= kinds, kinds)

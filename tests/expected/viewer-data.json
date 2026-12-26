@@ -67,7 +67,7 @@
 },
 {
 "id": "D0SELFDM",
-"label": "DM with Sam",
+"label": "Notes to yourself (Sam)",
 "type": "im"
 },
 {
@@ -9729,6 +9729,7 @@
 },
 {
 "c": 2,
+"o": 1,
 "s": "channel_join",
 "t": "1794179699.123224",
 "u": "U0TROSA",
@@ -9736,12 +9737,14 @@
 },
 {
 "c": 2,
+"o": 1,
 "t": "1794179838.766476",
 "u": "U0TROSA",
 "x": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions."
 },
 {
 "c": 2,
+"o": 1,
 "s": "channel_join",
 "t": "1794180027.698083",
 "u": "U0TTOMAS",
@@ -9749,6 +9752,7 @@
 },
 {
 "c": 2,
+"o": 1,
 "t": "1794180075.321026",
 "u": "U0TTOMAS",
 "x": "Hola a todos. Happy to help with tile formats and update schedules."
@@ -9771,6 +9775,7 @@ null,
 "https://fernwood-labs.example.com/files/U0TROSA/F00044APS/"
 ]
 ],
+"o": 1,
 "r": 3,
 "t": "1794433009.010237",
 "u": "U0TROSA",
@@ -9785,6 +9790,7 @@ null,
 },
 {
 "c": 2,
+"o": 1,
 "r": 1,
 "re": [
 [
@@ -9798,6 +9804,7 @@ null,
 },
 {
 "c": 2,
+"o": 1,
 "p": "1794248690.654069",
 "t": "1794249926.137464",
 "u": "U0TTOMAS",
@@ -9812,6 +9819,7 @@ null,
 },
 {
 "c": 2,
+"o": 1,
 "p": "1794248690.654069",
 "re": [
 [
@@ -9832,6 +9840,7 @@ null,
 },
 {
 "c": 2,
+"o": 1,
 "p": "1794433009.010237",
 "t": "1794434705.320347",
 "u": "U0TROSA",
@@ -9846,6 +9855,7 @@ null,
 },
 {
 "c": 2,
+"o": 1,
 "p": "1795021540.591372",
 "t": "1795021943.135429",
 "u": "U0TTOMAS",
@@ -11331,7 +11341,7 @@ null,
 "c": 6,
 "f": [
 [
-"F00030CK2",
+"File deleted in Slack",
 null,
 0,
 "",
@@ -12038,7 +12048,7 @@ null,
 "c": 10,
 "f": [
 [
-"F00041ORT",
+"File hidden by the storage limit of the Slack plan",
 null,
 0,
 "",

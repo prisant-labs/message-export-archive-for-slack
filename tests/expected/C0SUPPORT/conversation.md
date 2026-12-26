@@ -6,7 +6,7 @@ Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone o
 
 **Gus** 17:17  
 Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files.  
-📎 F00041ORT
+📎 File hidden by the storage limit of the Slack plan
 
 > **Noor** 17:36  
 > Still opens for me. For now.

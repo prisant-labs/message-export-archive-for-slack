@@ -27,10 +27,10 @@ How to read this file:
 | #support | C0SUPPORT | 250 | 2026-09-11 | 2026-12-07 | 2026-12-09 | 772 | Gus, Noor, Eli, Hana, Cam Nguyen, Max (contractor), Sam |
 | DM with Bea | D0MOCKIM | 25 | 2026-09-10 | 2026-12-08 | 2026-12-09 | 1025 | Bea, Sam |
 | DM with Omar | D0FORMER | 7 | 2026-09-12 | 2026-09-24 | 2026-12-09 | 1053 | Sam, Omar |
-| DM with Sam | D0SELFDM | 6 | 2026-09-10 | 2026-12-08 | 2026-12-09 | 1063 | Sam |
-| DM with Slackbot | D0SLACKBOT | 7 | 2026-09-10 | 2026-11-28 | 2026-12-09 | 1072 | Slackbot, Sam |
-| Group DM: Ari, Bea, Sam | G0MOCKMP | 18 | 2026-10-09 | 2026-11-28 | 2026-12-09 | 1082 | Sam, Ari, Bea |
-| Group DM: Fay, Lena, Max (contractor), Sam | G0MPCOPY | 8 | 2026-11-16 | 2026-11-17 | 2026-12-09 | 1103 | Max (contractor), Fay, Lena, Sam |
+| DM with Slackbot | D0SLACKBOT | 7 | 2026-09-10 | 2026-11-28 | 2026-12-09 | 1063 | Slackbot, Sam |
+| Group DM: Ari, Bea, Sam | G0MOCKMP | 18 | 2026-10-09 | 2026-11-28 | 2026-12-09 | 1073 | Sam, Ari, Bea |
+| Group DM: Fay, Lena, Max (contractor), Sam | G0MPCOPY | 8 | 2026-11-16 | 2026-11-17 | 2026-12-09 | 1094 | Max (contractor), Fay, Lena, Sam |
+| Notes to yourself (Sam) | D0SELFDM | 6 | 2026-09-10 | 2026-12-08 | 2026-12-09 | 1105 | Sam |
 
 ## #deploys
 
@@ -495,7 +495,7 @@ How to read this file:
 [2026-11-19 21:22] #design-crit | Lena: Blog hero, three crops for different places: blog, email, social. / [file: conversations/design-crit_C0MOCK2/attachments/F00027CK2_hero-blog.png] / [file: conversations/design-crit_C0MOCK2/attachments/F00028CK2_hero-email.png] / [file: conversations/design-crit_C0MOCK2/attachments/F00029CK2_hero-social.png]
 [2026-11-19 21:42] #design-crit | Bea (reply to Lena, 2026-11-19 21:22): The social crop cuts the trip card's title. Shift it up a bit?
 [2026-11-19 22:05] #design-crit | Lena (reply to Lena, 2026-11-19 21:22): Done in v2. I'll hand off to Fay. / [reactions: white_check_mark 1]
-[2026-12-05 23:02] #design-crit | Bea: Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise. / [file: F00030CK2, not saved]
+[2026-12-05 23:02] #design-crit | Bea: Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise. / [file: File deleted in Slack, not saved]
 [2026-12-05 23:22] #design-crit | Sam (reply to Bea, 2026-12-05 23:02): No worries.
 
 ## #driftwood-1x
@@ -573,20 +573,20 @@ How to read this file:
 
 [2026-11-08 23:05] #ext-tidewater-maps | Sam: @Sam set the channel description: Offline maps data: licence, tile format and timeline.
 [2026-11-08 23:11] #ext-tidewater-maps | Sam: Welcome Tidewater folks :wave: This channel is shared between our two companies. @Dee P leads the offline maps work on our side, @Ari for anything about servers.
-[2026-11-08 23:17] #ext-tidewater-maps | Rosa (Tidewater): Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.
-[2026-11-08 23:21] #ext-tidewater-maps | Tomás: Hola a todos. Happy to help with tile formats and update schedules.
+[2026-11-08 23:17] #ext-tidewater-maps | Rosa (Tidewater) (from another company): Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.
+[2026-11-08 23:21] #ext-tidewater-maps | Tomás (from another company): Hola a todos. Happy to help with tile formats and update schedules.
 [2026-11-09 18:24] #ext-tidewater-maps | Dee P: First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip.
-[2026-11-09 18:45] #ext-tidewater-maps | Tomás (reply to Dee P, 2026-11-09 18:24): Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes: / ``` / city         zoom<=14   zoom<=16 / Lisbon       18 MB      44 MB / Tokyo (23 wards) 31 MB  88 MB / Mexico City  27 MB      79 MB / ```
+[2026-11-09 18:45] #ext-tidewater-maps | Tomás (from another company; reply to Dee P, 2026-11-09 18:24): Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes: / ``` / city         zoom<=14   zoom<=16 / Lisbon       18 MB      44 MB / Tokyo (23 wards) 31 MB  88 MB / Mexico City  27 MB      79 MB / ```
 [2026-11-09 18:49] #ext-tidewater-maps | Dee P (reply to Dee P, 2026-11-09 18:24): That works. We'd cap at zoom 16 and let people pick the area.
-[2026-11-09 19:13] #ext-tidewater-maps | Tomás (reply to Dee P, 2026-11-09 18:24): Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable. / [reactions: +1 2]
-[2026-11-11 21:36] #ext-tidewater-maps | Rosa (Tidewater): Draft licence is in our Drive. Commenting is open to Sam and Ari. / [file: Tidewater data licence (draft), not saved]
+[2026-11-09 19:13] #ext-tidewater-maps | Tomás (from another company; reply to Dee P, 2026-11-09 18:24): Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable. / [reactions: +1 2]
+[2026-11-11 21:36] #ext-tidewater-maps | Rosa (Tidewater) (from another company): Draft licence is in our Drive. Commenting is open to Sam and Ari. / [file: Tidewater data licence (draft), not saved]
 [2026-11-11 21:48] #ext-tidewater-maps | Sam (reply to Rosa (Tidewater), 2026-11-11 21:36): Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days.
-[2026-11-11 22:05] #ext-tidewater-maps | Rosa (Tidewater) (reply to Rosa (Tidewater), 2026-11-11 21:36): That's a common one. We can do 90 days for trips, it's in clause 4b already.
+[2026-11-11 22:05] #ext-tidewater-maps | Rosa (Tidewater) (from another company; reply to Rosa (Tidewater), 2026-11-11 21:36): That's a common one. We can do 90 days for trips, it's in clause 4b already.
 [2026-11-11 22:08] #ext-tidewater-maps | Sam (reply to Rosa (Tidewater), 2026-11-11 21:36): Great, that answers it.
 [2026-11-18 17:05] #ext-tidewater-maps | Ari: Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?
-[2026-11-18 17:12] #ext-tidewater-maps | Tomás (reply to Ari, 2026-11-18 17:05): 10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.
+[2026-11-18 17:12] #ext-tidewater-maps | Tomás (from another company; reply to Ari, 2026-11-18 17:05): 10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.
 [2026-11-18 17:22] #ext-tidewater-maps | Ari (reply to Ari, 2026-11-18 17:05): Perfect, thanks.
-[2026-12-07 00:21] #ext-tidewater-maps | Rosa (Tidewater): Congratulations on the shared trips launch! Our team planned an offsite with it already :tada: / [reactions: heart 3]
+[2026-12-07 00:21] #ext-tidewater-maps | Rosa (Tidewater) (from another company): Congratulations on the shared trips launch! Our team planned an offsite with it already :tada: / [reactions: heart 3]
 [2026-12-07 00:23] #ext-tidewater-maps | Sam (reply to Rosa (Tidewater), 2026-12-07 00:21): That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here.
 
 ## #general
@@ -771,7 +771,7 @@ How to read this file:
 
 ## #support
 
-[2026-09-11 17:17] #support | Gus: Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files. / [file: F00041ORT, not saved]
+[2026-09-11 17:17] #support | Gus: Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files. / [file: File hidden by the storage limit of the Slack plan, not saved]
 [2026-09-11 17:36] #support | Noor (reply to Gus, 2026-09-11 17:17): Still opens for me. For now.
 [2026-09-12 16:42] #support | Gus: How we answer, until shared trips launches: / 1. Thank them, and say what we'll do next. / 2. Link the help article when one exists, don't paste it. / 3. Feature requests go in the tracker with the ticket number. / 4. Anything about money or data loss: ping me, don't guess. / Pinning this. / [reactions: pushpin 2, +1::skin-tone-4 2]
 [2026-10-02 21:09] #support | Noor: Customer from Amman wrote in Arabic, my translation below: / > شكراً، التطبيق رائع لكن لا أستطيع دعوة أخي إلى الرحلة. / "Thanks, the app is great, but I can't invite my brother to the trip." / They're on 1.9 which has no invites. Told them shared trips is coming.
@@ -1060,15 +1060,6 @@ How to read this file:
 [2026-09-24 00:34] DM with Omar | Sam: Thank you for everything, Omar. Keep in touch!
 [2026-09-24 00:35] DM with Omar | Omar: Will do. Good luck with shared trips, I'll be watching the launch :wave:
 
-## DM with Sam
-
-[2026-09-10 14:51] DM with Sam | Sam: To do this week: / • one-pager for shared trips / • kickoff agenda / • ask Omar about the export job before he leaves / • ~book dentist~ done
-[2026-09-17 05:11] DM with Sam | Sam: Query for counting trips with more than one member. Remember: `members > 1 && status <> 'deleted'` / ``` / select count(*) from trips / where member_count > 1 and status <> 'deleted' and created_at >= now() - interval '7 days'; / ```
-[2026-09-17 05:14] DM with Sam | Sam: jq to pull shared trips out of the API dump: / ``` / jq '.items[] | select(.members | length > 1) | {id, name, members: (.members | length)}' < trips.json > shared.json / ```
-[2026-10-12 15:08] DM with Sam | Sam (edited): Questions for the beta survey (draft, don't share yet): / 1. How did you plan trips with others before? / 2. What's the first thing you did in a shared trip? / 3. What almost made you give up? / 4. Would you pay for custom splits?
-[2026-11-26 07:43] DM with Sam | Sam: Launch day reminders for future me: breathe, read the run sheet, eat lunch.
-[2026-12-08 16:02] DM with Sam | Sam: Custom splits: start by reading the 230 launch week tickets in #support, not by sketching.
-
 ## DM with Slackbot
 
 [2026-09-10 16:06] DM with Slackbot | Slackbot: Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too.
@@ -1110,3 +1101,12 @@ How to read this file:
 [2026-11-17 23:25] Group DM: Fay, Lena, Max (contractor), Sam | Lena: Final hero with the real app font this time :art: / [file: conversations/group-dm-fay-lena-max-contractor-sam_G0MPCOPY/attachments/F00045OPY_blog-hero-final.png] / [reactions: heart_eyes 3]
 [2026-11-17 23:28] Group DM: Fay, Lena, Max (contractor), Sam | Fay: Perfect. Exporting for the blog and the email now.
 [2026-11-17 23:34] Group DM: Fay, Lena, Max (contractor), Sam | Max (contractor): Obrigado, Lena! 🙌🏽
+
+## Notes to yourself (Sam)
+
+[2026-09-10 14:51] Notes to yourself (Sam) | Sam: To do this week: / • one-pager for shared trips / • kickoff agenda / • ask Omar about the export job before he leaves / • ~book dentist~ done
+[2026-09-17 05:11] Notes to yourself (Sam) | Sam: Query for counting trips with more than one member. Remember: `members > 1 && status <> 'deleted'` / ``` / select count(*) from trips / where member_count > 1 and status <> 'deleted' and created_at >= now() - interval '7 days'; / ```
+[2026-09-17 05:14] Notes to yourself (Sam) | Sam: jq to pull shared trips out of the API dump: / ``` / jq '.items[] | select(.members | length > 1) | {id, name, members: (.members | length)}' < trips.json > shared.json / ```
+[2026-10-12 15:08] Notes to yourself (Sam) | Sam (edited): Questions for the beta survey (draft, don't share yet): / 1. How did you plan trips with others before? / 2. What's the first thing you did in a shared trip? / 3. What almost made you give up? / 4. Would you pay for custom splits?
+[2026-11-26 07:43] Notes to yourself (Sam) | Sam: Launch day reminders for future me: breathe, read the run sheet, eat lunch.
+[2026-12-08 16:02] Notes to yourself (Sam) | Sam: Custom splits: start by reading the 230 launch week tickets in #support, not by sketching.

@@ -302,6 +302,14 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 - A block of a kind that is not known is said to be there and not shown.
 - The text is as Slack writes it, so links, mentions and marks read as in a message, and it is escaped the same way. A value that is not of the expected type is left out.
 
+## What the pages say that the records do not
+
+`conversation.md`, the files for AI assistants and the viewer, with everything shared from it, work these out when they are made. Nothing stored changes.
+
+- **A file with no name** is called by what happened to it, from its `mode`: `tombstone` is "File deleted in Slack", `hidden_by_limit` is "File hidden by the storage limit of the Slack plan", anything else "File with no name". Its ID is never shown as a name.
+- **From another company** marks an author whose messages in the conversation name a `user_team`, when none of those teams is a workspace the conversation was saved from. Nobody is marked when a run does not say its workspace, when a run or the conversation shows an Enterprise Grid (`enterprise_id`, `is_org_shared`), or when one of the author's messages names such a workspace. The plain `team` of a message is not proof.
+- **Notes to yourself (name)** is what a direct message is shown as when every run of it was saved by the person it is with.
+
 ## Automatic merging (`auto_merge.py`, macOS)
 
 - `--install` writes a LaunchAgent (`~/Library/LaunchAgents/local.chat-export.auto-merge.plist`) that runs `auto_merge.py` when the save folder changes (`WatchPaths`), every 30 minutes, and once at login; `--uninstall` removes it; `--toggle` flips it; `--status` says whether it is on and shows the last result. The folders are the merge page's, from `_local/merge-ui.json`.

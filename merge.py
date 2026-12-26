@@ -1666,6 +1666,38 @@ def label_of(conv):
     return one_line(conv.get("label") or conv.get("id"))
 
 
+# Slack hands over no name for a file that it no longer gives out: the pages say what it is instead
+NO_FILE = {"tombstone": "File deleted in Slack", "hidden_by_limit": "File hidden by the storage limit of the Slack plan"}
+
+
+def file_name(f):
+    return f.get("name") or f.get("title") or NO_FILE.get(said(f.get("mode")), "File with no name")
+
+
+def load_shown(conv_path, directory, history):
+    """A conversation as the pages show it: load_conv(), with the name it goes by ("label") and who in it is from
+    another company ("outside"). Only what the archive proves counts, and nothing stored changes."""
+    conv = load_conv(conv_path)
+    info = as_dict(conv.get("conversation"))
+    runs = [r for r in history if as_dict(r.get("target")).get("channel") == conv.get("id")]
+    # The direct message with yourself: everyone who saved it is the person it is with
+    me = said(info.get("user"))
+    if info.get("is_im") and me and {said(as_dict(r.get("captured_by")).get("user_id")) for r in runs} == {me}:
+        conv["label"] = f"Notes to yourself ({name_of(me, directory)})"
+    # Another company: each message of theirs that names a team names one that no save was made from. In an Enterprise
+    # Grid another team can be of the same company, so there nobody is marked.
+    spaces = [as_dict(r.get("workspace")) for r in runs]
+    ours = {said(w.get("team_id")) for w in spaces}
+    known = ours and all(t.startswith("T") for t in ours) and not info.get("is_org_shared") and not any(w.get("enterprise_id") for w in spaces)
+    teams = {}
+    for rec in conv["messages"].values() if known else ():
+        who, team = said(rec["msg"].get("user")), said(rec["msg"].get("user_team"))
+        if who and team:
+            teams.setdefault(who, set()).add(team)
+    conv["outside"] = {who for who, own in teams.items() if not own & ours and all(t.startswith("T") and ID.fullmatch(t) for t in own)}
+    return conv
+
+
 def mrkdwn_to_md(text, directory):
     """Slack's own marks as text and links. What it returns still has to go through md_safe or web_links_only."""
     def token(m):
@@ -1732,10 +1764,11 @@ def also_sent(rec):
 
 
 def write_markdown(archive, directory, existing_only=False):
+    history = load_records(archive)[1]
     for conv_path in conv_files(archive):
         if existing_only and not (conv_path.parent / "conversation.md").exists():
             continue
-        conv = load_conv(conv_path)
+        conv = load_shown(conv_path, directory, history)
         recs = conv["messages"]
         tops = sorted((r for r in recs.values() if r["kind"] == "top" or also_sent(r)), key=lambda r: ts_float(r["msg"]["ts"]))
         replies = {}
@@ -1754,6 +1787,8 @@ def write_markdown(archive, directory, existing_only=False):
             # a reply sits under its message's day; one posted on another day says which
             other_day = indent and t.date() != day
             flags = []
+            if said(m.get("user")) in conv["outside"]:
+                flags.append("from another company")
             if also_sent(rec):
                 flags.append("also sent to the channel")
             if m.get("edited"):
@@ -1767,7 +1802,7 @@ def write_markdown(archive, directory, existing_only=False):
                 if f.get("id"):
                     # from this file's own folder, so links open from here and survive a renamed folder
                     local = rec["local_files"].get(f["id"])
-                    files.append(md_link(f.get("name") or f["id"], "attachments/" + local.rpartition("/")[2] if local else f.get("permalink") or ""))
+                    files.append(md_link(file_name(f), "attachments/" + local.rpartition("/")[2] if local else f.get("permalink") or ""))
             text = head + "  \n" + body + ("  \n" + " ".join("📎 " + x for x in files) if files else "")
             # what an app message, a preview or a forward says is quoted below, each part by itself
             quotes = "\n\n".join("\n".join("> " + ln for ln in "  \n".join(md_body(x, directory) for x in part_pieces(p)).split("\n")) for p in shown_parts(m))
@@ -1802,6 +1837,8 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
     m = rec["msg"]
     when = lambda ts: local_time(ts).strftime("%Y-%m-%d %H:%M")
     notes = []
+    if said(m.get("user")) in conv.get("outside", ()):
+        notes.append("from another company")
     if parent:
         notes.append(f"reply to {author_of(parent['msg'], directory)}, {when(parent['msg']['ts'])}" + (", also posted to the conversation" if also_sent(rec) else ""))
     elif rec["kind"] == "reply":
@@ -1818,7 +1855,7 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
     for f in m.get("files") or []:
         if f.get("id"):
             local = rec["local_files"].get(f["id"])
-            parts.append("[file: " + one_line(f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{f.get('name') or f.get('title') or f['id']}, not saved") + "]")
+            parts.append("[file: " + one_line(f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{file_name(f)}, not saved") + "]")
     if not parts:
         parts = ["(no text: an app message or preview this tool does not show)"]
     if m.get("reactions"):
@@ -1853,8 +1890,7 @@ def write_llm_files(archive, directory, history):
             last_save[ch] = max(last_save.get(ch, 0), iso_to_ts(end))
     convs = []
     for conv_path in conv_files(archive):
-        conv = load_conv(conv_path)
-        convs.append((conv, conv_path.parent.name))
+        convs.append((load_shown(conv_path, directory, history), conv_path.parent.name))
     convs.sort(key=lambda c: (c[0].get("label") or c[0].get("id") or "").lower())
     for name, since in ((ALL_FILE, None), (RECENT_FILE, saved - RECENT_DAYS * 86400)):
         sections = []
@@ -1997,8 +2033,10 @@ def write_restore(archive, history):
 def viewer_data(archive, directory, history):
     conversations = []
     messages = []
+    labels = {}
     for conv_path in conv_files(archive):
-        conv = load_conv(conv_path)
+        conv = load_shown(conv_path, directory, history)
+        labels[conv.get("id")] = conv.get("label")
         ci = len(conversations)
         recs = conv.get("messages", {})
         conversations.append({"id": conv.get("id"), "label": conv.get("label") or conv.get("id"), "type": conv.get("type") or ""})
@@ -2010,11 +2048,13 @@ def viewer_data(archive, directory, history):
             for f in m.get("files") or []:
                 if not f.get("id"):
                     continue
-                files.append([f.get("name") or f.get("title") or f.get("id"), rec["local_files"].get(f["id"]), f.get("size") or 0, f.get("mimetype") or "", f.get("permalink") or ""])
+                files.append([file_name(f), rec["local_files"].get(f["id"]), f.get("size") or 0, f.get("mimetype") or "", f.get("permalink") or ""])
             item = {"c": ci, "t": ts, "x": m.get("text") or ""}
             item["u"] = m.get("user") or m.get("bot_id") or ("~" + (m.get("username") or "unknown"))
             if m.get("bot_id") and not m.get("user"):
                 directory["bots"].setdefault(m["bot_id"], {"current": {"name": (m.get("bot_profile") or {}).get("name") or m.get("username") or m["bot_id"]}})
+            if said(m.get("user")) in conv["outside"]:
+                item["o"] = 1
             if parent:
                 item["p"] = parent
             if sent:
@@ -2047,6 +2087,7 @@ def viewer_data(archive, directory, history):
         r = {k: h.get(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "target", "range", "counts", "label", "file", "raw_path", "msg_min_ts", "msg_max_ts", "saved", "options", "errors")}
         ch = (h.get("target") or {}).get("channel")
         if ch:
+            r["label"] = labels.get(ch) or r["label"]
             folder = folders.get(ch) or conv_folder(archive, ch)
             if (folder / "attachments").is_dir():
                 r["attachments_dir"] = f"conversations/{folder.name}/attachments/"
