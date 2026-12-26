@@ -1319,7 +1319,8 @@
     if (missing.some((x) => Object.keys(x || {}).length) || (await archiveSays(db, [{ channel }])).length) return false;
     // The last merge came after that save, and the newest it has of this person is older: the file went missing. It can have
     // held only an edit or a reply in an old thread, and the periods do not show those
-    const r = restoreOffer.value, merged = r && new Date(r.exported_at) > new Date((await savedOf(db, channel)).lastSavedAt || 0);
+    const r = restoreOffer.value, { lastSavedAt } = await savedOf(db, channel); // a save that found no message at all does not move that one
+    const merged = r && [lastSavedAt || 0, fingerprint.at].every((t) => new Date(r.exported_at) > new Date(t));
     const here = merged ? r.items.filter((it) => it && it.channel === channel && whose(db, it) !== 'others') : [];
     if (here.length && !here.some((it) => whose(db, it) === 'mine' && new Date(it.lastSavedAt) >= new Date(fingerprint.at))) return false;
     return fingerprint.hash === await fingerprintOf(capture);
