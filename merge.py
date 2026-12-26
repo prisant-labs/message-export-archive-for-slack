@@ -736,6 +736,10 @@ def load_record(path):
         return False
     if data is path:
         return None
+    if path.name == "history.json" and isinstance(data, list) and dicts(data):  # simpler forms of these two, which 1.5.2 and later read
+        data = {"runs": data}
+    if path.name == "directory.json" and isinstance(data, dict):
+        data.setdefault("bots", {})
     return isinstance(data, dict) and all(isinstance(data.get(k), kind) for k, kind in RECORDS[path.name].items()) and data
 
 

@@ -1046,6 +1046,26 @@ class Safety(unittest.TestCase):
                         self.assertEqual(({k: v for k, v in got[0].items() if ".damaged-" not in k}, *got[1:]), self.outcome(old / "good"))
                         shutil.rmtree(old / "bad")
 
+    def test_a_record_in_a_simpler_form_is_not_damaged(self):
+        """The history as a bare list, and names without a group for bots. Every version since 1.5.2 reads both, and a rebuild could lose what only they hold."""
+        first = capture()
+        first["directory"]["users"]["U9"] = {"name": "zoe"}
+        self.put(first)
+        self.put(capture("bbbbbbbb-2", messages=[msg(5)], at="2026-12-02T00:00:00.000Z"))
+        self.merge("--move")
+        next(self.archive.rglob("raw/*/chatexport_a_aaaaaaaa.json")).unlink()
+        want = self.outcome(self.archive)[1:]
+        history, directory = (merge.load_json(self.archive / n, {}) for n in ("history.json", "directory.json"))
+        del directory["bots"]
+        merge.write_json(self.archive / "history.json", history["runs"])
+        merge.write_json(self.archive / "directory.json", directory)
+        self.assertEqual((merge_ui.scan(self.inbox, self.archive)["damaged"], auto_merge.work_waiting(self.inbox, self.archive)), ([], ([], [])))
+        self.put(capture("cccccccc-3", "C0CCCCC"))
+        self.assertNotIn("damaged", self.merge("--move"))
+        got = self.outcome(self.archive)[1:]
+        self.assertEqual([[x for x in part if "C0CCCCC" not in json.dumps(x)] for part in got], list(want))
+        self.assertEqual((len(got[0]), sorted(merge.load_directory(self.archive)["users"])), (3, ["U1", "U9"]))
+
     def test_a_full_disk_while_a_record_is_rebuilt_loses_nothing(self):
         base = self.an_archive(self.tmp / "base")
         want = self.whole(base)
