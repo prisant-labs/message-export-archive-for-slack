@@ -666,6 +666,7 @@ class AiChoice(unittest.TestCase):
         self.assert_no_trace("D0MOCKIM", "DM with Bea")
         self.assertEqual(len(self.rows(merge.ALL_FILE)), 16)
         self.assertIn(" 1 conversation was left out by choice.", self.read(merge.ALL_FILE))
+        self.assertTrue(self.read(merge.ALL_FILE).startswith("# Slack conversations: everything saved, except what was left out by choice\n"))
         saved = max(merge.iso_to_ts(h["finished_at"]) for h in history)
         edge = time.strftime("%Y-%m-%d %H:%M", time.gmtime(saved - 7 * 86400))
         recent = [ln for ln in self.read(merge.RECENT_FILE).split("\n") if ln.startswith("[") and "shown for context" not in ln]

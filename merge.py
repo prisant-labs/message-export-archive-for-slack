@@ -2338,7 +2338,9 @@ def write_llm_files(archive, directory, history):
         day = lambda ts: local_time(ts).strftime("%Y-%m-%d")
         zone = local_time(saved).tzname()
         total = sum(s["n"] for s in sections)
-        head = [f"# Slack conversations: {'everything saved' if since is None else f'the {days} days before the last save' if days > 1 else 'the day before the last save'}", "",
+        title = ("everything saved" + (", except what was left out by choice" if left_out else "") if since is None
+                 else f"the {days} days before the last save" if days > 1 else "the day before the last save")
+        head = [f"# Slack conversations: {title}", "",
                 f"{total} messages from {len(sections)} conversations, saved from Slack up to {local_time(saved):%Y-%m-%d %H:%M} ({zone}). Written by merge.py {TOOL_VERSION}; made again at every merge, so do not edit it."
                 + (f" {left_out} conversation{' was' if left_out == 1 else 's were'} left out by choice." if left_out else ""), "",
                 "How to read this file:", "",
