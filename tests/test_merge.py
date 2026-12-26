@@ -775,6 +775,26 @@ class AiChoice(unittest.TestCase):
         self.assertEqual((self.archive / "ai-files-choice.json.damaged-1").read_text(encoding="utf-8"), "{half")
         self.assertNotIn("C0MOCK1", self.rows(merge.ALL_FILE))
 
+    def test_a_file_cannot_call_a_direct_message_a_channel(self):
+        self.merged()
+        self.assertTrue(merge.save_choice(self.archive, True, [], 30))
+        first = json.loads(next((CAPTURES / "round1").glob("*_D0MOCKIM_*.json")).read_text(encoding="utf-8"))
+        for i, is_im in enumerate((True, False)):
+            data = json.loads(json.dumps(first))
+            data["capture"].update(id=f"made-up-{i}", started_at=f"2026-12-1{i}T00:00:00.000Z", finished_at=f"2026-12-1{i}T00:00:00.000Z")
+            data.update(messages=[], files=[])
+            data["directory"]["conversations"]["D0MOCKIM"]["type"] = "channel"
+            data["conversation"] = dict(data.get("conversation") or {}, is_im=is_im)
+            inbox = self.tmp / f"made{i}"
+            inbox.mkdir()
+            (inbox / f"chatexport_made_{i}.json").write_text(json.dumps(data), encoding="utf-8")
+            code, out = run_merge(inbox, self.archive)
+            self.assertEqual(code, 0, out)
+            stored = merge.load_json(merge.conv_folder(self.archive, "D0MOCKIM") / "messages.json", {})
+            self.assertEqual((stored["type"], stored["conversation"]["is_im"]), ("channel", is_im))  # the file was taken in
+            for name in (merge.ALL_FILE, merge.RECENT_FILE):
+                self.assertNotIn("D0MOCKIM", self.read(name))
+
     def test_the_answer_to_a_save_says_what_is_on_disk(self):
         import merge_ui
         self.merged()

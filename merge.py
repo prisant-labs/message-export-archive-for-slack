@@ -2180,8 +2180,8 @@ EMPTIED = "What goes into this file was changed, and it has not been made again 
 
 def direct_or_unknown(conv):
     """A direct message or group message, or a conversation of a kind that is not known: where direct messages are left
-    out, the safe side is to leave that one out too."""
-    return conv.get("type") not in ("channel", "private")
+    out, the safe side is to leave that one out too. An ID that starts with D is a direct message whatever a file calls it."""
+    return conv.get("type") not in ("channel", "private") or str(conv.get("id") or "").startswith("D")
 
 
 def good_choice(c):
