@@ -1081,13 +1081,14 @@ const PARTS = {
         await tab.close();
         return [/Unfinished save of #random/.test(asked) && !taken && !hers.length && s.checkpoint, { taken, hers, asked: asked.slice(0, 300) }];
       });
-      await step('2. it is then offered to the next person, and says from then on whose it is', async () => {
+      await step('2. it is then offered to the next person, says from then on whose it is, and resumes', async () => {
         tab = await rig.open('/client/T0MOCK/C0MOCK2');
         await tab.show('watch');
         await tab.run(`for (const x of $$('.body:not(.hidden) [data-legacy-pick]')) if (x.checked !== (x.dataset.legacyPick === 'checkpoint')) x.click(); $('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(600); return true;`);
         const cp = (await rig.store())[`${SAM}checkpoint`], text = await tab.show('save');
+        await tab.run(`await hush(); $('.body:not(.hidden) [data-act=resume]').click(); return begun();`); const said = await tab.settle();
         await tab.close();
-        return [cp && cp.who && cp.who.captured_by.user_id === 'U01SELF' && /Unfinished capture/.test(text), { who: cp && cp.who, text: text.slice(0, 200) }];
+        return [cp && cp.who && cp.who.captured_by.user_id === 'U01SELF' && /Unfinished capture/.test(text) && /Saved \d+ messages/.test(said), { who: cp && cp.who, text: text.slice(0, 200), said }];
       });
       await step('3. two tabs ask two people about the same conversation: the first answer counts', async () => {
         await start(before);
@@ -1167,6 +1168,8 @@ const PARTS = {
         return t.run('return { said: said(), asked: window.__asked, runs: window.__chatExport.isRunning() };');
       };
       const click = (q) => `const b = $('.body:not(.hidden) ${q}'); if (!b) throw new Error('there is no ${q}'); b.click()`;
+      // Presses it and waits for the run to begin
+      const go = (t, act) => t.show('save').then(() => t.run(`window.confirm = () => true; await hush(); ${click(`[data-act=${act}]`)}; return begun();`));
       let a, b;
       const closed = async (...tabs) => { for (const t of tabs) if (t) await t.close().catch(() => {}); };
       const saving = async () => {
@@ -1226,7 +1229,7 @@ const PARTS = {
         return [theirs.job.channel === R && same(left, theirs) && !r.asked.length && /Another Slack tab has worked on this since/.test(r.said) && /Unfinished capture[^]*#random/.test(text), { r, left: left && left.label, text: text.slice(0, 200) }];
       });
       await step('15. an unfinished save that version 1.7.0 stored is offered and resumes, and so is an imported one', async () => {
-        a = await saving(); const { tab: by, ...old } = await unfinished(); await a.close();
+        a = await saving(); const { tab: by, mark, ...old } = await unfinished(); await a.close();
         const done = [];
         for (const how of ['stored', 'imported']) {
           await start(how === 'stored' ? { [`${SAM}checkpoint`]: old } : {});
@@ -1236,7 +1239,7 @@ const PARTS = {
           done.push([await b.settle(), rig.captures().at(-1).capture.target.channel, !!await unfinished()]);
           await b.close();
         }
-        return [!!by && done.every(([said, c, left]) => /Saved \d+ messages/.test(said) && c === G && !left), { by, done }];
+        return [!!by && !!mark && done.every(([said, c, left]) => /Saved \d+ messages/.test(said) && c === G && !left), { by, done }];
       });
       await step('16. code in the page that takes the lock away makes nobody lose a save', async () => {
         a = await saving(); b = await rig.open(`/client/T0MOCK/${R}`); await blind(b); await b.until(`!!$('[data-act=discard]')`, 'the offer to be on the screen');
@@ -1311,6 +1314,82 @@ const PARTS = {
         const text = await b.show('save');
         await closed(b);
         return [/Cancelled\. \d+ messages collected/.test(text) && /Keep to resume later/.test(text) && !/running in another Slack tab/.test(text), text.slice(0, 200)];
+      });
+
+      // Another tab, b, stopped a save of #general. This one read it and offers it, and has not looked since
+      const outOfDate = async () => {
+        b = await saving(); await b.settle('cancel'); await b.run(`${click('[data-act=keep]')}; await wait(300); return true;`);
+        a = await rig.open(`/client/T0MOCK/${R}`); await blind(a); await a.until(`/Unfinished capture[^]*#general/.test(text())`, 'the unfinished save to be offered');
+        return unfinished();
+      };
+      await step('23. that also holds when the other tab wrote both, a new save or more of the same one: nothing is asked, saved or deleted, and what is stored is shown', async () => {
+        const another = async () => {
+          await b.run(`history.pushState(null, '', '/client/T0MOCK/${R}'); return true;`); await b.until(`/${R}/.test($('[data-pane=save]').textContent)`, 'the panel to follow');
+          await b.save({ range: 'all', finish: false }); await b.settle('cancel');
+        };
+        const further = async () => { // stopped again in the middle of the threads
+          await b.run(`const real = window.fetch; window.fetch = (u, o) => { if (/conversations\\.replies/.test(String(u))) $('[data-act=cancel]').click(); return real(u, o); }; return true;`);
+          await go(b, 'resume'); await b.settle();
+        };
+        const out = {};
+        for (const [act, since, shows] of [['discard', another, /#random/], ['resume', another, /#random/], ['save-collected', another, /#random/], ['resume', further, /#general[^]*and 1 threads/]]) {
+          const first = await outOfDate(); await since();
+          const theirs = await unfinished(), n = rig.files().length, r = await tryIt(a, 'save', click(`[data-act=${act}]`)), left = await unfinished();
+          const text = (await a.show('save')).match(/Unfinished capture:.{0,90}/)?.[0] || '';
+          if (first.tab !== theirs.tab || same(first, theirs) || !same(left, theirs) || r.runs || r.asked.length || rig.files().length !== n || !/Another Slack tab has worked on this since/.test(r.said) || !shows.test(text)) out[`${act} ${shows}`] = { r, text, theirs: theirs.label, left: left && left.label };
+        }
+        return [!Object.keys(out).length, out];
+      });
+      await step('24. when the other tab has finished or discarded it, it is not brought back, and the panel says why', async () => {
+        const out = {};
+        for (const [act, theirs] of [['resume', 'discard'], ['save-collected', 'discard'], ['resume', 'resume'], ['discard', 'resume']]) {
+          await outOfDate(); await go(b, theirs); if (theirs === 'resume') await b.settle();
+          for (let k = 0; k < 100 && await unfinished(); k++) await sleep(50);
+          const gone = !await unfinished(), n = rig.files().length, r = await tryIt(a, 'save', click(`[data-act=${act}]`));
+          if (!gone || r.runs || r.asked.length || await unfinished() || rig.files().length !== n || !/Another Slack tab has finished or discarded this since/.test(r.said) || /Unfinished capture/.test(await a.show('save'))) out[`${act} after ${theirs}`] = { gone, r };
+        }
+        return [!Object.keys(out).length, out];
+      });
+      await step('25. what only this tab holds stays while another tab has the lock for a moment, and can still be saved', async () => {
+        await closed(a, b); await start(watching);
+        a = await rig.open(`/client/T0MOCK/${G}`);
+        await a.run(`const area = chrome.storage.local, real = area.set.bind(area); window.__undo = () => { area.set = real; };
+          area.set = (o) => (Object.entries(o).some(([k, v]) => /:checkpoint$/.test(k) && v && v.messages.length) ? Promise.reject(new Error('the disk is full')) : real(o)); return true;`);
+        const said = await a.save({ range: 'all' }), stored = (await unfinished()).messages.length, all = (await rig.mock(`/mock/truth?channel=${G}`)).messages.length;
+        const offer = async () => Number(((await a.show('save')).match(/Unfinished capture:.*? with (\d+) messages/) || [])[1]);
+        await a.run('window.__undo(); return true;');
+        const had = await offer();
+        const other = () => a.pageSays(`new Promise((ok) => navigator.locks.request('chatexport:saving:T0MOCK/U01SELF', () => { ok(true); return new Promise((r) => { window.__free = r; }); }))`);
+        await blind(a); await other(); // it has not seen yet that the other one began
+        const r = await tryIt(a, 'save', click('[data-act=resume]')), refused = await offer();
+        await blind(a, false); await a.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
+        const during = await offer();
+        await a.pageSays('window.__free(); true'); await a.until(`!/running in another Slack tab/.test(text())`, 'the other tab to be done');
+        const after = await offer();
+        await a.run(`await hush(); ${click('[data-act=save-collected]')}; return true;`);
+        const saved = await a.until(`/Saved what was collected/.test(said()) && said()`, 'what was collected to be saved'), file = rig.captures().at(-1);
+        await closed(a);
+        return [/the disk is full/.test(said) && !stored && all > 0 && had === all && /Another Slack tab is saving now/.test(r.said) && refused === all && Number.isNaN(during) && after === all && file.messages.length === all && !await unfinished(), { said, stored, all, had, r, refused, during, after, saved, file: file.messages.length }];
+      });
+      await step('26. when reading it fails right after the other tab has gone, the panel looks again', async () => {
+        b = await saving(); a = await rig.open(`/client/T0MOCK/${R}`);
+        await a.until(`/running in another Slack tab/.test(text())`, 'the other tab to be noticed');
+        await a.run(`const area = chrome.storage.local, real = area.get.bind(area); window.__failed = 0;
+          area.get = (k) => (/:checkpoint$/.test(String(k)) && !window.__failed ? (window.__failed++, Promise.reject(new Error('no answer'))) : real(k)); return true;`);
+        await b.close();
+        const offered = await a.until(`/Unfinished capture[^]*#general/.test(text())`, 'the unfinished save to be offered', 15000), failed = await a.run('return window.__failed;');
+        await closed(a);
+        return [offered && failed === 1, { failed }];
+      });
+      await step('27. an unfinished save that is imported into the tab that made it goes on under a new ID, because the merge reads each ID once', async () => {
+        a = await saving(); await a.settle('cancel'); await a.run(`${click('[data-act=keep]')}; await wait(300); return true;`);
+        const old = await unfinished();
+        await a.run(`await hush(); ${click('[data-act=save-collected]')}; return true;`); await a.until(`/Saved what was collected/.test(said())`, 'what was collected to be saved');
+        const first = rig.captures().at(-1).capture;
+        await a.show('settings'); await a.importJson('s-restore', everything([[`${SAM}checkpoint`, old]]));
+        await go(a, 'resume'); const said = await a.settle(), last = rig.captures().at(-1).capture;
+        await closed(a);
+        return [first.id === old.captureId && first.status === 'cancelled' && /Saved \d+ messages/.test(said) && last.status === 'complete' && last.id !== first.id, { old: old.captureId, first: first.id, last: last.id, said }];
       });
     } finally { await rig.stop(); }
   },
