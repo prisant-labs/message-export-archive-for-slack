@@ -175,6 +175,14 @@ try {
     await press('t2', 'check');
     let c = await card('t2');
     check('T2: a browser that would ask again is a cross that says what to do', c.mark === 'fail' && /Allow on every visit/.test(c.found), said(c));
+    // The browser started without access here, so nothing has been taken away and T6 has nothing to notice
+    await press('t6', 'check');
+    await press('t6', 'allow');
+    c = await card('t6');
+    check('T6: access that was never there in this run is not a tick', c.mark === 'open' && !/noticed/.test(c.found), said(c));
+    await press('t6', 'check');
+    c = await card('t6');
+    check('T6: once access was allowed, taking it away counts', c.mark === 'open' && /noticed/.test(c.found), said(c));
     await press('t2', 'allow');
     await press('t2', 'check');
     c = await card('t2');
@@ -212,11 +220,12 @@ try {
     await press('t6', 'check');
     let c = await card('t6');
     check('T6: with the permission still there it says to take it away first', c.mark === 'open' && /still allowed/.test(c.found), said(c));
-    await js(LAPSED + ' true');
+    await js(`window.__query = FileSystemHandle.prototype.queryPermission; ${LAPSED} true`);
     await press('t6', 'check');
     c = await card('t6');
     check('T6: it says so when the permission is gone', c.mark === 'open' && /noticed/.test(c.found), said(c));
-    await js(`delete FileSystemHandle.prototype.queryPermission; true`);
+    // the file from the earlier round goes, so that this one has to write it
+    await js(`(async () => { FileSystemHandle.prototype.queryPermission = window.__query; await (await (await navigator.storage.getDirectory()).getDirectoryHandle('stand-in')).removeEntry('folder-checks-t6.txt').catch(() => {}); return true; })()`);
     await press('t6', 'allow');
     c = await card('t6');
     check('T6: Allow access brings saving back', c.mark === 'pass' && (await inFolder()).some((f) => f.name === 'folder-checks-t6.txt'), said(c));
