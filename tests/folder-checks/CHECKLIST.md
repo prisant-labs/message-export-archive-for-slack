@@ -9,23 +9,23 @@ It takes about 20 minutes for each browser.
 - Make sure you have this folder, `tests/folder-checks`, on your computer.
 - Make two new, empty folders, for example on the Desktop: `folder-checks-test` for Chrome and `folder-checks-test-edge` for Edge. Pick these folders only, never a folder that holds your own files.
 - Save your work in other tabs, because you will quit the browser twice or three times.
-- Note how these two settings are set now, so that you can put them back: "ask where to save each file", and clearing data when the browser closes.
+- In Chrome, and later in Edge, make a **new browser profile** just for this (the profile picture at the top right, then add a profile) and do everything in it. Do not sign in or turn on sync in it. The reason: check T3 makes the browser delete what websites have stored, which in your everyday profile can also be old Message Archive data still kept in the Slack page (a watch list or save history that the extension has not taken over yet).
 
 ## Chrome
 
-1. Type `chrome://extensions` in the address bar and turn on **Developer mode** (top right).
+1. In the new profile, type `chrome://extensions` in the address bar and turn on **Developer mode** (top right).
 2. Press **Load unpacked** and choose the `folder-checks` folder. **Folder checks (test - safe to remove)** appears.
 3. Press its button in the toolbar (look under the puzzle-piece icon). A page with seven cards opens.
 4. Do the cards from top to bottom. Each one says what to press. They are in the order T1, T5, T7, T4, T2, T3, T6.
    - For **T4**, the setting is at `chrome://settings/downloads`.
-   - For **T2** and **T3**, quit with the menu and then **Exit** (on a Mac, Cmd+Q). Closing the window may not be enough.
+   - For **T2** and **T3**, quit with the menu and then **Exit** (on a Mac, Cmd+Q). Closing the window may not be enough. Then open the same test profile again.
    - If a card still says to quit after you have, the browser is still running in the background. Look for its icon near the clock and quit it there, or search the settings for "background" and turn that off for this test.
-   - For **T3**, the setting is at `chrome://settings/content/siteData`: "Delete data sites have saved to your device when you close all windows". This signs you out of websites when you quit.
+   - For **T3**, the setting is at `chrome://settings/content/siteData`: "Delete data sites have saved to your device when you close all windows". All data that websites stored in this profile is deleted when you quit.
 5. Press **Copy all results** at the bottom and paste them somewhere safe.
 
 ## Edge
 
-Open Edge yourself and do the same, with these differences:
+Open Edge yourself, make a new profile there too, and do the same in it, with these differences:
 
 - The extensions page is `edge://extensions`, and **Developer mode** is at the left or bottom.
 - Pick the folder `folder-checks-test-edge`.
@@ -55,9 +55,8 @@ A **✗ Failed** is a useful answer too. Do not try to make it pass: copy the re
 
 ## Undo everything
 
-1. Put the two settings back as they were.
-2. On the extensions page of each browser, press **Remove** on Folder checks. This also removes what it remembered. Then turn **Developer mode** off, if it was off before.
-3. Delete the two test folders, and `folder-checks-download.txt` from Downloads if it is there.
+1. In each browser, go back to your everyday profile and delete the test profile. This removes the test extension, what it remembered and the settings you changed.
+2. Delete the two test folders, and `folder-checks-download.txt` from Downloads if it is there.
 
 ## What an automated test already covers
 
