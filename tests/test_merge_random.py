@@ -37,7 +37,7 @@ FLAGS_FROM_LATE_SAVES = False
 # A message that shares a file in a save that did not download it is not linked to the copy the archive has.
 LINK_SHARES_FROM_LATER_SAVES = False
 # A reply also sent to the channel, first merged from a save of its thread and then from an older save of the
-# conversation, is filed as a reply only.
+# conversation, is filed as a reply only. Only that order is left out.
 BROADCAST_STAYS_IN_CHANNEL = False
 
 FIXED = 200  # the seeds 1 to FIXED run every time, and FRESH new ones beside them
@@ -271,6 +271,18 @@ def is_top(had):
     return m.get("thread_ts") in (None, m["ts"]) or is_broadcast(m) and any(top for _, _, top in had)
 
 
+def in_channel(had, place, before=float("inf")):
+    """Whether the merges before `before` must have filed a message in the conversation itself: a save of the conversation
+    held it, and no newer save that held it was merged earlier than that one."""
+    at = [(place[d["capture"]["id"]], d["capture"]["finished_at"], top) for d, _, top in had]
+    return any(top and i < before and not any(j < i and newer > when for j, newer, _ in at) for i, when, top in at)
+
+
+def late_broadcast(had, place, before=float("inf")):
+    """The case BROADCAST_STAYS_IN_CHANNEL leaves out: it belongs in the channel, and the order of the merges hid that."""
+    return not BROADCAST_STAYS_IN_CHANNEL and is_broadcast(had[-1][1]) and is_top(had) and not in_channel(had, place, before)
+
+
 def not_found(d, c, ts, had):
     """(by the conversation, by the thread): whether this capture is complete, covers the message and lacks it."""
     cap, span = d["capture"], d["capture"]["range"]
@@ -299,8 +311,7 @@ def flags(captures, held, order):
             by_conversation, by_thread = not_found(d, c, ts, had)
             if by_conversation or by_thread:
                 may.add(cap["id"])
-            broadcast = is_broadcast(had[-1][1])
-            if (by_conversation if is_top(had) else by_thread) and (BROADCAST_STAYS_IN_CHANNEL or not broadcast) \
+            if (by_conversation if is_top(had) else by_thread) and not late_broadcast(had, place, place[cap["id"]]) \
                     and (FLAGS_FROM_LATE_SAVES or min(place[i] for i in earlier) < place[cap["id"]]):
                 must.add(cap["id"])
         out[c, ts] = must, may
@@ -349,7 +360,7 @@ def check(world, archive, order, seen):
             same(f"{where}: a version no capture held", v["msg"] in [m for _, m, _ in had], True)
         same(f"{where}: first and last capture", [rec["first_seen"], rec["first_seen_at"], rec["last_seen"], rec["last_seen_at"]],
              [first["capture"]["id"], first["capture"]["finished_at"], last["capture"]["id"], last["capture"]["finished_at"]])
-        if BROADCAST_STAYS_IN_CHANNEL or not is_broadcast(msg):
+        if not late_broadcast(had, place):
             same(f"{where}: its kind", rec["kind"], "top" if is_top(had) else "reply")
         if msg.get("thread_ts") not in (None, ts):
             same(f"{where}: its thread", rec["thread_ts"], msg["thread_ts"])
@@ -415,7 +426,8 @@ def comparable(archive):
       - when each merge ran (imported_at, exported_at) and the file name a state entry last saw;
       - a version's date, capture and other fields: they are those of the capture that brought that text first;
       - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since.
-    While a switch above is False, its flags, file links or kinds are left out too: check() holds them to bounds."""
+    While a switch above is False, its flags, file links or kinds are left out too: check() looks at them in each
+    archive by itself, except in the order that the switch leaves out."""
     out = {}
     load = lambda name: json.loads((archive / name).read_text(encoding="utf-8"))
     for c, conv in records(archive).items():
