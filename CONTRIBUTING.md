@@ -10,7 +10,7 @@ Say which version (the panel title), browser, and whether the workspace uses sin
 
 Test every change against the mock before real Slack, and run the merge test before any change to `merge.py` or the viewer.
 
-GitHub runs the tests on Linux and Windows for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows. While the repository is private, macOS is tested only when asked for, because a minute there counts as ten: on GitHub open **Actions**, **Tests**, **Run workflow** and pick the branch. Do that before a release. Once the repository is public, every pull request is tested on macOS too.
+GitHub runs the tests on Linux, Windows and macOS for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows or macOS.
 
 ### The test workspace
 
