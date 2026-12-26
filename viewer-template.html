@@ -826,7 +826,7 @@ td.files a{white-space:nowrap}
     const meta = [];
     if (m.e) meta.push(`<span class="edited" title="${m.v ? `Edited; ${plural(m.v, 'earlier version')} kept in the archive` : 'Edited in Slack'}">(edited)</span>`);
     if (m.s === 'bot_message') meta.push('<span class="tag app-tag">App</span>');
-    else if (m.s === 'thread_broadcast') meta.push('<span class="tag">Also sent to the channel</span>');
+    else if (m.s === 'thread_broadcast' || m.b) meta.push('<span class="tag">Also sent to the channel</span>');
     else if (m.s === 'huddle_thread') meta.push('<span class="tag">Huddle</span>');
     else if (m.s && !SYS.has(m.s)) meta.push(`<span class="tag">${esc(m.s.replace(/_/g, ' '))}</span>`);
     if (m.d) meta.push(`<span class="tag warn" title="Not seen when this conversation was saved on ${esc(fmtDate(new Date(m.d)))}; it may have been deleted in Slack">Possibly deleted</span>`);

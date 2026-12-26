@@ -502,21 +502,26 @@ const searches = async () => {
 const broadcasts = async () => {
   const archive = path.join(work, 'broadcast'), top = '2026-09-10T00:00:00Z';
   build([{ archive, data: only([at(top, 'the question', { r: 1 }),
-    at('2026-09-10T01:00:00Z', 'zebra answer', { b: at(top).t, s: 'thread_broadcast', f: [['ok.png', 'conversations/a_C1/attachments/ok.png', 10, 'image/png', '']] })]) }]);
+    at('2026-09-10T01:00:00Z', 'zebra answer', { b: at(top).t, s: 'thread_broadcast', f: [['ok.png', 'conversations/a_C1/attachments/ok.png', 10, 'image/png', '']] }),
+    // one that was read again with its thread, and so lost the type that says it went to the channel
+    at('2026-09-10T02:00:00Z', 'later answer', { b: at(top).t })]) }]);
   const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
   try {
     const r = await page.evaluate(`(async () => {
       const all = (q) => [...document.querySelectorAll(q)], texts = (q) => all(q).map((e) => e.textContent), big = () => { const c = document.getElementById('lb-cap').textContent.match(/\\d+ of \\d+/); document.getElementById('lb-close').click(); return c && c[0]; };
       all('#openAll')[0]?.click();
       const out = { bars: texts('.tbar b'), inThread: texts('.thread .msg .body'), shown: texts('#transcript .body'), pictures: [] };
+      // each message's own tag, not one of a reply under it
+      out.tags = all('#transcript .msg').map((e) => e.querySelector(':scope > .main > .head .tag')?.textContent || '');
       for (const i of [0, 1]) { all('.thumb')[i]?.click(); out.pictures.push(big()); }
       out.rows = texts('#threads td.num').concat(texts('#convTable td.num'));
       const q = document.getElementById('q'); q.value = 'zebra'; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
       return { ...out, count: document.getElementById('count').textContent, marks: all('#transcript mark').length };
     })()`);
-    check('24. such a reply counts once in its thread, in the tables, in search and among the pictures', JSON.stringify(r.bars) === '["1 reply"]' && JSON.stringify(r.inThread) === '["zebra answer"]'
-      && JSON.stringify(r.shown) === '["the question","zebra answer","zebra answer"]' && r.pictures.every((p) => p === '1 of 1') && JSON.stringify(r.rows) === '["1","1","1"]'
-      && /^1 of 2 /.test(r.count) && r.marks === 2, JSON.stringify(r));
+    check('24. such a reply counts once in its thread, in the tables, in search and among the pictures', JSON.stringify(r.bars) === '["2 replies"]' && JSON.stringify(r.inThread) === '["zebra answer","later answer"]'
+      && JSON.stringify(r.shown) === '["the question","zebra answer","later answer","zebra answer","later answer"]'
+      && JSON.stringify(r.tags.map((t) => t === 'Also sent to the channel')) === '[false,true,true,true,true]' && r.pictures.every((p) => p === '1 of 1') && JSON.stringify(r.rows) === '["2","1","2"]'
+      && /^1 of 3 /.test(r.count) && r.marks === 2, JSON.stringify(r));
   } finally { await page.close(); }
 };
 
