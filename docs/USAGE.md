@@ -257,7 +257,7 @@ python3 merge.py --move --markdown --open
 ### What merging does with duplicates and changes
 
 - Every message is identified by its conversation and Slack timestamp, so overlapping captures never duplicate.
-- If a later capture has different text (an edit), the newest text is kept and the earlier text is kept in the record's `versions`.
+- If a later capture has different text (an edit), the newest text is kept and the earlier text is kept in the record's `versions`. For a message from an app, this includes the text in its cards. A link preview that appears later is not an edit.
 - If a complete capture covering a date range no longer returns a message it should, the message is marked **not seen in a later capture** (possibly deleted). Nothing is ever removed.
 
 ### The folder for each conversation

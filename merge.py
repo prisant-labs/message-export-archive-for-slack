@@ -783,8 +783,35 @@ def open_batches(batches, archive, state, history, tmp, failed):
 VERSION_FIELDS = ("text", "edited", "files", "blocks")
 
 
+# An app writes in attachments, so in its messages a change there is an edit too. Only these parts are compared: Slack adds
+# others, such as ids and picture sizes, which can differ from one read to the next.
+APP_WRITES = ("pretext", "author_name", "author_link", "title", "title_link", "text", "fields", "footer", "fallback", "image_url", "thumb_url", "actions", "blocks")
+SLACK_ADDS = {"id", "block_id", "fallback", "image_width", "image_height", "image_bytes", "is_animated"}  # inside actions and blocks
+
+
+def app_wrote(msg):
+    """What an app wrote in the attachments of its message. Nothing for a person's message, where Slack adds them: a link
+    preview or a forwarded copy. It adds previews to an app's message too, and each names the address it came from."""
+    attachments = msg.get("attachments")
+    if not (msg.get("subtype") == "bot_message" or any(msg.get(k) for k in ("bot_id", "bot_profile", "app_id"))) or not isinstance(attachments, list):
+        return []
+
+    def own(v):
+        if isinstance(v, dict):
+            return {k: own(x) for k, x in v.items() if k not in SLACK_ADDS}
+        return [own(x) for x in v] if isinstance(v, list) else v
+
+    out = []
+    for a in attachments:
+        if isinstance(a, dict) and not (a.get("from_url") or a.get("original_url")):
+            written = {k: a[k] if k == "fallback" else own(a[k]) for k in APP_WRITES if a.get(k)}
+            if written:  # a colour says something only beside what it colours: green for passed, red for failed
+                out.append(dict(written, color=a.get("color")))
+    return out
+
+
 def changed(old, new):
-    return any(json.dumps(old.get(k), sort_keys=True) != json.dumps(new.get(k), sort_keys=True) for k in VERSION_FIELDS)
+    return any(json.dumps(old.get(k), sort_keys=True) != json.dumps(new.get(k), sort_keys=True) for k in VERSION_FIELDS) or app_wrote(old) != app_wrote(new)
 
 
 def who_saved(history):

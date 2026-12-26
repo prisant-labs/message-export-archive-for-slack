@@ -1039,6 +1039,48 @@ class Safety(unittest.TestCase):
         self.assertEqual(linked(), want)
         self.assertEqual(list(self.inbox.iterdir()), [])
 
+    def test_an_app_message_keeps_its_earlier_versions(self):
+        """An app writes in attachments, so a change there is an edit. What Slack adds by itself is not."""
+        def bot(i, *attachments, **more):
+            return {"type": "message", "subtype": "bot_message", "ts": msg(i)["ts"], "bot_id": "B1", "text": "", "attachments": list(attachments), **more}
+
+        def card(title, **more):
+            return {"id": 1, "color": "2eb886", "fallback": title, "title": title, **more}
+
+        preview = {"id": 2, "from_url": "https://example.com/x", "original_url": "https://example.com/x", "title": "A page"}
+
+        def save(n, messages):
+            self.put(capture(f"aaaaaaa{n}-1", messages=messages, at=f"2026-12-0{n}T00:00:00.000Z"))
+            self.merge()
+            recs = merge.load_json(next(self.archive.rglob("messages.json")), {})["messages"]
+            return {i: recs[msg(i)["ts"]] for i in range(6) if msg(i)["ts"] in recs}
+
+        picture = dict(card("chart", image_url="https://example.com/c.png"), image_width=10, image_bytes=100,
+                       blocks=[{"type": "section", "block_id": "a1", "text": {"type": "mrkdwn", "text": "up"}}])
+        reread = dict(picture, id=7, image_width=20, image_bytes=200, blocks=[dict(picture["blocks"][0], block_id="b2")])
+        save(2, [bot(0, card("build running")), bot(1, picture), msg(2, "see https://example.com/x"),
+                 msg(3, "from an app, as me", bot_id="B1"), bot(4, card("tests")), bot(5, {"id": 1, "color": "2eb886"})])
+        recs = save(3, [bot(0, card("build passed")), bot(1, reread, preview), msg(2, "see https://example.com/x", attachments=[preview]),
+                        msg(3, "from an app, as me", bot_id="B1", attachments=[preview]),
+                        bot(4, card("tests", color="a30200")), bot(5, {"id": 1, "color": "a30200"})])
+        self.assertEqual([len(recs[i]["versions"]) for i in range(6)], [1, 0, 0, 0, 1, 0])
+        self.assertEqual(recs[0]["versions"][0]["msg"]["attachments"][0]["title"], "build running")
+        self.assertEqual(recs[0]["msg"]["attachments"][0]["title"], "build passed")
+
+        # an older save that is merged late: the same rule
+        recs = save(1, [bot(0, card("build queued")), bot(1, picture, preview)])
+        self.assertEqual([v["msg"]["attachments"][0]["title"] for v in recs[0]["versions"]], ["build queued", "build running"])
+        self.assertEqual(recs[1]["versions"], [])
+
+        # 1.5.2 merged attachments in any form
+        conv = next(self.archive.rglob("messages.json"))
+        data = merge.load_json(conv, {})
+        data["messages"][msg(0)["ts"]]["msg"]["attachments"] = "odd"
+        data["messages"][msg(1)["ts"]]["msg"]["attachments"] = [None, "odd"]
+        conv.write_text(json.dumps(data), encoding="utf-8")
+        recs = save(4, [bot(0, card("build passed")), bot(1, reread)])
+        self.assertEqual([len(recs[0]["versions"]), len(recs[1]["versions"])], [3, 1])
+
     def test_a_transcript_link_opens_a_file_with_any_name(self):
         """In a link, # starts a place on the page and % a character code, so both have to be written as codes."""
         for name in ("report#1.pdf", "a%20b.pdf", "100%.pdf", "plan (v2) [final].pdf", "\u00fcber caf\u00e9.pdf"):
