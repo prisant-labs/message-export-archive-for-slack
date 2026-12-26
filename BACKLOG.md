@@ -70,6 +70,10 @@ Found by the reviews of 1.8.0. Most are older than that version.
 - A person whom Slack cannot name is asked for once more in every later save.
 - Whole files are held in memory, so a save near 1,000 MB may run out of it. This was not measured.
 - **Get the rest** is not offered when an older save without attachments covers the older part.
+- The list of attachments that could not be downloaded is not in the restore file that the merge writes. On a new computer they are not tried again. **Export everything** in the panel has the list.
+- After the panel said that a try was the last, it can ask once more: for a thread that is still active, or after **Resume**.
+- **Save what was collected** after a file that a limit cut short counts a second try for each missing thread and attachment.
+- When the file of an update could not be saved, saving it again does not wait for a save in another Slack tab. Waiting could lose it.
 
 ## P2 - Easier to install and use
 
