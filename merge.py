@@ -18,6 +18,7 @@ builds or updates an archive folder:
     state.json       which captures have been imported
     restore-watchlist.json  watch list with since-last-save points, for the panel's Import JSON
     viewer.html      self-contained page with charts and a reader
+    <name>.damaged-1 beside any of these: a damaged file, kept as it was when the merge rebuilt it
 
 Safe to re-run: captures already imported are skipped; the viewer is rebuilt.
 Python 3 standard library only. Spec: docs/SPEC.md. How to use: docs/USAGE.md.
@@ -88,6 +89,19 @@ def write_json(path, data):
     except UnicodeEncodeError:  # half a character: JSON can still hold it, written as a code
         text = json.dumps(data, indent=1)
     write_text(path, text)
+
+
+def print_any_name():
+    """A name can hold letters that a window or a file has no code for, and half an emoji has none anywhere. When this program
+    prints one, it becomes a question mark instead of stopping the merge."""
+    with contextlib.suppress(AttributeError):  # there may be no window, and the merge page collects the lines in memory
+        sys.stdout.reconfigure(errors="replace")
+
+
+def say(line):
+    """Print a line of the result that holds the name of a file, which somebody else can have chosen. A line break or another
+    control character in it becomes a space, because the merge page and automatic merging go by how each line starts."""
+    print(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", line))
 
 
 def ts_float(ts):
@@ -175,8 +189,8 @@ def conv_files(archive):
 
 
 def name_folders(archive):
-    """Name each conversation's folder after its current name, and point its messages at the
-    attachments there. Safe to stop half way: the next merge finishes it. Returns the number renamed."""
+    """Name each conversation's folder after its current name, point its messages at the attachments there, and link a file
+    from every message that has it. Safe to stop half way: the next merge finishes it. Returns the number renamed."""
     renamed = 0
     for path in conv_files(archive):
         conv = load_json(path, {})
@@ -199,6 +213,21 @@ def name_folders(archive):
                 if rel and not rel.startswith(prefix):
                     rec["local_files"][fid] = prefix + rel.rpartition("/")[2]
                     moved = True
+        # A file shared again is downloaded once, or not at all by a save without files, and an earlier version linked it
+        # from one message only. So a message takes the link from any other that has it, if the file is really there. After
+        # a damaged record none may have it: then only the name that a merge gives the file will do. 1.5.2 can have left half a
+        # file there, under that name and ".part".
+        recs = {ts: r for ts, r in conv.get("messages", {}).items() if isinstance(r, dict) and isinstance(r.get("msg"), dict) and usable(r["msg"]) and isinstance(r.get("local_files"), dict)}
+        linked = {fid: rel for r in recs.values() for fid, rel in r["local_files"].items() if isinstance(rel, str)}
+        there = {p.name for p in (folder / "attachments").glob("*_*")}
+        for fid, users in file_users(recs).items():
+            lacking = [r for r in users if fid not in r["local_files"]]
+            names = (f"{fid}_{make(f.get('name') or f.get('title') or fid)}" for r in lacking for f in r["msg"]["files"] if f.get("id") == fid for make in (safe_name, short_name))
+            place = linked.get(fid) or next((prefix + n for n in names if n in there), None)
+            if lacking and place and (archive / place).is_file():
+                for rec in lacking:
+                    rec["local_files"][fid] = place
+                moved = True
         if moved:
             write_json(folder / "messages.json", conv)
     return renamed
@@ -296,10 +325,10 @@ def is_beginning(dest, src):
         return cut_short(dest, src.stat().st_size, fin)
 
 
-def put_file(src, dest, attachment=False):
+def put_file(src, dest, attachment=False, replace=False):
     """Copy a file into the archive. A file of that name already there is replaced only when it is
-    the beginning of this one, left by a copy that was stopped."""
-    if dest.exists() and not is_beginning(dest, src):
+    the beginning of this one, left by a copy that was stopped, or when `replace` says so: a damaged one that was set aside."""
+    if dest.exists() and not replace and not is_beginning(dest, src):
         return
     with whole_file(dest, attachment) as (fout, tmp), open(src, "rb") as fin:
         shutil.copyfileobj(fin, fout)
@@ -308,6 +337,17 @@ def put_file(src, dest, attachment=False):
             raise OSError(f"{src.name} could not be copied whole")
     with contextlib.suppress(OSError):
         shutil.copystat(src, dest)
+
+
+def set_aside(path):
+    """Keep a copy of a damaged file under a new name beside it, and return that. Nothing ever deletes it, because someone
+    may still get something out of it. The file itself stays until a good one takes its place: a merge that is stopped
+    before that finds it damaged again, and uses the same copy."""
+    names = (path.with_name(f"{path.name}.damaged-{n}") for n in range(1, 100000))
+    kept = next(p for p in names if not p.exists() or same_bytes(path, p))
+    if not kept.exists():
+        put_file(path, kept)
+    return kept
 
 
 def put_entry(z, entry, dest):
@@ -531,20 +571,20 @@ def find_captures(inbox, skip=None, failed=None):
         try:
             data = load_json(p, None)
         except (ValueError, RecursionError) as e:
-            print(f"  skip {p.name}: not valid JSON ({e})")
+            say(f"  skip {p.name}: not valid JSON ({e})")
             continue
         except OSError as e:
-            print(f"  skip {p.name}: it could not be read ({e})")
+            say(f"  skip {p.name}: it could not be read ({e})")
             if failed is not None and p.is_file():
                 failed.append(p.name)
             continue
         if not is_capture(data):
             continue
         if not readable_version(data):
-            print(f"  skip {p.name}: format_version {str(data.get('format_version'))[:20]} is newer than this merge.py understands")
+            say(f"  skip {p.name}: format_version {str(data.get('format_version'))[:20]} is newer than this merge.py understands")
             continue
         if capture_problem(data):
-            print(f"  skip {p.name}: {capture_problem(data)}")
+            say(f"  skip {p.name}: {capture_problem(data)}")
             continue
         found.append((p, data))
     found.sort(key=lambda x: x[1]["capture"]["finished_at"])
@@ -571,7 +611,7 @@ def find_batches(inbox, skip=None, failed=None):
                     if not name.startswith(CAPTURE_STARTS):
                         continue
                     if too_large(z.getinfo(name)):
-                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        say(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
                         unreadable += 1
                         continue
                     try:
@@ -579,32 +619,32 @@ def find_batches(inbox, skip=None, failed=None):
                         copy_entry(z, name, body)
                         data = json.loads(body.getvalue().decode("utf-8"))
                     except (ValueError, RecursionError) as e:
-                        print(f"  skip {name} in {p.name}: not valid JSON ({e})")
+                        say(f"  skip {name} in {p.name}: not valid JSON ({e})")
                         unreadable += 1
                         continue
                     except ZIP_ERRORS as e:  # this one is damaged: the others can still be read
                         if isinstance(e, OSError):
                             raise  # the computer could not read the batch file
-                        print(f"  skip {name} in {p.name}: it could not be read ({e})")
+                        say(f"  skip {name} in {p.name}: it could not be read ({e})")
                         unreadable += 1
                         continue
                     if not is_capture(data) or not readable_version(data):
-                        print(f"  skip {name} in {p.name}: not a capture this merge.py understands")
+                        say(f"  skip {name} in {p.name}: not a capture this merge.py understands")
                         unreadable += 1
                         continue
                     if capture_problem(data):
-                        print(f"  skip {name} in {p.name}: {capture_problem(data)}")
+                        say(f"  skip {name} in {p.name}: {capture_problem(data)}")
                         unreadable += 1
                         continue
                     caps.append((name, data))
         except ZIP_ERRORS as e:
-            print(f"  skip {p.name}: the batch file could not be read ({e})")
+            say(f"  skip {p.name}: the batch file could not be read ({e})")
             unreadable += 1
             if failed is not None and isinstance(e, OSError) and p.is_file():
                 failed.append(p.name)
         if not caps and not unreadable:
             # a batch file cut short can still open as the last whole zip inside it, which holds no capture
-            print(f"  skip {p.name}: the batch file could not be read (no captures in it; it may be incomplete)")
+            say(f"  skip {p.name}: the batch file could not be read (no captures in it; it may be incomplete)")
             unreadable += 1
         out.append((p, caps, unreadable))
     return out
@@ -686,22 +726,44 @@ def clean_run(run):
     return run
 
 
+# What each record always has at its top. One without it, or that is no JSON at all, is damaged.
+RECORDS = {"history.json": {"runs": list}, "state.json": {"imported": dict}, "directory.json": {"users": dict, "bots": dict, "conversations": dict}, "messages.json": {"messages": dict}}
+
+
+def load_record(path):
+    """One of the archive's own records: None when there is none, False when it is damaged. One that the computer cannot
+    read may be as good as ever, so that raises OSError."""
+    try:
+        data = load_json(path, path)
+    except (ValueError, RecursionError):
+        return False
+    if data is path:
+        return None
+    if path.name == "history.json" and isinstance(data, list) and dicts(data):  # simpler forms of these two, which 1.5.2 and later read
+        data = {"runs": data}
+    if path.name == "directory.json" and isinstance(data, dict):
+        data.setdefault("bots", {})
+    return isinstance(data, dict) and all(isinstance(data.get(k), kind) for k, kind in RECORDS[path.name].items()) and data
+
+
 def load_records(archive):
-    """What the archive says about the captures it holds: (state, history)."""
-    state = only(load_json(archive / "state.json", None), imported=dict) or {"format": "chat-export-state"}
+    """What the archive says about the captures it holds: (state, history). A damaged record counts as empty here."""
+    state = only(load_record(archive / "state.json"), imported=dict, rebuilding=dict) or {"format": "chat-export-state"}
     state["imported"] = {cid: only(done, file=str, imported_at=str, copies=list, duplicates=list) for cid, done in (state.get("imported") or {}).items()}
     for done in state["imported"].values():
         for key in ("copies", "duplicates"):
             if key in done:
                 done[key] = [c for c in done[key] or [] if inside_raw(c)]
-    history = load_json(archive / "history.json", None)
-    runs = history.get("runs") if isinstance(history, dict) else history
-    return state, [clean_run(r) for r in runs if isinstance(r, dict)] if isinstance(runs, list) else []
+    rebuilding = {k: v for k, v in (state.pop("rebuilding", None) or {}).items() if (k in WHOLE_ARCHIVE or ID.fullmatch(k)) and isinstance(v, str)}
+    if rebuilding:
+        state["rebuilding"] = rebuilding
+    history = load_record(archive / "history.json") or {"runs": []}
+    return state, [clean_run(r) for r in history["runs"] if isinstance(r, dict)]
 
 
 def load_directory(archive):
     """The names of people, bots and conversations."""
-    directory = only(load_json(archive / "directory.json", None), users=dict, bots=dict, conversations=dict) or {"format": "chat-export-directory"}
+    directory = load_record(archive / "directory.json") or {"format": "chat-export-directory"}
     words = dict.fromkeys(("name", "real_name", "display_name", "label", "type", "as_of", "first_seen", "last_seen"), str)
     for group in ("users", "bots", "conversations"):
         directory[group] = {k: only(e, current=dict, names_seen=list) for k, e in (directory.get(group) or {}).items()}
@@ -766,12 +828,12 @@ def open_batches(batches, archive, state, history, tmp, failed):
                     if name.startswith(CAPTURE_STARTS) and name not in dict(caps):
                         continue  # find_batches has said why it cannot be used
                     if too_large(z.getinfo(name)):
-                        print(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
+                        say(f"  skip {name} in {p.name}: {too_large(z.getinfo(name))}")
                         continue
                     with open(folder / name, "wb") as fout:
                         copy_entry(z, name, fout)
         except ZIP_ERRORS as e:
-            print(f"  skip {p.name}: the batch file could not be unpacked ({e})")
+            say(f"  skip {p.name}: the batch file could not be unpacked ({e})")
             if isinstance(e, OSError):
                 failed.append(p.name)
             continue
@@ -783,8 +845,35 @@ def open_batches(batches, archive, state, history, tmp, failed):
 VERSION_FIELDS = ("text", "edited", "files", "blocks")
 
 
+# An app writes in attachments, so in its messages a change there is an edit too. Only these parts are compared: Slack adds
+# others, such as ids and picture sizes, which can differ from one read to the next.
+APP_WRITES = ("pretext", "author_name", "author_link", "title", "title_link", "text", "fields", "footer", "fallback", "image_url", "thumb_url", "actions", "blocks")
+SLACK_ADDS = {"id", "block_id", "fallback", "image_width", "image_height", "image_bytes", "is_animated"}  # inside actions and blocks
+
+
+def app_wrote(msg):
+    """What an app wrote in the attachments of its message. Nothing for a person's message, where Slack adds them: a link
+    preview or a forwarded copy. It adds previews to an app's message too, and each names the address it came from."""
+    attachments = msg.get("attachments")
+    if not (msg.get("subtype") == "bot_message" or any(msg.get(k) for k in ("bot_id", "bot_profile", "app_id"))) or not isinstance(attachments, list):
+        return []
+
+    def own(v):
+        if isinstance(v, dict):
+            return {k: own(x) for k, x in v.items() if k not in SLACK_ADDS}
+        return [own(x) for x in v] if isinstance(v, list) else v
+
+    out = []
+    for a in attachments:
+        if isinstance(a, dict) and not (a.get("from_url") or a.get("original_url")):
+            written = {k: a[k] if k == "fallback" else own(a[k]) for k in APP_WRITES if a.get(k)}
+            if written:  # a colour says something only beside what it colours: green for passed, red for failed
+                out.append(dict(written, color=a.get("color")))
+    return out
+
+
 def changed(old, new):
-    return any(json.dumps(old.get(k), sort_keys=True) != json.dumps(new.get(k), sort_keys=True) for k in VERSION_FIELDS)
+    return any(json.dumps(old.get(k), sort_keys=True) != json.dumps(new.get(k), sort_keys=True) for k in VERSION_FIELDS) or app_wrote(old) != app_wrote(new)
 
 
 def who_saved(history):
@@ -897,6 +986,13 @@ def merge_names(entry, current, at):
             break
     else:
         entry["names_seen"].append(dict(key, first_seen=at, last_seen=at))
+
+
+def add_names(directory, names, at):
+    """Take over all the names in one capture."""
+    for group in ("users", "bots", "conversations"):
+        for key, current in (names.get(group) or {}).items():
+            merge_names(directory[group].setdefault(key, {}), current, at)
 
 
 def raw_file(archive, cap, name):
@@ -1035,6 +1131,10 @@ def missing_threads(conv, runs, periods, others=()):
     return {ts: why[ts] for ts in sorted(why, key=ts_float) if why[ts] != "left out" or inside(ts)}
 
 
+class Newer(ValueError):
+    """A copy that only a newer version of the tool can use. It is not damaged."""
+
+
 def read_copy(path):
     """The capture in one of the archive's copies. Raises OSError when it cannot be read, and ValueError when it is damaged."""
     try:
@@ -1043,10 +1143,20 @@ def read_copy(path):
     except (ValueError, RecursionError):
         raise ValueError("it is damaged")
     if not is_capture(data) or not readable_version(data):
-        raise ValueError("it is not a capture this merge.py understands")
+        raise (Newer if is_capture(data) else ValueError)("it is not a capture this merge.py understands")
     if capture_problem(data):
         raise ValueError(capture_problem(data))
     return data
+
+
+def is_damaged(copy):
+    """True when one of the archive's copies is there and no version could use it."""
+    try:
+        return not read_copy(copy)
+    except (Newer, FileNotFoundError):
+        return False
+    except ValueError:
+        return True
 
 
 def unname(copy, state, history):
@@ -1077,36 +1187,49 @@ def complete_history(archive, state, history):
         try:
             data = read_copy(archive / h["raw_path"])
         except (OSError, ValueError) as e:
-            unread.append((h["raw_path"], e))
+            done = state["imported"].get(h.get("id")) or {}
+            if isinstance(e, (FileNotFoundError, ValueError)) and set(done.get("duplicates") or []) - {h["raw_path"]}:
+                unname(h["raw_path"], state, history)  # the archive has this capture twice: it is merged again from the other copy
+                done["duplicates"] = []
+            else:
+                unread.append((h["raw_path"], e))
             continue
         if (data["capture"]["id"], data["capture"]["finished_at"]) != (h.get("id"), h.get("finished_at")):
             unname(h["raw_path"], state, history)  # it holds another capture, and nothing shows that one was merged
             continue
         h["saved"], h["threads_read"] = saved_period(data), thread_facts(data)
+    name_copies(state, history)
+    return unread
 
-    # The state names the same copies. A merge can be stopped after it wrote the history and before it wrote the state, and
-    # until v1.5.3 the history lost a capture when a later one had its ID. A copy without a run is merged again.
+
+def name_copies(state, history):
+    """Let the state name the same copies as the history. A merge can be stopped after it wrote the history and before it
+    wrote the state, and until v1.5.3 the history lost a capture when a later one had its ID. A copy without a run is merged again."""
     for done in state["imported"].values():
         done["copies"] = []
     for h in history:
         if h.get("id") and h.get("raw_path"):
             done = state["imported"].setdefault(h["id"], {"file": h.get("file"), "imported_at": h.get("imported_at"), "copies": []})
             done["copies"] = sorted({*done["copies"], h["raw_path"]})
-    return unread
+
+
+def raw_copies(archive):
+    return sorted(p for x in PREFIXES for p in (archive / "raw").glob(f"*/{x}_*.json"))
 
 
 def unnamed_copies(archive, state, history):
     """The archive's copies that no run in the history names: ([(path, capture)], [(place, why it cannot be used)]). A
-    merge that was stopped leaves one, and until v1.5.3 so did two captures with the same ID. Only these are read."""
+    merge that was stopped leaves one, and until v1.5.3 so did two captures with the same ID. Only these are read. Of each
+    capture only what it says about itself is returned: after a damaged history these are all the captures there are."""
     named = {h["raw_path"] for h in history if h.get("raw_path")}
     for done in state["imported"].values():
         named.update(done.get("duplicates") or [])
     found, bad = [], []
-    for path in sorted(p for x in PREFIXES for p in (archive / "raw").glob(f"*/{x}_*.json")):
+    for path in raw_copies(archive):
         place = path.relative_to(archive).as_posix()
         if place not in named:
             try:
-                found.append((path, read_copy(path)))
+                found.append((path, {"capture": read_copy(path)["capture"]}))
             except (OSError, ValueError) as e:
                 bad.append((place, e))
     return found, bad
@@ -1116,6 +1239,100 @@ def write_records(archive, state, history):
     """The history goes first: a run in it is proof enough that its capture was merged."""
     write_json(archive / "history.json", {"format": "chat-export-history", "runs": history})
     write_json(archive / "state.json", state)
+
+
+# ---------------------------------------------------------------- records that are damaged
+# A full disk or a power cut can damage the archive's own records. The copies in raw/ prove nearly all that they said, so
+# the merge itself rebuilds them: a copy that no run names is merged again. The state says which records are being rebuilt,
+# by the ID of the conversation or by the name of the file, so that a rebuilding that was stopped goes on at the next merge.
+WHOLE_ARCHIVE = {"history.json": "The history of merges (history.json)", "directory.json": "The list of names (directory.json)"}
+
+
+def channel_of(run):
+    return (run.get("target") or {}).get("channel")
+
+
+def damaged_records(archive):
+    """Each record is read from start to end, because damage can be anywhere in it."""
+    return [p for p in [*(archive / n for n in RECORDS if n != "messages.json"), *conv_files(archive)] if load_record(p) is False]
+
+
+def to_rebuild(archive, state):
+    """The records that the next merge rebuilds."""
+    return sorted({*(p.relative_to(archive).as_posix() for p in damaged_records(archive)), *(kept.rpartition(".damaged-")[0] for kept in state.get("rebuilding", {}).values())})
+
+
+def was_damaged(what, source, kept, lost=()):
+    """The line of the result about one damaged record. `lost` names the captures whose copies could not be used."""
+    lost = sorted(set(lost))
+    said = f"{what} was damaged. {'It was rebuilt from ' + source if source else 'It could not be rebuilt'}; the damaged file is kept as {kept}."
+    if lost:
+        said += f" What only {', '.join(lost)} hold{'s' if len(lost) == 1 else ''} is missing from it: the archive's cop{'y of it' if len(lost) == 1 else 'ies of them'} could not be used."
+    print("  * " + one_line(said))
+
+
+def saved_captures(n):
+    return f"{n} saved capture{'' if n == 1 else 's'}" if n else None
+
+
+def set_records_aside(archive, state, history):
+    """Set the damaged records aside, and make sure that this merge, or the next one, rebuilds them. Each damaged file stays
+    where it is until all that is needed for that is written."""
+    damaged = damaged_records(archive)
+    if not damaged:
+        return
+    directory, unusable = names_in_copies(archive, history) if archive / "directory.json" in damaged else (None, [])
+    kept = {p: set_aside(p).relative_to(archive).as_posix() for p in damaged}
+    convs = {folder_id(p.parent): p for p in damaged if p.name == "messages.json"}
+    again = {**state.get("rebuilding", {}), **{cid: kept[p] for cid, p in convs.items()}, **{p.name: kept[p] for p in damaged if p.name in WHOLE_ARCHIVE}}
+    if again:
+        state["rebuilding"] = again
+    for h in history:
+        if convs and channel_of(h) in (*convs, None):
+            if h.get("raw_path"):
+                unname(h["raw_path"], state, history)
+            for key in ("saved", "threads_read"):  # what it proved is not there until it is merged again. What it was asked for still counts
+                h.pop(key, None)
+    for copy in unusable:  # merged again, for its names, from the original or another copy, or once it is put right
+        unname(copy, state, history)
+    for done in state["imported"].values():
+        done.pop("duplicates", None)  # one of these can be the only good copy that is left
+    name_copies(state, history)
+    write_json(archive / "state.json", state)  # first of all, because it says what is to be rebuilt
+    write_records(archive, state, history)
+    if directory:
+        write_json(archive / "directory.json", directory)
+    for cid, path in convs.items():
+        label = next((h["label"] for h in reversed(history) if channel_of(h) == cid and h.get("label")), None)
+        write_json(path, {"format": "chat-export-conversation", "format_version": 1, "id": cid, **({"label": label} if label else {}), "messages": {}})
+    if archive / "state.json" in kept:
+        was_damaged("The list of merged captures (state.json)", "the history", kept[archive / "state.json"])
+
+
+def names_in_copies(archive, history):
+    """The names in all the captures the archive holds: (directory, the copies that could not be used)."""
+    found, unusable = [], []
+    for path in sorted({*raw_copies(archive), *(archive / h["raw_path"] for h in history if h.get("raw_path"))}):
+        try:
+            data = read_copy(path)
+            found.append((data["capture"]["finished_at"], data.get("directory") or {}))
+        except (FileNotFoundError, ValueError):
+            unusable.append(path.relative_to(archive).as_posix())
+    directory = {"format": "chat-export-directory", "users": {}, "bots": {}, "conversations": {}}
+    for at, names in sorted(found, key=lambda f: f[0]):
+        add_names(directory, names, at)
+    return directory, unusable
+
+
+def say_what_was_rebuilt(rebuilding, state, directory, history):
+    """The result for the records that the merge itself has rebuilt."""
+    for key, kept in rebuilding.items():
+        runs = [h for h in history if key in WHOLE_ARCHIVE or key == channel_of(h)]
+        what = WHOLE_ARCHIVE.get(key) or "The record of " + label_of({**directory["conversations"].get(key, {}).get("current", {}), "id": key})
+        lost = [h.get("file") or h.get("id") or "a capture" for h in runs if not h.get("raw_path")]
+        if key in WHOLE_ARCHIVE:  # a history that was damaged no longer names them
+            lost += [done.get("file") or cid for cid, done in state["imported"].items() if not done.get("copies")]
+        was_damaged(what, saved_captures(sum(bool(h.get("raw_path")) for h in runs)), kept, lost)
 
 
 def same_run(run, entry, archive):
@@ -1141,11 +1358,16 @@ def import_capture(path, data, archive, state, directory, history, failed, attac
 
     raw_path = path if attachments else raw_file(archive, cap, path.name)
     if not attachments:
-        if (not raw_path.exists() or is_beginning(raw_path, path)) and unname(raw_path.relative_to(archive).as_posix(), state, history):
-            # The records name a copy that is gone or only half there, and it may have been of another capture. From here
-            # until this one is merged, no record may name that place, or a merge that is stopped would leave this one out.
+        half = not raw_path.exists() or is_beginning(raw_path, path)
+        damaged = not half and not same_bytes(path, raw_path) and is_damaged(raw_path)
+        if (half or damaged) and unname(raw_path.relative_to(archive).as_posix(), state, history):
+            # The records name a copy that is gone, damaged or only half there, and it may have been of another capture. From
+            # here until this one is merged, no record may name that place, or a merge that is stopped would leave this one out.
             write_records(archive, state, history)
-        put_file(path, raw_path)
+        kept = set_aside(raw_path) if damaged else None
+        put_file(path, raw_path, replace=damaged)
+        if kept:
+            say(f"  * The archive's copy of {path.name} was damaged. It was replaced by the one in the save folder; the damaged file is kept as {kept.relative_to(archive).as_posix()}.")
         if not same_bytes(path, raw_path):
             raise ValueError("the archive already has another capture with this file name")
 
@@ -1173,14 +1395,7 @@ def import_capture(path, data, archive, state, directory, history, failed, attac
 
     write_json(conv_path, conv)
 
-    # names
-    d = data.get("directory") or {}
-    for uid, u in (d.get("users") or {}).items():
-        merge_names(directory["users"].setdefault(uid, {}), u, at)
-    for bid, b in (d.get("bots") or {}).items():
-        merge_names(directory["bots"].setdefault(bid, {}), b, at)
-    for cvid, c in (d.get("conversations") or {}).items():
-        merge_names(directory["conversations"].setdefault(cvid, {}), c, at)
+    add_names(directory, data.get("directory") or {}, at)
 
     # history
     entry = history_entry(data, raw_path.relative_to(archive).as_posix(), now_iso())
@@ -1230,7 +1445,7 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                 else:
                     put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
-                print(f"  could not copy {one_line(f.get('zip_entry')) or 'the file'} from {name}: {e}")
+                say(f"  could not copy {one_line(f.get('zip_entry')) or 'the file'} from {name}: {e}")
                 if os.name == "nt" and len(str(dest)) > 250:
                     print("    Its place in the archive is longer than Windows may allow. Move the archive to a folder with a shorter path, then merge again.")
                 if isinstance(e, OSError):
@@ -1301,14 +1516,14 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
             continue  # it is inside a batch file, below
         copy = merged_copy(d["capture"], lambda c: same_bytes(p, c), archive, state, history)
         if not copy:
-            print(f"    kept {p.name}: it was not merged")
+            say(f"    kept {p.name}: it was not merged")
             continue
         try:
             stay = tidy(p, d, archive, copy)
         except OSError as e:  # another program has a file open, for example
             stay = {p.name: f"it could not be removed ({e})"}
         for name, why in stay.items():
-            print(f"    kept {name}: {why}")
+            say(f"    kept {name}: {why}")
     for p, caps, unreadable in batches:
         if not caps or unreadable:
             continue  # it said why when it was read
@@ -1319,7 +1534,7 @@ def clear_inbox(captures, batches, archive, state, history, tmp):
         except ZIP_ERRORS as e:
             why = f"it could not be read or removed ({e})"
         if why:
-            print(f"    kept {p.name}: {why}")
+            say(f"    kept {p.name}: {why}")
 
 
 def why_batch_stays(path, caps, archive, state, history, tmp):
@@ -1819,6 +2034,7 @@ def main(argv=None):
     ap.add_argument("--no-viewer", action="store_true", help="do not rebuild viewer.html")
     ap.add_argument("--open", action="store_true", help="open viewer.html when done")
     args = ap.parse_args(argv)
+    print_any_name()
 
     archive = Path(args.archive).expanduser().resolve()
     inbox = Path(args.inbox).expanduser().resolve()
@@ -1834,24 +2050,38 @@ def run(args, archive, inbox):
 
 
 def run_in(args, archive, inbox, tmp):
-    state, history = load_records(archive)
-    directory = load_directory(archive)
-    unread = complete_history(archive, state, history)
+    try:
+        state, history = load_records(archive)
+        set_records_aside(archive, state, history)
+        directory = load_directory(archive)
+        unread = complete_history(archive, state, history)
+    except OSError as e:
+        print(f"Not everything was merged: a record of the archive could not be read or written ({e}). Nothing was deleted, and nothing is lost: put that right and merge again.")
+        return 1
+    rebuilding = state.get("rebuilding", {})
+    needed = lambda d: "history.json" in rebuilding or d["capture"]["target"]["channel"] in rebuilding
 
     failed = []  # files that the computer would not read or write: a full disk, or a file another program has open
     batches = find_batches(inbox, skip=archive, failed=failed)
     captures = find_captures(inbox, skip=archive, failed=failed) + open_batches(batches, archive, state, history, tmp, failed)
     captures.sort(key=lambda x: x[1]["capture"]["finished_at"])
-    new = [(p, d) for p, d in captures if is_new(p, d, archive, state, history)]
+    left, bad = unnamed_copies(archive, state, history)
+    unreadable = [place.rpartition("/")[2] for place, e in bad if rebuilding and isinstance(e, OSError) and not isinstance(e, FileNotFoundError)]
+    failed += unreadable  # it may be as good as ever, and part of what is being rebuilt: the next merge goes on with it
+    again, left = [x for x in left if needed(x[1])], [x for x in left if not needed(x[1])]  # merged before, and left by a stop
+    held = {}
+    for p, d in again:
+        held.setdefault(d["capture"]["id"], []).append(p)
+    new = [(p, d) for p, d in captures if is_new(p, d, archive, state, history) and not any(same_bytes(p, copy) for copy in held.get(d["capture"]["id"], []))]
     print(f"Inbox {inbox}: {len(captures)} capture files, {len(new)} new.")
     for p, caps, _ in batches:
         if caps:
-            print(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
-    left, _ = unnamed_copies(archive, state, history)
+            say(f"  batch {p.name}: {len(caps)} capture{'' if len(caps) == 1 else 's'}")
     if left:
         print(f"  {len(left)} cop{'y' if len(left) == 1 else 'ies'} in the archive without a run in its history: merged now, unless already done")
-    left_paths, tried = {p for p, _ in left}, set()
-    for p, d in sorted(new + left, key=lambda x: x[1]["capture"]["finished_at"]):
+    again_paths, tried = {p for p, _ in again}, set()
+    left_paths = again_paths | {p for p, _ in left}
+    for p, d in sorted(again + new + left, key=lambda x: x[1]["capture"]["finished_at"]):
         cap = d["capture"]
         if (tried or p in left_paths) and not is_new(p, d, archive, state, history):
             if p in left_paths:
@@ -1861,13 +2091,13 @@ def run_in(args, archive, inbox, tmp):
             continue  # the same capture under another name was merged before this one, or a moment ago
         tried.add(p)
         try:
-            stats = import_capture(p, d, archive, state, directory, history, failed, inbox if p in left_paths else None)
+            stats = import_capture(p, read_copy(p) if p in left_paths else d, archive, state, directory, history, failed, inbox if p in left_paths else None)
         except (OSError, RecursionError) as e:  # nothing says it was merged, so the next merge takes it again
-            print(f"  skip {p.name}: it could not be merged ({e})")
+            say(f"  skip {p.name}: it could not be merged ({e})")
             failed.append(p.name)
             continue
         except (ValueError, TypeError, KeyError, AttributeError) as e:  # one bad capture must not stop the others
-            print(f"  skip {p.name}: it could not be merged ({e})")
+            say(f"  skip {p.name}: it could not be merged ({e})")
             continue
         # save progress after each capture so an interruption loses nothing
         try:
@@ -1875,19 +2105,25 @@ def run_in(args, archive, inbox, tmp):
             write_records(archive, state, history)
         except OSError as e:
             # the archive does not say that this capture was merged, so stop here: the next merge takes it again
-            print(f"  skip {p.name}: the archive could not record it ({e})")
-            print(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
+            say(f"  skip {p.name}: the archive could not record it ({e})")
+            say(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
             return 1
+        if p in again_paths:
+            continue  # nothing new: say_what_was_rebuilt counts it
         status = cap.get("status") if cap.get("status") in (*PROVING, "cancelled") else "unknown"  # a capture can hold any text here
-        print(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
-              + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
-              + (f", files {stats['files']}" if stats["files"] else "")
-              + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
+        say(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
+            + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
+            + (f", files {stats['files']}" if stats["files"] else "")
+            + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))
 
+    if rebuilding:
+        say_what_was_rebuilt(rebuilding, state, directory, history)
+        if not {*unreadable, *(p.name for p in again_paths)} & set(failed):
+            state.pop("rebuilding", None)
     unread = [(copy, e) for copy, e in [*unread, *unnamed_copies(archive, state, history)[1]] if not isinstance(e, FileNotFoundError)]
     if unread:
-        print(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} counts as not saved. "
-              f"The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
+        say(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} may be missing. "
+            f"The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
 
     # captures merged on an earlier run that still lack attachments: add any that have arrived since
     for p, d in captures:
@@ -1896,10 +2132,12 @@ def run_in(args, archive, inbox, tmp):
         try:
             attach_late(p, d, archive, failed)
         except OSError as e:
-            print(f"  could not add the attachments of {p.name}: {e}")
+            say(f"  could not add the attachments of {p.name}: {e}")
             failed.append(p.name)
 
     try:
+        if rebuilding:
+            write_records(archive, state, history)
         write_pages(args, archive, state, directory, history)
     except OSError as e:
         print(f"  ! a page could not be written ({e})")
@@ -1911,7 +2149,7 @@ def run_in(args, archive, inbox, tmp):
     convs = len(conv_files(archive))
     print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
     if failed:
-        print(not_merged(failed))
+        say(not_merged(failed))
     return 1 if failed else 0
 
 
@@ -1933,7 +2171,7 @@ def attach_late(path, data, archive, failed):
     held, missing = attach_files(data, conv, conv_dir, path.parent, archive, failed)
     if any(dict(v.get("local_files") or {}) != before.get(k, {}) for k, v in conv["messages"].items()):
         write_json(conv_dir / "messages.json", conv)
-        print(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
+        say(f"  ~ {path.name}: attachments added late, archive now holds {held}" + (f", {missing} still not here" if missing else ""))
 
 
 def write_pages(args, archive, state, directory, history):

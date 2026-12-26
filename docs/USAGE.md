@@ -257,7 +257,8 @@ python3 merge.py --move --markdown --open
 ### What merging does with duplicates and changes
 
 - Every message is identified by its conversation and Slack timestamp, so overlapping captures never duplicate.
-- If a later capture has different text (an edit), the newest text is kept and the earlier text is kept in the record's `versions`.
+- If a later capture has different text (an edit), the newest text is kept and the earlier text is kept in the record's `versions`. For a message from an app, this includes the text in its cards. A link preview that appears later is not an edit.
+- If a file in which the archive keeps its records is damaged, the merge rebuilds it from the original captures in `archive/raw/` and says so. That is why those copies are worth keeping.
 - If a complete capture covering a date range no longer returns a message it should, the message is marked **not seen in a later capture** (possibly deleted). Nothing is ever removed.
 
 ### The folder for each conversation
@@ -370,6 +371,7 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 |---|---|
 | The merge says **skip ...** and a reason | That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with **From / to** dates. |
 | The merge says **kept ...** and a reason | The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished. |
+| The merge says that a record or a copy in the archive **was damaged** | Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in `archive/raw/`. The damaged file is kept beside it, with `.damaged-1` after its name. If the line names captures it could not use, what only they held is missing: save that period again with **From / to** dates, or put those files back into `archive/raw/` from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too. |
 | Automatic merging says **Nothing was merged** and mentions settings | Its settings file could not be read. Open the merge page, check both folders, and merge once. |
 | Slack looks wrong with the panel docked | Settings > Panel > Position: **Docked on the right, on top of Slack**, or float it with **⇱**. Reloading the Slack tab undoes the docking completely. |
 | Clicking a name in Conversations does not switch Slack | The panel offers **Open in a new tab**; or use **↗**. Slack may not follow address changes made from outside. |
