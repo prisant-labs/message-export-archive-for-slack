@@ -262,7 +262,14 @@
     apiBase: '', sendCookies: true,
   };
   let settings = { ...DEFAULTS };
-  const loadSettings = async () => { settings = { ...DEFAULTS, ...((await DB.get('settings')) || {}) }; };
+  // One save and one file: a zip is put together in memory, and the format ends at 4 GB
+  const MAX_SIZE_MB = 1000;
+  // Sizes as they may be used, whoever wrote them: the Settings tab, an earlier version or an imported file
+  const capSizes = (s) => {
+    for (const k of ['maxFileMB', 'maxRunMB']) if (k in s) s[k] = Number(s[k]) >= 0 ? Math.min(MAX_SIZE_MB, Number(s[k])) : DEFAULTS[k];
+    return s;
+  };
+  const loadSettings = async () => { settings = capSizes({ ...DEFAULTS, ...((await DB.get('settings')) || {}) }); };
   const saveSettings = async () => DB.set('settings', settings);
 
   // ------------------------------------------------------------------
@@ -1246,6 +1253,8 @@
       offset += 30 + nb.length + e.size;
     }
     const cdSize = central.reduce((a, b) => a + (b.byteLength !== undefined ? b.byteLength : b.length), 0);
+    // Without ZIP64 the format holds no more. Past it the numbers above are cut short, and nothing could open the file
+    if (entries.length >= 0xffff || offset + cdSize >= 0xffffffff) throw new Error('This is too much for one zip file, so it was not written and nothing is recorded as saved. Discard it, then save a shorter date range or fewer conversations at a time.');
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
     end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
@@ -2699,10 +2708,11 @@
           item.state = 'running';
           out = await startJob(job, { replaceCheckpoint: false, lockOk: true, batch: b, item });
           if (out !== 'complete') break;
+          // After every save, not only every conversation: one with gaps takes several, and together they may not fit a zip
+          if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
         }
         if (out === false) { item.state = 'notrun'; item.note = 'Could not start.'; break; }
-        if (out !== 'complete') break;
-        if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
+        if (out !== 'complete' || b.error) break; // b.error: the file so far could not be saved
       }
       items.forEach((i) => { if (i.state === 'waiting') i.state = 'notrun'; });
       if (b.held.length && !b.error) await saveBatch();
@@ -3330,8 +3340,8 @@
     ['maxThreads', 'Threads per run', ''],
     ['maxCallsRun', 'API calls per run', ''],
     ['maxCallsDay', 'Requests to Slack per day', 'API calls, attachments and sign-in checks, in all tabs.'],
-    ['maxFileMB', 'Max size per file (MB)', ''],
-    ['maxRunMB', 'Max files per run (MB)', ''],
+    ['maxFileMB', 'Max size per file (MB)', 'At most 1,000.'],
+    ['maxRunMB', 'Max files per run (MB)', 'All the files of one save together. At most 1,000.'],
     ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],
     ['confirmMinutes', 'Ask before runs longer than (min)', 'Watch-list updates only. Manual saves always show the estimate.'],
   ];
@@ -3355,6 +3365,7 @@
   const soundRecord = (k, v) => {
     const maybe = (t) => t == null || goodTime(t);
     if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
+    if (k === 'settings') return v && capSizes({ ...v });
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
     if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
@@ -3394,6 +3405,8 @@
       $$('[data-set]', pane).forEach((i) => { const v = Number(i.value); if (!Number.isNaN(v) && v >= 0) settings[i.dataset.set] = v; });
       settings.jitter = Math.min(0.9, Math.max(0, settings.jitter));
       settings.delayMs = Math.max(200, settings.delayMs);
+      const tooBig = Math.max(settings.maxFileMB, settings.maxRunMB) > MAX_SIZE_MB;
+      capSizes(settings);
       const override = $('[data-set-text=apiBase]', pane).value.trim();
       const refused = !!override && !isSlackAddress(override);
       if (!refused) settings.apiBase = override;
@@ -3407,7 +3420,7 @@
       await saveSettings();
       await refreshBudget();
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
-      else flash('Settings saved.', 'ok');
+      else flash(tooBig ? 'Settings saved. One save and one file can be 1,000 MB at most, so that is what was set.' : 'Settings saved.', 'ok');
     });
     $('[data-act=s-reset]', pane).addEventListener('click', async () => {
       taken(pane);

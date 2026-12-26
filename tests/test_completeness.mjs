@@ -349,6 +349,69 @@ const PARTS = {
       await t4.run(`$('.body:not(.hidden) [data-act=resume]').click(); return begun();`); await t4.settle();
       const last = rig.captures().at(-1);
       check('5. Resume gets the rest', last.capture.status === 'complete' && last.files.filter((f) => f.status === 'downloaded').length === files, { got: last.files.map((f) => f.status) });
+      await t4.close();
+
+      // One save and one file have a size limit of their own, and a zip that would not hold together is not written
+      const step = stepper(check), sizes = (x = {}) => [x.maxFileMB, x.maxRunMB];
+      let t5;
+      await step('6. a size above 1,000 MB typed in Settings is stored as 1,000, and the fields say so', async () => {
+        await afresh(rig); t5 = await rig.open(`/client/T0MOCK/${G}`);
+        await t5.show('settings');
+        const typed = async (file, run) => {
+          await t5.run(`await hush(); $('[data-set=maxFileMB]').value = '${file}'; $('[data-set=maxRunMB]').value = '${run}'; $('[data-act=s-save]').click(); await wait(600); return true;`);
+          return { stored: sizes((await rig.store()).settings), shown: await t5.run(`return ['maxFileMB', 'maxRunMB'].map((k) => Number($('[data-set=' + k + ']').value));`),
+            hint: await t5.run(`return ['maxFileMB', 'maxRunMB'].map((k) => $('[data-set=' + k + ']').closest('label').title);`) };
+        };
+        const under = await typed(30, 999), over = await typed(5000, 100000);
+        return [same(under.stored, [30, 999]) && same(over.stored, [1000, 1000]) && same(over.shown, [1000, 1000]) && over.hint.every((h) => /1,000/.test(h)), { under, over }];
+      });
+      await step('7. and so is one that was stored by an earlier version', async () => {
+        await t5.close(); await afresh(rig, { settings: { delayMs: 5, jitter: 0, maxFileMB: 4000, maxRunMB: 100000 } });
+        t5 = await rig.open(`/client/T0MOCK/${G}`);
+        await t5.save({ range: 'all' });
+        const o = rig.captures().at(-1).capture.limits;
+        return [o.max_file_mb === 1000 && o.max_run_mb === 1000, o];
+      });
+      await step('8. and one from an imported file', async () => {
+        await t5.show('settings');
+        const said = await t5.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, exported_at: new Date().toISOString(), items: [['settings', { delayMs: 5, jitter: 0, maxFileMB: 'lots', maxRunMB: 100000 }]] });
+        const stored = sizes((await rig.store()).settings);
+        return [/Put back 1/.test(said) && same(stored, [25, 1000]), { said, stored }];
+      });
+      await step('9. a zip that would not fit the format is refused: nothing is written, and nothing counts as saved', async () => {
+        await t5.close(); await afresh(rig);
+        t5 = await rig.open(`/client/T0MOCK/${G}`);
+        const had = rig.files().length;
+        // Every attachment then says it holds 5 GB. A real one that size is not something a test can make
+        await t5.run(`const Real = window.__bytes = Uint8Array; window.Uint8Array = function (...a) {
+          if (!(a[0] instanceof ArrayBuffer)) return new Real(...a);
+          let asked = 0; return Object.defineProperty(new Real(0), 'length', { get: () => (asked++ ? 5e9 : 0) }); }; return true;`);
+        const said = await t5.save({ range: 'all', attachments: 'all' });
+        await t5.run('window.Uint8Array = window.__bytes; return true;');
+        const store = await rig.store(), hist = store[`${SAM}history`] || [];
+        return [/too much for one zip/.test(said) && rig.files().length === had && !store[`${SAM}conv:${G}`] && !!store[`${SAM}checkpoint`] && hist.every((h) => h.status === 'failed'), { said, wrote: rig.files().slice(had), hist: hist.map((h) => h.status) }];
+      });
+      await step('10. the unfinished save is kept, and gets every attachment afterwards', async () => {
+        await t5.close(); t5 = await rig.open(`/client/T0MOCK/${G}`);
+        await t5.run(`$('.body:not(.hidden) [data-act=resume]').click(); return begun();`); await t5.settle();
+        const got = rig.captures().at(-1);
+        return [got.capture.status === 'complete' && got.files.filter((x) => x.status === 'downloaded').length === files, got.files.map((x) => x.status)];
+      });
+      await step('11. an update saves what it holds after any save that takes it past the batch limit', async () => {
+        await t5.close(); await afresh(rig);
+        const C = 'C0MOCK1', times = (await rig.mock(`/mock/truth?channel=${C}`)).messages.map(Number).sort((a, b) => a - b), at = (x) => day(times[Math.floor(times.length * x)]);
+        t5 = await rig.open(`/client/T0MOCK/${C}`);
+        await t5.save({ range: 'dates', from: at(0.75), to: day(Date.now() / 1000) });
+        await t5.save({ range: 'dates', from: day(times[0]), to: at(0.25) });
+        await t5.run(`$('[data-act=watch-add]').click(); await wait(400); return true;`);
+        const batches = () => rig.files().filter((x) => x.startsWith('chatexport-batch_')).length, had = batches();
+        // One conversation, saved in two goes: what is new, then the gap. Each file held says it is 600 MB
+        await t5.run(`window.__size = Object.getOwnPropertyDescriptor(Blob.prototype, 'size'); Object.defineProperty(Blob.prototype, 'size', { configurable: true, get: () => 6e8 }); return true;`);
+        const u = await t5.update([true]);
+        await t5.run(`Object.defineProperty(Blob.prototype, 'size', window.__size); return true;`);
+        const r = (await rig.store())[`${SAM}conv:${C}`];
+        return [batches() - had === 2 && !gaps(r).length && u.rows.join() === `${C}:saved`, { files: batches() - had, rows: u.rows, r }];
+      });
     } finally { await rig.stop(); }
   },
 
