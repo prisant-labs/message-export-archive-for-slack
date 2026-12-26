@@ -526,6 +526,66 @@ class MergeBatchFile(unittest.TestCase):
         self.assertEqual([(c["folder"], c["imported"], [z["present"] for z in c["zips"]]) for c in d["captures"]], [(path.name, False, [True])])
 
 
+class SharedCopy(unittest.TestCase):
+    """The JSON that the viewer's Share saves holds a filtered part of an archive. It is not a capture, and is never merged."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sb-share-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.inbox, self.archive = self.tmp / "inbox", self.tmp / "archive"
+        self.inbox.mkdir()
+
+    def test_it_is_refused_whatever_it_is_called(self):
+        copy = json.dumps({"format": "chat-export-selection", "format_version": 1, "message_count": 0, "messages": []}, indent=2)
+        names = ["team_2026-03-03_2026-03-04.json", "chatexport_copy.json", "deeper/renamed.json"]
+        (self.inbox / "deeper").mkdir()
+        for name in names:
+            (self.inbox / name).write_text(copy, encoding="utf-8")
+        (self.inbox / "with-a-mark.json").write_text(copy, encoding="utf-8-sig")
+        # other JSON files of a save folder are none of its business, broken ones included
+        (self.inbox / "notes.json").write_text("{ not json", encoding="utf-8")
+        (self.inbox / "settings.json").write_text('{"format": "something else"}', encoding="utf-8")
+        (self.inbox / "folder.json").mkdir()
+        for more in ([], ["--move"]):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                code = merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", *more])
+            out = buf.getvalue()
+            self.assertEqual(code, 0, out)
+            for name in [*names, "with-a-mark.json"]:
+                self.assertIn(f"  skip {Path(name).name}: it is a copy made with Share in the viewer", out)
+                self.assertTrue((self.inbox / name).is_file(), name)
+            self.assertNotIn("notes.json", out)
+            self.assertNotIn("settings.json", out)
+            self.assertIn("0 capture files", out)
+            self.assertIn("0 conversations, 0 captures imported", out)
+
+    def test_one_that_was_attached_to_a_message_is_an_attachment(self):
+        """Someone can post such a file in Slack. A save that brings it along names it, and the archive takes it."""
+        name, ts = "chatexport-file_aaaaaaaa_F1_team.json", "1764500000.000100"
+        copy = '{\n  "format": "chat-export-selection"\n}'
+        (self.inbox / name).write_text(copy, encoding="utf-8")
+        (self.inbox / "chatexport_a_aaaaaaaa.json").write_text(json.dumps({"format": "chat-export-capture", "format_version": 1,
+            "capture": {"id": "aaaaaaaa-1", "status": "complete", "finished_at": "2026-12-01T00:00:00.000Z", "target": {"kind": "conversation", "channel": "C0AAAAA"}},
+            "messages": [{"type": "message", "ts": ts, "user": "U1", "text": "see this", "files": [{"id": "F1", "name": "team.json"}]}],
+            "files": [{"file_id": "F1", "name": "team.json", "message_ts": ts, "downloaded_as": name}]}), encoding="utf-8")
+        for more in ([], ["--move"]):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                self.assertEqual(merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer", *more]), 0, buf.getvalue())
+            self.assertNotIn("skip", buf.getvalue())
+        self.assertEqual([p.read_text(encoding="utf-8") for p in self.archive.glob("conversations/*/attachments/*")], [copy])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    def test_the_merge_page_shows_it_as_skipped(self):
+        import merge_ui
+        (self.inbox / "team.json").write_text('{\n  "format": "chat-export-selection"\n}', encoding="utf-8")
+        result = merge_ui.run_merge(str(self.inbox), str(self.archive), False, True)
+        self.assertTrue(result["ok"], result["log"])
+        self.assertEqual([line.partition(",")[0] for line in result["skipped"]], ["team.json: it is a copy made with Share in the viewer"])
+        self.assertTrue((self.inbox / "team.json").is_file())
+
+
 class Versions(unittest.TestCase):
     def test_every_version_number_agrees(self):
         found = {}

@@ -254,15 +254,18 @@ td.files a{white-space:nowrap}
   html.printing body>:not(#print){display:none !important}
   html.printing #print{display:block}
 }
+</style>
+<!-- How a share is laid out: what is printed, and a saved web page, which takes these rules with it -->
+<style id="paper">
 /* The margins are inside each page: with none around it, the browser has no room to print where this file is */
-#print{padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-#print h2{font-size:15pt;margin:0 0 6px}
-#print h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
-#print p,#print div{margin:0 0 8px;break-inside:avoid}
-#print blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
-#print pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
-#print .pic{display:block;break-inside:avoid}
-#print img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
+.paper{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paper h2{font-size:15pt;margin:0 0 6px}
+.paper h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
+.paper p,.paper div{margin:0 0 8px;break-inside:avoid}
+.paper blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
+.paper pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
+.paper .pic{display:block;break-inside:avoid}
+.paper img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
 </style>
 </head>
 <body>
@@ -288,10 +291,11 @@ td.files a{white-space:nowrap}
       <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
       <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
     <p id="sh-caution"></p>
+    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line, and after a semicolon. A web page is one file to send, that opens in any browser. JSON is for other programs, and is not taken back into the archive.</p>
     <h3>Preview of the first messages</h3>
     <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
-  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><span id="sh-said" role="status"></span></div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><button type="button" id="sh-web">Save as web page</button><button type="button" id="sh-json">Save as JSON</button><span id="sh-said" role="status"></span></div>
 </dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
@@ -368,7 +372,7 @@ td.files a{white-space:nowrap}
 </div>
 </div>
 <div class="tip" id="tip"></div>
-<div id="print"></div>
+<div id="print" class="paper"></div>
 
 <script type="application/json" id="data">/*__CHAT_EXPORT_DATA__*/null</script>
 <script>
@@ -386,12 +390,12 @@ td.files a{white-space:nowrap}
   const fmtDT = (d) => Number.isNaN(d.getTime()) ? fmtDate(d) : `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
+  // The clock's offset from UTC on that date, such as -08:00
+  const offsetAt = (ms) => { const off = -new Date(ms).getTimezoneOffset(), a = Math.abs(off); return `${off < 0 ? '-' : '+'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`; };
   // Times show in the zone of the computer that opens the page. Without a name for it, the offset on that date says the same.
   const zoneAt = (ms) => {
     const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (name && name !== 'Etc/Unknown') return name;
-    const off = -new Date(ms || Date.now()).getTimezoneOffset(), a = Math.abs(off);
-    return `UTC${off < 0 ? '-' : '+'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+    return name && name !== 'Etc/Unknown' ? name : `UTC${offsetAt(ms || Date.now())}`;
   };
 
   // Everything in the data came from files that other people may have made. Each field is given the type the
@@ -471,14 +475,14 @@ td.files a{white-space:nowrap}
 
   // What a <...> token shows, and where it leads when it is a link. The reader and the search both go by this.
   const token = (inner) => {
-    const p = inner.split('|').map(unent), first = p[0];
+    const p = inner.split('|').map(unent), first = p[0], label = p.slice(1).join('|'); // a page's title often holds a "|" too
     if (first[0] === '@') return { shown: `@${nameOf(first.slice(1))}`, cls: 'mention' };
     if (first[0] === '#') return { shown: `#${p[1] || first.slice(1)}`, cls: 'mention' };
     if (first[0] === '!') {
       const kind = first.slice(1).split('^')[0];
-      return kind === 'date' ? { shown: p[1] || '' } : { shown: `@${(p[1] || kind).replace(/^@/, '')}`, cls: 'mention loud' };
+      return kind === 'date' ? { shown: label } : { shown: `@${(label || kind).replace(/^@/, '')}`, cls: 'mention loud' };
     }
-    return { shown: p[1] || first, url: first };
+    return { shown: label || first, url: first };
   };
 
   // Text with each <...> token as it reads; the addresses of its links are added to `links` when that is given
@@ -1230,6 +1234,14 @@ td.files a{white-space:nowrap}
   const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
 
   const fileCount = (m) => m.a.reduce((n, p) => n + p.files.length, m.f.length);
+  // The address of a file in Slack, which an app can give for a picture it shows. The page and the transcripts have it, and a share does not.
+  const isSlackFile = (link) => {
+    if (!/slack/i.test(link)) return false;
+    try {
+      const { hostname, pathname } = new URL(link);
+      return /^(files[\w-]*\.slack|slack-files)\.com$/.test(hostname) || (hostname.endsWith('.slack.com') && pathname.startsWith('/files'));
+    } catch (e) { return false; }
+  };
   // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
   // o: only = just the messages that match, not their threads; whole = threads also outside the dates; files, reacts,
   // notices and gone = whether file names, reactions, Slack's own notices and possibly deleted messages go out.
@@ -1240,7 +1252,7 @@ td.files a{white-space:nowrap}
     const mine = msgs.filter((m) => m.c === c && (!thread || rootOf(m) === thread));
     const roots = new Set(mine.filter((m) => hit(m) && !unwanted(m)).map(rootOf)); // the threads with a match in them
     if (thread) roots.add(thread); // asked for by name, so it stays also when its only match does not go out
-    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
+    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, links: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
     for (const m of mine) {
       if (!hit(m) && !roots.has(rootOf(m))) continue; // the filters leave it out, and they are named
       const no = !inDates(m) && !o.whole ? 'dates' : !hit(m) && o.only ? 'others' : unwanted(m);
@@ -1253,11 +1265,13 @@ td.files a{white-space:nowrap}
       if (!it || (first && it.message)) { items.push(it = { message: null, replies: [], missing: '', started: 0 }); if (!itemOf.has(k)) itemOf.set(k, it); }
       if (first) it.message = m; else it.replies.push(m);
       if (!o.files) leftOut.files += fileCount(m);
+      leftOut.links += m.a.filter((p) => isSlackFile(p.l)).length;
       if (!o.reacts && m.re.length) leftOut.reacts++;
     }
     for (const [k, it] of itemOf) {
       const m = byKey.get(k); // the thread's first message, whether or not it goes out
-      if (!it.message) { it.missing = why.get(m) || 'unsaved'; it.started = m ? m.ms : 0; }
+      const at = m ? m.ms : secs(k.slice(k.indexOf(':') + 1)) * 1000;
+      if (!it.message) { it.missing = why.get(m) || 'unsaved'; it.started = at; } else if (repliesOf.has(k) || it.message.r) it.started = at; // 0 for a message outside a thread
       if (m) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length); // these may match the filters too: nobody can tell
     }
     const named = []; // the filters, in words
@@ -1269,7 +1283,7 @@ td.files a{white-space:nowrap}
     const root = thread && items[0]?.message, started = thread ? byKey.get(thread)?.ms || secs(thread.slice(thread.indexOf(':') + 1)) * 1000 : 0;
     const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
     return {
-      about: { thread: thread ? { who: root && root.s !== 'tombstone' ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
+      about: { thread: thread ? { who: root && root.s !== 'tombstone' ? oneLine(nameOf(root.u)) : '', started } : null, id: convs[c].id, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
         gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + fileCount(m), 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
       items, leftOut, show: { files: o.files, reacts: o.reacts },
     };
@@ -1286,6 +1300,7 @@ td.files a{white-space:nowrap}
       ...(l.dates ? [`${plural(l.dates, 'message')} of ${these} ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
       ...(l.others ? [`${plural(l.others, 'other message')} of ${these} ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
       ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
+      ...(l.links ? [`${plural(l.links, 'link to a file', 'links to files')} in Slack ${l.links === 1 ? 'was' : 'were'} left out.`] : []),
       ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
       ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to ${a.thread ? 'this thread' : 'these messages'} than the archive has.`] : []),
       ...(a.files ? [byName] : []), `Times are in ${a.zone}.`].join(' ');
@@ -1301,12 +1316,13 @@ td.files a{white-space:nowrap}
       if (!message) yield { gap: { gone: NO_FIRST, dates: `(the thread started on ${dayWords(started)}, outside these dates)`, others: '(the first message of this thread does not match the filters)' }[missing] || '(the message that started this thread is not in the archive)' };
       for (const m of message ? [message, ...replies] : replies) {
         const on = dayWords(m.ms);
-        yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
+        const reactions = sel.show.reacts ? m.re.map(([n, count]) => [oneLine(n.split('::')[0]), count]) : [];
+        yield { m, reply: m !== message, started, reactions, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
           marks: [m.o && '(from another company)', m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e ? '(edited)' : m.v && '(changed)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
           note: m.x.trim() || m.a.length || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
             : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
-          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => (sel.show.files ? p : { ...p, files: [] })),
-          reacts: sel.show.reacts ? m.re.map(([n, count]) => `${emojiFor(n) || `:${oneLine(n.split('::')[0])}:`} ${fmtNum(count)}`).join(', ') : '' };
+          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => ({ ...p, l: isSlackFile(p.l) ? '' : p.l, files: sel.show.files ? p.files : [] })),
+          reacts: reactions.map(([n, count]) => `${emojiFor(n) || `:${n}:`} ${fmtNum(count)}`).join(', ') };
       }
     }
   }
@@ -1393,6 +1409,81 @@ td.files a{white-space:nowrap}
   }).join(' ');
   const printDoc = (sel) => `<style>@page{margin:0}</style>${shareDoc(sel, sel.about.pictures ? 'Saved pictures are shown; other files are given by name only.' : BY_NAME, printFiles)}`;
 
+  // ------------------------------------------------------------ a share for other programs
+  // A text as it reads, with names filled in, each link's address after its label, and its line breaks
+  const asRead = (s) => String(s).replace(/\r\n?/g, '\n').split(/<([^<>\n]+)>/).map((x, i) => {
+    if (!(i % 2)) return unent(x);
+    const { shown, url } = token(x);
+    return url != null && url !== shown && url !== `mailto:${shown}` && /^(https?|mailto):/i.test(url) ? `${shown} (${url})` : shown;
+  }).join('');
+  // A message's own text with its empty lines, which the page draws closer together; nothing where it is only spaces
+  const ownText = (m) => (m.x.trim() ? asRead(m.x) : '');
+  // What one message says, with its link previews, app content and forwards
+  const saidText = (m, note, parts) => [note || ownText(m), ...parts.map((p) => partPieces(p).map(asRead).join('\n'))].filter(Boolean).join('\n\n');
+  // The marks that have no column or field of their own
+  const otherMarks = (marks) => marks.filter((s) => s !== '(edited)' && s !== '(possibly deleted in Slack)').map((s) => s.slice(1, -1));
+
+  const CSV_COLUMNS = ['sent_at', 'utc_offset', 'conversation', 'author', 'text', 'is_reply', 'thread_started', 'files', 'reactions', 'edited', 'possibly_deleted', 'message_id', 'marks'];
+  // A spreadsheet runs a cell that starts with one of these as a formula. Where it splits lines at semicolons, as Excel does in
+  // many countries, a cell also starts after a semicolon and on each line of a message, whatever quotes stand around them.
+  const csvCell = (v) => {
+    const s = String(v).replace(/(^|[\r\n;])(?="*[=+\-@\t\r])/g, "$1'");
+    return /[",;\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  const shareCsv = (sel) => {
+    const { id, name } = sel.about, rows = [CSV_COLUMNS.map(csvCell)];
+    for (const { m, reply, started, who, marks, note, files, parts, reactions } of steps(sel)) {
+      if (!m) continue; // a row is a message, so the lines between them are not written
+      rows.push([csvCell(fmtDT(new Date(m.ms))), offsetAt(m.ms), ...[name, who, saidText(m, note, parts), reply ? 'yes' : 'no', started ? fmtDT(new Date(started)) : '',
+        files.join('; '), reactions.map((r) => r.join(' ')).join('; '), m.e ? 'yes' : '', m.d ? 'yes' : '', `${id}-${m.t}`, otherMarks(marks).join('; ')].map(csvCell)]); // the offset is this page's own, and stays as it is
+    }
+    return `\ufeff${rows.map((r) => r.join(',')).join('\r\n')}\r\n`; // the mark at the start tells Excel that accents and emoji are UTF-8
+  };
+
+  // JSON for other programs. A time is given as text with the offset of its own date, and message stamps stay as Slack wrote them.
+  const isoAt = (ms) => { const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${offsetAt(ms)}`; };
+  // Where a forward came from is a channel's name, or the line that Slack wrote about it, such as "Posted in #team"
+  const jsonPart = (p) => {
+    const foot = asRead(p.n), channel = p.k === 'forward' && /^#\S+$/.test(foot) ? foot : '';
+    return { kind: p.k, from: asRead(p.by), channel, sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
+      fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files.map((n) => asRead(n)), buttons: p.b.map((n) => asRead(n)), footer: channel ? '' : foot, left_out: p.more };
+  };
+  // merge.py knows the file by how it starts and refuses it, so that a filtered copy never enters an archive as a save
+  const shareJson = (sel) => {
+    const { about: a, leftOut: l } = sel, messages = [];
+    let gap = '';
+    for (const s of steps(sel)) {
+      const { m, reply, started, who, marks, note, files, parts, reactions } = s;
+      if (!m) { gap = s.gap || gap; continue; }
+      if (!reply) gap = '';
+      messages.push({ message_id: `${a.id}-${m.t}`, ts: m.t, sent_at: isoAt(m.ms), author: who, text: ownText(m), note, is_reply: reply, thread_started: started ? isoAt(started) : '', thread_note: gap,
+        edited: m.e, possibly_deleted: !!m.d, marks: otherMarks(marks), files, reactions: reactions.map(([name, count]) => ({ name, count })), parts: parts.map(jsonPart) });
+    }
+    return `${JSON.stringify({ format: 'chat-export-selection', format_version: 1, conversation: { id: a.id, name: a.name, type: a.type },
+      thread: a.thread ? { started_by: a.thread.who, started_at: isoAt(a.thread.started) } : null, message_count: a.count, people: a.people, from: a.count ? isoAt(a.from) : '', to: a.count ? isoAt(a.to) : '', time_zone: a.zone,
+      filters: a.filters, left_out: { outside_dates: l.dates, not_matching: l.others, notices: l.notices, possibly_deleted: l.gone, file_names: l.files, links_to_files: l.links, reactions_on_messages: l.reacts, replies_not_in_archive: l.unsaved },
+      notes: shareTop(sel), messages }, null, 2)}\n`;
+  };
+
+  // ------------------------------------------------------------ a share as a web page
+  // One file that needs nothing else: the formatted text, the layout of the printed page, and no script. Its policy lets
+  // nothing load, and pictures are names, since this page cannot read the files to put them in.
+  const shareWeb = (sel) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(sel.about.name)}</title>
+<style>@page{margin:0}body{margin:0 auto;max-width:900px;background:#fff}
+${$('paper').textContent}</style>
+</head>
+<body class="paper">
+${shareDoc(sel)}
+</body>
+</html>
+`;
+
   // ------------------------------------------------------------ the Share window
   const PREVIEW = 8; // days and messages shown of what will go out
   let sharing = null; // what the window is open for: { c, thread, sel }
@@ -1406,7 +1497,7 @@ td.files a{white-space:nowrap}
     $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel, byName))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
     for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
     showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
-    $('sh-copy').disabled = $('sh-save').disabled = $('sh-print').disabled = !about.count;
+    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv', 'sh-web', 'sh-json']) $(id).disabled = !about.count;
     $('sh-said').textContent = '';
   };
   const showCopy = (html) => {
@@ -1434,7 +1525,7 @@ td.files a{white-space:nowrap}
   // A name without what a file name cannot hold, and not too long: safe_name() in merge.py
   const safeName = (s) => (s || 'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, '');
   // What a saved copy is called, without its ending
-  const fileStem = ({ name, thread, from, to }) => `${safeName(name.replace(/^#/, ''))}${thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}`;
+  const fileStem = ({ name, thread, from, to }) => `${safeName(name.replace(/^#/, '')).replace(/^(?=(CON|PRN|AUX|NUL|COM\d|LPT\d)\.)/i, '_')}${thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}`;
   const copyShare = async () => {
     const { sel } = sharing, html = shareDoc(sel), blob = (type, text) => new Blob([text], { type });
     try {
@@ -1447,10 +1538,10 @@ td.files a{white-space:nowrap}
       $('sh-said').textContent = 'The browser did not allow copying. All of the text is selected above: press Ctrl+C, or Cmd+C on a Mac.';
     }
   };
-  const saveShare = () => {
-    const { sel } = sharing, a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([shareMd(sel)], { type: 'text/markdown' }));
-    a.download = `${fileStem(sel.about)}.md`;
+  const saveAs = (sel, ending, type, text) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = `${fileStem(sel.about)}.${ending}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000); // once the browser has surely begun
     $('sh-said').textContent = `The browser saves ${plural(sel.about.count, 'message')} as ${a.download}.`;
@@ -1490,11 +1581,18 @@ td.files a{white-space:nowrap}
     $('sh-said').textContent = lost.length ? `${plural(lost.length, 'picture')} could not be shown, and ${lost.length === 1 ? 'is' : 'are'} named instead.` : '';
     window.print();
   };
+  const saveShare = () => saveAs(sharing.sel, 'md', 'text/markdown', shareMd(sharing.sel));
+  const saveCsv = () => saveAs(sharing.sel, 'csv', 'text/csv;charset=utf-8', shareCsv(sharing.sel));
+  const saveWeb = () => saveAs(sharing.sel, 'html', 'text/html;charset=utf-8', shareWeb(sharing.sel));
+  const saveJson = () => saveAs(sharing.sel, 'json', 'application/json', shareJson(sharing.sel));
   addEventListener('afterprint', printDone);
   $('sh-print').addEventListener('click', printShare);
   $('share').addEventListener('change', drawShare);
   $('sh-copy').addEventListener('click', copyShare);
   $('sh-save').addEventListener('click', saveShare);
+  $('sh-csv').addEventListener('click', saveCsv);
+  $('sh-web').addEventListener('click', saveWeb);
+  $('sh-json').addEventListener('click', saveJson);
   $('sh-close').addEventListener('click', () => $('share').close());
   $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
     if ($('share').open) return; // the word of an earlier closing, which came after the window was opened again

@@ -79,6 +79,7 @@ const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', 
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') log.errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
   if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && !(msg.params.entry.url || '').endsWith('/favicon.ico')) log.errors.push(msg.params.entry.text); // a browser asks for an icon by itself
   if (msg.method === 'Page.javascriptDialogOpening') log.errors.push('a dialog opened');
+  if (msg.method === 'Network.requestWillBeSent') log.requests.push(msg.params.request.url);
 });
 
 // What the page is watched for, added before its own script runs
@@ -99,11 +100,44 @@ const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) =>
   if (!stay) $('sh-close').click();
   return out;
 };
+window.__save = async (button) => { // presses a Save button and reads the file it would save; nothing reaches this computer
+  const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+  let blob = null, name = '';
+  URL.createObjectURL = (b) => { blob = b; return make.call(URL, b); };
+  HTMLAnchorElement.prototype.click = function () { name = this.download; };
+  try {
+    document.getElementById(button)?.click();
+    for (let k = 0; k < 200 && !name; k++) await new Promise((r) => setTimeout(r, 5));
+  } finally { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; }
+  return { name, type: blob ? blob.type : '', text: blob ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(await blob.arrayBuffer()) : '' };
+};
 window.__print = async () => { // presses Print, and says whether the page was handed to the printer
   const had = window.__printed;
   document.getElementById('sh-print').click();
   for (let k = 0; k < 600 && window.__printed === had; k++) await new Promise((r) => setTimeout(r, 5));
   return window.__printed > had;
+};
+window.__judgeFile = ({ name, text }, bad) => { // what a saved file must never hold, whatever the data is
+  if (!name || !text) bad.add('nothing was saved');
+  if (/\\.csv$/.test(name)) {
+    const cell = /("(?:[^"]|"")*"|[^",\\r\\n]*)(,|\\r\\n)/y, body = text.slice(1);
+    let k = 0, end = 0, m;
+    while ((m = cell.exec(body))) { // the second column is the page's own offset from UTC
+      end = cell.lastIndex;
+      if (k++ !== 1 && /^"?[=+\\-@\\t\\r]/.test(m[1])) bad.add('a formula in the CSV');
+      if (m[2] !== ',') k = 0;
+    }
+    if (end !== body.length || /[\\r\\n;]"*[=+\\-@\\t]/.test(body)) bad.add('a CSV that cannot be read, or a formula after a line break or a semicolon');
+  }
+  if (/\\.json$/.test(name)) {
+    let data; try { data = JSON.parse(text); } catch (e) {}
+    if (!data || !text.startsWith('{\\n  "format": "chat-export-selection",') || data.messages.length !== data.message_count) bad.add('the JSON is not a selection, or does not hold what it counts');
+  }
+  if (/\\.html$/.test(name)) { // read as a browser reads it, without running or loading anything
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    if (doc.querySelector('script, img, iframe, object, embed, form, base, link, [data-pwn], [src], [style]')) bad.add('the web page holds more than text and links');
+    for (const el of doc.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name) || (a.name === 'href' && !/^(https?|mailto):/i.test(a.value))) bad.add('the web page holds ' + a.name + '=' + a.value.slice(0, 40));
+  }
 };
 window.__judgeShare = ({ html, md }, bad) => { // nothing but plain tags, and nothing in either text that opens or loads by itself
   const t = document.createElement('template'); t.innerHTML = html;
@@ -151,7 +185,9 @@ const EXERCISE = `(async () => {
     const thumb = document.querySelector('.thumb');
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
     const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan();
-    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
+    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint'));
+    for (const id of ['sh-csv', 'sh-web', 'sh-json']) window.__judgeFile(await window.__save(id), bad);
+    document.getElementById('sh-close').click();
     window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
     for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
     for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
@@ -177,11 +213,11 @@ const blankTab = async () => {
     }
   }
 };
-const open = async (url, zone) => {
+const open = async (url, zone, more = []) => {
   const { targetId, sid } = await blankTab();
-  const log = { errors: [], exceptions: [] };
+  const log = { errors: [], exceptions: [], requests: [] };
   events.set(sid, log);
-  for (const d of ['Log', 'Page']) await send(`${d}.enable`, {}, sid);
+  for (const d of ['Log', 'Page', ...more]) await send(`${d}.enable`, {}, sid);
   if (zone) await send('Emulation.setTimezoneOverride', { timezoneId: zone }, sid);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SHARE + SCAN }, sid);
   const loaded = new Promise((r) => loads.set(sid, r));
@@ -1190,6 +1226,208 @@ const shareActions = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- the other formats
+// Text that a spreadsheet would run as a formula, or that could break a line of CSV, in every place a stranger writes
+const sheet = () => {
+  const d = (when, x, more) => at(`2026-${when}:00Z`, x, more), first = d('03-28T12:00', '=1+1', { r: 1, re: [['+1', 3], ['tada', 1]] });
+  const data = only([first,
+    d('03-28T12:05', '\na "quoted", line\n=2+2\n- a point\r\nwait;@SUM(A1);"=3+3"\n\n\n```x\n\n\ny``` ', { u: 'U2', p: first.t, o: 1, e: 1 }),
+    d('03-30T12:00', '<@U2> said <https://x.test/a|here | there> &amp; &lt;b&gt; <!date^1^{date}|May 1 | noon>', { u: 'U3', v: 1, d: '2026-05-02T00:00:00Z', f: [['-plan; =x.pdf', 'conversations/a_C1/attachments/F1_plan.pdf', 10, 'application/pdf', 'https://example.com/slack-file'], ['logo.png', null, 10, 'image/png', '']] }),
+    d('03-30T12:05', ' \n', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title | Site', l: 'https://x.test/p', x: '=in a preview', files: ['<@U2>.txt'], n: '#foot', b: ['R&amp;D'] },
+      ...['#team', 'Posted in #team'].map((n) => ({ k: 'forward', by: 'Bea', n, x: 'news' }))] })]);
+  data.conversations[0].label = '=alpha';
+  data.names = { U1: '@Ada', U2: 'Bea', U3: '-Cy', B1: 'Builder' };
+  return data;
+};
+// CSV as a spreadsheet reads it: quoted cells can hold commas, quotes and line breaks
+const csvRows = (text) => {
+  const rows = [[]];
+  let cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
+    else if (c === '\r' && text[i + 1] === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); i++; }
+    else cell += c;
+  }
+  rows.pop();
+  return rows;
+};
+const csvFile = async () => {
+  const archive = path.join(work, 'sheet'), data = sheet(), [a, b, c, e] = data.messages.map((m) => `C1-${m.t}`);
+  build([{ archive, data }, { archive: path.join(work, 'sheet-plan'), data: plan() }]);
+  let page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'Europe/London');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = await window.__share({ 'sh-reacts': true }, true);
+      const all = await window.__save('sh-csv'), said = document.getElementById('sh-said').textContent, note = document.getElementById('share').innerText;
+      await window.__share({ 'sh-reacts': false, 'sh-files': false }, true);
+      return { count: out.count, all, said, note, bare: await window.__save('sh-csv') };
+    })()`);
+    const rows = csvRows(r.all.text.slice(1)), B = '=alpha', A = `'${B}`;
+    const want = [
+      ['sent_at', 'utc_offset', 'conversation', 'author', 'text', 'is_reply', 'thread_started', 'files', 'reactions', 'edited', 'possibly_deleted', 'message_id', 'marks'],
+      ['2026-03-28 12:00', '+00:00', A, "'@Ada", "'=1+1", 'no', '2026-03-28 12:00', '', "'+1 3; tada 1", '', '', a, ''],
+      ['2026-03-28 12:05', '+00:00', A, 'Bea', '\na "quoted", line\n\'=2+2\n\'- a point\nwait;\'@SUM(A1);\'"=3+3"\n\n\n```x\n\n\ny``` ', 'yes', '2026-03-28 12:00', '', '', 'yes', '', b, 'from another company'],
+      ['2026-03-30 13:00', '+01:00', A, "'-Cy", "'@Bea said here | there (https://x.test/a) & <b> May 1 | noon", 'no', '', "'-plan; =x.pdf; logo.png", '', '', 'yes', c, 'changed'],
+      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title | Site (https://x.test/p)\n'=in a preview\n📎 @Bea.txt\n#foot\nButtons (not usable here): R&D\n\nForwarded message: Bea, #team\nnews\n\nForwarded message: Bea, Posted in #team\nnews", 'no', '', '', '', '', '', e, 'app'],
+    ];
+    const off = rows.flatMap((row, i) => row.map((x, k) => (x === want[i]?.[k] ? null : `row ${i} ${want[0][k]}: ${JSON.stringify(x)}`))).filter(Boolean);
+    quiet('83. a CSV has one row for each message the window counts, and a message =1+1 is text in it', r.count === 4 && rows.length === 5 && !off.length && r.all.text.startsWith('\ufeffsent_at,') && /;?charset=utf-8/.test(r.all.type)
+      && r.all.name === '=alpha_2026-03-28_2026-03-30.csv' && /^The browser saves 4 messages as /.test(r.said), [off.slice(0, 4), r.count, r.all.name, r.all.type, r.said]);
+    // Excel in many countries splits lines at semicolons, where quotes in the middle of a cell mean nothing
+    const loose = r.all.text.slice(1).split(/[\r\n;]/).map((s) => s.replace(/^"+/, '')).filter((s) => /^[=+\-@\t]/.test(s));
+    quiet('84. no formula starts a cell also where a spreadsheet splits at semicolons and lines, and the window speaks of the apostrophe', !loose.length && /apostrophe .* semicolon/.test(r.note), [loose, r.note.slice(-300)]);
+    const bare = csvRows(r.bare.text.slice(1));
+    quiet('85. with file names and reactions off, a CSV holds neither, and it never holds a path or an address of a file', bare.length === 5 && bare.slice(1).every((row) => row[7] === '' && row[8] === '') && !/plan|logo|tada/.test(r.bare.text)
+      && !/attachments|slack-file|F1_/.test(r.all.text + r.bare.text), bare.map((row) => [row[4], row[7], row[8]]));
+  } finally { await page.close(); }
+
+  page = await open(pathToFileURL(path.join(work, 'sheet-plan', 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = [];
+      for (const [filters, ticks] of [[{}, {}], [{ q: 'zebra' }, { 'sh-only': true }], [{ from: '2026-04-02', to: '2026-04-02' }, {}], [{}, { 'sh-gone': false }]]) {
+        document.getElementById('reset').click();
+        for (const [id, v] of Object.entries(filters)) { document.getElementById(id).value = v; document.getElementById(id).dispatchEvent(new Event(id === 'q' ? 'input' : 'change')); }
+        await new Promise((r) => setTimeout(r, 260));
+        const shared = await window.__share(ticks, true);
+        out.push({ count: shared.count, csv: (await window.__save('sh-csv')).text });
+        document.getElementById('sh-close').click();
+      }
+      return out;
+    })()`, 30000);
+    const rows = r.map((s) => csvRows(s.csv.slice(1)).slice(1));
+    quiet('86. with filters and ticks too, a CSV has as many rows as the window counts, replies with the time their thread started', r.every((s, i) => s.count > 0 && rows[i].length === s.count) && JSON.stringify(r.map((s) => s.count)) === '[11,3,6,9]'
+      && rows[2].filter((row) => row[5] === 'yes' && row[6] === '2026-03-03 10:00').length > 0 && rows[0].some((row) => row[5] === 'yes' && row[6] === '2026-03-20 09:00'), [r.map((s) => s.count), rows.map((x) => x.length), rows[0].map((row) => row[6])]);
+  } finally { await page.close(); }
+};
+// A conversation's name in the name of a saved file: what Windows does not allow, what it keeps for itself, and a very long one
+const fileNames = async () => {
+  const labels = ['#a<b>:"c/d\\e|f?g*', '#CON', 'con.notes', `#${'long name '.repeat(60)}`], data = only(labels.map((_, c) => ({ ...at('2026-03-03T10:00:00Z'), c })));
+  data.conversations = labels.map((label, i) => ({ id: `C${i}`, label, type: 'channel' }));
+  build([{ archive: path.join(work, 'names'), data }]);
+  const page = await open(pathToFileURL(path.join(work, 'names', 'viewer.html')).href, 'UTC');
+  try {
+    const names = await page.evaluate(`(async () => {
+      const out = [];
+      for (const label of ${JSON.stringify(labels)}) {
+        [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === label.replace(/^#/, '')).click();
+        document.getElementById('shareBtn').click();
+        out.push((await window.__save('sh-csv')).name);
+        document.getElementById('sh-close').click();
+      }
+      return out;
+    })()`);
+    const tail = '_2026-03-03_2026-03-03.csv';
+    quiet('87. the name of a saved file holds nothing that Windows refuses, whatever the conversation is called', JSON.stringify(names.slice(0, 3)) === JSON.stringify([`a_b_c_d_e_f_g_${tail}`, `CON${tail}`, `_con.notes${tail}`])
+      && names[3].startsWith('long name long name ') && names[3].endsWith(tail) && names[3].length <= 120 + tail.length, names);
+  } finally { await page.close(); }
+};
+
+// The web page: one file that is read without the viewer, so it is opened here as the person who gets it would
+const webPage = async () => {
+  const archive = path.join(work, 'web');
+  build([{ archive, data: printed() }]);
+  const viewer = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  let shared;
+  try {
+    shared = await viewer.evaluate(`(async () => ({ ...await window.__share({ 'sh-reacts': true }, true), file: await window.__save('sh-web') }))()`);
+  } finally { await viewer.close(); }
+  const { name, type, text } = shared.file, file = path.join(work, 'web-page.html');
+  put(file, text);
+  quiet('88. a share can be saved as a web page that says what Copy says, message for message, with pictures and files as names', name === 'alpha_2026-03-03_2026-05-02.html' && type.startsWith('text/html')
+    && text.startsWith('<!DOCTYPE html>') && shared.html.length > 500 && text.includes(shared.html) && inHtml(text) === shared.count && shared.count === 12 && text.includes('📎 here #1.png') && !/<script|<img|attachments|slack-file|F1 /i.test(text)
+    && /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">/.test(text), [name, type, shared.count, inHtml(text), text.slice(0, 300)]);
+  const seen = [];
+  for (const url of [pathToFileURL(file).href, pathToFileURL(stripPolicy(file)).href]) {
+    const page = await open(url, 'UTC', ['Network']);
+    try {
+      seen.push({ ...await page.evaluate(`(() => { const of = (q) => getComputedStyle(document.querySelector(q)); return { pwned: window.__pwned || 0, scripts: document.scripts.length, csp: window.__csp,
+        shown: document.body.innerText, heading: of('h2').fontSize, day: of('h3').borderBottomStyle, inside: of('body').paddingLeft, title: document.title, wide: document.documentElement.scrollWidth <= innerWidth }; })()`),
+        requests: page.log.requests.filter((u) => u !== url), errors: [...page.log.errors, ...page.log.exceptions] });
+    } finally { await page.close(); }
+  }
+  quiet('89. the web page asks for nothing, runs nothing and is laid out as in print', seen.every((s) => !s.pwned && !s.scripts && !s.requests.length && !s.errors.length && !s.csp.length && s.shown.includes('the question') && s.shown.includes('a [plan].pdf')
+    && s.heading === '20px' && s.day === 'solid' && parseFloat(s.inside) > 40 && s.title === '#alpha' && s.wide), seen.map((s) => ({ ...s, shown: s.shown.slice(0, 80) })));
+};
+
+// JSON for other programs: names filled in, times with their offset, and nothing that says where anything is
+const jsonFile = async () => {
+  const archive = path.join(work, 'sheet'), data = sheet();
+  let page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'Europe/London');
+  let file;
+  try {
+    file = await page.evaluate(`(async () => { await window.__share({ 'sh-reacts': true }, true); return window.__save('sh-json'); })()`);
+  } finally { await page.close(); }
+  let got = {};
+  try { got = JSON.parse(file.text); } catch (e) { /* the check says so */ }
+  const [a, b, c, e] = got.messages || [], start = '2026-03-28T12:00:00+00:00';
+  quiet('90. a share can be saved as JSON with names filled in, times with their offset and their message stamp, and parts as parts', file.name === '=alpha_2026-03-28_2026-03-30.json' && file.type.startsWith('application/json')
+    && got.format === 'chat-export-selection' && got.format_version === 1 && got.message_count === 4 && got.messages.length === 4 && got.conversation.name === '=alpha' && got.time_zone === 'Europe/London'
+    && a.ts === data.messages[0].t && a.message_id === `C1-${a.ts}` && a.sent_at === start && a.author === '@Ada' && a.text === '=1+1' && a.is_reply === false && a.thread_started === start && JSON.stringify(a.reactions) === '[{"name":"+1","count":3},{"name":"tada","count":1}]'
+    && b.is_reply === true && b.thread_started === start && b.edited === true && b.text === data.messages[1].x.replace('\r', '') && JSON.stringify(b.marks) === '["from another company"]'
+    && c.sent_at === '2026-03-30T13:00:00+01:00' && c.text === '@Bea said here | there (https://x.test/a) & <b> May 1 | noon' && c.thread_started === '' && c.possibly_deleted === true && JSON.stringify(c.files) === '["-plan; =x.pdf","logo.png"]'
+    && e.text === '' && JSON.stringify(e.parts.map((p) => [p.kind, p.channel, p.footer])) === '[["preview","","#foot"],["forward","#team",""],["forward","","Posted in #team"]]' && e.parts[0].kind === 'preview' && e.parts[0].title === '@title | Site' && e.parts[0].link === 'https://x.test/p' && e.parts[0].text === '=in a preview' && e.parts[0].from === '+example' && e.parts[0].files[0] === '@Bea.txt' && e.parts[0].buttons[0] === 'R&D'
+    && !/attachments|slack-file|F1_|@example\.com/.test(file.text), [file.name, file.type, file.text.slice(0, 1500)]);
+
+  // the same choices in every format: one count, and the same words about what was left out
+  page = await open(pathToFileURL(path.join(work, 'sheet-plan', 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = [];
+      for (const [filters, ticks] of [[{}, {}], [{ q: 'zebra' }, { 'sh-only': true }], [{ from: '2026-04-02', to: '2026-04-02' }, {}], [{}, { 'sh-gone': false, 'sh-files': false }]]) {
+        document.getElementById('reset').click();
+        for (const [id, v] of Object.entries(filters)) { document.getElementById(id).value = v; document.getElementById(id).dispatchEvent(new Event(id === 'q' ? 'input' : 'change')); }
+        await new Promise((r) => setTimeout(r, 260));
+        const shared = await window.__share(ticks, true);
+        out.push({ ...shared, csv: (await window.__save('sh-csv')).text, web: (await window.__save('sh-web')).text, json: (await window.__save('sh-json')).text });
+        document.getElementById('sh-close').click();
+      }
+      return out;
+    })()`, 30000);
+    const counts = r.map((s) => [s.count, cutUp(s.md).length, inHtml(s.html), csvRows(s.csv.slice(1)).length - 1, inHtml(s.web), JSON.parse(s.json).messages.length]);
+    const gaps = JSON.parse(r[2].json).messages.map((m) => m.thread_note).filter(Boolean);
+    quiet('91. every format reports the count of the window, and the web page and the JSON say what was left out', JSON.stringify(counts) === JSON.stringify([11, 3, 6, 9].map((n) => Array(6).fill(n)))
+      && /2 messages possibly deleted in Slack were left out\. 2 file names were left out\./.test(JSON.parse(r[3].json).notes[1]) && JSON.parse(r[3].json).left_out.possibly_deleted === 2 && r[3].web.includes('2 file names were left out.') && !/plan|notes\.txt/.test(r[3].json + r[3].web + r[3].csv)
+      && gaps.includes('(the thread started on 3 March 2026, outside these dates)'), [counts, gaps]);
+  } finally { await page.close(); }
+
+  // and merge.py does not take it back, whatever it is called
+  const inbox = path.join(work, 'shared-back'), back = path.join(work, 'shared-back-archive'), names = [file.name || 'none.json', 'chatexport_copy.json'];
+  for (const name of names) put(path.join(inbox, name), file.text);
+  const said = execFileSync(PYTHON, [path.join(TOOL, 'merge.py'), '--inbox', inbox, '--archive', back, '--move'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  quiet('92. merge.py refuses a saved JSON, says why, and leaves it where it is', names.every((name) => said.includes(`skip ${name}: it is a copy made with Share in the viewer`) && existsSync(path.join(inbox, name))) && /Archive .*: 0 conversations, 0 captures imported/.test(said), said);
+};
+
+// An app can show a picture by its address in Slack. A share gives its title, and never that address
+const fileAddresses = async () => {
+  const files = ['https://files.slack.com/files-pri/T1-F1/plan.png', 'https://FILES-edge.Slack.com/T1/F1', 'https://team.slack.com:8443/files/U1/F1/plan.png?a=1', 'https://slack-files.com/T1-F1-0a1b'];
+  const others = ['https://team.slack.com/archives/C1/p1774699200000100', 'https://x.test/files/slack.com', 'https://notslack.com/files/plan.png'];
+  const links = [...files, ...others], archive = path.join(work, 'addresses');
+  build([{ archive, data: only([at('2026-03-03T10:00:00Z', 'see', { a: links.map((l, i) => ({ k: i % 2 ? 'preview' : 'app', t: `title ${i}`, l })) })]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = { shown: [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href')), sent: [] };
+      for (const on of [true, false]) {
+        const { md, html, words } = await window.__share({ 'sh-files': on }, true); out.words = words;
+        const texts = { md, html, print: (await window.__print()) && document.getElementById('print').innerHTML };
+        window.dispatchEvent(new Event('afterprint'));
+        for (const id of ['sh-csv', 'sh-web', 'sh-json']) texts[id] = (await window.__save(id)).text;
+        document.getElementById('sh-close').click();
+        out.sent.push(texts);
+      }
+      return out;
+    })()`, 30000);
+    const wrong = r.sent.flatMap((texts, i) => Object.entries(texts).flatMap(([format, text]) => [/F1/.test(text) && 'an address of a file', !links.every((_, k) => String(text).includes(`title ${k}`)) && 'a title is missing',
+      !others.every((l) => String(text).includes(l)) && 'another link is missing',
+      format !== 'sh-csv' && !String(text).includes('4 links to files in Slack were left out.') && 'nothing says that links are missing'].filter(Boolean).map((what) => `${format}, file names ${i ? 'off' : 'on'}: ${what}`)));
+    quiet('93. no format gives the address of a file in Slack, also of a picture that an app shows, the window says so, and other links stay', !wrong.length && r.words.includes('4 links to files in Slack were left out.') && r.sent.every((texts) => Object.keys(texts).length === 6) && JSON.stringify(r.shown) === JSON.stringify(links), [wrong, r.words, r.shown]);
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -1306,7 +1544,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames, webPage, jsonFile, fileAddresses], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

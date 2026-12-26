@@ -1269,7 +1269,7 @@ class Safety(unittest.TestCase):
         self.addCleanup(end)
         return end
 
-    def automatic(self, out=None):
+    def automatic(self, out=None, *more):
         """Merge as automatic merging does. Returns its exit code and what the notice said."""
         said = []
         for name, fake in (("notify", lambda t, x: said.append(x)), ("LOG", self.tmp / "auto" / "log.txt"), ("LOCAL", self.tmp / "auto"), ("LAST", self.tmp / "auto" / "last.json"),
@@ -1277,7 +1277,45 @@ class Safety(unittest.TestCase):
             self.addCleanup(setattr, auto_merge, name, getattr(auto_merge, name))
             setattr(auto_merge, name, fake)
         with contextlib.redirect_stdout(out or io.StringIO()):
-            return auto_merge.main([]), said
+            return auto_merge.main([*more]), said
+
+    def shared_copy(self):
+        """What Save as JSON in the viewer's Share window leaves in the save folder, where it stays."""
+        path = self.inbox / "a_2026-12-01_2026-12-01.json"
+        path.write_text('{\n  "format": "chat-export-selection",\n  "format_version": 1,\n  "messages": []\n}\n', encoding="utf-8")
+        return path
+
+    def test_a_shared_copy_does_not_change_what_automatic_merging_says(self):
+        copy, summary = self.shared_copy(), lambda: json.loads((self.tmp / "auto" / "last.json").read_text(encoding="utf-8"))["summary"]
+        self.put(capture())
+        self.merge()
+        self.assertEqual(self.automatic(), (0, []))
+        self.assertEqual((summary(), list(self.inbox.iterdir())), ("Tidied the save folder: merged files removed.", [copy]))
+        (self.archive / "directory.json").write_bytes(b"")
+        self.assertEqual(self.automatic()[0], 0)
+        self.assertRegex(summary(), r"^The list of names \(directory\.json\) was damaged\.")
+        self.assertNotIn("Nothing new", summary())
+        self.put(capture())
+        self.put(capture("bbbbbbbb-2")).write_text("{", encoding="utf-8")  # any other file that is skipped still counts
+        self.assertEqual(self.automatic()[0], 0)
+        self.assertEqual(summary(), "Nothing new was merged.")
+
+    def test_the_background_job_says_nothing_about_a_file_it_only_skips(self):
+        """It runs every half hour, and what it prints goes into a file that nobody clears."""
+        copy, broken = self.shared_copy(), self.put(capture("bbbbbbbb-2"))
+        broken.write_text("{", encoding="utf-8")
+        job, by_hand = io.StringIO(), io.StringIO()
+        self.assertEqual(self.automatic(job, "--from-job"), (0, []))
+        self.assertEqual((job.getvalue(), (self.tmp / "auto").exists(), sorted(self.inbox.iterdir())), ("", False, [copy, broken]))
+        self.assertEqual(self.automatic(by_hand), (0, []))  # whoever runs it by hand reads why
+        for name in (copy.name, broken.name):
+            self.assertIn(f"  skip {name}: ", by_hand.getvalue())
+        self.put(capture(), "chatexport_a_C0AAAAA_20261201-000000_aaaaaaaa.json")
+        self.assertEqual(self.automatic(job, "--from-job"), (0, ["1 capture merged, 1 new message (a)."]))
+        self.assertEqual(job.getvalue(), "")
+        log = (self.tmp / "auto" / "log.txt").read_text(encoding="utf-8")
+        for name in (copy.name, broken.name):
+            self.assertEqual(log.count(f"  skip {name}: "), 1)
 
     def test_a_record_that_the_computer_cannot_read_is_not_damaged(self):
         self.an_archive(self.tmp / "base").rename(self.archive)
