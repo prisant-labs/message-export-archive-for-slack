@@ -1224,7 +1224,7 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                 else:
                     put_file(src, dest, attachment=True)
             except (KeyError, *ZIP_ERRORS) as e:
-                print(f"  could not copy {f.get('zip_entry') or 'the file'} from {name}: {e}")
+                print(f"  could not copy {one_line(f.get('zip_entry')) or 'the file'} from {name}: {e}")
                 if os.name == "nt" and len(str(dest)) > 250:
                     print("    Its place in the archive is longer than Windows may allow. Move the archive to a folder with a shorter path, then merge again.")
                 if isinstance(e, OSError):
@@ -1843,7 +1843,8 @@ def run_in(args, archive, inbox, tmp):
             print(f"  skip {p.name}: the archive could not record it ({e})")
             print(not_merged([*failed, p.name], "Nothing was deleted from the save folder."))
             return 1
-        print(f"  + {p.name}  [{cap.get('status')}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
+        status = cap.get("status") if cap.get("status") in (*PROVING, "cancelled") else "unknown"  # a capture can hold any text here
+        print(f"  + {p.name}  [{status}]  new {stats['new']}, edited {stats['edited']}, unchanged {stats['same']}"
               + (f", flagged not seen {stats['not_seen']}" if stats["not_seen"] else "")
               + (f", files {stats['files']}" if stats["files"] else "")
               + (f", files not here yet {stats['files_missing']}" if stats["files_missing"] else ""))

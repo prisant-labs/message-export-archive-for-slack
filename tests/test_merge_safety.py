@@ -1121,6 +1121,20 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual(len(r["skipped"]), 2, r["log"])
 
+    def test_text_in_a_capture_writes_no_line_of_its_own(self):
+        forged = "]\n  skip your-archive: it is damaged"
+        data = capture()
+        data["capture"]["status"] = "complete" + forged
+        self.put(data)
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(([x["new"] for x in r["rows"]], r["skipped"]), ([1], []), r["log"])
+        # the name of a file in a zip
+        f = dict(zipped("cccccccc-3", "C0CCCCC"), zip_entry="F2" + forged)
+        self.put(capture("cccccccc-3", "C0CCCCC", files=[f]))
+        (self.inbox / f["downloaded_as"]).write_text("no zip", encoding="utf-8")
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual([x.split(" ")[0] for x in r["skipped"]], ["could"], r["log"])
+
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         said = []
