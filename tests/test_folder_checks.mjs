@@ -244,6 +244,16 @@ try {
     check('the copied results name the browser and its version', /^Browser: .*\d/m.test(text) && text.includes(version), text.split('\n').find((l) => l.startsWith('Browser:')));
     check('the copied results hold all seven checks as they stand', lines.every(Boolean), lines.join(' '));
     check('the copied results do not name the folder', !text.includes('stand-in'));
+    // A time zone whose day is not the UTC day at this moment: UTC-12 before noon UTC, UTC+14 from noon on
+    const early = new Date().getUTCHours() < 12;
+    await browser.send('Emulation.setTimezoneOverride', { timezoneId: early ? 'Etc/GMT+12' : 'Pacific/Kiritimati' }, page);
+    const local = new Date(Date.now() + (early ? -12 : 14) * 3600000).toISOString().slice(0, 10);
+    await js(`document.querySelector('#results .said').textContent = ''; true`);
+    await press('results', 'copy');
+    await until(`document.querySelector('#results .said').textContent`, 'the copied results');
+    const dated = (await js(`document.querySelector('#results textarea').value`)).split('\n').find((l) => l.startsWith('Date:'));
+    await browser.send('Emulation.setTimezoneOverride', { timezoneId: '' }, page);
+    check('the copied results give the day where the person is', local !== new Date().toISOString().slice(0, 10) && dated === `Date: ${local}`, `${dated}, local day ${local}`);
   });
 
   check('no checks page threw an error', errors.length === 0, errors.slice(0, 3).join(' | '));

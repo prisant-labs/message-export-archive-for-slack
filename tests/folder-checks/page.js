@@ -219,7 +219,9 @@ const browserName = async () => {
   const b = real.find((x) => x.brand !== 'Chromium') || real[0];
   return `${b ? `${b.brand} ${b.version}` : navigator.userAgent} on ${platform}`;
 };
-const report = async () => ['Folder checks - results', `Browser: ${await browserName()}`, `Date: ${new Date().toISOString().slice(0, 10)}`, '',
+// The day where the person is, not in London
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const report = async () => ['Folder checks - results', `Browser: ${await browserName()}`, `Date: ${localDay()}`, '',
   ...CARDS.flatMap((c) => {
     const r = state.results[c.id] || {};
     return [`${c.id.toUpperCase()} ${c.title}: ${{ pass: 'passed', fail: 'FAILED', open: 'not done' }[markOf(c, r)]}`,
