@@ -79,6 +79,7 @@ const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', 
   if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') log.errors.push(msg.params.args.map((a) => a.value ?? a.description).join(' '));
   if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error' && !(msg.params.entry.url || '').endsWith('/favicon.ico')) log.errors.push(msg.params.entry.text); // a browser asks for an icon by itself
   if (msg.method === 'Page.javascriptDialogOpening') log.errors.push('a dialog opened');
+  if (msg.method === 'Network.requestWillBeSent') log.requests.push(msg.params.request.url);
 });
 
 // What the page is watched for, added before its own script runs
@@ -119,6 +120,11 @@ window.__print = async () => { // presses Print, and says whether the page was h
 window.__judgeFile = ({ name, text }, bad) => { // what a saved file must never hold, whatever the data is
   if (!name || !text) bad.add('nothing was saved');
   if (/\\.csv$/.test(name) && /(^|[\\r\\n;])"*[=+\\-@\\t]/.test(text)) bad.add('a formula in the CSV');
+  if (/\\.html$/.test(name)) { // read as a browser reads it, without running or loading anything
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    if (doc.querySelector('script, img, iframe, object, embed, form, base, link, [data-pwn], [src], [style]')) bad.add('the web page holds more than text and links');
+    for (const el of doc.querySelectorAll('*')) for (const a of el.attributes) if (/^on/i.test(a.name) || (a.name === 'href' && !/^(https?|mailto):/i.test(a.value))) bad.add('the web page holds ' + a.name + '=' + a.value.slice(0, 40));
+  }
 };
 window.__judgeShare = ({ html, md }, bad) => { // nothing but plain tags, and nothing in either text that opens or loads by itself
   const t = document.createElement('template'); t.innerHTML = html;
@@ -167,7 +173,7 @@ const EXERCISE = `(async () => {
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
     const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan();
     if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint'));
-    for (const id of ['sh-csv']) window.__judgeFile(await window.__save(id), bad);
+    for (const id of ['sh-csv', 'sh-web']) window.__judgeFile(await window.__save(id), bad);
     document.getElementById('sh-close').click();
     window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
     for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
@@ -194,11 +200,11 @@ const blankTab = async () => {
     }
   }
 };
-const open = async (url, zone) => {
+const open = async (url, zone, more = []) => {
   const { targetId, sid } = await blankTab();
-  const log = { errors: [], exceptions: [] };
+  const log = { errors: [], exceptions: [], requests: [] };
   events.set(sid, log);
-  for (const d of ['Log', 'Page']) await send(`${d}.enable`, {}, sid);
+  for (const d of ['Log', 'Page', ...more]) await send(`${d}.enable`, {}, sid);
   if (zone) await send('Emulation.setTimezoneOverride', { timezoneId: zone }, sid);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SHARE + SCAN }, sid);
   const loaded = new Promise((r) => loads.set(sid, r));
@@ -1306,6 +1312,33 @@ const fileNames = async () => {
   } finally { await page.close(); }
 };
 
+// The web page: one file that is read without the viewer, so it is opened here as the person who gets it would
+const webPage = async () => {
+  const archive = path.join(work, 'web');
+  build([{ archive, data: printed() }]);
+  const viewer = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  let shared;
+  try {
+    shared = await viewer.evaluate(`(async () => ({ ...await window.__share({ 'sh-reacts': true }, true), file: await window.__save('sh-web') }))()`);
+  } finally { await viewer.close(); }
+  const { name, type, text } = shared.file, file = path.join(work, 'web-page.html');
+  put(file, text);
+  quiet('88. a share can be saved as a web page that says what Copy says, message for message, with pictures and files as names', name === 'alpha_2026-03-03_2026-05-02.html' && type.startsWith('text/html')
+    && text.startsWith('<!DOCTYPE html>') && shared.html.length > 500 && text.includes(shared.html) && inHtml(text) === shared.count && shared.count === 12 && text.includes('📎 here #1.png') && !/<script|<img|attachments|slack-file|F1 /i.test(text)
+    && /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">/.test(text), [name, type, shared.count, inHtml(text), text.slice(0, 300)]);
+  const seen = [];
+  for (const url of [pathToFileURL(file).href, pathToFileURL(stripPolicy(file)).href]) {
+    const page = await open(url, 'UTC', ['Network']);
+    try {
+      seen.push({ ...await page.evaluate(`(() => { const of = (q) => getComputedStyle(document.querySelector(q)); return { pwned: window.__pwned || 0, scripts: document.scripts.length, csp: window.__csp,
+        shown: document.body.innerText, heading: of('h2').fontSize, day: of('h3').borderBottomStyle, inside: of('body').paddingLeft, title: document.title, wide: document.documentElement.scrollWidth <= innerWidth }; })()`),
+        requests: page.log.requests.filter((u) => u !== url), errors: [...page.log.errors, ...page.log.exceptions] });
+    } finally { await page.close(); }
+  }
+  quiet('89. the web page asks for nothing, runs nothing and is laid out as in print', seen.every((s) => !s.pwned && !s.scripts && !s.requests.length && !s.errors.length && !s.csp.length && s.shown.includes('the question') && s.shown.includes('a [plan].pdf')
+    && s.heading === '20px' && s.day === 'solid' && parseFloat(s.inside) > 40 && s.title === '#alpha' && s.wide), seen.map((s) => ({ ...s, shown: s.shown.slice(0, 80) })));
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -1422,7 +1455,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames, webPage], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

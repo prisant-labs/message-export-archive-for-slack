@@ -323,6 +323,8 @@ Open the conversation on the Messages page and press **Share**. A window shows w
 
 **Save as CSV** makes a table for Excel or Google Sheets, to sort and count: one row for each message or reply, with its time and that time's offset from UTC, the author, the text, file names, reactions and marks. A CSV holds only the messages, so the notes about filters and what was left out are not in it. So that a message cannot run as a formula, an apostrophe goes in front of `=`, `+`, `-` and `@` wherever a spreadsheet could take them for the start of a cell, which also shows on a line such as `- first point`.
 
+**Save as web page** makes one `.html` file to send to someone who wants to read it: it opens in any browser, holds its own layout, the same as in print, and loads nothing from the internet. It says what Copy says. Pictures and files are given by name.
+
 To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as below: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
 
 - **It follows the filters at the top**, and holds every message that fits them, also the ones the page has not loaded yet.

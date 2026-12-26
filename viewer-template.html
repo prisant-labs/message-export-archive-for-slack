@@ -254,15 +254,18 @@ td.files a{white-space:nowrap}
   html.printing body>:not(#print){display:none !important}
   html.printing #print{display:block}
 }
+</style>
+<!-- How a share is laid out: what is printed, and a saved web page, which takes these rules with it -->
+<style id="paper">
 /* The margins are inside each page: with none around it, the browser has no room to print where this file is */
-#print{padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-#print h2{font-size:15pt;margin:0 0 6px}
-#print h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
-#print p,#print div{margin:0 0 8px;break-inside:avoid}
-#print blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
-#print pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
-#print .pic{display:block;break-inside:avoid}
-#print img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
+.paper{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paper h2{font-size:15pt;margin:0 0 6px}
+.paper h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
+.paper p,.paper div{margin:0 0 8px;break-inside:avoid}
+.paper blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
+.paper pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
+.paper .pic{display:block;break-inside:avoid}
+.paper img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
 </style>
 </head>
 <body>
@@ -288,11 +291,11 @@ td.files a{white-space:nowrap}
       <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
       <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
     <p id="sh-caution"></p>
-    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line.</p>
+    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line. A web page is one file to send, that opens in any browser.</p>
     <h3>Preview of the first messages</h3>
     <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
   </div>
-  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><span id="sh-said" role="status"></span></div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><button type="button" id="sh-web">Save as web page</button><span id="sh-said" role="status"></span></div>
 </dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
@@ -369,7 +372,7 @@ td.files a{white-space:nowrap}
 </div>
 </div>
 <div class="tip" id="tip"></div>
-<div id="print"></div>
+<div id="print" class="paper"></div>
 
 <script type="application/json" id="data">/*__CHAT_EXPORT_DATA__*/null</script>
 <script>
@@ -1425,6 +1428,25 @@ td.files a{white-space:nowrap}
     return `\ufeff${rows.map((r) => r.join(',')).join('\r\n')}\r\n`; // the mark at the start tells Excel that accents and emoji are UTF-8
   };
 
+  // ------------------------------------------------------------ a share as a web page
+  // One file that needs nothing else: the formatted text, the layout of the printed page, and no script. Its policy lets
+  // nothing load, and pictures are names, since this page cannot read the files to put them in.
+  const shareWeb = (sel) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(sel.about.name)}</title>
+<style>@page{margin:0}body{margin:0 auto;max-width:900px;background:#fff}
+${$('paper').textContent}</style>
+</head>
+<body class="paper">
+${shareDoc(sel)}
+</body>
+</html>
+`;
+
   // ------------------------------------------------------------ the Share window
   const PREVIEW = 8; // days and messages shown of what will go out
   let sharing = null; // what the window is open for: { c, thread, sel }
@@ -1438,7 +1460,7 @@ td.files a{white-space:nowrap}
     $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel, byName))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
     for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
     showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
-    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv']) $(id).disabled = !about.count;
+    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv', 'sh-web']) $(id).disabled = !about.count;
     $('sh-said').textContent = '';
   };
   const showCopy = (html) => {
@@ -1524,12 +1546,14 @@ td.files a{white-space:nowrap}
   };
   const saveShare = () => saveAs(sharing.sel, 'md', 'text/markdown', shareMd(sharing.sel));
   const saveCsv = () => saveAs(sharing.sel, 'csv', 'text/csv;charset=utf-8', shareCsv(sharing.sel));
+  const saveWeb = () => saveAs(sharing.sel, 'html', 'text/html;charset=utf-8', shareWeb(sharing.sel));
   addEventListener('afterprint', printDone);
   $('sh-print').addEventListener('click', printShare);
   $('share').addEventListener('change', drawShare);
   $('sh-copy').addEventListener('click', copyShare);
   $('sh-save').addEventListener('click', saveShare);
   $('sh-csv').addEventListener('click', saveCsv);
+  $('sh-web').addEventListener('click', saveWeb);
   $('sh-close').addEventListener('click', () => $('share').close());
   $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
     if ($('share').open) return; // the word of an earlier closing, which came after the window was opened again
