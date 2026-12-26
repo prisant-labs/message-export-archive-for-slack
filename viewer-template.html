@@ -1224,11 +1224,11 @@ td.files a{white-space:nowrap}
     const which = `messages${F.person ? ` from ${nameOf(F.person)}` : ''}${F.q.trim() ? ` that match "${F.q.trim()}"` : ''}`;
     if (narrowed) named.push(o.only ? `Only ${which}` : thread ? `The whole thread${dated && !o.whole ? ' inside these dates' : ''}, not only ${which}`
       : `Only ${which}, with their ${dated && !o.whole ? 'threads inside these dates' : 'whole threads'}`);
-    // One thread: who started it, when that message goes out, and when it was started
+    // One thread: who started it, when that message goes out and is not Slack's own notice of a deleted one, and when it was started
     const root = thread && items[0]?.message, started = thread ? byKey.get(thread)?.ms || secs(thread.slice(thread.indexOf(':') + 1)) * 1000 : 0;
     const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
     return {
-      about: { thread: thread ? { who: root ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
+      about: { thread: thread ? { who: root && root.s !== 'tombstone' ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
         gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
       items, leftOut, show: { files: o.files, reacts: o.reacts },
     };

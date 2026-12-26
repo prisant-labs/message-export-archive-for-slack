@@ -845,6 +845,12 @@ const threadShares = async () => {
     })()`, 30000);
     quiet('49. a folded thread of over 230 replies goes out whole, with as many messages as messages.json has', mine > 230 && long.folded && long.hidden && long.count === mine && cutUp(long.md).length === mine && inHtml(long.html) === mine
       && long.label === 'Share thread' && long.title === 'Share this thread' && long.back && /^#support, one thread started by .+ on \d+ \w+ \d{4} at \d\d:\d\d, /.test(long.words) && /Public channel, one thread started by /.test(long.md), { mine, count: long.count, words: long.words, back: long.back, folded: long.folded });
+    // Slack puts a notice of its own in the place of a deleted message, so who wrote that one is not known
+    const taken = await page.evaluate(`(async () => {
+      [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === 'random').click();
+      return window.__share({}, false, [...document.querySelectorAll('[data-share]')].find((b) => b.dataset.share.endsWith(':1794015195.715119')).dataset.share);
+    })()`);
+    quiet('69. a thread whose first message was deleted before it was saved names nobody as the one who started it', taken.count === 3 && /Me!!/.test(taken.md) && [taken.words, taken.md, taken.html].every((s) => /one thread started on \d+ \w+ \d{4} at \d\d:\d\d, 3 messages, /.test(s) && !/started by/.test(s)), [taken.words, taken.md]);
   } finally { await page.close(); }
 
   const data = plan(), [q, taken, unsaved] = ['03-03T10:00', '04-02T12:00', '03-20T09:00'].map((w) => `0:${at(`2026-${w}:00Z`).t}`);
