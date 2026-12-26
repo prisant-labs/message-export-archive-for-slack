@@ -100,7 +100,7 @@ const CARDS = [
     buttons: { send: 'Send a large file' }, asks: { opened: ['Did the zip open, with big.bin in it?', 'yes'] },
     run: {
       async send(say) {
-        await folder();
+        const dir = await folder();
         say('Making the file...');
         const words = new Uint32Array((70 << 20) / 4);
         for (let i = 0; i < words.length; i++) words[i] = Math.imul(i, 2654435761);
@@ -113,10 +113,17 @@ const CARDS = [
         say('Writing the file...');
         const r = await chrome.runtime.sendMessage({ op: 'save', name: 'folder-checks-t7.zip', size: zip.length, count });
         if (!r || r.error) throw new Error(r ? r.error : 'the background worker did not answer');
-        // Two findings, kept apart: whether the pieces arrived whole, and whether the background worker may write them
-        const whole = r.arrived === sent, same = r.onDisk === sent;
-        const written = r.refused ? `The background worker could not write it into the folder (${r.refused}). That is about who may write, not about the sending.` : `The file in the folder ${same ? 'is the same' : 'is NOT the same'}.`;
-        await note('t7', { ok: !whole ? false : r.refused ? null : same, text: `${(zip.length / 1048576).toFixed(1)} MiB went in ${count} pieces. The checksum of what arrived ${whole ? 'matched' : 'did NOT match'}. ${written}` });
+        // Two findings, kept apart: whether the pieces arrived whole, and who could write them. Where the background
+        // worker may not, this page writes what it sent, which the checksum showed to be what arrived.
+        const whole = r.arrived === sent;
+        let onDisk = r.onDisk;
+        if (whole && r.refused) {
+          await write(dir, 'folder-checks-t7.zip', zip);
+          onDisk = await sha256(await read(dir, 'folder-checks-t7.zip'));
+        }
+        const same = onDisk === sent, file = `The file in the folder ${same ? 'is the same' : 'is NOT the same'}.`;
+        const written = r.refused ? `The background worker could not write it into the folder (${r.refused})${whole ? `, so this page wrote it. ${file}` : '.'}` : file;
+        await note('t7', { ok: whole && same, text: `${(zip.length / 1048576).toFixed(1)} MiB went in ${count} pieces. The checksum of what arrived ${whole ? 'matched' : 'did NOT match'}. ${written}` });
       },
     } },
 

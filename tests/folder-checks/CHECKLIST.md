@@ -49,6 +49,8 @@ Every card says **✓ Passed**. In detail:
 | T3 | The folder is still remembered after site data was cleared |
 | T6 | The extension notices that the permission is gone, and **Allow access** brings it back |
 
+If T7 says that the background worker could not write the file, that is useful too, even with a tick: copy the results as they are.
+
 A **✗ Failed** is a useful answer too. Do not try to make it pass: copy the results as they are, and add what you saw. For T1, say also what the folder window did, and for T2 whether "Allow on every visit" was offered at all.
 
 ## Undo everything

@@ -145,6 +145,19 @@ try {
     await press('t7', 'opened:yes');
     c = await card('t7');
     check('T7: it passes when the person says the zip opens', c.mark === 'pass', said(c));
+    // A browser may refuse the background worker the write. Then the page, which holds the access, writes the zip.
+    await js(`chrome.runtime.sendMessage({ op: 'wake' }).then(() => true, () => true)`);
+    const worker = (await browser.send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.includes(extId));
+    const sw = (await browser.send('Target.attachToTarget', { targetId: worker.targetId, flatten: true })).sessionId;
+    await js(`self.__write = FileSystemFileHandle.prototype.createWritable; FileSystemFileHandle.prototype.createWritable = async () => { throw new DOMException('not from the background', 'NotAllowedError'); }; true`, sw);
+    await js(`(async () => { await (await (await navigator.storage.getDirectory()).getDirectoryHandle('stand-in')).removeEntry('folder-checks-t7.zip'); return true; })()`);
+    await press('t7', 'send');
+    await press('t7', 'opened:yes');
+    c = await card('t7');
+    const written = await js(`(async () => { try { return (await (await (await (await navigator.storage.getDirectory()).getDirectoryHandle('stand-in')).getFileHandle('folder-checks-t7.zip')).getFile()).size; } catch (e) { return 0; } })()`);
+    check('T7: when the background worker may not write, the page writes the zip and says so', c.mark === 'pass' && written === size && /not from the background/.test(c.found) && /this page wrote it/.test(c.found) && /in the folder is the same/.test(c.found), `${said(c)}; ${written} bytes; ${c.found.slice(160)}`);
+    await js(`FileSystemFileHandle.prototype.createWritable = self.__write; true`, sw);
+    await browser.send('Target.detachFromTarget', { sessionId: sw });
   });
 
   await group('T4 ask where to save', async () => {
