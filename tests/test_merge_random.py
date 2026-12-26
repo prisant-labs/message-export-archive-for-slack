@@ -85,6 +85,7 @@ class World:
         self.messages = {c: {} for c in self.channels}  # ts -> message, as it is now; a deleted one is taken out
         self.files = {}  # file ID -> (name, bytes)
         self.newest = {}  # channel -> the newest message of the last conversation save
+        self.known = {c: set() for c in self.channels}  # the threads a save has read
         self.deliveries = []  # what lands in the save folder together: {"files": {name: bytes}, "captures": [...]}
 
     def token(self):
@@ -167,7 +168,8 @@ class World:
             lo = float(since) - rng.choice((0, 1, 5)) * DAY
             span, reread = {"mode": "since_last", "oldest": f"{lo:.6f}", "since": since, "latest": None}, since
             held = [ts for ts in tops if float(ts) >= lo]
-            threads_of = [ts for ts in parents if ts in held or rng.random() < 0.4]  # and some older threads checked again
+            # and some older threads checked again, also ones whose replies have all been deleted since
+            threads_of = [ts for ts in sorted({*parents, *self.known[c]}) if ts in msgs and (ts in parents and ts in held or rng.random() < 0.4)]
         elif how == "thread":
             kind, thread_ts = "thread", rng.choice(parents)
             span, held, threads_of = {"mode": "thread", "oldest": None, "latest": None}, [thread_ts], [thread_ts]
@@ -186,6 +188,7 @@ class World:
         cid = f"{len(self.deliveries):04d}{rng.randrange(10000):04d}-{self.n}-{self.now}"
         messages = [self.shown(c, ts) for ts in held if ts in msgs]
         threads = {p: self.replies(c, p) for p in threads_of}
+        self.known[c].update(threads)
         listed, attachments, seen = [], {}, set()
         option = rng.choice(("all", "all", "none"))
         archive = io.BytesIO()
