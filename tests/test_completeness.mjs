@@ -333,6 +333,36 @@ const PARTS = {
       await type('general'); await tab.run(`$('[data-pick=C0GENERAL]').click(); await wait(400); return true;`);
       const picked = await chosen();
       check('15. and choosing with Find replaces the link', picked.to === 'C0GENERAL' && !picked.off && !picked.said && await tab.run(`return $('[data-in=link]').value === '';`), picked);
+
+      // The attachments zip and the capture of one save carry the same name for the conversation
+      const R = 'C0MOCK2';
+      const named = async () => {
+        await tab.save({ range: 'all', attachments: 'all' });
+        const id = rig.captures().at(-1).capture.id.slice(0, 8), mine = rig.files().filter((f) => f.includes(id));
+        const slugOf = (re) => mine.map((f) => (f.match(re) || [])[1]).filter(Boolean).join();
+        return { zip: slugOf(/^chatexport-files_(.*)_C0MOCK2_/), capture: slugOf(/^chatexport_(.*)_C0MOCK2_.*\.json$/) };
+      };
+      // Slack does not answer the first look-up, so no name is known when this first save begins
+      await tab.close(); await afresh(rig); await rig.mock('/mock/fault', { method: 'conversations.info', match: { channel: R }, kind: 'error', code: 'fatal_error' });
+      tab = await rig.open(`/client/T0MOCK/${R}`); await sleep(800);
+      const before = await named();
+      check('16. the first save of a conversation names its zip as it names the capture, also before its name was known', before.zip === 'design-crit' && before.capture === 'design-crit', before);
+      await rig.mock('/mock/rename', { channel: R, name: 'design-review' });
+      const renamed = await named();
+      check('17. after a rename, the zip and the capture both take the new name', renamed.zip === 'design-review' && renamed.capture === 'design-review', renamed);
+
+      // Find still lists the old name, and somebody chooses from it while the attachments are downloading
+      await tab.close(); await afresh(rig, { settings: { delayMs: 300, jitter: 0 } }); tab = await rig.open(`/client/T0MOCK/${R}`);
+      await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      await rig.mock('/mock/rename', { channel: R, name: 'crit-notes' });
+      await tab.save({ range: 'all', attachments: 'all', finish: false });
+      await tab.run(`$('[data-est=continue]').click(); return true;`);
+      await tab.until(`/Attachments/.test(($('[data-progress]') || {}).textContent || '')`, 'the attachments');
+      await type('design'); await tab.run(`$('[data-pick=${R}]').click(); return window.__chatExport.isRunning();`);
+      await tab.settle();
+      const id = rig.captures().at(-1).capture.id.slice(0, 8), both = rig.files().filter((f) => f.includes(id));
+      check('18. and a name from an older list, put in place during the save, does not split them', both.length === 2 && both.every((f) => f.includes('_crit-notes_')), both);
+      await rig.mock('/mock/rename', { channel: R, name: 'design-crit' });
     } finally { await rig.stop(); }
   },
 

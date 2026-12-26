@@ -23,6 +23,7 @@ Extra endpoints:
   POST /mock/ratelimit next API call answers 429 once
   POST /mock/fault     makes chosen API calls go wrong; see fault_for()
   POST /mock/post      adds a message or reply at a chosen time; see post()
+  POST /mock/rename    gives a channel another name: {"channel": "C0MOCK2", "name": "new-name"}
   GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking
   GET  /mock/truth     what a conversation really holds: {messages: [ts], replies: {parent: [ts]}}
 
@@ -439,6 +440,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/mock/post":
             with LOCK:
                 return self.send(200, post(**json.loads(body)))
+        if path == "/mock/rename":
+            with LOCK:
+                want = json.loads(body)
+                WS.conversations[want["channel"]]["name"] = want["name"]
+                return self.send(200, {"ok": True})
         if path == "/mock/ratelimit":
             STATE["ratelimit"] = True
             return self.send(200, {"ok": True})

@@ -1018,6 +1018,7 @@
         hooks.progress(i, ids.length, 'names');
       }
       const label = await convLabel(db, st.conversation, st.members);
+      st.label = st.named = label; // one answer names the zip and the capture, whatever is stored about names meanwhile
       await Names.putConv(db, job.channel, { label, name: st.conversation.name || '', type: convType(st.conversation), looked_up_at: nowIso() });
       st.phase = 'files';
       await checkpoint(st, ctx);
@@ -1148,7 +1149,7 @@
       rate_limit_waits: ctx.calls ? (st.counts.waits_base || 0) + ctx.waits : (st.counts.rate_limit_waits || 0),
     };
     const conv = st.conversation || { id: st.job.channel };
-    const label = (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
+    const label = st.named || (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
     const directory = {
       users: st.users,
       bots: collectBots(allMessages(st)),
