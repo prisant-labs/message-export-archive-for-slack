@@ -375,8 +375,9 @@
       // Try each API base with auth.test until one answers ok.
       connect: async () => {
         const base = read();
-        const tried = [];
+        const tried = [], made = forgotten;
         for (const apiBase of candidates(base.team)) {
+          if (made !== forgotten) throw new CancelError();
           try {
             const fd = new FormData();
             fd.append('token', base.token);
@@ -384,7 +385,7 @@
             await Budget.add(1);
             const res = await fetch(...call);
             const j = await res.json();
-            if (j.ok) {
+            if (j.ok && made === forgotten) { // an answer that comes after the local data was forgotten signs nobody in
               const owner = `${j.team_id}/${j.user_id}`;
               // What is running, or collected and not saved yet, still has to be recorded as the first person's
               if (Owner.sure && owner !== Owner.id && (isBusy() || (batch && batch.held.length))) throw new Error('this tab is signed in to another workspace or account now, and a capture or update from the first one is not finished. Save or discard it first');
@@ -395,6 +396,7 @@
             tried.push(`${apiBase}: ${j.error}`);
           } catch (e) { tried.push(`${apiBase}: ${scrub(e.message)}`); }
         }
+        if (made !== forgotten) throw new CancelError();
         // Every address failed before answering. One call without cookies or token tells a blocked
         // connection (this fails too) apart from a cookie or cross-site rule (this answers).
         let probe = '';
@@ -1818,6 +1820,7 @@
       await refreshBudget();
       return true;
     } catch (e) {
+      if (e.kind === 'cancel') return false; // the local data was forgotten meanwhile, and the first question is up
       who.innerHTML = `<span style="color:#b42828">Not connected</span>`;
       flash(scrub(e.message), 'err');
       return false;
@@ -3500,6 +3503,7 @@
     setTab('save');
     applyLayout();
     askFirst(note).then(start);
+    announce(note);
   };
   // Forgotten in another tab: this one asks again too, so that it writes nothing back. Not while it still holds
   // something it has not saved.

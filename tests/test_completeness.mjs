@@ -44,8 +44,8 @@ const skipped = (rig, channel, truth, rec) => {
   return truth.messages.filter((ts) => !have.tops.has(ts) && Number(ts) >= first && Number(ts) < Number(rec.lastLatestTs) && !inGap(Number(ts)));
 };
 const W = (c) => ({ channel: c, label: `#${c}`, attachments: 'none' });
-// Nothing stored but these records
-const afresh = async (rig, items = {}) => { await rig.inWorker('chrome.storage.local.clear().then(() => true)'); await rig.put({ settings: { delayMs: 5, jitter: 0 }, ...items }); };
+// Nothing stored but these records. The answer to the first question stays, or an open panel would ask it again
+const afresh = async (rig, items = {}) => { await rig.inWorker("chrome.storage.local.get(null).then((s) => chrome.storage.local.remove(Object.keys(s).filter((k) => k !== 'kv:agreed'))).then(() => true)"); await rig.put({ settings: { delayMs: 5, jitter: 0 }, ...items }); };
 // Checks that go on after one that stops: body gives [ok, detail]
 const stepper = (check) => async (name, body) => { try { const [ok, detail] = await body(); check(name, ok, detail); } catch (e) { check(name, false, e.message); } };
 const channels = (list) => (list || []).map((w) => w.channel).sort().join(',');
@@ -267,6 +267,17 @@ const PARTS = {
         await sleep(3500);
         const asked = (await rig.mock('/mock/calls')).filter((c) => c.method === 'conversations.info').length;
         return [f.first && asked === 1 && await nothingLeft(), { asked, left: await records() }];
+      });
+      await step('29. nor does a connection test still under way sign the panel in again, and the news is read out', async () => {
+        await tab.close(); await afresh(rig);
+        tab = await rig.open('/client/T0MOCK/C0RANDOM');
+        await tab.run(`const real = window.fetch; window.__go = null; window.fetch = async (url, o) => { const r = await real(url, o); if (/auth\\.test/.test(url)) await new Promise((go) => { window.__go = go; }); return r; };
+          $('[data-act=connect]').click(); return true;`);
+        await tab.until('!!window.__go', 'the connection test to wait');
+        const f = await forget(tab);
+        await tab.run('window.__go(); await wait(700); return true;');
+        const who = await tab.who(), read = await tab.run(`return $('.said').textContent;`);
+        return [f.first && who === 'Not connected' && /was forgotten/.test(read) && await nothingLeft(), { who, read, left: await records() }];
       });
     } finally { await rig.stop(); }
   },
