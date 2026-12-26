@@ -586,6 +586,7 @@ def run_seed(seed):
         after = comparable(archive)
         if before != after:
             raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, before, ("after that", "before that")))
+        check(world, archive, order, dict(seen))  # flags, links and transcripts, which the comparison above can leave out
         lost = links - {(c, ts, fid) for c, conv in records(archive).items() for ts, r in conv["messages"].items() for fid in r["local_files"]}
         same("merging everything again took links away", sorted(lost), [])
         # with every capture back in the save folder, every message that shares a saved file must end up linked to it
