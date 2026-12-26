@@ -253,6 +253,39 @@ const normal = async () => {
     })()`, 30000);
     check('23. a reply also sent to the channel is in both places, and counted once, as a reply', also.broadcasts === 3 && also.inChannel === 3 && also.inThread === 3 && !also.short.length && !also.twice.length
       && also.replies === also.answers && also.messages + also.replies === also.total, JSON.stringify(also));
+    // Every capture of the test workspace is a complete save of a conversation, from before captures said what they saved
+    // One of them is an update: its bar starts where it went on from, not at the start of the chart
+    const drawn = await page.evaluate(`(() => {
+      const bars = [...document.querySelectorAll('#coverage svg rect[data-tip]')], later = bars.filter((b) => !b.dataset.tip.includes('Saved from the start'));
+      return { bars: bars.length, runs: JSON.parse(document.getElementById('data').textContent).runs.length, later: later.map((b) => Number(b.getAttribute('x'))) };
+    })()`);
+    check('73. a complete save has its bar, also one made before captures said what they saved', drawn.runs === 19 && drawn.bars === 19 && drawn.later.length === 1 && drawn.later[0] > 200, JSON.stringify(drawn));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- what the chart says is saved
+// A bar stands only for a period that a save proved: \`saved\`, as merge.py works it out. Not for what was asked for.
+const coverageBars = async () => {
+  const day = (n) => ts(n * 86400), run = (id, channel, more) => ({ id, status: 'complete', label: `run-${id}`, finished_at: '2026-09-20T00:00:00Z', started_at: '2026-09-19T00:00:00Z',
+    target: { kind: 'conversation', channel }, range: { mode: 'all' }, counts: {}, ...more });
+  const data = { ...base(), runs: [
+    run('update-cut-short', 'C1', { status: 'partial', partial_reason: 'stopped', range: { mode: 'since_last', since: day(0), oldest: day(0) }, saved: null }),
+    run('cancelled', 'C1', { status: 'cancelled', range: { mode: 'dates', oldest: day(0), latest: day(30) }, saved: null }),
+    run('one-thread', 'C1', { target: { kind: 'thread', channel: 'C1' }, msg_min_ts: T, msg_max_ts: T + 5, saved: null }),
+    run('nothing-said', 'C1', { range: { mode: 'dates', oldest: day(0), latest: day(30) } }),
+    run('everything', 'G1', { saved: ['0', day(30)] }),
+    run('limit', 'D1', { status: 'partial', partial_reason: 'Messages per run limit (5) reached', range: { mode: 'dates', oldest: day(0), latest: day(30) }, saved: { from: day(20), to: day(30) } }),
+  ] };
+  build([{ archive: path.join(work, 'bars'), data }]);
+  const page = await open(pathToFileURL(path.join(work, 'bars', 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(() => {
+      const bars = [...document.querySelectorAll('#coverage svg rect[data-tip]')].map((b) => ({ name: b.dataset.tip.match(/run-[a-z-]+/)[0], x: Number(b.getAttribute('x')), width: Number(b.getAttribute('width')), tip: b.dataset.tip }));
+      return { bars, dots: document.querySelectorAll('#coverage svg circle[data-tip], #coverage svg g[data-tip]').length, card: document.getElementById('coverage').previousElementSibling.textContent };
+    })()`);
+    const [all, limit] = ['run-everything', 'run-limit'].map((n) => r.bars.find((b) => b.name === n));
+    quiet('72. the chart has a bar only for what a save proved: none for one cut short, cancelled or of one thread, and every dot stays',
+      r.bars.length === 2 && r.dots === 6 && all?.x === 200 && /from the start/.test(all.tip) && limit?.x > 600 && /No bar means/.test(r.card) && /bar end at the newest message/.test(r.card), r);
   } finally { await page.close(); }
 };
 
@@ -288,9 +321,9 @@ const base = () => ({
   runs: [
     { id: 'a', status: 'complete', finished_at: '2026-09-10T00:00:00Z', started_at: '2026-09-09T23:59:00Z', duration_ms: 1000, label: '#alpha', file: 'a.json', raw_path: 'raw/2026-09/a.json',
       target: { kind: 'conversation', channel: 'C1' }, range: { mode: 'since_last', since: ts(0), oldest: ts(0), latest: ts(100000) },
-      counts: { messages: 5, reread_messages: 1, replies: 2, files_downloaded: 2, api_calls: 3 }, attachments_dir: 'conversations/a_C1/attachments/', markdown: 'conversations/a_C1/conversation.md', messages_json: 'conversations/a_C1/messages.json' },
-    { id: 'b', status: 'partial', partial_reason: 'stopped', finished_at: '2026-09-11T00:00:00Z', started_at: '2026-09-11T00:00:00Z', target: { kind: 'thread', channel: 'C1' }, range: { mode: 'dates', oldest: ts(0), latest: ts(5) }, counts: {}, msg_min_ts: T, msg_max_ts: T + 5 },
-    { id: 'c', status: 'cancelled', finished_at: '2026-09-12T00:00:00Z', started_at: '2026-09-12T00:00:00Z', target: { kind: 'conversation', channel: 'G1' }, range: { mode: 'all' }, counts: { files_downloaded: 1 }, attachments_dir: 'conversations/g_G1/attachments/' },
+      counts: { messages: 5, reread_messages: 1, replies: 2, files_downloaded: 2, api_calls: 3 }, saved: [ts(0), ts(100000)], attachments_dir: 'conversations/a_C1/attachments/', markdown: 'conversations/a_C1/conversation.md', messages_json: 'conversations/a_C1/messages.json' },
+    { id: 'b', status: 'partial', partial_reason: 'stopped', finished_at: '2026-09-11T00:00:00Z', started_at: '2026-09-11T00:00:00Z', target: { kind: 'thread', channel: 'C1' }, range: { mode: 'dates', oldest: ts(0), latest: ts(5) }, counts: {}, msg_min_ts: T, msg_max_ts: T + 5, saved: null },
+    { id: 'c', status: 'cancelled', finished_at: '2026-09-12T00:00:00Z', started_at: '2026-09-12T00:00:00Z', target: { kind: 'conversation', channel: 'G1' }, range: { mode: 'all' }, counts: { files_downloaded: 1 }, saved: null, attachments_dir: 'conversations/g_G1/attachments/' },
   ],
 });
 
@@ -314,6 +347,7 @@ const FIELDS = [
   ...['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((k) => [`run count of ${k}`, `runs.0.counts.${k}`, NUM]),
   ['run label', 'runs.0.label', TEXT], ['run file', 'runs.0.file', TEXT], ['first message time of a run', 'runs.1.msg_min_ts', TIME], ['last message time of a run', 'runs.1.msg_max_ts', TIME],
   ['capture link', 'runs.0.raw_path', PATH], ['attachments link', 'runs.0.attachments_dir', PATH], ['transcript link', 'runs.0.markdown', PATH], ['messages link', 'runs.0.messages_json', PATH],
+  ['saved period', 'runs.0.saved', [MARK, {}, [MARK, MARK], { from: MARK, to: MARK }, ['0', '1e300'], [ts(9), ts(1)]]], ['saved from', 'runs.0.saved.0', [...TIME, '0']], ['saved to', 'runs.0.saved.1', TIME],
   ['run list', 'runs', [MARK, {}, [null], [MARK]]], ['one run', 'runs.0', [MARK, { target: MARK, counts: MARK, range: MARK }]], ['name list', 'names', [null, MARK]],
 ];
 const set = (data, where, value) => {
@@ -1151,7 +1185,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

@@ -1762,7 +1762,7 @@ def viewer_data(archive, directory, history):
     runs = []
     folders = {folder_id(p.parent): p.parent for p in conv_files(archive)}
     for h in sorted(history, key=lambda x: x.get("finished_at") or ""):
-        r = {k: h.get(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "target", "range", "counts", "label", "file", "raw_path", "msg_min_ts", "msg_max_ts", "options", "errors")}
+        r = {k: h.get(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "target", "range", "counts", "label", "file", "raw_path", "msg_min_ts", "msg_max_ts", "saved", "options", "errors")}
         ch = (h.get("target") or {}).get("channel")
         if ch:
             folder = folders.get(ch) or conv_folder(archive, ch)

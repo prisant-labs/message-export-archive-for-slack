@@ -342,7 +342,7 @@ td.files a{white-space:nowrap}
 
   <section class="card wide">
     <h2>Coverage and captures</h2>
-    <div class="muted">For each conversation, the date ranges captured (bars) and each capture run (dots: filled = complete, ring = partial, cross = cancelled). Empty track is a gap that has not been captured. Hover for details.</div>
+    <div class="muted">For each conversation, the periods saved in full (bars) and each capture run (dots: filled = complete, ring = partial, cross = cancelled). No bar means that the archive cannot say that every message of that time was saved: it may be a gap, or a run that stopped early, was cancelled or saved one thread only. A save that ran up to its own time has its bar end at the newest message it found. Hover for details.</div>
     <div id="coverage"></div>
     <details><summary>All capture runs as a table, with links to their files</summary><div id="runsTable"></div></details>
   </section>
@@ -394,6 +394,12 @@ td.files a{white-space:nowrap}
   const num = (v) => ((typeof v === 'number' || typeof v === 'string') && Number(v) > 0 && Number(v) < 1e15 ? Number(v) : 0);
   const secs = (v) => { const n = parseFloat(str(v)); return n > 0 && n * 1000 < END ? n : 0; };
   const stamp = (v) => (secs(v) ? str(v) : '');
+  // A period a capture proves it saved in full, as [from, to] in milliseconds, from 0 for the start of the conversation
+  const period = (v) => {
+    const [a, b] = Array.isArray(v) ? v : [obj(v).from, obj(v).to];
+    const from = str(a) === '0' ? '0' : stamp(a), to = stamp(b);
+    return from && to && secs(from) <= secs(to) ? [secs(from) * 1000, secs(to) * 1000] : null;
+  };
   const msOf = (v) => { const ms = Date.parse(str(v)); return ms > 0 && ms < END ? ms : null; };
   const date = (v) => (msOf(v) ? str(v) : '');
   // A saved file may only be a path inside the archive: no scheme, no leading slash, no "..".
@@ -563,7 +569,7 @@ td.files a{white-space:nowrap}
       target: { kind: str(t.kind), channel: str(t.channel) },
       range: g && { mode: str(g.mode), oldest: stamp(g.oldest), latest: stamp(g.latest), since: stamp(g.since) },
       counts: Object.fromEntries(['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((n) => [n, num(k[n])])),
-      msg_min_ts: secs(r.msg_min_ts), msg_max_ts: secs(r.msg_max_ts),
+      msg_min_ts: secs(r.msg_min_ts), msg_max_ts: secs(r.msg_max_ts), saved: period(r.saved),
       raw_path: inside(r.raw_path), attachments_dir: inside(r.attachments_dir), markdown: inside(r.markdown), messages_json: inside(r.messages_json),
     };
   });
@@ -737,13 +743,10 @@ td.files a{white-space:nowrap}
     const spans = runs.map((r) => {
       const c = convIds.get(r.target && r.target.channel);
       const fin = msOf(r.finished_at);
-      let a = r.range && r.range.oldest ? parseFloat(r.range.oldest) * 1000 : (r.msg_min_ts ? r.msg_min_ts * 1000 : null);
-      let b = r.range && r.range.latest ? parseFloat(r.range.latest) * 1000 : msOf(r.started_at);
-      if (r.target && r.target.kind === 'thread') { a = r.msg_min_ts ? r.msg_min_ts * 1000 : null; b = r.msg_max_ts ? r.msg_max_ts * 1000 : null; }
-      if (r.status !== 'complete' && r.msg_min_ts && r.range && r.range.mode !== 'since_last') a = Math.max(a || 0, r.msg_min_ts * 1000);
-      if (a != null) lo = Math.min(lo, a); if (b != null) hi = Math.max(hi, b);
-      if (fin != null) { lo = Math.min(lo, fin); hi = Math.max(hi, fin); }
-      return { r, c, a, b, fin };
+      const g = r.range || {};
+      // The time axis reaches as far as anything a run names, so that what it asked for and did not save shows as a gap
+      for (const ms of [secs(g.oldest) * 1000, secs(g.since) * 1000, secs(g.latest) * 1000, r.msg_min_ts * 1000, r.msg_max_ts * 1000, fin, ...(r.saved || [])]) if (ms) { lo = Math.min(lo, ms); hi = Math.max(hi, ms); }
+      return { r, c, fin };
     }).filter((s) => s.c != null && F.convs.has(s.c));
     if (!isFinite(lo)) { lo = minMs; hi = maxMs; }
     const W = 1100, L = 200, R = 10, rh = 30, T = 6, H = T + rowsIdx.length * rh + 24;
@@ -761,10 +764,10 @@ td.files a{white-space:nowrap}
       const y0 = T + row * rh;
       svg += `<text x="${L - 8}" y="${y0 + rh / 2 + 4}" text-anchor="end" style="fill:#191919">${esc(convs[ci].label.length > 28 ? convs[ci].label.slice(0, 27) + '...' : convs[ci].label)}</text>`;
       svg += `<rect x="${L}" y="${y0 + 9}" width="${W - L - R}" height="${rh - 18}" rx="3" fill="#f3f3f3"/>`;
-      spans.filter((s) => s.c === ci && s.a != null && s.b != null).forEach((s) => {
-        const xa = x(s.a), xb = Math.max(x(s.b), xa + 2);
-        svg += `<rect x="${xa.toFixed(1)}" y="${y0 + 9}" width="${(xb - xa).toFixed(1)}" height="${rh - 18}" rx="3" fill="${colourOf[ci]}" opacity="${s.r.status === 'complete' ? 0.85 : 0.45}"
-          data-tip="${esc(`<b>${esc(s.r.label || convs[ci].label)}</b><br>Captured ${esc(fmtDate(new Date(s.a)))} to ${esc(fmtDate(new Date(s.b)))}<br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}`)}"/>`;
+      spans.filter((s) => s.c === ci && s.r.saved).forEach((s) => {
+        const [from, to] = s.r.saved, xa = x(from || lo), xb = Math.max(x(to), xa + 2);
+        svg += `<rect x="${xa.toFixed(1)}" y="${y0 + 9}" width="${(xb - xa).toFixed(1)}" height="${rh - 18}" rx="3" fill="${colourOf[ci]}" opacity="0.85"
+          data-tip="${esc(`<b>${esc(s.r.label || convs[ci].label)}</b><br>Saved from ${from ? esc(fmtDate(new Date(from))) : 'the start'} to ${esc(fmtDate(new Date(to)))}<br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}`)}"/>`;
       });
       spans.filter((s) => s.c === ci && s.fin != null).forEach((s) => {
         const cx = x(s.fin), cy = y0 + rh / 2;
