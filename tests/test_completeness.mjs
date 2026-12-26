@@ -286,6 +286,24 @@ const PARTS = {
       check('7. a list whose next page is the same page again ends there, and Find says that it may be incomplete', pages === 2 && /may be incomplete/.test(cut) && list.length > 1 && new Set(list).size === list.length, { pages, cut: cut.slice(0, 300) });
       await rig.mock('/mock/fault', {}); await reload();
       check('8. a list that was read to its end says nothing of the kind', !/may be incomplete/.test(await results()) && same(await shown(), list), await results());
+
+      // A name Slack is slow to give: the look-up that waits for it must not hold up the next list, or the next person
+      const slow = async (then) => {
+        await tab.close(); await afresh(rig); tab = await rig.open('/client/T0MOCK/C0RANDOM'); // no names known yet
+        await rig.mock('/mock/fault', { method: 'users.info', match: {}, kind: 'error', code: 'ratelimited', times: 1 });
+        await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+        await asked(); await type('dm'); await sleep(1000);
+        const held = Object.keys(await asked('users.info', 'user'));
+        await then();
+        const named = await tab.until(`$$('[data-pick]').length > 1 && !$$('[data-pick]').some((b) => /DM with [UW][A-Z0-9]+ /.test(b.textContent))`, 'the names', 5000).catch(() => false);
+        return [held.length === 1 && !!named, { held, asked: await asked('users.info', 'user'), shown: await shown() }];
+      };
+      check('9. after Reload names are looked up, also while an earlier look-up still waits for Slack', ...await slow(() => tab.run(`$('[data-act=find-refresh]').click(); return true;`)));
+      check('10. and so they are for somebody else who signs in meanwhile', ...await slow(async () => {
+        await tab.becomes('bea');
+        await tab.run(`$('[data-act=find]').click(); await wait(300); if (!/Close/.test($('[data-act=find]').textContent)) $('[data-act=find]').click(); return true;`);
+        await tab.until(`!!$('[data-act=find-refresh]')`, 'her list'); await type('dm');
+      }));
     } finally { await rig.stop(); }
   },
 

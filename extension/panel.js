@@ -1929,9 +1929,9 @@
   // ---------------- Save tab ----------------
   const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
-  // asked: the people it has looked up since the list was read. naming: a look-up is going on. cut: Slack gave no way
-  // to read the rest of the list.
-  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: false, cut: false };
+  // asked: the people it has looked up since the list was read. naming: the `asked` that a look-up is going on for.
+  // cut: Slack gave no way to read the rest of the list.
+  const finder = { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false };
   const loadConversations = async (refresh) => {
     if (finder.loading || (finder.list && !refresh)) return;
     const ctx = makeCtx(), { db } = ctx;
@@ -1973,15 +1973,17 @@
       .slice(0, 25);
   };
   // DMs whose person is not in the names cache yet: look up a few shown ones. Each person is asked for once until the
-  // list is read again, and one look-up at a time. The results are drawn again after it and at every key, so somebody
-  // Slack cannot name would be asked for without end.
+  // list is read again, and one look-up at a time for each list: one that still waits for Slack must not hold up the
+  // next. The results are drawn again after it and at every key, so somebody Slack cannot name would be asked for
+  // without end.
   const resolveShownDMs = async (shown) => {
     const { asked } = finder;
     const todo = shown.filter((c) => c.type === 'im' && c.user && /^DM with [UW][A-Z0-9]+$/.test(c.label) && !asked.has(c.user)).slice(0, 8);
-    if (!todo.length || running || finder.naming) return;
+    if (!todo.length || running || finder.naming === asked) return;
     const ctx = makeCtx(), { db } = ctx;
-    finder.naming = true;
+    finder.naming = asked;
     for (const c of todo) {
+      if (finder.asked !== asked) break; // that list is gone
       asked.add(c.user);
       try {
         const u = await api('users.info', { user: c.user }, ctx);
@@ -1989,7 +1991,7 @@
         c.label = `DM with ${await Names.label(db, c.user)}`;
       } catch (e) { /* keep the ID */ }
     }
-    finder.naming = false;
+    if (finder.naming === asked) finder.naming = null;
     refreshBudget();
     paintFinder();
   };
