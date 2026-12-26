@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extension file saving guide</title>
+<meta name="claude:search" content="An interactive explainer of how a Chrome or Edge extension can save files to a computer: five approaches, the parts of an extension, the limits, store and Slack rules, and a recommended route for a chat backup tool. The reader switches between approaches on a flow diagram, ticks needs to compare them, and records test results and decisions. Light page with a deep green opening band.">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#12201d;--soft:#4b5a56;--rule:#d9e1de;--deep:#00463c;--lime:#e6f5c8;--tint:#f2f7f1;--coral:#b93a22;--coralbg:#fdeeea;--amber:#7a5200;--amberbg:#fdf3dc}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 12px}
+h1{font-size:clamp(32px,5vw,52px);font-weight:700;line-height:1.05}
+h2{font-size:clamp(25px,3.2vw,34px);font-weight:700}
+h3{font-size:18px;font-weight:600;line-height:1.25;margin-bottom:6px}
+p,li{max-width:68ch}p{margin:0 0 12px}a{color:#00624f}
+code{font:14px/1.4 ui-monospace,Menlo,monospace;background:var(--tint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.band{padding:clamp(30px,4vw,60px) max(5vw,16px)}.wrap{max-width:1160px;margin:0 auto}
+.alt{background:var(--tint)}.alt code{background:#fff}
+.hero{background:var(--deep);color:#fff}.hero .lede{font-size:18px;max-width:64ch;color:#e3efeb}
+nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--rule);display:flex;gap:4px;overflow-x:auto;padding:6px max(5vw,16px)}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:10px 12px;border-radius:8px}nav a:hover{background:var(--tint)}
+@media(max-width:900px){nav{position:static}}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--rule);background:#fff;color:var(--ink);cursor:pointer}
+:focus-visible{outline:3px solid #f08a70;outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 14px}
+.tabs button{background:transparent;color:#fff;border-color:#5d8b82}
+.tabs button[aria-pressed=true]{background:var(--lime);color:#12301f;border-color:var(--lime)}
+.board{background:#fff;color:var(--ink);border-radius:14px;padding:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.zone{border:1px solid var(--rule);border-radius:10px;padding:12px}
+.zone>b{display:block;font-size:14px;color:var(--soft);margin-bottom:8px}
+.node{border:1px dashed #c3cecb;border-radius:8px;padding:9px 11px;margin-top:8px;font-size:15px;color:#5d6b67;display:flex;gap:9px;align-items:center}
+.node.on{border:2px solid var(--deep);background:var(--lime);color:var(--ink);font-weight:600}
+.num{flex:none;width:25px;height:25px;border-radius:50%;background:var(--deep);color:#fff;font:700 13px/25px Inter,sans-serif;text-align:center}
+.board ol,.res{grid-column:1/-1;margin:0}
+.board ol{list-style:none;padding:0;display:grid;gap:7px}.board ol li{display:flex;gap:10px;max-width:none}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:1px solid var(--rule);padding-top:14px}
+.res dt{font-size:14px;color:var(--soft)}.res dd{margin:2px 0 0;font-weight:600}
+@media(max-width:700px){.board,.res{grid-template-columns:minmax(0,1fr)}}
+.e{display:inline-block;font:600 13px/1.5 Inter,sans-serif;border-radius:5px;padding:1px 8px;background:#e4ece9;color:#24433c;text-decoration:none;white-space:nowrap}
+.e.t{background:var(--deep);color:#fff}.e.n{background:var(--amberbg);color:var(--amber)}a.e{text-decoration:underline}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:15px;margin:0 0 22px;padding:0;list-style:none}
+.limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px 36px}
+.limits p{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;vertical-align:top;padding:11px 12px;border-bottom:1px solid var(--rule)}
+thead th{font-size:14px;border-bottom:2px solid var(--deep)}tbody th{font-weight:600}
+td small{display:block;font-size:14px;line-height:1.4;color:var(--soft)}
+.v{font-weight:700}.v.yes{color:#00624f}.v.no{color:var(--coral)}.v.part,.v.unk{color:var(--amber)}
+tr.off td,tr.off th{background:#fafafa}tr.off .v{font-weight:500}
+th label{display:flex;gap:10px;cursor:pointer;min-height:44px}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--deep)}
+.fit td{background:var(--tint);font-weight:600}.best{background:var(--lime)!important}
+.note{border-radius:10px;padding:16px 20px;background:var(--coralbg);margin:0 0 24px}.note p:last-child{margin:0}.note p{max-width:80ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:28px 44px}
+ul{padding-left:20px;margin:0 0 12px}li{margin:7px 0}
+.item{border-top:1px solid var(--rule);padding:16px 0}.item label{display:flex;gap:11px;cursor:pointer;padding:5px 0}
+.item textarea,#out{width:100%;font:16px/1.4 Inter,sans-serif;padding:9px 11px;border:1px solid #b9c6c2;border-radius:8px;background:#fff;color:var(--ink);margin-top:8px;min-height:44px;resize:vertical}
+.rec{font-size:14px;font-weight:600;background:var(--lime);border-radius:5px;padding:1px 7px;white-space:nowrap}
+.primary{background:var(--deep);color:#fff;border-color:var(--deep)}#out{min-height:200px}
+@media(max-width:820px){table{font-size:15px}.stack thead{display:none}.stack tr{display:block;padding:12px 0;border-bottom:1px solid var(--rule)}.stack td,.stack tbody th{display:block;border:0;padding:4px 8px}.stack td::before{content:attr(data-l);display:block;font-size:14px;font-weight:600;color:var(--soft)}}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<h1>How a browser extension saves files</h1>
+<p class="lede">An extension can save into your Downloads folder, or into a folder you pick. It can't choose another place by itself, and it can't run a program on your computer. For a version other people install, picking a folder once is the best fit.</p>
+<p class="lede">Choose an approach to follow a saved conversation from the Slack tab to where it ends up.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Approach"></div>
+<div class="board" id="board" aria-live="polite"></div>
+</div></header>
+<nav aria-label="Sections"><a href="#limits">Limits</a><a href="#parts">Parts</a><a href="#compare">Compare</a><a href="#change">What would change</a><a href="#rules">Rules</a><a href="#tests">What to test</a><a href="#decide">Decide</a></nav>
+
+<section class="band" id="limits"><div class="wrap">
+<h2>Eight limits shape every design</h2>
+<p>Each one says how we know it, so you can tell a measured fact from a reading of the docs.</p>
+<ul class="key">
+<li><span class="e t">Tested</span> seen in Chrome 159 on a Mac, with no visible window</li>
+<li><span class="e">Docs or code</span> published, linked</li>
+<li><span class="e">One report</span> another developer's account</li>
+<li><span class="e n">Not confirmed</span> needs a real test</li>
+</ul>
+<div class="limits">
+<div><h3>It can't choose a location by itself</h3><p>A download can go into a subfolder of Downloads. Asking for a full path, a parent folder (<code>../</code>) or your home folder (<code>~/</code>) was refused each time.</p><span class="e t">Tested</span> <a class="e" href="https://developer.chrome.com/docs/extensions/reference/api/downloads">Chrome docs</a></div>
+<div><h3>It can't switch off the Save dialog</h3><p>If the browser is set to ask where to save each file, the dialog appears for every download, even when the extension asks for none. Only the person can change that setting.</p><span class="e t">Tested</span></div>
+<div><h3>Folder access needs a click, and can lapse</h3><p>The folder picker opens only after a click. Since Chrome 122, choosing "Allow on every visit" is meant to keep access. After "Allow this time", the extension must ask again, which takes another click.</p><span class="e t">Click tested</span> <a class="e" href="https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api">Chrome docs</a> <a class="e" href="https://dev.to/ashimanski/file-system-access-api-in-a-chrome-extension-8-things-that-broke-326m">One report</a></div>
+<div><h3>Some folders are refused</h3><p>Home, Desktop, Documents and Downloads themselves can't be picked, but a folder inside them can. System folders, hidden settings folders and most of the Mac's Library are blocked. iCloud Drive and other cloud folders are allowed.</p><a class="e" href="https://github.com/chromium/chromium/blob/main/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc">Chromium code</a></div>
+<div><h3>It can't run your scripts</h3><p>A Python merge script or a scheduled job is outside its reach. The only way through is a helper app that each person installs separately.</p><a class="e" href="https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging">Chrome docs</a></div>
+<div><h3>Its background part sleeps and has no window</h3><p>It stops after 30 seconds with nothing to do. It can start a download, but can't show the folder picker or make a temporary file link.</p><span class="e t">Abilities tested</span> <a class="e" href="https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle">Chrome docs</a></div>
+<div><h3>Parts can pass only 64 MiB at a time</h3><p>A 40 MiB message went through and a 70 MiB one was refused. A large zip of attachments has to be sent in pieces, or handed over as a temporary link, as the tool does now.</p><span class="e t">Tested</span></div>
+<div><h3>Anything kept in Slack's tab belongs to Slack's site</h3><p>Data saved there goes when the browser clears site data. Settings and the link to a picked folder must live in the extension's own storage, which clearing browsing data leaves alone.</p><a class="e" href="https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies">Chrome docs</a></div>
+</div></div></section>
+
+<section class="band alt" id="parts"><div class="wrap">
+<h2>An extension is several small programs, each with different powers</h2>
+<p>This was drawn for version 1.5.4 and earlier. The panel now talks to the extension directly, so the step called "Content script" is no longer there. Everything else is the same.</p>
+<p>This is why saving takes a relay. The part that can see Slack can't start a download, and the part that can start a download can't see Slack.</p>
+<table class="stack" id="ptable"><thead><tr><th>Part</th><th>Folder picker</th><th>Temporary file link</th><th>Start a download</th><th>Its saved data belongs to</th><th>How we know</th></tr></thead><tbody></tbody></table>
+</div></section>
+
+<section class="band" id="compare"><div class="wrap">
+<h2>Picking a folder meets the needs that matter most here</h2>
+<p>Tick what matters to you. The count under each approach updates. "Partly" counts as half.</p>
+<table class="stack" id="ctable"><thead></thead><tbody></tbody></table>
+</div></section>
+
+<section class="band alt" id="change"><div class="wrap">
+<h2>What would change in Message Archive</h2>
+<p>Merging is the largest piece of work. Today Python does it; a store version would do it inside the extension.</p>
+<table class="stack"><thead><tr><th>Piece</th><th>Today</th><th>Version for other people</th></tr></thead><tbody>
+<tr><th>Where files go</th><td>Downloads, in a <code>chat-export</code> folder</td><td>A folder the person picks once. Downloads stays as the fallback.</td></tr>
+<tr><th>Merging</th><td><code>merge.py</code>, by hand or by a Mac background job</td><td>Rewritten inside the extension, checked against the expected results the Python tests already use</td></tr>
+<tr><th>Viewer</th><td><code>viewer.html</code>, built by the merge</td><td>The same page, written into the picked folder by the extension</td></tr>
+<tr><th>Watch list backup</th><td>Merge writes a restore file into the extension's own folder</td><td>The restore file lives in the picked folder, because an extension can't write into its own installed folder</td></tr>
+<tr><th>Updates</th><td>Replace the files, then press Reload</td><td>The store updates the extension</td></tr>
+<tr><th>Setup</th><td>Developer mode, Python, a Mac for automatic merging</td><td>Install, pick a folder</td></tr>
+</tbody></table>
+<h3 style="margin-top:28px">Someone has already built this pattern</h3>
+<p>A published extension saves AI chats as files into a folder the person picks. <a href="https://dev.to/ashimanski/file-system-access-api-in-a-chrome-extension-8-things-that-broke-326m">Its developer's write-up</a> lists what went wrong along the way. The lessons that apply here:</p>
+<ul>
+<li>Do the writing in a hidden helper page, because the background part can't.</li>
+<li>Keep the folder link in the extension's own database (IndexedDB). Ordinary extension storage can't hold it.</li>
+<li>When access lapses, show an "Allow access" button and pause saving. Don't fail halfway.</li>
+<li>Tell people to choose "Allow on every visit", and to make a new folder rather than pick Documents itself.</li>
+<li>Give every write a time limit, so one stuck file doesn't block the rest.</li>
+</ul>
+</div></section>
+
+<section class="band" id="rules"><div class="wrap">
+<h2>Slack's rules could stop a public version before file saving does</h2>
+<div class="note"><h3>Settle this first</h3>
+<p>Slack's <a href="https://slack.com/terms-of-service/api">API terms</a> bar apps from bulk exporting messages and files without an extra agreement, and from keeping long-term copies of other organizations' data. Its <a href="https://docs.slack.dev/developer-policy/">developer policy</a> bars using unpublished APIs or going around access controls.</p>
+<p>They are written for people who build on Slack's platform. They don't say whether an extension working in your own signed-in tab is covered. That is a question for Slack or a lawyer, and this page is not legal advice. The question applies to any audience, and a public listing raises the stakes. A workspace's owner may have rules of their own too.</p></div>
+<div class="two">
+<div><h3>Chrome Web Store</h3><ul>
+<li><a href="https://developer.chrome.com/docs/webstore/program-policies/policies">One narrow purpose</a>, the fewest permissions that do the job, and all code inside the package.</li>
+<li>A privacy policy and a data disclosure. Messages count as personal communications, and data that <a href="https://developer.chrome.com/docs/webstore/program-policies/user-data-faq">never leaves the computer</a> still has to be disclosed.</li>
+<li>An <a href="https://developer.chrome.com/docs/webstore/cws-dashboard-distribution">unlisted</a> version installs from a link and doesn't appear in the store. It follows the same rules as a public one.</li>
+<li>A one-time <a href="https://developer.chrome.com/docs/webstore/register">registration fee</a>.</li></ul></div>
+<div><h3>Name and permissions shown to people</h3><ul>
+<li>Slack's <a href="https://slack.com/terms-of-service/slack-brand">brand rules</a> say most uses of its brand need a written license, and a product must not look as if Slack made or supports it. A name without "Slack" in it avoids the question. This tool's name has it, so that still has to be cleared (backlog P0.1).</li>
+<li>Downloading shows the install warning <a href="https://developer.chrome.com/docs/extensions/reference/permissions-list">"Manage your downloads"</a>. A helper app adds its own warning.</li>
+<li>Off-store installs need <a href="https://groups.google.com/a/chromium.org/g/chromium-extensions/c/cTdMVtxxooY">developer mode</a> and have to be updated by hand, which is fine for a few people and poor for many.</li></ul></div>
+</div></div></section>
+
+<section class="band alt" id="tests"><div class="wrap">
+<h2>Seven checks would prove the picked-folder route</h2>
+<p>The tests so far ran without a visible window, so no folder was actually picked. A small separate extension can settle these in a real browser, without touching the working one. Tick a check when it passes.</p>
+<div id="tlist"></div>
+</div></section>
+
+<section class="band" id="decide"><div class="wrap">
+<h2>What is still to decide</h2>
+<p>The plan is to pick a folder once and need no Python, in Chrome and Edge. Chrome and Edge only is decided, and so is the route to a store: an unlisted page first, then a public one.</p>
+<p style="margin-top:20px"><button class="primary" id="copy">Copy my test results</button> <span id="said" role="status"></span></p>
+<textarea id="out" hidden readonly aria-label="Your test results"></textarea>
+<p>Ticks and notes are kept in this browser only.</p>
+</div></section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const ZONES=[['The Slack tab',{panel:'Panel you click',bridge:'Content script'}],
+['The extension',{worker:'Background worker',page:'Extension page or side panel',helper:'Hidden helper page',store:'Extension storage'}],
+['Outside the browser',{dl:'Downloads folder',folder:'Folder you picked',app:'Helper app',drive:'Google Drive'}]];
+const A=[
+{n:'Downloads folder',tag:' (used now)',s:[['panel','Collects the messages and builds the file.'],['bridge','Makes a temporary link to the file and passes it on.'],['worker','Asks the browser to download that link.'],['dl','The browser writes the file into Downloads/chat-export.']],
+r:['Downloads/chat-export','Nothing, or a Save dialog per file if the browser is set to ask','It can\'t read or update what it saved, so merging needs another program']},
+{n:'Folder you pick',tag:' (recommended)',s:[['page','Once: you click, pick a folder and choose "Allow on every visit".'],['store','Keeps the link to that folder.'],['panel','Collects the messages and builds the file.'],['bridge','Passes it to the extension, in pieces if it is large.'],['worker','Wakes the hidden helper page.'],['helper','Opens the folder, merges the new messages in and updates the viewer.'],['folder','The archive is ready to open.']],
+r:['Any allowed folder you choose','One picker at setup, then nothing while access lasts','Chrome and Edge only. Access can lapse and need a click']},
+{n:'Extension storage',tag:'',s:[['panel','Collects the messages.'],['bridge','Passes them to the extension.'],['store','Keeps them inside the browser\'s own files.']],
+r:['Inside the browser, not visible as files','Nothing','Removing the extension deletes everything']},
+{n:'Helper app',tag:'',s:[['panel','Collects the messages and builds the file.'],['bridge','Passes it to the extension.'],['worker','Sends it to the helper app, 64 MiB at most per message.'],['app','Saves anywhere the person can, and can run the merge script.']],
+r:['Anywhere on the computer','Nothing, after a separate install','Each person installs and updates a second program']},
+{n:'Google Drive',tag:'',s:[['page','Once: you sign in to Google and approve access.'],['panel','Collects the messages and builds the file.'],['bridge','Passes it to the extension.'],['worker','Uploads it.'],['drive','The file appears in your Drive.']],
+r:['Your Google Drive','A sign-in at setup','Messages leave the computer, which raises bigger privacy questions']}];
+const tabs=$('#tabs'),board=$('#board');
+const show=i=>{const a=A[i];
+[...tabs.children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+board.innerHTML=ZONES.map(([z,ns])=>`<div class="zone"><b>${z}</b>${Object.entries(ns).map(([k,l])=>{const p=a.s.findIndex(x=>x[0]===k);return `<div class="node ${p>=0?'on':''}">${p>=0?`<span class="num">${p+1}</span>`:''}${l}</div>`}).join('')}</div>`).join('')
++`<ol>${a.s.map((x,j)=>`<li><span class="num">${j+1}</span><span>${x[1]}</span></li>`).join('')}</ol><dl class="res">${['Ends up in','What you see','Main catch'].map((h,j)=>`<div><dt>${h}</dt><dd>${a.r[j]}</dd></div>`).join('')}</dl>`};
+tabs.innerHTML=A.map((a,i)=>`<button id="ap${i}" type="button">${a.n}${a.tag}</button>`).join('');
+tabs.onclick=e=>{const b=e.target.closest('button');if(b)show([...tabs.children].indexOf(b))};
+show(1);
+
+const stackLabels=t=>{const h=[...t.tHead.rows[0].cells].map(c=>c.dataset.n||c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{if(i&&c.tagName==='TD')c.dataset.l=h[i]})};
+const T='<span class="e t">Tested</span>',D=(u,l='Chrome docs')=>`<a class="e" href="${u}">${l}</a>`,X='https://developer.chrome.com/docs/extensions/';
+const P=[
+['Content script','Runs inside the Slack tab and passes things between the page and the extension.','Present, but don\'t use it here: the folder would belong to Slack\'s site','Yes','No','Slack\'s site',T+' on a test page, not in Slack'],
+['Background worker','Runs when needed, with no window.','No','No','Yes','The extension',T],
+['Extension page','A normal tab the extension owns, such as a setup page.','Yes, after a click','Yes','Yes','The extension',T],
+['Side panel','The browser\'s own panel beside the page. It stays open while you work.','Expected to match an extension page','Expected','Expected','The extension',D(X+'develop/concepts/storage-and-cookies')+' <span class="e n">Picker not confirmed</span>'],
+['Toolbar pop-up','The small window under the toolbar button.','Avoid: access failed here until a fix in Chrome 143','Expected','Expected','The extension',D('https://github.com/chromium/chromium/commit/ecb83649e5828abe2bd9bf486274946ff9427cd1','Chromium change')],
+['Hidden helper page','An invisible page the extension opens for file work (Chrome calls it an offscreen document).','No, nobody can click it. It can use a folder picked earlier','Yes','No, it asks the background worker','The extension',D(X+'reference/api/offscreen')+' '+D('https://dev.to/ashimanski/file-system-access-api-in-a-chrome-extension-8-things-that-broke-326m','One report')]];
+$('#ptable tbody').innerHTML=P.map(r=>`<tr><th>${r[0]}<small style="display:block;font-weight:400;color:var(--soft);font-size:14px">${r[1]}</small></th>${r.slice(2).map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+stackLabels($('#ptable'));
+
+const W={yes:['Yes',1],part:['Partly',.5],no:['No',0],unk:['Not checked',0]};
+const N=[
+['Nothing else to install',1,[['yes','Built in'],['yes','Built in'],['yes','Built in'],['no','A second program'],['yes','Needs a Google account']]],
+['No dialog for each file',1,[['part','Depends on a browser setting'],['yes','While access lasts'],['yes',''],['yes',''],['yes','']]],
+['Can merge into files it already saved',1,[['no','Can add or replace, not read'],['yes',''],['yes',''],['yes',''],['yes','Files it created']]],
+['Files stay if the extension is removed',1,[['yes',''],['yes',''],['no','All deleted'],['yes',''],['yes','']]],
+['You choose where files go',0,[['no','Inside Downloads only'],['yes','Except blocked folders'],['no',''],['yes','Anywhere'],['part','Within Drive']]],
+['Messages stay on the computer',1,[['yes',''],['yes','Unless the folder syncs'],['yes',''],['yes',''],['no','']]],
+['Works beyond Chrome and Edge',0,[['part','Firefox yes, Safari no'],['no','Not Firefox or Safari. Off by default in Brave'],['yes',''],['part','Set up separately per browser'],['unk','']]]];
+const ct=$('#ctable');
+ct.tHead.innerHTML=`<tr><th>What matters</th>${A.map(a=>`<th>${a.n}</th>`).join('')}</tr>`;
+ct.tBodies[0].innerHTML=N.map((n,i)=>`<tr><th><label><input type="checkbox" id="need${i}" ${n[1]?'checked':''}><span>${n[0]}</span></label></th>${n[2].map(([v,w])=>`<td><span class="v ${v}">${W[v][0]}</span>${w?`<small>${w}</small>`:''}</td>`).join('')}</tr>`).join('')+'<tr class="fit"><th>Meets</th>'+A.map(()=>'<td></td>').join('')+'</tr>';
+stackLabels(ct);
+const fit=()=>{const on=N.map((_,i)=>$('#need'+i).checked),k=on.filter(Boolean).length;
+const sc=A.map((_,c)=>N.reduce((t,n,i)=>t+(on[i]?W[n[2][c][0]][1]:0),0)),m=Math.max(...sc);
+N.forEach((_,i)=>ct.tBodies[0].rows[i].classList.toggle('off',!on[i]));
+[...ct.querySelectorAll('.fit td')].forEach((td,c)=>{td.textContent=k?`${sc[c]} of ${k}`:'Tick a need';td.classList.toggle('best',k>0&&sc[c]===m)})};
+
+const TE=[
+['Pick a folder from the side panel and from an extension page','Both accept a new folder and a test file appears in it.'],
+['Choose "Allow on every visit", then quit and reopen the browser','Saving works with no new prompt, in Chrome and in Edge.'],
+['Repeat with the browser set to clear site data when it closes','The folder is still remembered.'],
+['Turn on "Ask where to save each file"','Files still land in the folder with no dialog.'],
+['Save the same conversation twice','The second save updates the file and leaves no duplicate.'],
+['Take the permission away in the browser\'s settings','The tool says so, and one click on "Allow access" brings it back.'],
+['Save a conversation with more than 64 MiB of attachments','The zip arrives whole and opens.']];
+$('#tlist').innerHTML=TE.map((t,i)=>`<div class="item"><label><input type="checkbox" id="t${i+1}"><span><b>T${i+1}. ${t[0]}</b><br>Good result: ${t[1]}</span></label><textarea id="t${i+1}n" rows="1" placeholder="Note" aria-label="Note for T${i+1}"></textarea></div>`).join('');
+const KEY='file-saving-guide',fields=()=>[...document.querySelectorAll('input,textarea:not(#out)')];
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');fields().forEach(f=>{if(f.id in s){if(f.tagName==='INPUT')f.checked=s[f.id];else f.value=s[f.id]}})}catch{}
+fit();
+document.addEventListener('input',()=>{fit();try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(fields().map(f=>[f.id,f.tagName==='INPUT'?f.checked:f.value]))))}catch{}});
+$('#copy').onclick=async()=>{const nt=id=>{const v=$('#'+id).value.trim();return v?`\n   Note: ${v}`:''};
+const txt='File saving guide: test results'
++'\n\nTests\n'+TE.map((t,i)=>`T${i+1}. ${t[0]}: ${$('#t'+(i+1)).checked?'passed':'not ticked'}${nt(`t${i+1}n`)}`).join('\n')
++'\n\nNeeds ticked\n'+(N.filter((_,i)=>$('#need'+i).checked).map(n=>'- '+n[0]).join('\n')||'none');
+try{await navigator.clipboard.writeText(txt);$('#said').textContent='Copied.';$('#out').hidden=true}catch{const o=$('#out');o.hidden=false;o.value=txt;o.select();$('#said').textContent='Copying was blocked. Select the text below.'}};
+}
+</script>
+</body>
+</html>

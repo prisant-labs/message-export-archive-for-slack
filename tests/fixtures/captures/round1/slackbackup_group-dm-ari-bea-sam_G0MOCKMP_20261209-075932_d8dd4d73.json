@@ -1,0 +1,692 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:31.337Z",
+  "finished_at": "2026-12-09T15:59:32.259Z",
+  "duration_ms": 922,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/G0MOCKMP",
+  "target": {
+   "kind": "conversation",
+   "channel": "G0MOCKMP",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 18,
+   "thread_parents": 0,
+   "replies": 0,
+   "rechecked_threads": 0,
+   "files_seen": 2,
+   "files_downloaded": 2,
+   "api_calls": 3,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "G0MOCKMP",
+  "created": 1791558000,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "mpdm-ari--bea--sam-1",
+  "name_normalized": "mpdm-ari--bea--sam-1",
+  "is_channel": false,
+  "is_group": false,
+  "is_mpim": true,
+  "is_private": true,
+  "is_general": false,
+  "creator": "U01AAA",
+  "num_members": 3,
+  "topic": {
+   "value": "",
+   "creator": "U01AAA",
+   "last_set": 1791558000
+  },
+  "purpose": {
+   "value": "",
+   "creator": "U01AAA",
+   "last_set": 1791558000
+  }
+ },
+ "directory": {
+  "users": {
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   },
+   "U01BBB": {
+    "name": "bea",
+    "real_name": "Bea Ortiz",
+    "display_name": "Bea",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.827Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "G0MOCKMP": {
+    "name": "mpdm-ari--bea--sam-1",
+    "label": "Group DM: Ari, Bea, Sam",
+    "type": "mpim",
+    "members": [
+     "U01AAA",
+     "U01BBB",
+     "U01SELF"
+    ],
+    "looked_up_at": "2026-12-09T15:59:32.260Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1791575116.180692",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b77663",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791575514.017195",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Yes! Stickers? Everyone loves stickers.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b67555",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Yes! Stickers? Everyone loves stickers."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791575553.770501",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "I can design one. Driftwood logo with a little \"shared\" banner?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b10296",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "I can design one. Driftwood logo with a little \"shared\" banner?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791575621.700508",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Love it.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b44568",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Love it."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792880468.880227",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Sticker draft :point_down:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b85839",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Sticker draft "
+        },
+        {
+         "type": "emoji",
+         "name": "point_down"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00039KMP",
+     "created": 1792880468,
+     "timestamp": 1792880468,
+     "user": "U01BBB",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": false,
+     "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00039KMP/",
+     "editable": false,
+     "name": "launch-sticker-draft.png",
+     "title": "Launch sticker draft",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 400,
+     "original_h": 400,
+     "thumb_360": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 360,
+     "size": 1955,
+     "url_private": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png",
+     "url_private_download": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "reactions": [
+    {
+     "name": "heart_eyes",
+     "users": [
+      "U01AAA",
+      "U01SELF"
+     ],
+     "count": 2
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792880831.630176",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "That's adorable.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b90007",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "That's adorable."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792880986.059064",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Perfect. How many should we order? 50?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b94479",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Perfect. How many should we order? 50?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792881265.719167",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "100. People will want them for laptops and water bottles.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b59627",
+     "elements": [
+      {
+       "type": "rich_text_list",
+       "style": "ordered",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "People will want them for laptops and water bottles."
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1792881322.672019",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "100 it is. Ordering now.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b81505",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "100 it is. Ordering now."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793486137.019660",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Ugh, incident day. Sorry I went quiet here.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b41352",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Ugh, incident day. Sorry I went quiet here."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793486392.141833",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "No worries! Take care of the fire first.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b85691",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "No worries! Take care of the fire first."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795198289.676299",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Stickers arrived!",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b14579",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Stickers arrived!"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00040KMP",
+     "created": 1795198289,
+     "timestamp": 1795198289,
+     "user": "U01SELF",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": false,
+     "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00040KMP/",
+     "editable": false,
+     "name": "stickers-arrived.png",
+     "title": "Stickers arrived",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 640,
+     "original_h": 480,
+     "thumb_360": "http://localhost:8767/files/F00040KMP/stickers-arrived.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 270,
+     "size": 3110,
+     "url_private": "http://localhost:8767/files/F00040KMP/stickers-arrived.png",
+     "url_private_download": "http://localhost:8767/files/F00040KMP/stickers-arrived.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false
+  },
+  {
+   "type": "message",
+   "ts": "1795198405.409195",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "They look great :star-struck:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b57115",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "They look great "
+        },
+        {
+         "type": "emoji",
+         "name": "star-struck"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795198658.636828",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Where do we hide them until launch day?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b38255",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Where do we hide them until launch day?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795198869.248301",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "My desk drawer. Don't tell anyone.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b11178",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "My desk drawer. Don't tell anyone."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795907080.792340",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Stickers handed out. Jo put one on their laptop immediately :joy:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b91052",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Stickers handed out. Jo put one on their laptop immediately "
+        },
+        {
+         "type": "emoji",
+         "name": "joy"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "joy",
+     "users": [
+      "U01AAA",
+      "U01BBB"
+     ],
+     "count": 2
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795907224.712740",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Best $80 we've ever spent.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b80350",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Best $80 we've ever spent."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795907453.853731",
+   "user": "U01BBB",
+   "team": "T0MOCK",
+   "text": "Making a second design for the custom splits launch, obviously.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b58361",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Making a second design for the custom splits launch, obviously."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {},
+ "files": [
+  {
+   "file_id": "F00039KMP",
+   "message_ts": "1792880468.880227",
+   "name": "launch-sticker-draft.png",
+   "mimetype": "image/png",
+   "size": 1955,
+   "user": "U01BBB",
+   "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00039KMP/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_group-dm-ari-bea-sam_G0MOCKMP_d8dd4d73.zip",
+   "zip_entry": "F00039KMP_launch-sticker-draft.png"
+  },
+  {
+   "file_id": "F00040KMP",
+   "message_ts": "1795198289.676299",
+   "name": "stickers-arrived.png",
+   "mimetype": "image/png",
+   "size": 3110,
+   "user": "U01SELF",
+   "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00040KMP/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_group-dm-ari-bea-sam_G0MOCKMP_d8dd4d73.zip",
+   "zip_entry": "F00040KMP_stickers-arrived.png"
+  }
+ ]
+}

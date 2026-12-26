@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Message Export & Archive for Slack",
+  "short_name": "Message Archive",
+  "version": "1.7.0",
+  "description": "Save the Slack conversations you choose, from your signed-in tab, as files on your own computer. Not affiliated with Slack.",
+  "action": { "default_title": "Open the Message Archive panel" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage", "downloads"]
+}

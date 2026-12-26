@@ -1,0 +1,48 @@
+# #support: forwarded messages, a pinned macro list, right-to-left text, emoji sequences, a /me action,
+# a file hidden by the plan's storage limit, and a ticket log thread long enough to need two pages of replies.
+
+= day 2 10:15
+gus: Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files. {{hiddenfile}}
+> noor: Still opens for me. For now.
+
+= day 3 09:40
+gus: How we answer, until shared trips launches:
+  1. Thank them, and say what we'll do next.
+  2. Link the help article when one exists, don't paste it.
+  3. Feature requests go in the tracker with the ticket number.
+  4. Anything about money or data loss: ping me, don't guess.
+  Pinning this. {{pinned}} {{react: pushpin=noor,eli +1::skin-tone-4=max,fay}}
+
+= day 23 14:05
+noor: Customer from Amman wrote in Arabic, my translation below:
+  > شكراً، التطبيق رائع لكن لا أستطيع دعوة أخي إلى الرحلة.
+  "Thanks, the app is great, but I can't invite my brother to the trip."
+  They're on 1.9 which has no invites. Told them shared trips is coming.
+> gus: Thank you Noor :pray: Tagging it as "shared trips, waiting".
+> max: Nice, we should do the Arabic help article early then. Right-to-left layout too.
+
+= day 36 11:20
+gus: Family plans are our biggest group in the waitlist survey: 👩‍👩‍👧‍👦 41%, friends 33%, couples 19%, work trips 7%. Most named destinations: 🇵🇹 🇯🇵 🇮🇹 🇲🇽 {{react: bar_chart=hana,sam}}
+> hana: Matches the app data. Families also have the most stops per trip.
+
+= day 52 14:12
+gus: Forwarding so everyone answering tickets sees it: {{share: general | @here Some people may be unable to save trips}}
++1 gus: !me is refreshing the status page every 30 seconds
+> eli: Same. Macro for "my trip won't save" is drafted, posting it in a second.
+> eli: "Sorry about this. We've found the problem and a fix is on the way. Your changes are kept on your phone and will sync once it's fixed." {{edited}}
+> gus: Perfect, using it.
+
+= day 80 12:40
+gus: {{share: product-launch | Flag to 100%}}
+  We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them. {{pinned}} {{react: rocket=noor,eli,max,fay}}
+!generate replies 230 gus,noor,eli
+
+= day 84 16:40
+hana: Launch week in numbers. Day-by-day counts in the CSV, chart in the image. {{snippet: launch-week-tickets.csv csv}} {{image: launch-week-tickets.png 800x400}}
+> gus: Custom splits keeps climbing. That's the next thing people want, very clearly.
+> sam: Agreed. It's next on the roadmap, kickoff next week.
+
+= day 89 09:05
+cam: The JPY rounding fix from the beta: did anyone in Japan write in after launch?
+> gus: Zero tickets about it. Hana's friend in Osaka tested it for us too :jp:
+> hana: 問題なし！ (No problems!)

@@ -1,0 +1,963 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1793458800,
+  "creator": "U01III",
+  "id": "C0INCSYNC",
+  "is_archived": false,
+  "is_channel": true,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "name": "inc-sync-outage",
+  "name_normalized": "inc-sync-outage",
+  "num_members": 7,
+  "purpose": {
+   "creator": "U01III",
+   "last_set": 1793458800,
+   "value": "Incident: trip sync failing for some users."
+  },
+  "topic": {
+   "creator": "U01III",
+   "last_set": 1793458800,
+   "value": "RESOLVED. Postmortem linked in the last message."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0INCSYNC",
+ "info_as_of": "2026-12-09T15:59:24.733Z",
+ "label": "#inc-sync-outage",
+ "messages": {
+  "1793478298.594202": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "attachments": [
+     {
+      "color": "a30200",
+      "fallback": "Sync error rate high",
+      "fields": [
+       {
+        "short": true,
+        "title": "Service",
+        "value": "sync-worker"
+       },
+       {
+        "short": true,
+        "title": "Severity",
+        "value": "P1"
+       }
+      ],
+      "id": 1,
+      "text": "sync-worker error rate 4.8% (threshold 2%)",
+      "title": "Sync error rate high"
+     }
+    ],
+    "bot_id": "B0PAGER",
+    "bot_profile": {
+     "app_id": "A0PAGER",
+     "deleted": false,
+     "id": "B0PAGER",
+     "name": "Pager Alerts",
+     "team_id": "T0MOCK"
+    },
+    "subtype": "bot_message",
+    "text": "[FIRING] Sync error rate above 2% for 5 minutes",
+    "ts": "1793478298.594202",
+    "type": "message",
+    "username": "Pager Alerts"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793478351.368991": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b36870",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Ack. Looking. ",
+          "type": "text"
+         },
+         {
+          "type": "usergroup",
+          "usergroup_id": "S0ONCALL"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Ack. Looking. <!subteam^S0ONCALL|@oncall>",
+    "ts": "1793478351.368991",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793478515.806518": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b58462",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Errors are all from shared trips. Worker queue depth is climbing fast.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Errors are all from shared trips. Worker queue depth is climbing fast.",
+    "ts": "1793478515.806518",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793478650.466680": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b19442",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Joining. Looks like one trip is producing thousands of change events per second.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793481133.519257",
+    "reply_count": 3,
+    "reply_users": [
+     "U01CCC",
+     "U01III"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Joining. Looks like one trip is producing thousands of change events per second.",
+    "thread_ts": "1793478650.466680",
+    "ts": "1793478650.466680",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793478650.466680",
+   "versions": []
+  },
+  "1793480014.571356": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b28330",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Trip has 40 members. Each change fans out to every member, and failures retry without backoff.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Trip has 40 members. Each change fans out to every member, and failures retry without backoff.",
+    "thread_ts": "1793478650.466680",
+    "ts": "1793480014.571356",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793478650.466680",
+   "versions": []
+  },
+  "1793481029.635889": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b45228",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "So we're retrying the storm into a bigger storm. Can we pause that trip?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "So we're retrying the storm into a bigger storm. Can we pause that trip?",
+    "thread_ts": "1793478650.466680",
+    "ts": "1793481029.635889",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793478650.466680",
+   "versions": []
+  },
+  "1793481133.519257": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b88998",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes, there's a per-trip kill switch from the beta. Flipping it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Yes, there's a per-trip kill switch from the beta. Flipping it.",
+    "thread_ts": "1793478650.466680",
+    "ts": "1793481133.519257",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793478650.466680",
+   "versions": []
+  },
+  "1793481504.461629": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "name": "inc-sync-outage",
+    "old_name": "inc-sync-errors",
+    "subtype": "channel_name",
+    "team": "T0MOCK",
+    "text": "<@U01III> has renamed the channel from \"inc-sync-errors\" to \"inc-sync-outage\"",
+    "ts": "1793481504.461629",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793481554.262936": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b22503",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Queue depth falling after pausing the trip. Errors down to 1.1%.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Queue depth falling after pausing the trip. Errors down to 1.1%.",
+    "ts": "1793481554.262936",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793481838.679113": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b35727",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Pausing the beta invite flow too until we understand it. Posted in ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0MOCK1",
+          "type": "channel"
+         },
+         {
+          "text": ".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Pausing the beta invite flow too until we understand it. Posted in <#C0MOCK1|product-launch>.",
+    "ts": "1793481838.679113",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793482540.373637": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72745",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Support has 6 tickets about \"my trip won't save\". Can I say anything yet?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793483779.388185",
+    "reply_count": 2,
+    "reply_users": [
+     "U01GGG",
+     "U01III"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Support has 6 tickets about \"my trip won't save\". Can I say anything yet?",
+    "thread_ts": "1793482540.373637",
+    "ts": "1793482540.373637",
+    "type": "message",
+    "user": "U01GGG"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793482540.373637",
+   "versions": []
+  },
+  "1793483692.372167": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b15736",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "\"We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed.\" True for all six.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01GGG",
+    "team": "T0MOCK",
+    "text": "\"We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed.\" True for all six.",
+    "thread_ts": "1793482540.373637",
+    "ts": "1793483692.372167",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793482540.373637",
+   "versions": []
+  },
+  "1793483779.388185": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b67334",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks, sending that.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01GGG",
+    "team": "T0MOCK",
+    "text": "Thanks, sending that.",
+    "thread_ts": "1793482540.373637",
+    "ts": "1793483779.388185",
+    "type": "message",
+    "user": "U01GGG"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793482540.373637",
+   "versions": []
+  },
+  "1793485561.455027": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "attachments": [
+     {
+      "color": "2eb886",
+      "fallback": "Sync error rate normal",
+      "fields": [
+       {
+        "short": true,
+        "title": "Service",
+        "value": "sync-worker"
+       },
+       {
+        "short": true,
+        "title": "Severity",
+        "value": "P1"
+       }
+      ],
+      "id": 1,
+      "text": "sync-worker error rate 0.3%",
+      "title": "Sync error rate normal"
+     }
+    ],
+    "bot_id": "B0PAGER",
+    "bot_profile": {
+     "app_id": "A0PAGER",
+     "deleted": false,
+     "id": "B0PAGER",
+     "name": "Pager Alerts",
+     "team_id": "T0MOCK"
+    },
+    "subtype": "bot_message",
+    "text": "[RESOLVED] Sync error rate above 2% for 5 minutes",
+    "ts": "1793485561.455027",
+    "type": "message",
+    "username": "Pager Alerts"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793485873.832300": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b41983",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Deploying the retry helper to the worker now. It was only on the API until today.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Deploying the retry helper to the worker now. It was only on the API until today.",
+    "ts": "1793485873.832300",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793487376.882352": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b39056",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Deployed. Unpausing the big trip in staging first.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793489105.406466",
+    "reply_count": 2,
+    "reply_users": [
+     "U01CCC",
+     "U01EEE"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Deployed. Unpausing the big trip in staging first.",
+    "thread_ts": "1793487376.882352",
+    "ts": "1793487376.882352",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793487376.882352",
+   "versions": []
+  },
+  "1793488607.964242": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b71693",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.",
+    "thread_ts": "1793487376.882352",
+    "ts": "1793488607.964242",
+    "type": "message",
+    "user": "U01EEE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793487376.882352",
+   "versions": []
+  },
+  "1793489105.406466": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b18030",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Unpausing in production. Watching.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "root": {
+     "latest_reply": "1793489105.406466",
+     "reply_count": 2,
+     "text": "Deployed. Unpausing the big trip in staging first.",
+     "thread_ts": "1793487376.882352",
+     "ts": "1793487376.882352",
+     "type": "message",
+     "user": "U01CCC"
+    },
+    "subtype": "thread_broadcast",
+    "team": "T0MOCK",
+    "text": "Unpausing in production. Watching.",
+    "thread_ts": "1793487376.882352",
+    "ts": "1793489105.406466",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793487376.882352",
+   "versions": []
+  },
+  "1793553268.965485": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b66329",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Overnight: no alerts, error rate 0.06%. I'm calling this resolved.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Overnight: no alerts, error rate 0.06%. I'm calling this resolved.",
+    "ts": "1793553268.965485",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793553523.449510": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "is_locked": false,
+    "latest_reply": "1793554540.887602",
+    "reply_count": 1,
+    "reply_users": [
+     "U01JJJ"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "subtype": "channel_topic",
+    "team": "T0MOCK",
+    "text": "<@U01III> set the channel topic: RESOLVED. Postmortem linked in the last message.",
+    "thread_ts": "1793553523.449510",
+    "topic": "RESOLVED. Postmortem linked in the last message.",
+    "ts": "1793553523.449510",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793553523.449510",
+   "versions": []
+  },
+  "1793554540.887602": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "reply",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14977",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters.",
+    "thread_ts": "1793553523.449510",
+    "ts": "1793554540.887602",
+    "type": "message",
+    "user": "U01JJJ"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793553523.449510",
+   "versions": []
+  },
+  "1793556357.701256": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b10660",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Beta resumes this afternoon.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Beta resumes this afternoon.",
+    "ts": "1793556357.701256",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793645173.945978": {
+   "first_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "first_seen_at": "2026-12-09T15:59:24.733Z",
+   "kind": "top",
+   "last_seen": "0a670edf-22e1-43fc-b183-8f018723c3f0",
+   "last_seen_at": "2026-12-09T15:59:24.733Z",
+   "local_files": {
+    "F00034YNC": "conversations/inc-sync-outage_C0INCSYNC/attachments/F00034YNC_postmortem-sync-fanout.pdf"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b33970",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Postmortem: ",
+          "type": "text"
+         },
+         {
+          "text": "Sync fan-out storm, day 52",
+          "type": "link",
+          "url": "https://docs.example.com/postmortem-sync-fanout"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1793645173,
+      "editable": false,
+      "filetype": "pdf",
+      "id": "F00034YNC",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "application/pdf",
+      "mode": "hosted",
+      "name": "postmortem-sync-fanout.pdf",
+      "permalink": "https://fernwood-labs.example.com/files/U01III/F00034YNC/",
+      "pretty_type": "PDF",
+      "size": 778,
+      "timestamp": 1793645173,
+      "title": "Postmortem sync fanout",
+      "url_private": "http://localhost:8767/files/F00034YNC/postmortem-sync-fanout.pdf",
+      "url_private_download": "http://localhost:8767/files/F00034YNC/postmortem-sync-fanout.pdf?download=1",
+      "user": "U01III",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 4,
+      "name": "pray",
+      "users": [
+       "U01JJJ",
+       "U01SELF",
+       "U01AAA",
+       "U01CCC"
+      ]
+     },
+     {
+      "count": 1,
+      "name": "heart",
+      "users": [
+       "U01GGG"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Postmortem: <https://docs.example.com/postmortem-sync-fanout|Sync fan-out storm, day 52>",
+    "ts": "1793645173.945978",
+    "type": "message",
+    "upload": true,
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

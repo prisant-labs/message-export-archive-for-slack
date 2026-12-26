@@ -1,0 +1,272 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "id": "D0SLACKBOT",
+  "is_archived": false,
+  "is_im": true,
+  "is_org_shared": false,
+  "is_user_deleted": false,
+  "user": "USLACKBOT"
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "D0SLACKBOT",
+ "info_as_of": "2026-12-09T15:59:40.896Z",
+ "label": "DM with Slackbot",
+ "messages": {
+  "1789056408.622568": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b60201",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "text": "Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too.",
+    "ts": "1789056408.622568",
+    "type": "message",
+    "user": "USLACKBOT"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789344178.125385": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b90127",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Reminder: send kickoff notes to ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0MOCK1",
+          "type": "channel"
+         },
+         {
+          "text": ".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "text": "Reminder: send kickoff notes to <#C0MOCK1|product-launch>.",
+    "ts": "1789344178.125385",
+    "type": "message",
+    "user": "USLACKBOT"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789344324.681036": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b57240",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Done!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Done!",
+    "ts": "1789344324.681036",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791129747.878959": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b69211",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Reminder: expense report due Friday.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "text": "Reminder: expense report due Friday.",
+    "ts": "1791129747.878959",
+    "type": "message",
+    "user": "USLACKBOT"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793235983.804965": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b95279",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Reminder: check the beta invite list one last time.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "text": "Reminder: check the beta invite list one last time.",
+    "ts": "1793235983.804965",
+    "type": "message",
+    "user": "USLACKBOT"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795842361.892015": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b09625",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Reminder: go to bed, launch is tomorrow ",
+          "type": "text"
+         },
+         {
+          "name": "sleeping",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "text": "Reminder: go to bed, launch is tomorrow :sleeping:",
+    "ts": "1795842361.892015",
+    "type": "message",
+    "user": "USLACKBOT"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795842604.352554": {
+   "first_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "first_seen_at": "2026-12-09T15:59:40.896Z",
+   "kind": "top",
+   "last_seen": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+   "last_seen_at": "2026-12-09T15:59:40.896Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b98909",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Fair.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Fair.",
+    "ts": "1795842604.352554",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "im"
+}

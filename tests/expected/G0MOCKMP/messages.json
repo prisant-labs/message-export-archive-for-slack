@@ -1,0 +1,768 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1791558000,
+  "creator": "U01AAA",
+  "id": "G0MOCKMP",
+  "is_archived": false,
+  "is_channel": false,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": true,
+  "is_org_shared": false,
+  "is_private": true,
+  "name": "mpdm-ari--bea--sam-1",
+  "name_normalized": "mpdm-ari--bea--sam-1",
+  "num_members": 3,
+  "purpose": {
+   "creator": "U01AAA",
+   "last_set": 1791558000,
+   "value": ""
+  },
+  "topic": {
+   "creator": "U01AAA",
+   "last_set": 1791558000,
+   "value": ""
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "G0MOCKMP",
+ "info_as_of": "2026-12-09T15:59:32.259Z",
+ "label": "Group DM: Ari, Bea, Sam",
+ "messages": {
+  "1791575116.180692": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b77663",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Starting a little side channel for the three of us. Idea: a small surprise for the team on launch day. Thoughts?",
+    "ts": "1791575116.180692",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791575514.017195": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b67555",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes! Stickers? Everyone loves stickers.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Yes! Stickers? Everyone loves stickers.",
+    "ts": "1791575514.017195",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791575553.770501": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b10296",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "I can design one. Driftwood logo with a little \"shared\" banner?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "I can design one. Driftwood logo with a little \"shared\" banner?",
+    "ts": "1791575553.770501",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791575621.700508": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b44568",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Love it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Love it.",
+    "ts": "1791575621.700508",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792880468.880227": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {
+    "F00039KMP": "conversations/group-dm-ari-bea-sam_G0MOCKMP/attachments/F00039KMP_launch-sticker-draft.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b85839",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sticker draft ",
+          "type": "text"
+         },
+         {
+          "name": "point_down",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1792880468,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00039KMP",
+      "is_external": false,
+      "is_public": false,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "launch-sticker-draft.png",
+      "original_h": 400,
+      "original_w": 400,
+      "permalink": "https://fernwood-labs.example.com/files/U01BBB/F00039KMP/",
+      "pretty_type": "PNG",
+      "size": 1955,
+      "thumb_360": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png",
+      "thumb_360_h": 360,
+      "thumb_360_w": 360,
+      "timestamp": 1792880468,
+      "title": "Launch sticker draft",
+      "url_private": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png",
+      "url_private_download": "http://localhost:8767/files/F00039KMP/launch-sticker-draft.png?download=1",
+      "user": "U01BBB",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 2,
+      "name": "heart_eyes",
+      "users": [
+       "U01AAA",
+       "U01SELF"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Sticker draft :point_down:",
+    "ts": "1792880468.880227",
+    "type": "message",
+    "upload": true,
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792880831.630176": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b90007",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That's adorable.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "That's adorable.",
+    "ts": "1792880831.630176",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792880986.059064": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b94479",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Perfect. How many should we order? 50?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Perfect. How many should we order? 50?",
+    "ts": "1792880986.059064",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792881265.719167": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b59627",
+      "elements": [
+       {
+        "border": 0,
+        "elements": [
+         {
+          "elements": [
+           {
+            "text": "People will want them for laptops and water bottles.",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         }
+        ],
+        "indent": 0,
+        "style": "ordered",
+        "type": "rich_text_list"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "100. People will want them for laptops and water bottles.",
+    "ts": "1792881265.719167",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1792881322.672019": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b81505",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "100 it is. Ordering now.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "100 it is. Ordering now.",
+    "ts": "1792881322.672019",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793486137.019660": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b41352",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Ugh, incident day. Sorry I went quiet here.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Ugh, incident day. Sorry I went quiet here.",
+    "ts": "1793486137.019660",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1793486392.141833": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b85691",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "No worries! Take care of the fire first.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "No worries! Take care of the fire first.",
+    "ts": "1793486392.141833",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795198289.676299": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {
+    "F00040KMP": "conversations/group-dm-ari-bea-sam_G0MOCKMP/attachments/F00040KMP_stickers-arrived.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b14579",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Stickers arrived!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1795198289,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00040KMP",
+      "is_external": false,
+      "is_public": false,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "stickers-arrived.png",
+      "original_h": 480,
+      "original_w": 640,
+      "permalink": "https://fernwood-labs.example.com/files/U01SELF/F00040KMP/",
+      "pretty_type": "PNG",
+      "size": 3110,
+      "thumb_360": "http://localhost:8767/files/F00040KMP/stickers-arrived.png",
+      "thumb_360_h": 270,
+      "thumb_360_w": 360,
+      "timestamp": 1795198289,
+      "title": "Stickers arrived",
+      "url_private": "http://localhost:8767/files/F00040KMP/stickers-arrived.png",
+      "url_private_download": "http://localhost:8767/files/F00040KMP/stickers-arrived.png?download=1",
+      "user": "U01SELF",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Stickers arrived!",
+    "ts": "1795198289.676299",
+    "type": "message",
+    "upload": true,
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795198405.409195": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b57115",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "They look great ",
+          "type": "text"
+         },
+         {
+          "name": "star-struck",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "They look great :star-struck:",
+    "ts": "1795198405.409195",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795198658.636828": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b38255",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Where do we hide them until launch day?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Where do we hide them until launch day?",
+    "ts": "1795198658.636828",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795198869.248301": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b11178",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "My desk drawer. Don't tell anyone.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "My desk drawer. Don't tell anyone.",
+    "ts": "1795198869.248301",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795907080.792340": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b91052",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Stickers handed out. Jo put one on their laptop immediately ",
+          "type": "text"
+         },
+         {
+          "name": "joy",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 2,
+      "name": "joy",
+      "users": [
+       "U01AAA",
+       "U01BBB"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Stickers handed out. Jo put one on their laptop immediately :joy:",
+    "ts": "1795907080.792340",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795907224.712740": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b80350",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Best $80 we've ever spent.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Best $80 we've ever spent.",
+    "ts": "1795907224.712740",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795907453.853731": {
+   "first_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "first_seen_at": "2026-12-09T15:59:32.259Z",
+   "kind": "top",
+   "last_seen": "d8dd4d73-dd8c-46da-bda1-31b66cbbd69a",
+   "last_seen_at": "2026-12-09T15:59:32.259Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b58361",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Making a second design for the custom splits launch, obviously.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Making a second design for the custom splits launch, obviously.",
+    "ts": "1795907453.853731",
+    "type": "message",
+    "user": "U01BBB"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "mpim"
+}

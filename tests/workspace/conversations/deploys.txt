@@ -1,0 +1,13 @@
+# #deploys: mostly automatic notices, generated, plus the times a human stepped in.
+
+!generate deploys 420
+
+= day 37 16:48
+deploybot: Deploy of *worker* 2.3.4 to production failed and was rolled back {{alert: danger | worker 2.3.4 | Health check failed after 3 attempts | Started by=Cam; Duration=4m 12s}}
+> cam: Missing env var in production. My bad, adding it and redeploying.
+> ivan: Let's add the env var check to the deploy pipeline so this fails before it ships.
+> cam: Ticket filed.
+
+= day 80 08:00
+deploybot: Deployed *api* 2.9.0 to production. Feature flag `shared_trips` is ready. {{alert: good | api 2.9.0 | Shared trips launch build | Started by=Ari; Duration=6m 03s}} {{react: rocket=ari,cam,dee,kai,ivan}}
+> ari: This is the launch build. Flag changes happen in #product-launch, not here.

@@ -1,0 +1,30 @@
+# #inc-sync-outage: an incident during the beta. The channel started life as #inc-sync-errors.
+
+= day 52 13:22
+pager: [FIRING] Sync error rate above 2% for 5 minutes {{alert: danger | Sync error rate high | sync-worker error rate 4.8% (threshold 2%) | Service=sync-worker; Severity=P1}}
+ivan: Ack. Looking. @oncall
++3 ivan: Errors are all from shared trips. Worker queue depth is climbing fast.
++2 cam: Joining. Looks like one trip is producing thousands of change events per second.
+> cam: Trip has 40 members. Each change fans out to every member, and failures retry without backoff.
+> ivan: So we're retrying the storm into a bigger storm. Can we pause that trip?
+> cam: Yes, there's a per-trip kill switch from the beta. Flipping it.
++6 ivan: !rename inc-sync-errors
++1 ivan: Queue depth falling after pausing the trip. Errors down to 1.1%.
++4 ari: Pausing the beta invite flow too until we understand it. Posted in #product-launch.
++12 gus: Support has 6 tickets about "my trip won't save". Can I say anything yet?
+> ivan: "We found the problem and a fix is in progress. Your changes are saved on your phone and will sync once it's fixed." True for all six.
+> gus: Thanks, sending that.
++30 pager: [RESOLVED] Sync error rate above 2% for 5 minutes {{alert: good | Sync error rate normal | sync-worker error rate 0.3% | Service=sync-worker; Severity=P1}}
++5 cam: Deploying the retry helper to the worker now. It was only on the API until today.
++25 cam: Deployed. Unpausing the big trip in staging first.
+> eli: Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.
+>! cam: Unpausing in production. Watching.
+
+= day 53 09:10
+ivan: Overnight: no alerts, error rate 0.06%. I'm calling this resolved.
+ivan: !topic RESOLVED. Postmortem linked in the last message.
+> jo: Thanks for the calm handling, all. Customers got a clear message within 30 minutes, that's what matters.
++30 ari: Beta resumes this afternoon.
+
+= day 54 10:45
+ivan: Postmortem: [Sync fan-out storm, day 52](https://docs.example.com/postmortem-sync-fanout) {{file: postmortem-sync-fanout.pdf}} {{react: pray=jo,sam,ari,cam heart=gus}}

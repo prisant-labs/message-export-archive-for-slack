@@ -1,0 +1,47 @@
+# #general: company announcements.
+
+= day 1 08:30
+jo: Good morning everyone :sunrise: Quick reminder that the all-hands is at 11. Agenda: Q3 numbers, Driftwood 2.0, and the new office plants (Noor insisted). {{react: potted_plant=noor,lena seedling=bea}}
+noor: The plants are non-negotiable :potted_plant:
+
+= day 5 17:05
+noor: Expense tool switches over on Monday. Old reports need to be in by Friday. How-to: [Expenses, the new way](https://intranet.example.com/expenses) {{react: +1=sam,ari,fay,gus}}
+> gus: Does the new tool take photos of receipts?
+> noor: Yes, from the phone app. Takes about ten seconds.
+
+= day 14 16:30
+jo: Today is Omar's last day. Five years, the notes sync, the export job, and every single office playlist. Thank you Omar, and good luck in the new role :heart: {{react: heart=ari,bea,cam,dee,eli,fay,gus,hana,ivan,lena,noor,sam wave=max}}
+> cam: The playlist is going to get so much worse.
+> ivan: Danke für alles, Omar!
+> hana: お疲れさまでした！ Thank you for all the help with the data exports.
+
+= day 21 12:00
+lunchbot: This week's lunch pairs are out :fork_and_knife: Check your DMs.
+= day 28 12:00
+lunchbot: This week's lunch pairs are out :fork_and_knife: Check your DMs.
+
+= day 40 09:00
+jo: Please welcome @kai, who joins us as a frontend engineer and will start on shared trips. Kai was building travel booking tools before this, so expect strong opinions about date pickers :wink: {{react: wave=sam,ari,bea,cam,dee,eli,fay,gus,hana,ivan,lena,max,noor}}
+> kai: Thanks Jo! Strong opinions confirmed.
+> bea: Welcome Kai! Coffee this week?
+
+= day 42 12:00
+lunchbot: This week's lunch pairs are out :fork_and_knife: Check your DMs.
+
+= day 52 14:00
+ari: @here Some people may be unable to save trips right now. We're on it in #inc-sync-outage. Support has a ready answer if customers ask.
+
+= day 64 10:30
+noor: Office closed next Monday for the public holiday. On call as usual: @oncall.
+
+= day 79 17:30
+jo: @channel Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in #product-launch. {{react: rocket=sam,ari,bea,cam,dee,eli,fay,gus,hana,ivan,kai,lena,max,noor}}
+
+= day 80 12:20
+fay: Shared trips is live! Blog post: [Introducing shared trips](https://blog.example.org/introducing-shared-trips). Please share it with friends who plan trips together. {{unfurl: https://blog.example.org/introducing-shared-trips | Introducing shared trips in Driftwood | Plan a trip together, keep one itinerary, and split costs without a spreadsheet.}} {{react: tada=sam,ari,bea,cam,dee,eli,gus,hana,ivan,jo,kai,lena,max,noor}}
+
+= day 85 09:00
+noor: Team dinner to celebrate the launch is on Friday at 7. Vegetarian and vegan options confirmed. Reply in thread if you have other needs.
+> lena: Gluten free please :pray:
+> noor: Noted!
+> max: I'll join remotely for the toast, it'll be 9pm here.

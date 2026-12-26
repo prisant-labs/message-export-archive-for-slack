@@ -1,0 +1,286 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "7ca7ecc2-7b0c-4273-9ee1-41147a4c9737",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:40.586Z",
+  "finished_at": "2026-12-09T15:59:40.896Z",
+  "duration_ms": 310,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/D0SLACKBOT",
+  "target": {
+   "kind": "conversation",
+   "channel": "D0SLACKBOT",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 7,
+   "thread_parents": 0,
+   "replies": 0,
+   "rechecked_threads": 0,
+   "files_seen": 0,
+   "files_downloaded": 0,
+   "api_calls": 2,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "D0SLACKBOT",
+  "created": 1789052400,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "is_im": true,
+  "user": "USLACKBOT",
+  "is_user_deleted": false
+ },
+ "directory": {
+  "users": {
+   "USLACKBOT": {
+    "name": "slackbot",
+    "real_name": "Slackbot",
+    "display_name": "Slackbot",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:28.467Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "D0SLACKBOT": {
+    "name": "",
+    "label": "DM with Slackbot",
+    "type": "im",
+    "members": [
+     "USLACKBOT"
+    ],
+    "looked_up_at": "2026-12-09T15:59:40.896Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789056408.622568",
+   "user": "USLACKBOT",
+   "text": "Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b60201",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Hi Sam! I'm Slackbot. I'll send you reminders here, and you can write notes to me too."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789344178.125385",
+   "user": "USLACKBOT",
+   "text": "Reminder: send kickoff notes to <#C0MOCK1|product-launch>.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b90127",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reminder: send kickoff notes to "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0MOCK1"
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789344324.681036",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Done!",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b57240",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Done!"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1791129747.878959",
+   "user": "USLACKBOT",
+   "text": "Reminder: expense report due Friday.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b69211",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reminder: expense report due Friday."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793235983.804965",
+   "user": "USLACKBOT",
+   "text": "Reminder: check the beta invite list one last time.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b95279",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reminder: check the beta invite list one last time."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795842361.892015",
+   "user": "USLACKBOT",
+   "text": "Reminder: go to bed, launch is tomorrow :sleeping:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b09625",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Reminder: go to bed, launch is tomorrow "
+        },
+        {
+         "type": "emoji",
+         "name": "sleeping"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1795842604.352554",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Fair.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b98909",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Fair."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {},
+ "files": []
+}

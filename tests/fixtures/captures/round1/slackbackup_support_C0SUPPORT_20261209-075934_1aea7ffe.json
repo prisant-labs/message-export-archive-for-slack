@@ -1,0 +1,7201 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "1aea7ffe-4084-4f44-8a88-909bd59f8f8f",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:32.876Z",
+  "finished_at": "2026-12-09T15:59:34.948Z",
+  "duration_ms": 2072,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0SUPPORT",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0SUPPORT",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 9,
+   "thread_parents": 7,
+   "replies": 241,
+   "rechecked_threads": 0,
+   "files_seen": 3,
+   "files_downloaded": 2,
+   "api_calls": 10,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0SUPPORT",
+  "created": 1789052400,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "support",
+  "name_normalized": "support",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01GGG",
+  "num_members": 9,
+  "topic": {
+   "value": "Customer questions we can't answer alone. Macros pinned.",
+   "creator": "U01GGG",
+   "last_set": 1789052400
+  },
+  "purpose": {
+   "value": "Support team and anyone helping them.",
+   "creator": "U01GGG",
+   "last_set": 1789052400
+  }
+ },
+ "directory": {
+  "users": {
+   "U01GGG": {
+    "name": "gus",
+    "real_name": "Gus Alvarez",
+    "display_name": "Gus",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.087Z"
+   },
+   "U01NNN": {
+    "name": "noor",
+    "real_name": "Noor Haddad",
+    "display_name": "Noor",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:04.528Z"
+   },
+   "U01EEE": {
+    "name": "eli",
+    "real_name": "Eli Brown",
+    "display_name": "Eli",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.554Z"
+   },
+   "U01MMM": {
+    "name": "max",
+    "real_name": "Max Duarte",
+    "display_name": "Max (contractor)",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.737Z"
+   },
+   "U01FFF": {
+    "name": "fay",
+    "real_name": "Fay Morgan",
+    "display_name": "Fay",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.565Z"
+   },
+   "U01HHH": {
+    "name": "hana",
+    "real_name": "Hana Sato",
+    "display_name": "Hana",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.947Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01CCC": {
+    "name": "cam",
+    "real_name": "Cam Nguyen",
+    "display_name": "",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.705Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "C0SUPPORT": {
+    "name": "support",
+    "label": "#support",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:34.950Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789147042.040340",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b71321",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00041ORT",
+     "mode": "hidden_by_limit"
+    }
+   ],
+   "upload": false,
+   "display_as_bot": false,
+   "thread_ts": "1789147042.040340",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01NNN"
+   ],
+   "latest_reply": "1789148161.900990",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1789231341.774246",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "How we answer, until shared trips launches:\n1. Thank them, and say what we'll do next.\n2. Link the help article when one exists, don't paste it.\n3. Feature requests go in the tracker with the ticket number.\n4. Anything about money or data loss: ping me, don't guess.\nPinning this.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b82277",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "How we answer, until shared trips launches:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_list",
+       "style": "ordered",
+       "indent": 0,
+       "border": 0,
+       "elements": [
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Thank them, and say what we'll do next."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Link the help article when one exists, don't paste it."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Feature requests go in the tracker with the ticket number."
+          }
+         ]
+        },
+        {
+         "type": "rich_text_section",
+         "elements": [
+          {
+           "type": "text",
+           "text": "Anything about money or data loss: ping me, don't guess."
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Pinning this."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "pinned_to": [
+    "C0SUPPORT"
+   ],
+   "reactions": [
+    {
+     "name": "pushpin",
+     "users": [
+      "U01NNN",
+      "U01EEE"
+     ],
+     "count": 2
+    },
+    {
+     "name": "+1::skin-tone-4",
+     "users": [
+      "U01MMM",
+      "U01FFF"
+     ],
+     "count": 2
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790975390.624309",
+   "user": "U01NNN",
+   "team": "T0MOCK",
+   "text": "Customer from Amman wrote in Arabic, my translation below:\n&gt; شكراً، التطبيق رائع لكن لا أستطيع دعوة أخي إلى الرحلة.\n\"Thanks, the app is great, but I can't invite my brother to the trip.\"\nThey're on 1.9 which has no invites. Told them shared trips is coming.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b23847",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Customer from Amman wrote in Arabic, my translation below:"
+        }
+       ]
+      },
+      {
+       "type": "rich_text_quote",
+       "elements": [
+        {
+         "type": "text",
+         "text": "شكراً، التطبيق رائع لكن لا أستطيع دعوة أخي إلى الرحلة."
+        }
+       ]
+      },
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "\"Thanks, the app is great, but I can't invite my brother to the trip.\""
+        },
+        {
+         "type": "text",
+         "text": "\n"
+        },
+        {
+         "type": "text",
+         "text": "They're on 1.9 which has no invites. Told them shared trips is coming."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1790975390.624309",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01GGG",
+    "U01MMM"
+   ],
+   "latest_reply": "1790976751.129919",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1792088613.279215",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "Family plans are our biggest group in the waitlist survey: 👩‍👩‍👧‍👦 41%, friends 33%, couples 19%, work trips 7%. Most named destinations: 🇵🇹 🇯🇵 🇮🇹 🇲🇽",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b42366",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Family plans are our biggest group in the waitlist survey: 👩‍👩‍👧‍👦 41%, friends 33%, couples 19%, work trips 7%. Most named destinations: 🇵🇹 🇯🇵 🇮🇹 🇲🇽"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "bar_chart",
+     "users": [
+      "U01HHH",
+      "U01SELF"
+     ],
+     "count": 2
+    }
+   ],
+   "thread_ts": "1792088613.279215",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01HHH"
+   ],
+   "latest_reply": "1792089623.015186",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1793481497.401517",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "Forwarding so everyone answering tickets sees it:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b64584",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Forwarding so everyone answering tickets sees it:"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "attachments": [
+    {
+     "id": 1,
+     "is_share": true,
+     "is_msg_unfurl": true,
+     "ts": "1793480498.942059",
+     "author_id": "U01AAA",
+     "author_name": "Ari Lee",
+     "author_subname": "Ari",
+     "channel_id": "C0GENERAL",
+     "channel_name": "general",
+     "channel_team": "T0MOCK",
+     "from_url": "https://fernwood-labs.example.com/archives/C0GENERAL/p1793480498942059",
+     "original_url": "https://fernwood-labs.example.com/archives/C0GENERAL/p1793480498942059",
+     "text": "<!here> Some people may be unable to save trips right now. We're on it in <#C0INCSYNC|inc-sync-outage>. Support has a ready answer if customers ask.",
+     "fallback": "[1793480498.942059] Ari Lee: <!here> Some people may be unable to save trips right now. We're on it in <#C0INCSYNC|inc-sync-outage>. Support has a ready answer if customers ask.",
+     "footer": "Posted in #general",
+     "mrkdwn_in": [
+      "text"
+     ],
+     "color": "D0D0D0",
+     "message_blocks": [
+      {
+       "team": "T0MOCK",
+       "channel": "C0GENERAL",
+       "ts": "1793480498.942059",
+       "message": {
+        "blocks": [
+         {
+          "type": "rich_text",
+          "block_id": "b29769",
+          "elements": [
+           {
+            "type": "rich_text_section",
+            "elements": [
+             {
+              "type": "broadcast",
+              "range": "here"
+             },
+             {
+              "type": "text",
+              "text": " Some people may be unable to save trips right now. We're on it in "
+             },
+             {
+              "type": "channel",
+              "channel_id": "C0INCSYNC"
+             },
+             {
+              "type": "text",
+              "text": ". Support has a ready answer if customers ask."
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1793481565.644846",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "subtype": "me_message",
+   "text": "is refreshing the status page every 30 seconds",
+   "thread_ts": "1793481565.644846",
+   "reply_count": 3,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01EEE",
+    "U01GGG"
+   ],
+   "latest_reply": "1793483312.921285",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1795898646.873856",
+   "user": "U01GGG",
+   "team": "T0MOCK",
+   "text": "We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b59929",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "attachments": [
+    {
+     "id": 1,
+     "is_share": true,
+     "is_msg_unfurl": true,
+     "ts": "1795896337.917446",
+     "author_id": "U01SELF",
+     "author_name": "Sam Rivera",
+     "author_subname": "Sam",
+     "channel_id": "C0MOCK1",
+     "channel_name": "product-launch",
+     "channel_team": "T0MOCK",
+     "from_url": "https://fernwood-labs.example.com/archives/C0MOCK1/p1795896337917446",
+     "original_url": "https://fernwood-labs.example.com/archives/C0MOCK1/p1795896337917446",
+     "text": "Flag to 100% :tada: Shared trips is live for everyone.",
+     "fallback": "[1795896337.917446] Sam Rivera: Flag to 100% :tada: Shared trips is live for everyone.",
+     "footer": "Posted in #product-launch",
+     "mrkdwn_in": [
+      "text"
+     ],
+     "color": "D0D0D0",
+     "message_blocks": [
+      {
+       "team": "T0MOCK",
+       "channel": "C0MOCK1",
+       "ts": "1795896337.917446",
+       "message": {
+        "blocks": [
+         {
+          "type": "rich_text",
+          "block_id": "b92846",
+          "elements": [
+           {
+            "type": "rich_text_section",
+            "elements": [
+             {
+              "type": "text",
+              "text": "Flag to 100% "
+             },
+             {
+              "type": "emoji",
+              "name": "tada"
+             },
+             {
+              "type": "text",
+              "text": " Shared trips is live for everyone."
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   ],
+   "pinned_to": [
+    "C0SUPPORT"
+   ],
+   "reactions": [
+    {
+     "name": "rocket",
+     "users": [
+      "U01NNN",
+      "U01EEE",
+      "U01MMM",
+      "U01FFF"
+     ],
+     "count": 4
+    }
+   ],
+   "thread_ts": "1795898646.873856",
+   "reply_count": 230,
+   "reply_users_count": 3,
+   "reply_users": [
+    "U01EEE",
+    "U01GGG",
+    "U01NNN"
+   ],
+   "latest_reply": "1796227194.671941",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1796258670.890414",
+   "user": "U01HHH",
+   "team": "T0MOCK",
+   "text": "Launch week in numbers. Day-by-day counts in the CSV, chart in the image.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b84212",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Launch week in numbers. Day-by-day counts in the CSV, chart in the image."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00042ORT",
+     "created": 1796258670,
+     "timestamp": 1796258670,
+     "user": "U01HHH",
+     "user_team": "T0MOCK",
+     "mode": "snippet",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00042ORT/",
+     "editable": false,
+     "name": "launch-week-tickets.csv",
+     "title": "Launch week tickets",
+     "mimetype": "text/plain",
+     "filetype": "csv",
+     "pretty_type": "Csv",
+     "lines": 6,
+     "preview": "day,tickets,about_invites,about_splits,about_sync\n80,41,12,9,3\n81,57,15,14,2\n82,48,9,16,1\n83,39,6,15,0\n84,22,4,8,1\n",
+     "size": 115,
+     "url_private": "http://localhost:8767/files/F00042ORT/launch-week-tickets.csv",
+     "url_private_download": "http://localhost:8767/files/F00042ORT/launch-week-tickets.csv?download=1"
+    },
+    {
+     "id": "F00043ORT",
+     "created": 1796258670,
+     "timestamp": 1796258670,
+     "user": "U01HHH",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": true,
+     "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00043ORT/",
+     "editable": false,
+     "name": "launch-week-tickets.png",
+     "title": "Launch week tickets",
+     "mimetype": "image/png",
+     "filetype": "png",
+     "pretty_type": "PNG",
+     "original_w": 800,
+     "original_h": 400,
+     "thumb_360": "http://localhost:8767/files/F00043ORT/launch-week-tickets.png",
+     "thumb_360_w": 360,
+     "thumb_360_h": 180,
+     "size": 2610,
+     "url_private": "http://localhost:8767/files/F00043ORT/launch-week-tickets.png",
+     "url_private_download": "http://localhost:8767/files/F00043ORT/launch-week-tickets.png?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false,
+   "thread_ts": "1796258670.890414",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01GGG",
+    "U01SELF"
+   ],
+   "latest_reply": "1796260089.543233",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1796663305.247868",
+   "user": "U01CCC",
+   "team": "T0MOCK",
+   "text": "The JPY rounding fix from the beta: did anyone in Japan write in after launch?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b43581",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "The JPY rounding fix from the beta: did anyone in Japan write in after launch?"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1796663305.247868",
+   "reply_count": 2,
+   "reply_users_count": 2,
+   "reply_users": [
+    "U01GGG",
+    "U01HHH"
+   ],
+   "latest_reply": "1796664290.245312",
+   "is_locked": false,
+   "subscribed": false
+  }
+ ],
+ "threads": {
+  "1789147042.040340": [
+   {
+    "type": "message",
+    "ts": "1789148161.900990",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "thread_ts": "1789147042.040340",
+    "parent_user_id": "U01GGG",
+    "text": "Still opens for me. For now.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b59672",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Still opens for me. For now."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1790975390.624309": [
+   {
+    "type": "message",
+    "ts": "1790975685.936020",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1790975390.624309",
+    "parent_user_id": "U01NNN",
+    "text": "Thank you Noor :pray: Tagging it as \"shared trips, waiting\".",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b46366",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Thank you Noor "
+         },
+         {
+          "type": "emoji",
+          "name": "pray"
+         },
+         {
+          "type": "text",
+          "text": " Tagging it as \"shared trips, waiting\"."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1790976751.129919",
+    "user": "U01MMM",
+    "team": "T0MOCK",
+    "thread_ts": "1790975390.624309",
+    "parent_user_id": "U01NNN",
+    "text": "Nice, we should do the Arabic help article early then. Right-to-left layout too.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b33072",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Nice, we should do the Arabic help article early then. Right-to-left layout too."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1792088613.279215": [
+   {
+    "type": "message",
+    "ts": "1792089623.015186",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1792088613.279215",
+    "parent_user_id": "U01GGG",
+    "text": "Matches the app data. Families also have the most stops per trip.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b32159",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Matches the app data. Families also have the most stops per trip."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1793481565.644846": [
+   {
+    "type": "message",
+    "ts": "1793482212.314061",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1793481565.644846",
+    "parent_user_id": "U01GGG",
+    "text": "Same. Macro for \"my trip won't save\" is drafted, posting it in a second.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b15406",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Same. Macro for \"my trip won't save\" is drafted, posting it in a second."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1793483059.717635",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "thread_ts": "1793481565.644846",
+    "parent_user_id": "U01GGG",
+    "text": "\"Sorry about this. We've found the problem and a fix is on the way. Your changes are kept on your phone and will sync once it's fixed.\"",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b47745",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "\"Sorry about this. We've found the problem and a fix is on the way. Your changes are kept on your phone and will sync once it's fixed.\""
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "edited": {
+     "user": "U01EEE",
+     "ts": "1793484275.717635"
+    }
+   },
+   {
+    "type": "message",
+    "ts": "1793483312.921285",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1793481565.644846",
+    "parent_user_id": "U01GGG",
+    "text": "Perfect, using it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b55636",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Perfect, using it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1795898646.873856": [
+   {
+    "type": "message",
+    "ts": "1795899646.464756",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4100 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00000",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4100 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795901659.125080",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4101 export a shared trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00001",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4101 export a shared trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795902440.696620",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4102 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00002",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4102 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795904458.298672",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4103 export a shared trip: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00003",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4103 export a shared trip: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795906182.364094",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4104 custom splits request: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00004",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4104 custom splits request: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795906924.433340",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4105 custom splits request: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00005",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4105 custom splits request: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795907808.995710",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4106 duplicate stop after offline edit: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00006",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4106 duplicate stop after offline edit: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795909327.209434",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4107 custom splits request: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00007",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4107 custom splits request: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795910754.499500",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4108 duplicate stop after offline edit: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00008",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4108 duplicate stop after offline edit: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795913018.063837",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4109 who can see my costs: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00009",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4109 who can see my costs: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795914562.235607",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4110 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00010",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4110 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795915867.002153",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4111 how do I invite someone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00011",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4111 how do I invite someone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795917274.116440",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4112 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00012",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4112 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795918341.356681",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4113 can a guest edit the itinerary: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00013",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4113 can a guest edit the itinerary: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795919549.963275",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4114 split shows wrong currency: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00014",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4114 split shows wrong currency: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795920827.375382",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4115 remove someone from a trip: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00015",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4115 remove someone from a trip: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795921855.399526",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4116 who can see my costs: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00016",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4116 who can see my costs: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795923658.835337",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4117 custom splits request: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00017",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4117 custom splits request: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795924780.357885",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4118 export a shared trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00018",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4118 export a shared trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795926364.069380",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4119 split shows wrong currency: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00019",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4119 split shows wrong currency: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795928140.821703",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4120 remove someone from a trip: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00020",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4120 remove someone from a trip: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795930392.308360",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4121 trip won't sync on old phone: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00021",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4121 trip won't sync on old phone: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795930937.344489",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4122 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00022",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4122 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795932354.239383",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4123 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00023",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4123 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795933030.346506",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4124 remove someone from a trip: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00024",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4124 remove someone from a trip: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795933527.290723",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4125 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00025",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4125 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795935571.231838",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4126 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00026",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4126 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795936514.455085",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4127 export a shared trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00027",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4127 export a shared trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795937535.873624",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4128 how do I invite someone: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00028",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4128 how do I invite someone: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795939811.573828",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4129 split shows wrong currency: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00029",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4129 split shows wrong currency: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795941314.263209",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4130 remove someone from a trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00030",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4130 remove someone from a trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795942247.660562",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4131 trip won't sync on old phone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00031",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4131 trip won't sync on old phone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795944551.479718",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4132 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00032",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4132 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795946173.275608",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4133 invite link expired: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00033",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4133 invite link expired: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795947221.016425",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4134 trip won't sync on old phone: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00034",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4134 trip won't sync on old phone: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795947809.736952",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4135 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00035",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4135 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795948795.385274",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4136 export a shared trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00036",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4136 export a shared trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795949242.088683",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4137 invite link expired: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00037",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4137 invite link expired: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795950068.331800",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4138 custom splits request: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00038",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4138 custom splits request: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795951534.974675",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4139 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00039",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4139 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795952920.154622",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4140 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00040",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4140 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795954154.520409",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4141 duplicate stop after offline edit: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00041",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4141 duplicate stop after offline edit: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795955668.175908",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4142 who can see my costs: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00042",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4142 who can see my costs: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795957655.537345",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4143 trip won't sync on old phone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00043",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4143 trip won't sync on old phone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795959831.517586",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4144 custom splits request: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00044",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4144 custom splits request: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795961818.876078",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4145 duplicate stop after offline edit: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00045",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4145 duplicate stop after offline edit: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795962673.604396",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4146 remove someone from a trip: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00046",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4146 remove someone from a trip: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795964248.233857",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4147 trip won't sync on old phone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00047",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4147 trip won't sync on old phone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795965372.126526",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4148 duplicate stop after offline edit: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00048",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4148 duplicate stop after offline edit: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795967819.067348",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4149 how do I invite someone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00049",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4149 how do I invite someone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795970093.210581",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4150 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00050",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4150 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795971912.607533",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4151 who can see my costs: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00051",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4151 who can see my costs: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795973103.365906",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4152 who can see my costs: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00052",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4152 who can see my costs: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795975061.699464",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4153 duplicate stop after offline edit: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00053",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4153 duplicate stop after offline edit: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795975759.213946",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4154 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00054",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4154 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795976806.041839",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4155 export a shared trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00055",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4155 export a shared trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795978751.069346",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4156 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00056",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4156 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795980310.457387",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4157 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00057",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4157 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795981529.652396",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4158 export a shared trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00058",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4158 export a shared trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795983696.404861",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4159 who can see my costs: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00059",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4159 who can see my costs: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795984789.269562",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4160 split shows wrong currency: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00060",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4160 split shows wrong currency: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795986551.154443",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4161 remove someone from a trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00061",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4161 remove someone from a trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795987671.714504",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4162 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00062",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4162 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795988971.209275",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4163 can a guest edit the itinerary: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00063",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4163 can a guest edit the itinerary: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795989506.332289",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4164 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00064",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4164 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795991065.626456",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4165 who can see my costs: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00065",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4165 who can see my costs: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795991659.753858",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4166 how do I invite someone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00066",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4166 how do I invite someone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795993686.351906",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4167 duplicate stop after offline edit: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00067",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4167 duplicate stop after offline edit: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795994654.256271",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4168 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00068",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4168 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795996327.830878",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4169 can a guest edit the itinerary: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00069",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4169 can a guest edit the itinerary: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1795997957.665952",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4170 remove someone from a trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00070",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4170 remove someone from a trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796000104.014228",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4171 how do I invite someone: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00071",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4171 how do I invite someone: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796000653.076563",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4172 how do I invite someone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00072",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4172 how do I invite someone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796002317.015809",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4173 duplicate stop after offline edit: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00073",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4173 duplicate stop after offline edit: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796004093.032707",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4174 trip won't sync on old phone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00074",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4174 trip won't sync on old phone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796006331.662869",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4175 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00075",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4175 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796006900.721464",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4176 duplicate stop after offline edit: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00076",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4176 duplicate stop after offline edit: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796007518.718843",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4177 who can see my costs: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00077",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4177 who can see my costs: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796008635.882696",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4178 custom splits request: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00078",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4178 custom splits request: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796010741.132439",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4179 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00079",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4179 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796011999.609235",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4180 who can see my costs: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00080",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4180 who can see my costs: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796012859.568851",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4181 can a guest edit the itinerary: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00081",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4181 can a guest edit the itinerary: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796015046.114831",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4182 custom splits request: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00082",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4182 custom splits request: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796015712.677426",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4183 can a guest edit the itinerary: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00083",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4183 can a guest edit the itinerary: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796017240.237894",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4184 split shows wrong currency: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00084",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4184 split shows wrong currency: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796017710.933376",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4185 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00085",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4185 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796019116.888288",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4186 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00086",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4186 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796021110.399359",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4187 custom splits request: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00087",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4187 custom splits request: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796022666.039029",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4188 who can see my costs: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00088",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4188 who can see my costs: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796024730.073663",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4189 custom splits request: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00089",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4189 custom splits request: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796026708.817637",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4190 duplicate stop after offline edit: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00090",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4190 duplicate stop after offline edit: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796028195.809938",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4191 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00091",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4191 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796029839.853015",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4192 custom splits request: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00092",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4192 custom splits request: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796031466.595410",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4193 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00093",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4193 duplicate stop after offline edit: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796033553.857717",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4194 how do I invite someone: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00094",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4194 how do I invite someone: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796035828.498318",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4195 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00095",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4195 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796036428.704503",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4196 trip won't sync on old phone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00096",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4196 trip won't sync on old phone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796038166.067303",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4197 split shows wrong currency: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00097",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4197 split shows wrong currency: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796039152.838423",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4198 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00098",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4198 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796040574.605817",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4199 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00099",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4199 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796041563.233166",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4200 trip won't sync on old phone: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00100",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4200 trip won't sync on old phone: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796043428.912833",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4201 custom splits request: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00101",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4201 custom splits request: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796044177.483765",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4202 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00102",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4202 duplicate stop after offline edit: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796044651.703552",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4203 custom splits request: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00103",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4203 custom splits request: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796046088.060218",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4204 export a shared trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00104",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4204 export a shared trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796047971.600083",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4205 duplicate stop after offline edit: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00105",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4205 duplicate stop after offline edit: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796049182.281519",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4206 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00106",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4206 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796049795.606262",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4207 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00107",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4207 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796050751.881748",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4208 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00108",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4208 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796052761.459710",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4209 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00109",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4209 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796053951.243492",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4210 custom splits request: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00110",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4210 custom splits request: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796056343.118436",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4211 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00111",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4211 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796057787.991696",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4212 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00112",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4212 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796059158.810551",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4213 remove someone from a trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00113",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4213 remove someone from a trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796060353.367705",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4214 remove someone from a trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00114",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4214 remove someone from a trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796062424.226706",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4215 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00115",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4215 can a guest edit the itinerary: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796063700.536880",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4216 export a shared trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00116",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4216 export a shared trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796065163.860634",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4217 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00117",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4217 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796066516.507702",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4218 remove someone from a trip: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00118",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4218 remove someone from a trip: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796067514.214359",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4219 split shows wrong currency: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00119",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4219 split shows wrong currency: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796068988.339376",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4220 duplicate stop after offline edit: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00120",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4220 duplicate stop after offline edit: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796069630.482680",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4221 remove someone from a trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00121",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4221 remove someone from a trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796070877.549805",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4222 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00122",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4222 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796071606.290364",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4223 trip won't sync on old phone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00123",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4223 trip won't sync on old phone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796072388.054641",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4224 trip won't sync on old phone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00124",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4224 trip won't sync on old phone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796073313.306087",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4225 invite link expired: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00125",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4225 invite link expired: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796074867.735819",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4226 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00126",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4226 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796076476.633136",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4227 export a shared trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00127",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4227 export a shared trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796078636.983059",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4228 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00128",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4228 can a guest edit the itinerary: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796080345.183011",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4229 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00129",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4229 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796081851.208640",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4230 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00130",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4230 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796083632.638790",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4231 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00131",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4231 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796084347.901486",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4232 custom splits request: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00132",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4232 custom splits request: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796086331.249315",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4233 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00133",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4233 can a guest edit the itinerary: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796087831.001037",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4234 split shows wrong currency: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00134",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4234 split shows wrong currency: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796089000.413093",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4235 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00135",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4235 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796090558.458664",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4236 can a guest edit the itinerary: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00136",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4236 can a guest edit the itinerary: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796091329.760898",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4237 invite link expired: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00137",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4237 invite link expired: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796091780.740333",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4238 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00138",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4238 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796092777.094413",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4239 duplicate stop after offline edit: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00139",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4239 duplicate stop after offline edit: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796093869.421296",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4240 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00140",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4240 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796094767.245506",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4241 custom splits request: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00141",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4241 custom splits request: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796097082.909237",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4242 how do I invite someone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00142",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4242 how do I invite someone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796098305.277889",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4243 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00143",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4243 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796099797.210887",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4244 split shows wrong currency: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00144",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4244 split shows wrong currency: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796100941.554878",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4245 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00145",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4245 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796102862.902841",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4246 duplicate stop after offline edit: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00146",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4246 duplicate stop after offline edit: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796103480.719716",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4247 export a shared trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00147",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4247 export a shared trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796104676.889335",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4248 duplicate stop after offline edit: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00148",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4248 duplicate stop after offline edit: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796106364.007104",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4249 remove someone from a trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00149",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4249 remove someone from a trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796107467.982943",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4250 can a guest edit the itinerary: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00150",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4250 can a guest edit the itinerary: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796108812.150391",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4251 can a guest edit the itinerary: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00151",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4251 can a guest edit the itinerary: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796110331.236878",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4252 custom splits request: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00152",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4252 custom splits request: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796111854.086974",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4253 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00153",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4253 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796113337.249909",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4254 remove someone from a trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00154",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4254 remove someone from a trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796114161.670971",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4255 invite link expired: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00155",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4255 invite link expired: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796115737.985527",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4256 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00156",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4256 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796116887.252398",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4257 how do I invite someone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00157",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4257 how do I invite someone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796118375.499973",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4258 custom splits request: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00158",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4258 custom splits request: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796120373.587902",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4259 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00159",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4259 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796122638.784925",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4260 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00160",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4260 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796123410.808450",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4261 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00161",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4261 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796124426.704211",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4262 split shows wrong currency: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00162",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4262 split shows wrong currency: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796125442.274785",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4263 duplicate stop after offline edit: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00163",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4263 duplicate stop after offline edit: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796127821.870849",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4264 split shows wrong currency: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00164",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4264 split shows wrong currency: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796130055.617961",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4265 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00165",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4265 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796131396.838064",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4266 invite link expired: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00166",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4266 invite link expired: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796132927.565257",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4267 trip won't sync on old phone: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00167",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4267 trip won't sync on old phone: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796134553.831635",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4268 who can see my costs: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00168",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4268 who can see my costs: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796136567.666715",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4269 how do I invite someone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00169",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4269 how do I invite someone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796138331.040150",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4270 invite link expired: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00170",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4270 invite link expired: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796140588.489093",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4271 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00171",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4271 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796142961.814814",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4272 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00172",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4272 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796145397.170786",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4273 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00173",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4273 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796147298.630521",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4274 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00174",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4274 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796149307.793715",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4275 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00175",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4275 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796150949.702833",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4276 split shows wrong currency: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00176",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4276 split shows wrong currency: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796152073.987347",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4277 can a guest edit the itinerary: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00177",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4277 can a guest edit the itinerary: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796153163.058734",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4278 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00178",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4278 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796154004.011892",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4279 trip won't sync on old phone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00179",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4279 trip won't sync on old phone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796155848.527556",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4280 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00180",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4280 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796157495.743710",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4281 remove someone from a trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00181",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4281 remove someone from a trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796159346.600842",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4282 invite link expired: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00182",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4282 invite link expired: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796161277.004273",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4283 duplicate stop after offline edit: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00183",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4283 duplicate stop after offline edit: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796163240.590609",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4284 how do I invite someone: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00184",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4284 how do I invite someone: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796165560.985798",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4285 remove someone from a trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00185",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4285 remove someone from a trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796166074.788213",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4286 duplicate stop after offline edit: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00186",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4286 duplicate stop after offline edit: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796167477.383193",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4287 can a guest edit the itinerary: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00187",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4287 can a guest edit the itinerary: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796168946.560038",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4288 duplicate stop after offline edit: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00188",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4288 duplicate stop after offline edit: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796170374.492131",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4289 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00189",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4289 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796172546.661866",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4290 can a guest edit the itinerary: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00190",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4290 can a guest edit the itinerary: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796173885.099723",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4291 export a shared trip: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00191",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4291 export a shared trip: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796174797.167248",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4292 remove someone from a trip: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00192",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4292 remove someone from a trip: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796176476.593446",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4293 custom splits request: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00193",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4293 custom splits request: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796178844.403826",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4294 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00194",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4294 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796179389.042113",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4295 split shows wrong currency: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00195",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4295 split shows wrong currency: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796180412.059995",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4296 export a shared trip: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00196",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4296 export a shared trip: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796182381.975733",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4297 how do I invite someone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00197",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4297 how do I invite someone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796183920.405643",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4298 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00198",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4298 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796185943.019586",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4299 how do I invite someone: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00199",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4299 how do I invite someone: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796187396.095619",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4300 trip won't sync on old phone: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00200",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4300 trip won't sync on old phone: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796188326.448037",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4301 duplicate stop after offline edit: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00201",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4301 duplicate stop after offline edit: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796189192.285963",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4302 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00202",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4302 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796189712.411083",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4303 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00203",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4303 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796192105.310036",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4304 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00204",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4304 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796193251.536757",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4305 remove someone from a trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00205",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4305 remove someone from a trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796195147.155638",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4306 split shows wrong currency: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00206",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4306 split shows wrong currency: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796195619.421299",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4307 how do I invite someone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00207",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4307 how do I invite someone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796196192.753615",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4308 export a shared trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00208",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4308 export a shared trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796197721.842643",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4309 can a guest edit the itinerary: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00209",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4309 can a guest edit the itinerary: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796199541.844006",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4310 trip won't sync on old phone: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00210",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4310 trip won't sync on old phone: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796201155.816462",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4311 remove someone from a trip: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00211",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4311 remove someone from a trip: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796202690.366108",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4312 trip won't sync on old phone: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00212",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4312 trip won't sync on old phone: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796203460.939038",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4313 how do I invite someone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00213",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4313 how do I invite someone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796204658.230770",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4314 trip won't sync on old phone: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00214",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4314 trip won't sync on old phone: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796206067.268358",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4315 duplicate stop after offline edit: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00215",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4315 duplicate stop after offline edit: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796207915.796818",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4316 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00216",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4316 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796208588.072509",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4317 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00217",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4317 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796210166.697335",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4318 export a shared trip: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00218",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4318 export a shared trip: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796212220.801647",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4319 export a shared trip: answered, customer happy :slightly_smiling_face:",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00219",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4319 export a shared trip: answered, customer happy "
+         },
+         {
+          "type": "emoji",
+          "name": "slightly_smiling_face"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796214374.503917",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4320 how do I invite someone: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00220",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4320 how do I invite someone: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796216718.836388",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4321 can a guest edit the itinerary: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00221",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4321 can a guest edit the itinerary: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796217993.962679",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4322 invite link expired: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00222",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4322 invite link expired: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796219304.771201",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4323 remove someone from a trip: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00223",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4323 remove someone from a trip: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796221094.135658",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4324 invite link expired: closed, no reply",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00224",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4324 invite link expired: closed, no reply"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796222635.424656",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4325 who can see my costs: answered with the help article",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00225",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4325 who can see my costs: answered with the help article"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796223454.204919",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4326 trip won't sync on old phone: answered",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00226",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4326 trip won't sync on old phone: answered"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796224513.436393",
+    "user": "U01EEE",
+    "team": "T0MOCK",
+    "text": "#4327 custom splits request: fixed by updating the app",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00227",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4327 custom splits request: fixed by updating the app"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796225541.413216",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "text": "#4328 who can see my costs: bug filed",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00228",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4328 who can see my costs: bug filed"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796227194.671941",
+    "user": "U01NNN",
+    "team": "T0MOCK",
+    "text": "#4329 can a guest edit the itinerary: logged as a feature request",
+    "thread_ts": "1795898646.873856",
+    "parent_user_id": "U01GGG",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "g00229",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "#4329 can a guest edit the itinerary: logged as a feature request"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1796258670.890414": [
+   {
+    "type": "message",
+    "ts": "1796259480.538694",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1796258670.890414",
+    "parent_user_id": "U01HHH",
+    "text": "Custom splits keeps climbing. That's the next thing people want, very clearly.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b96253",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Custom splits keeps climbing. That's the next thing people want, very clearly."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796260089.543233",
+    "user": "U01SELF",
+    "team": "T0MOCK",
+    "thread_ts": "1796258670.890414",
+    "parent_user_id": "U01HHH",
+    "text": "Agreed. It's next on the roadmap, kickoff next week.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b89398",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Agreed. It's next on the roadmap, kickoff next week."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1796663305.247868": [
+   {
+    "type": "message",
+    "ts": "1796663501.511935",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1796663305.247868",
+    "parent_user_id": "U01CCC",
+    "text": "Zero tickets about it. Hana's friend in Osaka tested it for us too :jp:",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b56662",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Zero tickets about it. Hana's friend in Osaka tested it for us too "
+         },
+         {
+          "type": "emoji",
+          "name": "jp"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "message",
+    "ts": "1796664290.245312",
+    "user": "U01HHH",
+    "team": "T0MOCK",
+    "thread_ts": "1796663305.247868",
+    "parent_user_id": "U01CCC",
+    "text": "問題なし！ (No problems!)",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b25719",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "問題なし！ (No problems!)"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "files": [
+  {
+   "file_id": "F00041ORT",
+   "message_ts": "1789147042.040340",
+   "name": "F00041ORT",
+   "mimetype": "",
+   "size": 0,
+   "user": null,
+   "permalink": null,
+   "status": "unavailable: hidden_by_limit",
+   "downloaded_as": null
+  },
+  {
+   "file_id": "F00042ORT",
+   "message_ts": "1796258670.890414",
+   "name": "launch-week-tickets.csv",
+   "mimetype": "text/plain",
+   "size": 115,
+   "user": "U01HHH",
+   "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00042ORT/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_support_C0SUPPORT_1aea7ffe.zip",
+   "zip_entry": "F00042ORT_launch-week-tickets.csv"
+  },
+  {
+   "file_id": "F00043ORT",
+   "message_ts": "1796258670.890414",
+   "name": "launch-week-tickets.png",
+   "mimetype": "image/png",
+   "size": 2610,
+   "user": "U01HHH",
+   "permalink": "https://fernwood-labs.example.com/files/U01HHH/F00043ORT/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_support_C0SUPPORT_1aea7ffe.zip",
+   "zip_entry": "F00043ORT_launch-week-tickets.png"
+  }
+ ]
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/prisant-labs/message-export-archive-for-slack/security/policy
+    about: Please report it in private, not in a public issue. This page says how.

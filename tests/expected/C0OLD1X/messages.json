@@ -1,0 +1,373 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "creator": "U01SELF",
+  "id": "C0OLD1X",
+  "is_archived": true,
+  "is_channel": true,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "name": "driftwood-1x",
+  "name_normalized": "driftwood-1x",
+  "num_members": 6,
+  "purpose": {
+   "creator": "U01SELF",
+   "last_set": 1789052400,
+   "value": "Last fixes for Driftwood 1.x."
+  },
+  "topic": {
+   "creator": "U01SELF",
+   "last_set": 1789052400,
+   "value": "Archived. Driftwood 1.x is in maintenance; ask in #eng-backend."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0OLD1X",
+ "info_as_of": "2026-12-09T15:59:39.294Z",
+ "label": "#driftwood-1x",
+ "messages": {
+  "1789149770.518919": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b46851",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "1.9.4 regression run done. One flaky test on Android, nothing real.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789150367.735398",
+    "reply_count": 1,
+    "reply_users": [
+     "U01DDD"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "1.9.4 regression run done. One flaky test on Android, nothing real.",
+    "thread_ts": "1789149770.518919",
+    "ts": "1789149770.518919",
+    "type": "message",
+    "user": "U01EEE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789149770.518919",
+   "versions": []
+  },
+  "1789150367.735398": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "reply",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b75309",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "The flaky one is the date picker test again. I'll quarantine it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01EEE",
+    "team": "T0MOCK",
+    "text": "The flaky one is the date picker test again. I'll quarantine it.",
+    "thread_ts": "1789149770.518919",
+    "ts": "1789150367.735398",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789149770.518919",
+   "versions": []
+  },
+  "1789514794.940365": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72590",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789515565.092242",
+    "reactions": [
+     {
+      "count": 2,
+      "name": "tada",
+      "users": [
+       "U01GGG",
+       "U01SELF"
+      ]
+     }
+    ],
+    "reply_count": 1,
+    "reply_users": [
+     "U01GGG"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7.",
+    "thread_ts": "1789514794.940365",
+    "ts": "1789514794.940365",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789514794.940365",
+   "versions": []
+  },
+  "1789515565.092242": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "reply",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b89618",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Three customers asked for exactly this last month. Thank you!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01OOO",
+    "team": "T0MOCK",
+    "text": "Three customers asked for exactly this last month. Thank you!",
+    "thread_ts": "1789514794.940365",
+    "ts": "1789515565.092242",
+    "type": "message",
+    "user": "U01GGG"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789514794.940365",
+   "versions": []
+  },
+  "1789923898.131946": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b50279",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0ENGBE",
+          "type": "channel"
+         },
+         {
+          "text": ".",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "reactions": [
+     {
+      "count": 4,
+      "name": "+1",
+      "users": [
+       "U01DDD",
+       "U01EEE",
+       "U01OOO",
+       "U01SELF"
+      ]
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to <#C0ENGBE|eng-backend>.",
+    "ts": "1789923898.131946",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790285762.263180": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "attachments": [
+     {
+      "fallback": "help.example.com: Driftwood 1.9.5 release notes",
+      "from_url": "https://help.example.com/release-notes/1-9-5",
+      "id": 1,
+      "original_url": "https://help.example.com/release-notes/1-9-5",
+      "service_name": "help.example.com",
+      "text": "Faster trip loading and photo exports.",
+      "title": "Driftwood 1.9.5 release notes",
+      "title_link": "https://help.example.com/release-notes/1-9-5"
+     }
+    ],
+    "blocks": [
+     {
+      "block_id": "b63132",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "1.9.5 is in the stores. Release notes: ",
+          "type": "text"
+         },
+         {
+          "text": "Driftwood 1.9.5",
+          "type": "link",
+          "url": "https://help.example.com/release-notes/1-9-5"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "1.9.5 is in the stores. Release notes: <https://help.example.com/release-notes/1-9-5|Driftwood 1.9.5>",
+    "ts": "1790285762.263180",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790611550.445882": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b05015",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Archiving now. Thanks everyone who worked on 1.x ",
+          "type": "text"
+         },
+         {
+          "name": "wave",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Archiving now. Thanks everyone who worked on 1.x :wave:",
+    "ts": "1790611550.445882",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1790611824.336083": {
+   "first_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "first_seen_at": "2026-12-09T15:59:39.294Z",
+   "kind": "top",
+   "last_seen": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+   "last_seen_at": "2026-12-09T15:59:39.294Z",
+   "local_files": {},
+   "msg": {
+    "subtype": "channel_archive",
+    "team": "T0MOCK",
+    "text": "<@U01AAA> archived the channel",
+    "ts": "1790611824.336083",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

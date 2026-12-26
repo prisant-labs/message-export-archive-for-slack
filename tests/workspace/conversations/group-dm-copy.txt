@@ -1,0 +1,17 @@
+# Group DM with four people, including Max, a guest (contractor) account. Copy review in three languages.
+
+= day 68 10:00
+fay: Launch copy review! Max has the blog post and email in English, Portuguese and Spanish. @lena for the image side.
+max: Here's the hero line in all three:
+  - EN: *Plan it together.*
+  - PT: *Planejem juntos.*
+  - ES: *Planéenlo juntos.*
+  The Spanish one is the tricky one, "Planéenlo" reads a bit formal. Open to ideas.
+> lena: From the design side all three fit the hero, Spanish is longest at 17 characters.
+> sam: Spanish-speaking support folks preferred "Planifiquen juntos" in the survey, for what it's worth.
+> max: Ooh, that's better. Switching. {{react: white_check_mark=fay}}
+
+= day 69 15:20
+lena: Final hero with the real app font this time :art: {{image: blog-hero-final.png 800x450}} {{react: heart_eyes=fay,max,sam}}
+fay: Perfect. Exporting for the blog and the email now.
+max: Obrigado, Lena! 🙌🏽

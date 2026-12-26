@@ -1,0 +1,1682 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "creator": "U01AAA",
+  "id": "C0ENGBE",
+  "is_archived": false,
+  "is_channel": true,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "name": "eng-backend",
+  "name_normalized": "eng-backend",
+  "num_members": 6,
+  "purpose": {
+   "creator": "U01AAA",
+   "last_set": 1789052400,
+   "value": "Backend engineering."
+  },
+  "topic": {
+   "creator": "U01AAA",
+   "last_set": 1789052400,
+   "value": "Sync service, API and data. Deploys go in #deploys."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0ENGBE",
+ "info_as_of": "2026-12-09T15:59:22.993Z",
+ "label": "#eng-backend",
+ "messages": {
+  "1789237887.416478": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b24231",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Proposal for shared-trip sync: keep per-field versions on each itinerary item, merge field by field, and fall back to last-write-wins per field. Notes: ",
+          "type": "text"
+         },
+         {
+          "text": "Sync merge rules",
+          "type": "link",
+          "url": "https://docs.example.com/sync-merge-rules"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789244444.621887",
+    "reply_count": 5,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC",
+     "U01OOO"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Proposal for shared-trip sync: keep per-field versions on each itinerary item, merge field by field, and fall back to last-write-wins per field. Notes: <https://docs.example.com/sync-merge-rules|Sync merge rules>",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789237887.416478",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789239242.175181": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b91420",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Per-field makes sense. What about deletes racing with edits?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Per-field makes sense. What about deletes racing with edits?",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789239242.175181",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789240795.935587": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b46494",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Delete wins, and the person whose edit was dropped gets the conflict note. Bea is designing it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Delete wins, and the person whose edit was dropped gets the conflict note. Bea is designing it.",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789240795.935587",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789242093.337048": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b30380",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "We hit that race on the old notes sync. A tombstone with the delete time solved it, happy to dig up the PR.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "We hit that race on the old notes sync. A tombstone with the delete time solved it, happy to dig up the PR.",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789242093.337048",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789243282.302770": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b61561",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Yes please!",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Yes please!",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789243282.302770",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789244444.621887": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "attachments": [
+     {
+      "fallback": "git.example.com: Tombstones for deleted notes #812",
+      "from_url": "https://git.example.com/driftwood/sync/pull/812",
+      "id": 1,
+      "original_url": "https://git.example.com/driftwood/sync/pull/812",
+      "service_name": "git.example.com",
+      "text": "Keeps a deletion marker for 30 days so late edits can't bring a note back.",
+      "title": "Tombstones for deleted notes #812",
+      "title_link": "https://git.example.com/driftwood/sync/pull/812"
+     }
+    ],
+    "blocks": [
+     {
+      "block_id": "b23203",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Here: ",
+          "type": "text"
+         },
+         {
+          "text": "PR 812, tombstones for notes",
+          "type": "link",
+          "url": "https://git.example.com/driftwood/sync/pull/812"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Here: <https://git.example.com/driftwood/sync/pull/812|PR 812, tombstones for notes>",
+    "thread_ts": "1789237887.416478",
+    "ts": "1789244444.621887",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789237887.416478",
+   "versions": []
+  },
+  "1789679426.067151": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b60988",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Reminder: anything touching the trips table needs a migration review from me or Cam. The table is big and a careless index costs us an outage.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Reminder: anything touching the trips table needs a migration review from me or Cam. The table is big and a careless index costs us an outage.",
+    "ts": "1789679426.067151",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789679641.199860": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72406",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Migration for the shared trips columns. Adds two nullable columns and one concurrent index:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "text": "alter table trips add column shared_at timestamptz;\nalter table trips add column owner_id bigint;\ncreate index concurrently trips_owner_id_idx on trips (owner_id);",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_preformatted"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1789681873.769501",
+    "reply_count": 2,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Migration for the shared trips columns. Adds two nullable columns and one concurrent index:\n```\nalter table trips add column shared_at timestamptz;\nalter table trips add column owner_id bigint;\ncreate index concurrently trips_owner_id_idx on trips (owner_id);\n```",
+    "thread_ts": "1789679641.199860",
+    "ts": "1789679641.199860",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789679641.199860",
+   "versions": []
+  },
+  "1789680974.063421": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b53766",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Looks good. Run the index outside peak hours, please.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Looks good. Run the index outside peak hours, please.",
+    "thread_ts": "1789679641.199860",
+    "ts": "1789680974.063421",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789679641.199860",
+   "versions": []
+  },
+  "1789681873.769501": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b18458",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Will do it tonight.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Will do it tonight.",
+    "thread_ts": "1789679641.199860",
+    "ts": "1789681873.769501",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1789679641.199860",
+   "versions": []
+  },
+  "1790006811.875722": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b61812",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Friday is my last day, as most of you know. Handover doc for the notes sync and the export job: ",
+          "type": "text"
+         },
+         {
+          "text": "Omar handover",
+          "type": "link",
+          "url": "https://docs.example.com/omar-handover"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1790008523.269039",
+    "reactions": [
+     {
+      "count": 3,
+      "name": "cry",
+      "users": [
+       "U01CCC",
+       "U01AAA",
+       "U01III"
+      ]
+     },
+     {
+      "count": 1,
+      "name": "heart",
+      "users": [
+       "U01DDD"
+      ]
+     }
+    ],
+    "reply_count": 2,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Friday is my last day, as most of you know. Handover doc for the notes sync and the export job: <https://docs.example.com/omar-handover|Omar handover>",
+    "thread_ts": "1790006811.875722",
+    "ts": "1790006811.875722",
+    "type": "message",
+    "user": "U01OOO"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790006811.875722",
+   "versions": []
+  },
+  "1790008246.797721": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b88195",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thank you for the excellent handover. You'll be missed here.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01OOO",
+    "team": "T0MOCK",
+    "text": "Thank you for the excellent handover. You'll be missed here.",
+    "thread_ts": "1790006811.875722",
+    "ts": "1790008246.797721",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790006811.875722",
+   "versions": []
+  },
+  "1790008523.269039": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b85466",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Taking the export job. Ping me if anything comes up after you go, I know where you'll be ",
+          "type": "text"
+         },
+         {
+          "name": "wink",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01OOO",
+    "team": "T0MOCK",
+    "text": "Taking the export job. Ping me if anything comes up after you go, I know where you'll be :wink:",
+    "thread_ts": "1790006811.875722",
+    "ts": "1790008523.269039",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790006811.875722",
+   "versions": []
+  },
+  "1790724835.029125": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {
+    "F00031GBE": "conversations/eng-backend_C0ENGBE/attachments/F00031GBE_sync-config.yaml"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b16387",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sync service config for the shared trips rollout. Bumping replicas and making retry explicit.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1790724835,
+      "editable": false,
+      "filetype": "yaml",
+      "id": "F00031GBE",
+      "is_external": false,
+      "is_public": true,
+      "lines": 7,
+      "mimetype": "text/plain",
+      "mode": "snippet",
+      "name": "sync-config.yaml",
+      "permalink": "https://fernwood-labs.example.com/files/U01III/F00031GBE/",
+      "pretty_type": "Yaml",
+      "preview": "service: sync\nreplicas: 6\nretry:\n  attempts: 5\n  backoff_ms: 500\nqueue:\n  max_batch: 200\n",
+      "size": 89,
+      "timestamp": 1790724835,
+      "title": "Sync config",
+      "url_private": "http://localhost:8767/files/F00031GBE/sync-config.yaml",
+      "url_private_download": "http://localhost:8767/files/F00031GBE/sync-config.yaml?download=1",
+      "user": "U01III",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1790728177.259364",
+    "reply_count": 3,
+    "reply_users": [
+     "U01CCC",
+     "U01III"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Sync service config for the shared trips rollout. Bumping replicas and making retry explicit.",
+    "thread_ts": "1790724835.029125",
+    "ts": "1790724835.029125",
+    "type": "message",
+    "upload": true,
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790724835.029125",
+   "versions": []
+  },
+  "1790726287.129345": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b35659",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Batch size 200 might be too big on mobile networks. Can we try 100 in staging?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "Batch size 200 might be too big on mobile networks. Can we try 100 in staging?",
+    "thread_ts": "1790724835.029125",
+    "ts": "1790726287.129345",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790724835.029125",
+   "versions": []
+  },
+  "1790727219.303658": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b20419",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Sure, I'll run both and compare p95 latency.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "Sure, I'll run both and compare p95 latency.",
+    "thread_ts": "1790724835.029125",
+    "ts": "1790727219.303658",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790724835.029125",
+   "versions": []
+  },
+  "1790728177.259364": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b69096",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "100 is better: p95 410ms against 690ms with 200. Switching.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "100 is better: p95 410ms against 690ms with 200. Switching.",
+    "thread_ts": "1790724835.029125",
+    "ts": "1790728177.259364",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1790724835.029125",
+   "versions": []
+  },
+  "1791827432.462287": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b78981",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "The mobile client sometimes sends the same change twice after a reconnect. Is the server idempotent on change IDs?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1791830939.136535",
+    "reply_count": 3,
+    "reply_users": [
+     "U01CCC",
+     "U01DDD"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "The mobile client sometimes sends the same change twice after a reconnect. Is the server idempotent on change IDs?",
+    "thread_ts": "1791827432.462287",
+    "ts": "1791827432.462287",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791827432.462287",
+   "versions": []
+  },
+  "1791828184.030698": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b95668",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "It is, as long as the client reuses the same change ID. Are you generating a new one on retry?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "team": "T0MOCK",
+    "text": "It is, as long as the client reuses the same change ID. Are you generating a new one on retry?",
+    "thread_ts": "1791827432.462287",
+    "ts": "1791828184.030698",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791827432.462287",
+   "versions": []
+  },
+  "1791829677.528596": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b03020",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "...yes. Fixing on our side ",
+          "type": "text"
+         },
+         {
+          "name": "facepalm",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "team": "T0MOCK",
+    "text": "...yes. Fixing on our side :facepalm:",
+    "thread_ts": "1791827432.462287",
+    "ts": "1791829677.528596",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791827432.462287",
+   "versions": []
+  },
+  "1791830939.136535": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b47956",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Easy to miss. Adding a server-side warning log when we see a duplicate payload with a new ID.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "team": "T0MOCK",
+    "text": "Easy to miss. Adding a server-side warning log when we see a duplicate payload with a new ID.",
+    "thread_ts": "1791827432.462287",
+    "ts": "1791830939.136535",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1791827432.462287",
+   "versions": []
+  },
+  "1792959464.730624": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {
+    "F00032GBE": "conversations/eng-backend_C0ENGBE/attachments/F00032GBE_with_retry.py"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b54456",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Retry helper for the sync client, so we stop hand-rolling backoff in five places.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1792959464,
+      "editable": false,
+      "filetype": "python",
+      "id": "F00032GBE",
+      "is_external": false,
+      "is_public": true,
+      "lines": 12,
+      "mimetype": "text/plain",
+      "mode": "snippet",
+      "name": "with_retry.py",
+      "permalink": "https://fernwood-labs.example.com/files/U01CCC/F00032GBE/",
+      "pretty_type": "Python",
+      "preview": "import time\n\n\ndef with_retry(call, attempts=5, base=0.5):\n    \"\"\"Retry a sync call with exponential backoff and jitter.\"\"\"\n    for n in range(attempts):\n        try:\n            return call()\n        ",
+      "size": 317,
+      "timestamp": 1792959464,
+      "title": "With retry",
+      "url_private": "http://localhost:8767/files/F00032GBE/with_retry.py",
+      "url_private_download": "http://localhost:8767/files/F00032GBE/with_retry.py?download=1",
+      "user": "U01CCC",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1792962440.619957",
+    "reply_count": 3,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC",
+     "U01KKK"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Retry helper for the sync client, so we stop hand-rolling backoff in five places.",
+    "thread_ts": "1792959464.730624",
+    "ts": "1792959464.730624",
+    "type": "message",
+    "upload": true,
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792959464.730624",
+   "versions": []
+  },
+  "1792960973.001953": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b32789",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Should the jitter be random? With five clients retrying at the same moment, fixed backoff lines them all up again.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Should the jitter be random? With five clients retrying at the same moment, fixed backoff lines them all up again.",
+    "thread_ts": "1792959464.730624",
+    "ts": "1792960973.001953",
+    "type": "message",
+    "user": "U01KKK"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792959464.730624",
+   "versions": []
+  },
+  "1792961738.113208": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b13578",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Good point, adding full jitter. Thanks Kai.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Good point, adding full jitter. Thanks Kai.",
+    "thread_ts": "1792959464.730624",
+    "ts": "1792961738.113208",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792959464.730624",
+   "versions": []
+  },
+  "1792962440.619957": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b66547",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Nice catch for a week-one review.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": "Nice catch for a week-one review.",
+    "thread_ts": "1792959464.730624",
+    "ts": "1792962440.619957",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1792959464.730624",
+   "versions": []
+  },
+  "1793233327.519996": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b42782",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Before beta: should we load-test the sync service with realistic shared trips? We've only tested single-owner trips.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793236665.237692",
+    "reply_count": 3,
+    "reply_users": [
+     "U01AAA",
+     "U01III",
+     "U01SELF"
+    ],
+    "reply_users_count": 3,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Before beta: should we load-test the sync service with realistic shared trips? We've only tested single-owner trips.",
+    "thread_ts": "1793233327.519996",
+    "ts": "1793233327.519996",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793233327.519996",
+   "versions": []
+  },
+  "1793233897.819815": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b80764",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Agree, but I can't get to it before Friday.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": "Agree, but I can't get to it before Friday.",
+    "thread_ts": "1793233327.519996",
+    "ts": "1793233897.819815",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793233327.519996",
+   "versions": []
+  },
+  "1793235327.636822": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b95410",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Is it a beta blocker?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": "Is it a beta blocker?",
+    "thread_ts": "1793233327.519996",
+    "ts": "1793235327.636822",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793233327.519996",
+   "versions": []
+  },
+  "1793236665.237692": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b86301",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Not strictly. We'll watch the dashboards.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "edited": {
+     "ts": "1793237816.237692",
+     "user": "U01AAA"
+    },
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": "Not strictly. We'll watch the dashboards.",
+    "thread_ts": "1793233327.519996",
+    "ts": "1793236665.237692",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793233327.519996",
+   "versions": []
+  },
+  "1793646215.152603": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b82478",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Postmortem for the sync incident is in the incident channel. Short version: one shared trip with 40 people produced a fan-out storm, and the retry helper wasn't deployed to the worker yet. Action items:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "elements": [
+           {
+            "text": "Load-test shared trips with 50 members",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "Cap fan-out per change",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "Deploy the retry helper everywhere",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         }
+        ],
+        "indent": 0,
+        "style": "ordered",
+        "type": "rich_text_list"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1793648558.559479",
+    "reply_count": 2,
+    "reply_users": [
+     "U01AAA",
+     "U01CCC"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Postmortem for the sync incident is in the incident channel. Short version: one shared trip with 40 people produced a fan-out storm, and the retry helper wasn't deployed to the worker yet. Action items:\n1. Load-test shared trips with 50 members\n2. Cap fan-out per change\n3. Deploy the retry helper everywhere",
+    "thread_ts": "1793646215.152603",
+    "ts": "1793646215.152603",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793646215.152603",
+   "versions": []
+  },
+  "1793647468.393144": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b58696",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Owning item 1. Should have done it before beta, that one's on me.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "Owning item 1. Should have done it before beta, that one's on me.",
+    "thread_ts": "1793646215.152603",
+    "ts": "1793647468.393144",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793646215.152603",
+   "versions": []
+  },
+  "1793648558.559479": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b08603",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Owning 2 and 3.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01III",
+    "team": "T0MOCK",
+    "text": "Owning 2 and 3.",
+    "thread_ts": "1793646215.152603",
+    "ts": "1793648558.559479",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1793646215.152603",
+   "versions": []
+  },
+  "1794267243.270354": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {
+    "F00033GBE": "conversations/eng-backend_C0ENGBE/attachments/F00033GBE_load-test-p95.png"
+   },
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b72626",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Load test results with 50-member trips: p95 stays under 600ms up to 3x launch traffic. Graph:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1794267243,
+      "editable": false,
+      "filetype": "png",
+      "id": "F00033GBE",
+      "is_external": false,
+      "is_public": true,
+      "mimetype": "image/png",
+      "mode": "hosted",
+      "name": "load-test-p95.png",
+      "original_h": 450,
+      "original_w": 800,
+      "permalink": "https://fernwood-labs.example.com/files/U01AAA/F00033GBE/",
+      "pretty_type": "PNG",
+      "size": 3032,
+      "thumb_360": "http://localhost:8767/files/F00033GBE/load-test-p95.png",
+      "thumb_360_h": 202,
+      "thumb_360_w": 360,
+      "timestamp": 1794267243,
+      "title": "Load test p95",
+      "url_private": "http://localhost:8767/files/F00033GBE/load-test-p95.png",
+      "url_private_download": "http://localhost:8767/files/F00033GBE/load-test-p95.png?download=1",
+      "user": "U01AAA",
+      "user_team": "T0MOCK"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1794268054.705523",
+    "reply_count": 2,
+    "reply_users": [
+     "U01III",
+     "U01SELF"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Load test results with 50-member trips: p95 stays under 600ms up to 3x launch traffic. Graph:",
+    "thread_ts": "1794267243.270354",
+    "ts": "1794267243.270354",
+    "type": "message",
+    "upload": true,
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794267243.270354",
+   "versions": []
+  },
+  "1794267753.865344": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b56580",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "chart_with_upwards_trend",
+          "type": "emoji"
+         },
+         {
+          "text": " Good. Fan-out cap is visible in the graph, the old spike is gone.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": ":chart_with_upwards_trend: Good. Fan-out cap is visible in the graph, the old spike is gone.",
+    "thread_ts": "1794267243.270354",
+    "ts": "1794267753.865344",
+    "type": "message",
+    "user": "U01III"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794267243.270354",
+   "versions": []
+  },
+  "1794268054.705523": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b13064",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That's the evidence I needed for the go decision. Thanks.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": "That's the evidence I needed for the go decision. Thanks.",
+    "thread_ts": "1794267243.270354",
+    "ts": "1794268054.705523",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794267243.270354",
+   "versions": []
+  },
+  "1796235368.823025": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "top",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b81447",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Post-launch: sync error rate is 0.04%, the lowest it has ever been. The per-field merge is doing its job.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1796235932.928840",
+    "reply_count": 1,
+    "reply_users": [
+     "U01AAA"
+    ],
+    "reply_users_count": 1,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Post-launch: sync error rate is 0.04%, the lowest it has ever been. The per-field merge is doing its job.",
+    "thread_ts": "1796235368.823025",
+    "ts": "1796235368.823025",
+    "type": "message",
+    "user": "U01CCC"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796235368.823025",
+   "versions": []
+  },
+  "1796235932.928840": {
+   "first_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "first_seen_at": "2026-12-09T15:59:22.993Z",
+   "kind": "reply",
+   "last_seen": "f398789e-d2ce-4824-9960-6b5344bde52c",
+   "last_seen_at": "2026-12-09T15:59:22.993Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b01717",
+      "elements": [
+       {
+        "elements": [
+         {
+          "name": "tada",
+          "type": "emoji"
+         },
+         {
+          "text": " Great work everyone.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01CCC",
+    "team": "T0MOCK",
+    "text": ":tada: Great work everyone.",
+    "thread_ts": "1796235368.823025",
+    "ts": "1796235932.928840",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796235368.823025",
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

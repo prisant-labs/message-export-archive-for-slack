@@ -1,0 +1,14 @@
+# DM with Omar, whose account is deactivated after he leaves on day 14.
+
+= day 3 14:00
+sam: Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get.
+omar: Of course. Thursday after standup?
+sam: Perfect.
+
+= day 9 11:20
+omar: Here's the export format doc I mentioned. It's a bit dated but the shapes are right. {{file: export-format.pdf}}
+sam: Thanks! This is great.
+
+= day 14 17:30
+sam: Thank you for everything, Omar. Keep in touch!
+omar: Will do. Good luck with shared trips, I'll be watching the launch :wave:

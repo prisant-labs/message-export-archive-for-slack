@@ -1,0 +1,31 @@
+# #eng-reviews: an app posting Block Kit messages (header, section, context, buttons) and an incoming webhook
+# with its own name and icon. People claim reviews in threads.
+
+= day 41 10:10
+reviewbot: *Kai Mensah* opened a pull request: [Invite email template for shared trips](https://git.example.com/driftwood/web/pull/941) {{header: Review requested}} {{context: driftwood/web · +214 −37 · 6 files changed}} {{buttons: Review | Approve | Snooze}}
+> ari: :eyes: taking this one.
+> ari: Approved with two small comments about the plain-text version of the email.
+> kai: Fixed both, merging. Thanks!
+
+= day 47 15:30
+reviewbot: *Cam Nguyen* opened a pull request: [Per-field merge for itinerary items](https://git.example.com/driftwood/sync/pull/1203) {{header: Review requested}} {{context: driftwood/sync · +1,048 −212 · 23 files changed · needs 2 approvals}} {{buttons: Review | Approve | Snooze}}
+> ivan: :eyes: I'll do the retry and config parts.
+> ari: I'll take the merge rules.
+> cam: Thanks both. The tests in `merge_rules_test.go` are the best place to start.
+
+= day 52 13:25
+statusbot: :large_orange_circle: *Degraded performance*: some trips are not saving. We're investigating.
+= day 52 14:05
+statusbot: :large_green_circle: *Monitoring*: a fix is in place and saving works again. We're watching closely.
+= day 53 09:15
+statusbot: :white_check_mark: *Resolved*: trip saving has been working normally since yesterday afternoon.
+
+= day 64 11:00
+reviewbot: *Ari Lee* opened a pull request: [Single-use invite links with request-access fallback](https://git.example.com/driftwood/api/pull/377) {{header: Review requested}} {{context: driftwood/api · +388 −95 · 9 files changed · security label}} {{divider}} {{buttons: Review | Approve | Snooze}}
+> cam: :eyes:
+> cam: Looks right. One question: what happens to links already sent before this ships?
+> ari: They keep working once, then become single use. Covered in the migration test.
+> cam: Approved.
+
+= day 80 07:55
+statusbot: :large_blue_circle: *Scheduled*: new features rolling out today between 08:00 and 12:00. No downtime expected.

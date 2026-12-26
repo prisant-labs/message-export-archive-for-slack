@@ -1,0 +1,825 @@
+{
+ "conversation": {
+  "connected_team_ids": [
+   "T0MOCK",
+   "T0TIDE"
+  ],
+  "context_team_id": "T0MOCK",
+  "created": 1794153600,
+  "creator": "U01SELF",
+  "id": "C0EXTMAPS",
+  "is_archived": false,
+  "is_channel": true,
+  "is_ext_shared": true,
+  "is_general": false,
+  "is_group": false,
+  "is_mpim": false,
+  "is_org_shared": false,
+  "is_private": false,
+  "is_shared": true,
+  "name": "ext-tidewater-maps",
+  "name_normalized": "ext-tidewater-maps",
+  "num_members": 5,
+  "purpose": {
+   "creator": "U01SELF",
+   "last_set": 1794153600,
+   "value": "Offline maps data: licence, tile format and timeline."
+  },
+  "shared_team_ids": [
+   "T0MOCK",
+   "T0TIDE"
+  ],
+  "topic": {
+   "creator": "U01SELF",
+   "last_set": 1794153600,
+   "value": "Shared with Tidewater Maps. Nothing confidential about customers here."
+  }
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "C0EXTMAPS",
+ "info_as_of": "2026-12-09T15:59:36.900Z",
+ "label": "#ext-tidewater-maps",
+ "messages": {
+  "1794179137.850872": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "purpose": "Offline maps data: licence, tile format and timeline.",
+    "subtype": "channel_purpose",
+    "team": "T0MOCK",
+    "text": "<@U01SELF> set the channel description: Offline maps data: licence, tile format and timeline.",
+    "ts": "1794179137.850872",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794179512.831768": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b06529",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Welcome Tidewater folks ",
+          "type": "text"
+         },
+         {
+          "name": "wave",
+          "type": "emoji"
+         },
+         {
+          "text": " This channel is shared between our two companies. ",
+          "type": "text"
+         },
+         {
+          "type": "user",
+          "user_id": "U01DDD"
+         },
+         {
+          "text": " leads the offline maps work on our side, ",
+          "type": "text"
+         },
+         {
+          "type": "user",
+          "user_id": "U01AAA"
+         },
+         {
+          "text": " for anything about servers.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Welcome Tidewater folks :wave: This channel is shared between our two companies. <@U01DDD> leads the offline maps work on our side, <@U01AAA> for anything about servers.",
+    "ts": "1794179512.831768",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794179699.123224": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "source_team": "T0TIDE",
+    "subtype": "channel_join",
+    "team": "T0TIDE",
+    "text": "<@U0TROSA> has joined the channel",
+    "ts": "1794179699.123224",
+    "type": "message",
+    "user": "U0TROSA",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794179838.766476": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b11720",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "Hej from Stockholm! Thanks for setting this up. I handle the licence side, Tomás is joining for the technical questions.",
+    "ts": "1794179838.766476",
+    "type": "message",
+    "user": "U0TROSA",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794180027.698083": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "source_team": "T0TIDE",
+    "subtype": "channel_join",
+    "team": "T0TIDE",
+    "text": "<@U0TTOMAS> has joined the channel",
+    "ts": "1794180027.698083",
+    "type": "message",
+    "user": "U0TTOMAS",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794180075.321026": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b04664",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Hola a todos. Happy to help with tile formats and update schedules.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "Hola a todos. Happy to help with tile formats and update schedules.",
+    "ts": "1794180075.321026",
+    "type": "message",
+    "user": "U0TTOMAS",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1794248690.654069": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b13704",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1794251598.473563",
+    "reply_count": 3,
+    "reply_users": [
+     "U01DDD",
+     "U0TTOMAS"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "First question: how big is a typical city pack? We'd like offline maps to fit under 100 MB for a weekend trip.",
+    "thread_ts": "1794248690.654069",
+    "ts": "1794248690.654069",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794248690.654069",
+   "versions": []
+  },
+  "1794249926.137464": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b10982",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "text": "city         zoom<=14   zoom<=16\nLisbon       18 MB      44 MB\nTokyo (23 wards) 31 MB  88 MB\nMexico City  27 MB      79 MB",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_preformatted"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "Vector tiles, zoom 0 to 16: about 40 to 90 MB for a large city. Rough sizes:\n```\ncity         zoom&lt;=14   zoom&lt;=16\nLisbon       18 MB      44 MB\nTokyo (23 wards) 31 MB  88 MB\nMexico City  27 MB      79 MB\n```",
+    "thread_ts": "1794248690.654069",
+    "ts": "1794249926.137464",
+    "type": "message",
+    "user": "U0TTOMAS",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794248690.654069",
+   "versions": []
+  },
+  "1794250146.109890": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b89756",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That works. We'd cap at zoom 16 and let people pick the area.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "team": "T0MOCK",
+    "text": "That works. We'd cap at zoom 16 and let people pick the area.",
+    "thread_ts": "1794248690.654069",
+    "ts": "1794250146.109890",
+    "type": "message",
+    "user": "U01DDD"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794248690.654069",
+   "versions": []
+  },
+  "1794251598.473563": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b16194",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01DDD",
+    "reactions": [
+     {
+      "count": 2,
+      "name": "+1",
+      "users": [
+       "U01DDD",
+       "U01AAA"
+      ]
+     }
+    ],
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "Area picking is what most of our clients do. Rectangles, not polygons, it keeps the packs cacheable.",
+    "thread_ts": "1794248690.654069",
+    "ts": "1794251598.473563",
+    "type": "message",
+    "user": "U0TTOMAS",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794248690.654069",
+   "versions": []
+  },
+  "1794433009.010237": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b37571",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Draft licence is in our Drive. Commenting is open to Sam and Ari.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "display_as_bot": false,
+    "files": [
+     {
+      "created": 1794433009,
+      "editable": false,
+      "external_type": "gdrive",
+      "external_url": "https://docs.example.com/d/tidewater-licence-draft",
+      "filetype": "gdoc",
+      "id": "F00044APS",
+      "is_external": true,
+      "is_public": true,
+      "mimetype": "application/vnd.google-apps.document",
+      "mode": "external",
+      "name": "Tidewater data licence (draft)",
+      "permalink": "https://fernwood-labs.example.com/files/U0TROSA/F00044APS/",
+      "pretty_type": "Google Docs",
+      "size": 0,
+      "timestamp": 1794433009,
+      "title": "Tidewater data licence (draft)",
+      "url_private": "http://localhost:8767/external/F00044APS",
+      "user": "U0TROSA",
+      "user_team": "T0TIDE"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1794434906.671492",
+    "reply_count": 3,
+    "reply_users": [
+     "U01SELF",
+     "U0TROSA"
+    ],
+    "reply_users_count": 2,
+    "source_team": "T0TIDE",
+    "subscribed": false,
+    "team": "T0TIDE",
+    "text": "Draft licence is in our Drive. Commenting is open to Sam and Ari.",
+    "thread_ts": "1794433009.010237",
+    "ts": "1794433009.010237",
+    "type": "message",
+    "upload": false,
+    "user": "U0TROSA",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794433009.010237",
+   "versions": []
+  },
+  "1794433694.765465": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b67536",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U0TROSA",
+    "team": "T0MOCK",
+    "text": "Thanks Rosa. Legal is reading it this week. Main question on our side is caching on devices for trips longer than 30 days.",
+    "thread_ts": "1794433009.010237",
+    "ts": "1794433694.765465",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794433009.010237",
+   "versions": []
+  },
+  "1794434705.320347": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b77442",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That's a common one. We can do 90 days for trips, it's in clause 4b already.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U0TROSA",
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "That's a common one. We can do 90 days for trips, it's in clause 4b already.",
+    "thread_ts": "1794433009.010237",
+    "ts": "1794434705.320347",
+    "type": "message",
+    "user": "U0TROSA",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794433009.010237",
+   "versions": []
+  },
+  "1794434906.671492": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b27782",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Great, that answers it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U0TROSA",
+    "team": "T0MOCK",
+    "text": "Great, that answers it.",
+    "thread_ts": "1794433009.010237",
+    "ts": "1794434906.671492",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1794433009.010237",
+   "versions": []
+  },
+  "1795021540.591372": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b24048",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1795022570.411775",
+    "reply_count": 2,
+    "reply_users": [
+     "U01AAA",
+     "U0TTOMAS"
+    ],
+    "reply_users_count": 2,
+    "subscribed": false,
+    "team": "T0MOCK",
+    "text": "Server side: we'd mirror your weekly diffs into our own storage and build packs from there. Any rate limits on the diff feed?",
+    "thread_ts": "1795021540.591372",
+    "ts": "1795021540.591372",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795021540.591372",
+   "versions": []
+  },
+  "1795021943.135429": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b34841",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "source_team": "T0TIDE",
+    "team": "T0TIDE",
+    "text": "10 requests per minute per key, and the weekly diff is one file per region. You won't get near it.",
+    "thread_ts": "1795021540.591372",
+    "ts": "1795021943.135429",
+    "type": "message",
+    "user": "U0TTOMAS",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795021540.591372",
+   "versions": []
+  },
+  "1795022570.411775": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b94027",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Perfect, thanks.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U01AAA",
+    "team": "T0MOCK",
+    "text": "Perfect, thanks.",
+    "thread_ts": "1795021540.591372",
+    "ts": "1795022570.411775",
+    "type": "message",
+    "user": "U01AAA"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1795021540.591372",
+   "versions": []
+  },
+  "1796602909.314447": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "top",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b45859",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Congratulations on the shared trips launch! Our team planned an offsite with it already ",
+          "type": "text"
+         },
+         {
+          "name": "tada",
+          "type": "emoji"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "is_locked": false,
+    "latest_reply": "1796602994.116002",
+    "reactions": [
+     {
+      "count": 3,
+      "name": "heart",
+      "users": [
+       "U01SELF",
+       "U01DDD",
+       "U01AAA"
+      ]
+     }
+    ],
+    "reply_count": 1,
+    "reply_users": [
+     "U01SELF"
+    ],
+    "reply_users_count": 1,
+    "source_team": "T0TIDE",
+    "subscribed": false,
+    "team": "T0TIDE",
+    "text": "Congratulations on the shared trips launch! Our team planned an offsite with it already :tada:",
+    "thread_ts": "1796602909.314447",
+    "ts": "1796602909.314447",
+    "type": "message",
+    "user": "U0TROSA",
+    "user_team": "T0TIDE"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796602909.314447",
+   "versions": []
+  },
+  "1796602994.116002": {
+   "first_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "first_seen_at": "2026-12-09T15:59:36.900Z",
+   "kind": "reply",
+   "last_seen": "1c412dfd-4b6f-4714-93d4-8c582c8c3c27",
+   "last_seen_at": "2026-12-09T15:59:36.900Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b58435",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "parent_user_id": "U0TROSA",
+    "team": "T0MOCK",
+    "text": "That's lovely to hear, thank you! Offline maps kickoff is in two weeks, we'll bring the questions here.",
+    "thread_ts": "1796602909.314447",
+    "ts": "1796602994.116002",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": "1796602909.314447",
+   "versions": []
+  }
+ },
+ "type": "channel"
+}

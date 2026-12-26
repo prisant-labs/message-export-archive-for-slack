@@ -1,0 +1,53 @@
+# #random: off topic, with emoji, other languages and link previews.
+
+= day 2 13:10
+fay: Who left the sourdough starter in the office fridge? It has achieved sentience :bread: {{react: joy=ari,bea,cam,gus,noor}}
+> noor: That's mine. His name is Gerald and he's doing great.
+> gus: Gerald deserves a channel.
+
+= day 6 08:55
+lena: Guten Morgen aus Berlin! Es regnet seit drei Tagen. Wie ist das Wetter bei euch? :umbrella_with_rain_drops:
+> dee: Also raining in London, obviously.
+> sam: Sunny and 31° here, sorry :sunglasses:
+
+= day 10 19:40
+hana: 東京は今日とても暑かったです :hot_face: Anyway, here's my desk view this week. {{image: tokyo-desk.png 640x480}} {{react: heart_eyes=bea,lena,fay}}
+
+= day 18 11:11
+ari: Hot take: the best travel snack is a clementine. Portable, no packaging, smells great.
+> cam: Counterpoint: it smells great to *you*. The person next to you on the plane has opinions.
+> eli: Pretzels. Final answer.
+> bea: Dried mango, and I won't be taking questions.
+
+= day 27 15:20
+gus: Customer of the week award goes to the person who planned a 14-stop road trip through Portugal and wrote us a thank you note in the feedback form. "Driftwood saved my marriage" is now on a sticky note on my monitor. {{react: joy=sam,jo,fay heart=bea,max}}
+
+= day 39 10:00
+max: Olá pessoal! Quick question from São Paulo: does anyone have a favourite podcast about writing? Looking for something for the long drives.
+> fay: "The Copy Desk" is good, short episodes.
+> max: Obrigado!
+
+= day 55 16:45
+dee: Me after the incident week, a documentary: [this video](https://video.example.org/watch/sleepy-cat) {{unfurl: https://video.example.org/watch/sleepy-cat | A very sleepy cat | 12 seconds of a cat falling asleep mid-yawn.}} {{react: sleeping=ivan,cam,ari joy=eli}}
+
+= day 66 12:30
+kai: Board game night Thursday? I'll bring Wingspan. :bird:
+> bea: In!
+> eli: In, but I'm warning you, I'm competitive about birds.
+> ivan: Remote people can join online, right? I can play from Berlin.
+> kai: Yes, I'll set up a call.
+
+= day 74 18:05
+noor: Gerald update: he made 2 loaves and a batch of pancakes this week. {{image: gerald-pancakes.png 640x480}} {{react: pancakes=fay,gus,ari,bea,sam bread=lena}}
+> fay: Gerald is the most productive member of this company.
+> jo: I'm going to pretend I didn't read that.
+
+= day 88 14:14
+cam: Random fact of the day: the longest place name in New Zealand has 85 letters. I'm not typing it.
+> hana: 長い！
+> lena: Ha, German compound words feel personally attacked.
+
+= day 58 17:30
+kai: Anyone want a spare concert ticket for Saturday? Face value. {{deleted}}
+> eli: Me!!
+> kai: Gone to Eli. Deleting the post so nobody else asks :slightly_smiling_face:

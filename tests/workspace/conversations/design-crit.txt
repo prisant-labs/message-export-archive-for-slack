@@ -1,0 +1,56 @@
+# #design-crit (private): reviews of the shared trips screens.
+
+= day 2 10:15
+bea: !purpose Design reviews.
+bea: !topic Post work in progress early. Kind, specific, actionable.
+bea: Kicking this channel off with the first rough shared-itinerary sketches. Very early, please be brutal about the structure, not the pixels. {{image: itinerary-sketch-1.png 640x400}} {{image: itinerary-sketch-2.png 640x400}}
+> lena: Sketch 2 is clearer. In sketch 1 I can't tell whose stop is whose.
+> ari: From the engineering side, sketch 2 also maps better to how we store days.
+> bea: Sketch 2 it is. Thanks!
+
+= day 11 15:40
+lena: Avatars on itinerary stops, three options. I prefer B: initials in the person's colour, small, top right. {{image: avatars-a.png 480x300}} {{image: avatars-b.png 480x300}} {{image: avatars-c.png 480x300}} {{react: b=bea,sam,kai}}
+> sam: B. A is too loud with six people on a trip.
+> dee: B also scales down nicely on small phones.
+> lena: Danke! Going with B.
+
+= day 17 11:05
+bea: Conflict note, first pass. Shows when someone else's edit replaced yours. {{image: conflict-note-v1.png 640x400}}
+> sam: Love that it names the person. Can it link to what they changed?
+> bea: Yes, "See change" opens the stop with the other version above it.
+> ari: Note we only keep the last version, not a full history. So "See change" can show one step back, no more.
+> bea: Good to know, I'll make sure the copy doesn't promise history.
+
+= day 25 14:30
+lena: Colour check for the trip colours. All pass 3:1 against white for the avatar ring. Spreadsheet: [Trip colours contrast](https://sheets.example.com/trip-colours) {{edited}}
+> bea: :heart: thank you for doing the boring bit properly.
+
+= day 36 09:50
+bea: Cost splitting, round 2. The table is gone; "who owes who" is now sentences:
+  > Ari owes Bea €42.10
+  > Sam owes Bea €18.00
+  Is that clearer or just longer? {{image: split-sentences.png 640x400}}
+> kai: (lurking, first week) Much clearer. I'd scan for my own name, and sentences make that easy.
+> sam: Clearer. It also reads well out loud, which matters for the screen reader.
+> lena: Maybe bold the amounts? My eye goes to the names first and then hunts for the number.
+> bea: Bolded, see v3. {{image: split-sentences-v3.png 640x400}} {{react: fire=lena,kai,sam}}
+
+= day 47 16:10
+kai: Invite email, rendered in light and dark mail clients. The button looks thin in dark mode, would love eyes on it. {{image: invite-email-light.png 600x700}} {{image: invite-email-dark.png 600x700}}
+> bea: Thicken the border and use the accent colour on the text in dark mode. Otherwise it disappears.
+> kai: Fixed :raised_hands:
+> lena: Nice work for week two!
+
+= day 58 10:40
+bea: Final split screens before I post them in #product-launch for sign-off. Last chance for nitpicks. {{image: split-summary-v4.png 640x400}} {{image: settle-up-v4.png 640x400}}
+> dee: Settle-up at the bottom is much better for thumbs.
+> lena: Ship it.
+
+= day 71 13:20
+lena: Blog hero, three crops for different places: blog, email, social. {{image: hero-blog.png 800x420}} {{image: hero-email.png 600x300}} {{image: hero-social.png 600x600}}
+> bea: The social crop cuts the trip card's title. Shift it up a bit?
+> lena: Done in v2. I'll hand off to Fay. {{react: white_check_mark=bea}}
+
+= day 87 15:00
+bea: Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise. {{deletedfile}}
+> sam: No worries.

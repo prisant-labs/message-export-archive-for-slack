@@ -1,0 +1,64 @@
+name: Something is wrong
+description: A save, a merge, the viewer or the panel does not do what it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Leave out message text, names of people, channels and companies, workspace addresses and capture files. Black them out in screenshots.
+
+        Does it leak the session or your messages? Then [report it in private](https://github.com/prisant-labs/message-export-archive-for-slack/security/policy) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The panel's title shows it. For a merge, it is in the second line of merge.py.
+      placeholder: "1.5.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - The panel in Slack
+        - Merging
+        - The viewer
+        - Installing or updating
+        - The documents
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser, system and Python version
+      placeholder: Chrome 140 on Windows 11, Python 3.12
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      placeholder: |
+        1. Opened a channel
+        2. Pressed ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+      description: Copy the message on the screen, without names or message text.
+    validations:
+      required: true
+  - type: dropdown
+    id: lost
+    attributes:
+      label: Is anything missing or wrong in your files?
+      options:
+        - "No"
+        - "Yes, messages or files are missing"
+        - "Yes, something is there that should not be"
+        - I don't know
+    validations:
+      required: true

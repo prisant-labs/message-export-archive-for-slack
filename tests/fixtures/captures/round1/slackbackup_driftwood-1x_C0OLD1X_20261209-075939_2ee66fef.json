@@ -1,0 +1,411 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "2ee66fef-f935-410f-94fa-fa43b8e2117d",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:38.705Z",
+  "finished_at": "2026-12-09T15:59:39.294Z",
+  "duration_ms": 589,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/C0OLD1X",
+  "target": {
+   "kind": "conversation",
+   "channel": "C0OLD1X",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 6,
+   "thread_parents": 2,
+   "replies": 2,
+   "rechecked_threads": 0,
+   "files_seen": 0,
+   "files_downloaded": 0,
+   "api_calls": 4,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "C0OLD1X",
+  "created": 1789052400,
+  "is_archived": true,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "name": "driftwood-1x",
+  "name_normalized": "driftwood-1x",
+  "is_channel": true,
+  "is_group": false,
+  "is_mpim": false,
+  "is_private": false,
+  "is_general": false,
+  "creator": "U01SELF",
+  "num_members": 6,
+  "topic": {
+   "value": "Archived. Driftwood 1.x is in maintenance; ask in #eng-backend.",
+   "creator": "U01SELF",
+   "last_set": 1789052400
+  },
+  "purpose": {
+   "value": "Last fixes for Driftwood 1.x.",
+   "creator": "U01SELF",
+   "last_set": 1789052400
+  }
+ },
+ "directory": {
+  "users": {
+   "U01EEE": {
+    "name": "eli",
+    "real_name": "Eli Brown",
+    "display_name": "Eli",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.554Z"
+   },
+   "U01DDD": {
+    "name": "dee",
+    "real_name": "Dee Patel",
+    "display_name": "Dee P",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:06.363Z"
+   },
+   "U01OOO": {
+    "name": "omar",
+    "real_name": "Omar Reyes",
+    "display_name": "Omar",
+    "deleted": true,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:22.356Z"
+   },
+   "U01GGG": {
+    "name": "gus",
+    "real_name": "Gus Alvarez",
+    "display_name": "Gus",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.087Z"
+   },
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01AAA": {
+    "name": "ari",
+    "real_name": "Ari Lee",
+    "display_name": "Ari",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.442Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "C0OLD1X": {
+    "name": "driftwood-1x",
+    "label": "#driftwood-1x",
+    "type": "channel",
+    "members": [],
+    "looked_up_at": "2026-12-09T15:59:39.294Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789149770.518919",
+   "user": "U01EEE",
+   "team": "T0MOCK",
+   "text": "1.9.4 regression run done. One flaky test on Android, nothing real.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b46851",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "1.9.4 regression run done. One flaky test on Android, nothing real."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "thread_ts": "1789149770.518919",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01DDD"
+   ],
+   "latest_reply": "1789150367.735398",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1789514794.940365",
+   "user": "U01OOO",
+   "team": "T0MOCK",
+   "text": "Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b72590",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "tada",
+     "users": [
+      "U01GGG",
+      "U01SELF"
+     ],
+     "count": 2
+    }
+   ],
+   "thread_ts": "1789514794.940365",
+   "reply_count": 1,
+   "reply_users_count": 1,
+   "reply_users": [
+    "U01GGG"
+   ],
+   "latest_reply": "1789515565.092242",
+   "is_locked": false,
+   "subscribed": false
+  },
+  {
+   "type": "message",
+   "ts": "1789923898.131946",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to <#C0ENGBE|eng-backend>.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b50279",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to "
+        },
+        {
+         "type": "channel",
+         "channel_id": "C0ENGBE"
+        },
+        {
+         "type": "text",
+         "text": "."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "reactions": [
+    {
+     "name": "+1",
+     "users": [
+      "U01DDD",
+      "U01EEE",
+      "U01OOO",
+      "U01SELF"
+     ],
+     "count": 4
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790285762.263180",
+   "user": "U01DDD",
+   "team": "T0MOCK",
+   "text": "1.9.5 is in the stores. Release notes: <https://help.example.com/release-notes/1-9-5|Driftwood 1.9.5>",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b63132",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "1.9.5 is in the stores. Release notes: "
+        },
+        {
+         "type": "link",
+         "url": "https://help.example.com/release-notes/1-9-5",
+         "text": "Driftwood 1.9.5"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "attachments": [
+    {
+     "id": 1,
+     "from_url": "https://help.example.com/release-notes/1-9-5",
+     "original_url": "https://help.example.com/release-notes/1-9-5",
+     "fallback": "help.example.com: Driftwood 1.9.5 release notes",
+     "title": "Driftwood 1.9.5 release notes",
+     "title_link": "https://help.example.com/release-notes/1-9-5",
+     "text": "Faster trip loading and photo exports.",
+     "service_name": "help.example.com"
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790611550.445882",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "text": "Archiving now. Thanks everyone who worked on 1.x :wave:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b05015",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Archiving now. Thanks everyone who worked on 1.x "
+        },
+        {
+         "type": "emoji",
+         "name": "wave"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790611824.336083",
+   "user": "U01AAA",
+   "team": "T0MOCK",
+   "subtype": "channel_archive",
+   "text": "<@U01AAA> archived the channel"
+  }
+ ],
+ "threads": {
+  "1789149770.518919": [
+   {
+    "type": "message",
+    "ts": "1789150367.735398",
+    "user": "U01DDD",
+    "team": "T0MOCK",
+    "thread_ts": "1789149770.518919",
+    "parent_user_id": "U01EEE",
+    "text": "The flaky one is the date picker test again. I'll quarantine it.",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b75309",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "The flaky one is the date picker test again. I'll quarantine it."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "1789514794.940365": [
+   {
+    "type": "message",
+    "ts": "1789515565.092242",
+    "user": "U01GGG",
+    "team": "T0MOCK",
+    "thread_ts": "1789514794.940365",
+    "parent_user_id": "U01OOO",
+    "text": "Three customers asked for exactly this last month. Thank you!",
+    "blocks": [
+     {
+      "type": "rich_text",
+      "block_id": "b89618",
+      "elements": [
+       {
+        "type": "rich_text_section",
+        "elements": [
+         {
+          "type": "text",
+          "text": "Three customers asked for exactly this last month. Thank you!"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "files": []
+}

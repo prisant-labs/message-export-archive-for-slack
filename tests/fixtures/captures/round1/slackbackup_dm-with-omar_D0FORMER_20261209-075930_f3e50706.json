@@ -1,0 +1,320 @@
+{
+ "format": "slack-backup-capture",
+ "format_version": 1,
+ "capture": {
+  "id": "f3e50706-53a3-4852-966e-c8743af07d16",
+  "resumed_from": null,
+  "tool": "slack-backup.snippet.js",
+  "tool_version": "1.0.0",
+  "status": "complete",
+  "partial_reason": null,
+  "started_at": "2026-12-09T15:59:30.381Z",
+  "finished_at": "2026-12-09T15:59:30.709Z",
+  "duration_ms": 328,
+  "timezone": "America/Los_Angeles",
+  "workspace": {
+   "team_id": "T0MOCK",
+   "enterprise_id": null,
+   "name": "Fernwood Labs",
+   "url": "http://localhost:8767/"
+  },
+  "captured_by": {
+   "user_id": "U01SELF",
+   "name": "sam"
+  },
+  "source_url": "http://localhost:8767/client/T0MOCK/D0FORMER",
+  "target": {
+   "kind": "conversation",
+   "channel": "D0FORMER",
+   "thread_ts": null
+  },
+  "range": {
+   "mode": "all",
+   "oldest": null,
+   "latest": null
+  },
+  "options": {
+   "threads": true,
+   "recheck_days": 14,
+   "attachments": "all"
+  },
+  "limits": {
+   "max_messages": 10000,
+   "max_threads": 400,
+   "max_calls_run": 800,
+   "max_calls_day": 2000,
+   "max_file_mb": 25,
+   "max_run_mb": 250
+  },
+  "pacing": {
+   "delay_ms": 200,
+   "jitter": 0.4
+  },
+  "counts": {
+   "messages": 7,
+   "thread_parents": 0,
+   "replies": 0,
+   "rechecked_threads": 0,
+   "files_seen": 1,
+   "files_downloaded": 1,
+   "api_calls": 2,
+   "rate_limit_waits": 0
+  },
+  "errors": []
+ },
+ "conversation": {
+  "id": "D0FORMER",
+  "created": 1789225200,
+  "is_archived": false,
+  "is_org_shared": false,
+  "context_team_id": "T0MOCK",
+  "is_im": true,
+  "user": "U01OOO",
+  "is_user_deleted": true
+ },
+ "directory": {
+  "users": {
+   "U01SELF": {
+    "name": "sam",
+    "real_name": "Sam Rivera",
+    "display_name": "Sam",
+    "deleted": false,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:05.219Z"
+   },
+   "U01OOO": {
+    "name": "omar",
+    "real_name": "Omar Reyes",
+    "display_name": "Omar",
+    "deleted": true,
+    "is_bot": false,
+    "looked_up_at": "2026-12-09T15:59:22.356Z"
+   }
+  },
+  "bots": {},
+  "conversations": {
+   "D0FORMER": {
+    "name": "",
+    "label": "DM with Omar",
+    "type": "im",
+    "members": [
+     "U01OOO"
+    ],
+    "looked_up_at": "2026-12-09T15:59:30.709Z"
+   }
+  }
+ },
+ "messages": [
+  {
+   "type": "message",
+   "ts": "1789247137.312469",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b12687",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Omar, would you have time to walk me through the export job before you go? I'd like to understand what customers get."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789247472.761696",
+   "user": "U01OOO",
+   "team": "T0MOCK",
+   "text": "Of course. Thursday after standup?",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b32648",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Of course. Thursday after standup?"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789247598.059289",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Perfect.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b20725",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Perfect."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1789755813.420869",
+   "user": "U01OOO",
+   "team": "T0MOCK",
+   "text": "Here's the export format doc I mentioned. It's a bit dated but the shapes are right.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b45463",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Here's the export format doc I mentioned. It's a bit dated but the shapes are right."
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "files": [
+    {
+     "id": "F00038MER",
+     "created": 1789755813,
+     "timestamp": 1789755813,
+     "user": "U01OOO",
+     "user_team": "T0MOCK",
+     "mode": "hosted",
+     "is_external": false,
+     "is_public": false,
+     "permalink": "https://fernwood-labs.example.com/files/U01OOO/F00038MER/",
+     "editable": false,
+     "name": "export-format.pdf",
+     "title": "Export format",
+     "mimetype": "application/pdf",
+     "filetype": "pdf",
+     "pretty_type": "PDF",
+     "size": 760,
+     "url_private": "http://localhost:8767/files/F00038MER/export-format.pdf",
+     "url_private_download": "http://localhost:8767/files/F00038MER/export-format.pdf?download=1"
+    }
+   ],
+   "upload": true,
+   "display_as_bot": false
+  },
+  {
+   "type": "message",
+   "ts": "1789756189.914095",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Thanks! This is great.",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b29609",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Thanks! This is great."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790210061.445764",
+   "user": "U01SELF",
+   "team": "T0MOCK",
+   "text": "Thank you for everything, Omar. Keep in touch!",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b08258",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Thank you for everything, Omar. Keep in touch!"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "message",
+   "ts": "1790210146.271883",
+   "user": "U01OOO",
+   "team": "T0MOCK",
+   "text": "Will do. Good luck with shared trips, I'll be watching the launch :wave:",
+   "blocks": [
+    {
+     "type": "rich_text",
+     "block_id": "b73085",
+     "elements": [
+      {
+       "type": "rich_text_section",
+       "elements": [
+        {
+         "type": "text",
+         "text": "Will do. Good luck with shared trips, I'll be watching the launch "
+        },
+        {
+         "type": "emoji",
+         "name": "wave"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "threads": {},
+ "files": [
+  {
+   "file_id": "F00038MER",
+   "message_ts": "1789755813.420869",
+   "name": "export-format.pdf",
+   "mimetype": "application/pdf",
+   "size": 760,
+   "user": "U01OOO",
+   "permalink": "https://fernwood-labs.example.com/files/U01OOO/F00038MER/",
+   "status": "downloaded",
+   "downloaded_as": "slackbackup-files_dm-with-omar_D0FORMER_f3e50706.zip",
+   "zip_entry": "F00038MER_export-format.pdf"
+  }
+ ]
+}

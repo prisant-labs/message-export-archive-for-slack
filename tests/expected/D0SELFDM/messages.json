@@ -1,0 +1,367 @@
+{
+ "conversation": {
+  "context_team_id": "T0MOCK",
+  "created": 1789052400,
+  "id": "D0SELFDM",
+  "is_archived": false,
+  "is_im": true,
+  "is_org_shared": false,
+  "is_user_deleted": false,
+  "user": "U01SELF"
+ },
+ "format": "chat-export-conversation",
+ "format_version": 1,
+ "id": "D0SELFDM",
+ "info_as_of": "2026-12-09T15:59:39.945Z",
+ "label": "DM with Sam",
+ "messages": {
+  "1789051896.472161": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b65259",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "To do this week:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "elements": [
+           {
+            "text": "one-pager for shared trips",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "kickoff agenda",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "ask Omar about the export job before he leaves",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "style": {
+             "strike": true
+            },
+            "text": "book dentist",
+            "type": "text"
+           },
+           {
+            "text": " done",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         }
+        ],
+        "indent": 0,
+        "style": "bullet",
+        "type": "rich_text_list"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "To do this week:\n• one-pager for shared trips\n• kickoff agenda\n• ask Omar about the export job before he leaves\n• ~book dentist~ done",
+    "ts": "1789051896.472161",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789621873.422483": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b37252",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Query for counting trips with more than one member. Remember: ",
+          "type": "text"
+         },
+         {
+          "style": {
+           "code": true
+          },
+          "text": "members > 1 && status <> 'deleted'",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "text": "select count(*) from trips\nwhere member_count > 1 and status <> 'deleted' and created_at >= now() - interval '7 days';",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_preformatted"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Query for counting trips with more than one member. Remember: `members &gt; 1 &amp;&amp; status &lt;&gt; 'deleted'`\n```\nselect count(*) from trips\nwhere member_count &gt; 1 and status &lt;&gt; 'deleted' and created_at &gt;= now() - interval '7 days';\n```",
+    "ts": "1789621873.422483",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1789622064.787144": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b85007",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "jq to pull shared trips out of the API dump:",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "text": "jq '.items[] | select(.members | length > 1) | {id, name, members: (.members | length)}' < trips.json > shared.json",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_preformatted"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "jq to pull shared trips out of the API dump:\n```\njq '.items[] | select(.members | length &gt; 1) | {id, name, members: (.members | length)}' &lt; trips.json &gt; shared.json\n```",
+    "ts": "1789622064.787144",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1791817700.112864": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b40669",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Questions for the beta survey (draft, don't share yet):",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       },
+       {
+        "border": 0,
+        "elements": [
+         {
+          "elements": [
+           {
+            "text": "How did you plan trips with others before?",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "What's the first thing you did in a shared trip?",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "What almost made you give up?",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         },
+         {
+          "elements": [
+           {
+            "text": "Would you pay for custom splits?",
+            "type": "text"
+           }
+          ],
+          "type": "rich_text_section"
+         }
+        ],
+        "indent": 0,
+        "style": "ordered",
+        "type": "rich_text_list"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "edited": {
+     "ts": "1791820704.112864",
+     "user": "U01SELF"
+    },
+    "team": "T0MOCK",
+    "text": "Questions for the beta survey (draft, don't share yet):\n1. How did you plan trips with others before?\n2. What's the first thing you did in a shared trip?\n3. What almost made you give up?\n4. Would you pay for custom splits?",
+    "ts": "1791817700.112864",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1795678993.310335": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b33698",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Launch day reminders for future me: breathe, read the run sheet, eat lunch.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "pinned_to": [
+     "D0SELFDM"
+    ],
+    "team": "T0MOCK",
+    "text": "Launch day reminders for future me: breathe, read the run sheet, eat lunch.",
+    "ts": "1795678993.310335",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  },
+  "1796745737.258125": {
+   "first_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "first_seen_at": "2026-12-09T15:59:39.945Z",
+   "kind": "top",
+   "last_seen": "a233fac5-7dbb-49cd-bfc7-00c8fdf5b922",
+   "last_seen_at": "2026-12-09T15:59:39.945Z",
+   "local_files": {},
+   "msg": {
+    "blocks": [
+     {
+      "block_id": "b63303",
+      "elements": [
+       {
+        "elements": [
+         {
+          "text": "Custom splits: start by reading the 230 launch week tickets in ",
+          "type": "text"
+         },
+         {
+          "channel_id": "C0SUPPORT",
+          "type": "channel"
+         },
+         {
+          "text": ", not by sketching.",
+          "type": "text"
+         }
+        ],
+        "type": "rich_text_section"
+       }
+      ],
+      "type": "rich_text"
+     }
+    ],
+    "team": "T0MOCK",
+    "text": "Custom splits: start by reading the 230 launch week tickets in <#C0SUPPORT|support>, not by sketching.",
+    "ts": "1796745737.258125",
+    "type": "message",
+    "user": "U01SELF"
+   },
+   "not_seen_in": [],
+   "thread_ts": null,
+   "versions": []
+  }
+ },
+ "type": "im"
+}

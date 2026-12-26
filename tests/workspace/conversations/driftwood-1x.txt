@@ -1,0 +1,19 @@
+# #driftwood-1x: the old release channel, archived on day 19. Omar (deactivated later) posts here.
+
+= day 2 11:00
+eli: 1.9.4 regression run done. One flaky test on Android, nothing real.
+> dee: The flaky one is the date picker test again. I'll quarantine it.
+
+= day 6 16:20
+omar: Export job for 1.x customers now includes trip photos. Old exports were missing them since 1.7. {{react: tada=gus,sam}}
+> gus: Three customers asked for exactly this last month. Thank you!
+
+= day 11 10:00
+ari: Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintenance only and we archive this channel. Questions go to #eng-backend. {{react: +1=dee,eli,omar,sam}}
+
+= day 15 14:30
+dee: 1.9.5 is in the stores. Release notes: [Driftwood 1.9.5](https://help.example.com/release-notes/1-9-5) {{unfurl: https://help.example.com/release-notes/1-9-5 | Driftwood 1.9.5 release notes | Faster trip loading and photo exports.}}
+
+= day 19 09:00
+ari: Archiving now. Thanks everyone who worked on 1.x :wave:
+ari: !archive
