@@ -196,10 +196,8 @@
       setMany: (items) => run('readwrite', (s) => { for (const [k, v] of items) s.put(v, k); return null; }),
       del: (k) => run('readwrite', (s) => { s.delete(k); return null; }),
       keys: () => run('readonly', (s) => s.getAllKeys()),
-      wipe: async () => {
-        if (dbp) { (await dbp).close(); dbp = null; }
-        await new Promise((res) => { const r = indexedDB.deleteDatabase('chat-export'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
-      },
+      // Emptied, not deleted: a deletion would wait for every other tab that has it open
+      wipe: () => run('readwrite', (s) => { s.clear(); return null; }),
     };
   })();
 
@@ -215,9 +213,12 @@
   const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   // ids: how an archive can name this person (an organisation has its own ID beside the one of the workspace).
   const Owner = { id: null, sure: false, ids: [] };
+  let forgotten = 0; // how often the local data was forgotten. What began before that writes no records and calls no more
   const storeOf = ({ id, sure, ids }) => {
+    const made = forgotten;
     const key = (k) => {
       if (SHARED.test(k)) return k;
+      if (made !== forgotten) throw new Error('The local data was forgotten meanwhile, so nothing was stored.');
       if (!sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Test connection and try again.');
       return `o:${id}:${k}`;
     };
@@ -430,7 +431,7 @@
   // API caller with pacing, limits, retries, cancel
   // ------------------------------------------------------------------
   // db and sess: whose records it writes, and whose sign-in it uses. Both stay those of the person it began with.
-  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get() });
+  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get(), made: forgotten });
 
   const pace = async (ctx) => {
     const base = Math.max(200, Number(settings.delayMs) || DEFAULTS.delayMs);
@@ -453,7 +454,7 @@
     const sess = ctx.sess && now.owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
     if (!sess) throw new Error('Not connected. Press Test connection first.');
     for (let attempt = 0; attempt < 6; attempt++) {
-      if (ctx.cancelled) throw new CancelError();
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError();
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
       await Budget.check();
       await pace(ctx);
@@ -1932,7 +1933,8 @@
   const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; announce(text); render(true); };
 
   // ---------------- Save tab ----------------
-  const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const SAVE_FORM = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const saveForm = { ...SAVE_FORM };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
   // asked: the people it has looked up since the list was read. naming: the `asked` that a look-up is going on for.
   // cut: Slack gave no way to read the rest of the list.
@@ -3418,10 +3420,7 @@
       if (v !== 'float') settings.dockPush = v === 'room';
       await setPanelMode(v === 'float' ? 'float' : 'dock');
     });
-    $('[data-act=s-wipe]', pane).addEventListener('click', async () => {
-      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser, for every workspace and account? Saved files are not touched.')) return;
-      await RAW.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; legacy = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
-    });
+    $('[data-act=s-wipe]', pane).addEventListener('click', forgetAll);
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
         const items = (await everything()).filter(([k]) => k !== 'agreed');
@@ -3448,6 +3447,55 @@
       } catch (err) { flash(`Could not import that file: ${scrub(err.message)}.`, 'err'); }
     });
   };
+
+  // ---------------- Forget all local data ----------------
+  // Today's count of requests stays: the daily limit protects the account, not the data.
+  let forgetting = false; // this tab is doing it, and says itself when it is done
+  const forgetAll = async () => {
+    try {
+      notWhileSaving();
+      if (batch && batch.held.length) throw new Error('The last update is collected but not saved. On the Watch list tab, save the file or discard it first');
+      if (Lock.other()) throw new Error('A capture is running in another Slack tab. Wait for it to finish');
+      if (!confirm('Forget everything this tool keeps in this browser, for every workspace and account? That is the settings, history, watch list, starting points for updates, names of people and conversations, any unfinished capture and your answer to the first question.\n\nFiles you have saved stay, and so does today\'s count of requests to Slack. If another Slack tab has a save that is not finished, finish or close it first: it can write some of this back.')) return;
+      forgetting = true;
+      const day = Budget.key(), used = await DB.get(day);
+      // First the copy that an early version left in the page's own storage, or it would be moved back
+      let left = '';
+      if (EXT) await PAGE_DB.wipe().catch((e) => { left = ` An old copy in the page's own storage could not be cleared (${scrub((e && e.message) || String(e))}).`; });
+      await RAW.wipe();
+      if (used) await DB.set(day, used).catch(() => {});
+      forget(`Your local data was forgotten. Files you have saved stay.${left}`);
+    } catch (e) { flash(`Could not forget: ${scrub(e.message)}.`, 'err'); }
+    finally { forgetting = false; }
+  };
+  // Drops all this panel holds of what was forgotten, and asks the first question again
+  const forget = (note) => {
+    forgotten++;
+    agreed = false;
+    settings = { ...DEFAULTS };
+    Object.assign(Owner, { id: null, sure: false, ids: [] });
+    me = null; legacy = null; resumeOffer = null; afterCancel = null; batch = null; flashMsg = null; lastEstimate = null;
+    progress = { phase: '', done: 0, total: null, unit: '', log: [] };
+    Object.assign(saveForm, { ...SAVE_FORM });
+    Object.assign(finder, { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false });
+    Object.assign(restoreOffer, { value: null, why: '', at: 0 });
+    Object.assign(convFilter, { q: '', type: 'all' });
+    lookedUp.clear(); openCards.clear(); zipStore.clear();
+    $$('[data-pane]').forEach((p) => { p.innerHTML = ''; });
+    $('[data-id=who]').textContent = 'Not connected';
+    panel.classList.add('asking');
+    setTab('save');
+    applyLayout();
+    askFirst(note).then(start);
+  };
+  // Forgotten in another tab: this one asks again too, so that it writes nothing back. Not while it still holds
+  // something it has not saved.
+  const forgottenElsewhere = (changes, area) => {
+    const gone = changes['kv:agreed'];
+    if (area !== 'local' || !gone || gone.newValue !== undefined || forgetting || !agreed || lost) return;
+    if (!isBusy() && !(batch && batch.held.length)) forget('The local data was forgotten in another tab. Files you have saved stay.');
+  };
+  if (EXT) chrome.storage.onChanged.addListener(forgottenElsewhere);
 
   // ---------------- Losing the extension ----------------
   // When the extension is loaded again, updated or removed, this panel stays in the tab without it: it can store nothing
@@ -3605,7 +3653,7 @@
       saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
     }
     // While a save runs, or waits to be written, the panel stays with the person it belongs to
-    if (lookAgain && !isBusy() && !(batch && batch.held.length)) {
+    if (lookAgain && agreed && !isBusy() && !(batch && batch.held.length)) {
       lookAgain = false;
       if (Session.get() && Session.changed()) { connect().then(() => render()); return; } // another workspace in the same tab
     }
@@ -3617,7 +3665,7 @@
   // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
   const AGREEMENT = 1;
   const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
-  const askFirst = () => new Promise((resolve) => {
+  const askFirst = (note = 'Nothing has been read yet.') => new Promise((resolve) => {
     const save = $('[data-pane=save]'), pane = document.createElement('div');
     pane.className = 'body';
     pane.innerHTML = `<div class="card" style="gap:10px"><h4 tabindex="-1" style="outline:none">Before you start</h4>
@@ -3627,7 +3675,7 @@
       <div><a href="${DOCS}RISKS.md" target="_blank" rel="noopener noreferrer">How it works and the risks</a> &#183; <a href="${DOCS}PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></div>
       <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
       <button class="btn" data-act="not-now">Not now</button>
-      <div class="muted">Nothing has been read yet.</div></div>`;
+      <div class="muted">${esc(note)}</div></div>`;
     save.classList.add('hidden'); panel.appendChild(pane);
     $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
     $('[data-act=agree]', pane).addEventListener('click', async () => {
@@ -3662,17 +3710,15 @@
     clearInterval(pathTimer);
     GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
     window.removeEventListener('resize', onResize);
+    if (EXT && !extensionGone()) chrome.storage.onChanged.removeListener(forgottenElsewhere);
     window.removeEventListener('beforeunload', keepTabOpen);
     if (!lost) setRoom(0); // give Slack its full width back. A panel that lost its extension did so then; the room may be the next one's now
     host.remove();
     delete window.__chatExport;
   };
 
-  (async () => {
-    await loadSettings();
-    applyLayout();
-    const said = await DB.get('agreed').catch(() => null);
-    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+  // What happens once the first question is answered, at the start and again after the local data was forgotten
+  const start = async () => {
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();
@@ -3683,5 +3729,13 @@
     await connect();
     render();
     if (moved) flash(`Moved ${moved} saved items (watch list, history, since-last-save points) into the extension's storage.`, 'ok');
+  };
+
+  (async () => {
+    await loadSettings();
+    applyLayout();
+    const said = await DB.get('agreed').catch(() => null);
+    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+    await start();
   })();
 })();

@@ -142,8 +142,13 @@ const PARTS = {
       const file = JSON.parse(readFileSync(path.join(rig.folder, rig.files().find((f) => f.startsWith('chatexport-everything_'))), 'utf8'));
       const skip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/^(exports|calls:|agreed$)/.test(k)).sort());
       check('13. Export everything holds every record of everyone, but not the answer to the first question', same(skip(Object.fromEntries(file.items)), skip(full)) && !file.items.some(([k]) => k === 'agreed'), `${file.items.length} records, ${Object.keys(full).length} stored`);
-      await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); await wait(500); return true;`);
+      await tab.pageSays(`localStorage.removeItem('chatexport:lock'); true`); // a tab closed above, in the middle of a save, still holds it
+      await tab.run(`window.confirm = () => true; $('[data-act=s-wipe]').click(); await wait(700); return true;`);
       check('14. Forget all local data clears everyone', !Object.keys(await rig.store()).some((k) => k !== 'owners' && !k.startsWith('calls:')), Object.keys(await rig.store()).join(' '));
+      // The first question is asked again. Agreeing connects as at the start
+      const agree = async (t) => { await t.run(`const yes = $('[data-act=agree]'); if (yes) yes.click(); return true;`); await t.until(`/Signed in/.test($('[data-id=who]').textContent)`, 'the panel to connect again'); await sleep(300); };
+      await agree(tab);
+      await tab.show('settings');
       const said = await tab.importJson('s-restore', file);
       check('15. Import everything puts it all back', same(skip(await rig.store()), skip(full)) && /Put back/.test(said), said);
       const refused = await tab.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, items: [['surprise', 1]] });
@@ -152,6 +157,117 @@ const PARTS = {
       await tab.show('watch');
       const list = await tab.importJson('w-import', { items: [{ channel: 'C0GENERAL', label: '#general', accounts: ['T0MOCK/U01SELF'] }, { channel: 'C0TIDEHQ', label: '#harbour-office', accounts: ['T0TIDE/U0TTOMAS'] }, { channel: 'C0RANDOM', label: '#random' }] });
       check('17. a list with someone else’s conversations leaves those out, and says so', /Left out 1/.test(list) && channels((await rig.store())[`${SAM}watch`]) === 'C0GENERAL,C0MOCK1,C0RANDOM', list);
+      await tab.close();
+
+      // ---- Forget all local data, while things are going on
+      const step = stepper(check);
+      const forget = async (t, answer = true) => {
+        await t.show('settings');
+        await t.run(`await hush(); window.__asked = ''; window.confirm = (q) => { window.__asked = q; return ${answer}; }; $('[data-act=s-wipe]').click(); await wait(700); return true;`);
+        return t.run(`return { asked: window.__asked, said: said(), first: !!$('[data-act=agree]') };`);
+      };
+      const records = async () => Object.keys(await rig.store()).filter((k) => !/^calls:/.test(k)).sort();
+      const nothingLeft = async () => !(await records()).length;
+      const refusedNow = async (t, why) => {
+        const had = await records(), r = await forget(t);
+        return [why.test(r.said) && !r.asked && !r.first && had.length > 0 && same(await records(), had), { r, had, now: await records() }];
+      };
+      const list0 = { [`${SAM}watch`]: [W('C0GENERAL')], [`${SAM}history`]: [{ id: 'h9', at: '2026-11-01T00:00:00Z', channel: 'C0GENERAL', label: '#general', kind: 'conversation', status: 'complete', range: { mode: 'all' }, counts: { messages: 1 } }] };
+      await afresh(rig, list0);
+      tab = await rig.open('/client/T0MOCK/C0SUPPORT');
+      let tab2;
+      await step('18. while a save runs, nothing is forgotten, and the panel says why', async () => {
+        await tab.save({ range: 'all', finish: false });
+        const out = await refusedNow(tab, /A capture is running/);
+        await tab.show('save');
+        await tab.run(`$('[data-est=cancel]').click(); await wait(500); return true;`);
+        return out;
+      });
+      await step('19. nor while a save runs in another Slack tab', async () => {
+        tab2 = await rig.open('/client/T0MOCK/C0RANDOM');
+        await tab2.save({ range: 'all', finish: false });
+        const out = await refusedNow(tab, /another Slack tab/);
+        await tab2.run(`$('[data-est=cancel]').click(); await wait(500); return true;`);
+        await tab2.close();
+        return out;
+      });
+      await step('20. nor while an update is collected and not saved yet', async () => {
+        await rig.inWorker(`(() => { self.realDownload = chrome.downloads.download.bind(chrome.downloads);
+          chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport-batch') ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
+        await tab.show('watch');
+        await tab.run(`window.confirm = () => true; $('[data-act=update-all]').click(); return begun();`);
+        const held = await tab.until(`(() => { const c = $('[data-est=continue]'); if (c) { c.click(); return null; } return !!$('[data-act=b-again]'); })()`, 'the update to be collected');
+        const [ok, detail] = await refusedNow(tab, /collected but not saved/);
+        await rig.inWorker('(() => { chrome.downloads.download = self.realDownload; return true; })()');
+        await tab.show('watch');
+        await tab.run(`window.confirm = () => true; const x = $('[data-act=b-discard]'); if (x) x.click(); await wait(500); return true;`);
+        return [held && ok, { held, ...detail }];
+      });
+
+      // Forgetting for real. Before that: an old copy in the page's own storage, things on the screen, another open tab
+      const pageCopy = (op) => tab.pageSays(`new Promise((res, rej) => { const r = indexedDB.open('chat-export', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+        r.onerror = () => rej(r.error); r.onsuccess = () => { const db = r.result, t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv'); const q = ${op}; t.oncomplete = () => { db.close(); res(q.result); }; t.onerror = () => rej(t.error); }; })`);
+      await step('21. the question says what goes and what stays, and answering no forgets nothing', async () => {
+        await pageCopy(`s.put(${JSON.stringify([W('C0RANDOM')])}, 'watch')`);
+        await tab.show('save');
+        await tab.run(`const l = $('[data-in=link]'); l.value = 'https://fernwood.slack.com/archives/C0GENERAL'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return true;`);
+        const had = await records(), r = await forget(tab, false);
+        const says = [/history/, /watch list/, /unfinished/, /first question/, /Files you have saved stay/, /count of requests/, /another Slack tab/].filter((x) => !x.test(r.asked));
+        return [!says.length && !r.first && had.length > 0 && same(await records(), had), { asked: r.asked, says: says.map(String), had }];
+      });
+      tab2 = await rig.open('/client/T0MOCK/C0RANDOM');
+      await tab2.show('watch');
+      const todays = async () => Object.entries(await rig.store()).find(([k]) => /^calls:/.test(k)) || [];
+      let had = [], kept = [], r = {};
+      await step('22. forgetting asks the first question again, and keeps only today’s count of requests', async () => {
+        had = await todays();
+        r = await forget(tab);
+        await sleep(500);
+        kept = await todays();
+        return [r.first && had[1] > 0 && same(kept, had) && await nothingLeft(), { r, had, kept, left: await records() }];
+      });
+      await step('23. the old copy in the page’s own storage is cleared too', async () => {
+        const keys = await pageCopy('s.getAllKeys()');
+        return [Array.isArray(keys) && !keys.length, keys];
+      });
+      await step('24. another open tab asks the first question too, and shows nothing that was forgotten', async () => {
+        const said = await tab2.run(`return { first: !!$('[data-act=agree]'), shown: [...root().querySelectorAll('[data-pane]')].map((p) => p.textContent).join(' ').replace(/\\s+/g, ' ') };`);
+        return [said.first && !/#general/.test(said.shown) && await nothingLeft(), said];
+      });
+      await tab2.close();
+      await step('25. after agreeing, nothing from before is on the screen', async () => {
+        await agree(tab);
+        const save = await tab.show('save');
+        const link = await tab.run(`return $('[data-in=link]').value;`);
+        const watch = await tab.show('watch'), hist = await tab.show('history');
+        return [!/Cancelled|Unfinished capture/.test(save) && link === '' && !/#general/.test(watch) && !/#general/.test(hist), { link, save: save.slice(0, 200), watch: watch.slice(0, 200), hist: hist.slice(0, 200) }];
+      });
+      await step('26. and a reload of the tab does not bring the old copy back', async () => {
+        await tab.close(); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+        const s = await rig.store();
+        return [!('watch' in s) && !s[`${SAM}watch`], Object.keys(s)];
+      });
+      await step('27. a take-over of old data that is still under way writes nothing back', async () => {
+        await tab.close(); await afresh(rig, { watch: [W('C0MOCK1')] });
+        tab = await rig.open('/client/T0MOCK/C0RANDOM');
+        await tab.show('watch');
+        await tab.hold('/^history$/', `$('[data-act=legacy-mine]').click()`);
+        const f = await forget(tab);
+        await tab.release(); await sleep(700);
+        return [f.first && await nothingLeft(), { f, left: await records() }];
+      });
+      await step('28. and a look-up that waits for Slack asks nothing more', async () => {
+        await tab.close(); await afresh(rig);
+        tab = await rig.open('/client/T0MOCK/C0RANDOM');
+        await tab.show('save'); await sleep(500);
+        await rig.mock('/mock/calls'); await rig.mock('/mock/ratelimit', {});
+        await tab.run(`const l = $('[data-in=link]'); l.value = 'https://fernwood.slack.com/archives/C0MOCK2'; l.dispatchEvent(new Event('change', { bubbles: true })); return true;`);
+        await sleep(300);
+        const f = await forget(tab);
+        await sleep(3500);
+        const asked = (await rig.mock('/mock/calls')).filter((c) => c.method === 'conversations.info').length;
+        return [f.first && asked === 1 && await nothingLeft(), { asked, left: await records() }];
+      });
     } finally { await rig.stop(); }
   },
 
