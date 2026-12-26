@@ -154,7 +154,12 @@ def run_once(quiet_when_idle=True):
     if not inbox.is_dir():
         log(f"save folder not found: {inbox}")
         return 1
-    new, left = work_waiting(inbox, archive)
+
+    def look():
+        # the job says nothing here about a file that is skipped: the log says it when there is something to merge
+        with contextlib.redirect_stdout(io.StringIO() if quiet_when_idle else sys.stdout):
+            return work_waiting(inbox, archive)
+    new, left = look()
     if not new and not left:
         if not quiet_when_idle:
             print("Nothing waiting: every capture in the save folder is already merged and tidied.")
@@ -162,7 +167,7 @@ def run_once(quiet_when_idle=True):
     if not wait_until_settled(inbox, archive):
         log("downloads still in progress after 10 minutes; will try again on the next run")
         return 0
-    new, left = work_waiting(inbox, archive)
+    new, left = look()
     if not new and not left:
         return 0
 
