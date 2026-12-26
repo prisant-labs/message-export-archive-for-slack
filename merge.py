@@ -1460,7 +1460,8 @@ def rich_text(el, depth=0):
 def words_of(s):
     # a person, a channel or a group counts by its ID: a message's text can give its name too, and its blocks do not
     s = re.sub(r"<([^<>]*)>", lambda m: " ".join(m[1].split("|", 1)[:1 if m[1][:1] in ("@", "#", "!") else 2]), s)
-    return " " + " ".join(re.findall(r"[^\W_]+", s)) + " "
+    # a number is one word with its sign, its decimals and its unit, so that -5% is not taken for +5%
+    return " " + " ".join(re.findall(r"[+−-]?[$€£¥]?\d+(?:[.,]\d+)*%?|[^\W_]+", s)) + " "
 
 
 def adds_to(text):

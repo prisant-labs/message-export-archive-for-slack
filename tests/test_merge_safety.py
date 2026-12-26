@@ -1561,6 +1561,15 @@ class Safety(unittest.TestCase):
         odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
         self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
 
+    def test_another_number_is_not_taken_for_a_repeat(self):
+        shown = lambda text, more: merge.shown_parts(msg(0, text, blocks=[{"type": "section", "text": {"type": "mrkdwn", "text": more}}], bot_id="B1"))
+        for text, more in (("Change +5%", "Change -5%"), ("ACME 3.2%", "ACME -3.2%"), ("ACME 3.2%", "ACME \u22123.2%"), ("Error rate 4.8%", "8%"), ("Load 5", "Load 5%"), ("Total 1,250", "Total 1"), ("Balance $40", "Balance -$40")):
+            with self.subTest(more):
+                self.assertEqual(shown(text, more), [{"k": "app", "x": more}])
+        for text, more in (("Error rate is 4.8%, it was -3.", "Error rate is *4.8%*, it was -3"), ("Total: $1,250.50!", "$1,250.50"), ("P1 on sync-worker-2", "P1 on `sync-worker-2`")):
+            with self.subTest(more):
+                self.assertEqual(shown(text, more), [])
+
     def test_a_link_preview_with_only_a_fallback_is_shown(self):
         url = "https://example.com/q"
         shown = lambda text="", **a: merge.shown_parts(msg(0, text, attachments=[{"from_url": url, **a}]))
