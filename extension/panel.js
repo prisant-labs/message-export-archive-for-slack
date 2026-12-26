@@ -3547,7 +3547,7 @@
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
     // Only what a capture may list: one odd ID or name would keep the merge from using the whole file
     if (/^files-missing:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([id, m]) => /^[A-Z0-9]{2,40}$/.test(id) && m && goodTime(m.ts) && m.f && m.f.id === id
-      && ['name', 'mimetype', 'user', 'permalink', 'url_private_download'].every((x) => m.f[x] == null || typeof m.f[x] === 'string') && Number(m.f.size || 0) === (m.f.size || 0)));
+      && ['name', 'title', 'mimetype', 'user', 'permalink', 'url_private_download'].every((x) => m.f[x] == null || typeof m.f[x] === 'string') && Number(m.f.size || 0) === (m.f.size || 0)));
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
     // Not as the work of the tab that made it, which may have saved a file under the same ID since
     if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? { ...v, tab: null } : undefined;

@@ -973,12 +973,12 @@ const PARTS = {
       await step('20. an imported list cannot make the panel ask another site, or spoil a capture', async () => {
         const { id } = await failOnce({ times: 1 }), good = (await lacking())[id], key = `${SAM}files-missing:${A}`, other = `http://127.0.0.1:${PORT + 60}/files/x`;
         const f = (over) => ({ ...good, ...over, f: { ...(good || {}).f, ...(over || {}).f } });
-        const bad = { FELSE: f({ f: { id: 'FELSE', url_private_download: other } }), FLATE: f({ ts: '4102444800.000000', f: { id: 'FLATE' } }), 'F/../X': f({ f: { id: 'F/../X' } }), FOTHER: f({}), FNAME: f({ f: { id: 'FNAME', name: 7 } }), FNONE: null };
+        const bad = { FELSE: f({ f: { id: 'FELSE', url_private_download: other } }), FLATE: f({ ts: '4102444800.000000', f: { id: 'FLATE' } }), 'F/../X': f({ f: { id: 'F/../X' } }), FOTHER: f({}), FNAME: f({ f: { id: 'FNAME', name: 7 } }), FTITLE: f({ f: { id: 'FTITLE', name: null, title: { x: 1 } } }), FNUMBER: f({ f: { id: 'FNUMBER', name: null, title: 7 } }), FNONE: null };
         await tab4.show('settings');
         await tab4.importJson('s-restore', { format: 'chat-export-everything', format_version: 1, exported_at: new Date().toISOString(), items: [[key, { ...bad, [id]: good }]] });
         await tab4.run(`window.__to = []; const real = window.fetch; window.fetch = (u, o) => { window.__to.push(String(u)); return real(u, o); }; return true;`);
         const kept = Object.keys(await lacking()).sort(), told = await update(), to = await tab4.run('return window.__to;'), c = rig.captures().at(-1);
-        return [good && same(kept, ['FELSE', id].sort()) && !to.some((x) => x.startsWith(other)) && to.some((x) => x.includes(`/files/${id}/`)) && same(c.files.filter((x) => /^F(ELSE|LATE|OTHER|NAME)/.test(x.file_id)), []) && !/not downloaded/.test(told), { kept, told, to: to.filter((x) => /files/.test(x)) }];
+        return [good && same(kept, ['FELSE', id].sort()) && !to.some((x) => x.startsWith(other)) && to.some((x) => x.includes(`/files/${id}/`)) && same(c.files.filter((x) => /^F(ELSE|LATE|OTHER|NAME|TITLE|NUMBER)/.test(x.file_id)), []) && !/not downloaded/.test(told), { kept, told, to: to.filter((x) => /files/.test(x)) }];
       });
       await step('21. a thread that failed for the last time is said to have, and is not promised again', async () => {
         const parent = Object.keys((await rig.mock(`/mock/truth?channel=${A}`)).replies)[0];
