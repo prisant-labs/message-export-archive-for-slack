@@ -169,6 +169,7 @@
   .thread { margin: 8px 0 4px; padding: 4px 12px 6px; border: 1px solid #e6e8ec; border-left: 3px solid #b9d3f3; border-radius: 8px; background: #fbfcfe; }
   .thread .msg { grid-template-columns: 28px minmax(0, 1fr); }
   .thread .note { font-size: 12px; color: var(--text-2); padding: 6px 0 2px; }
+  .tshare { margin: 6px 0 0 8px; padding: 2px 4px; font: inherit; font-size: 12px; color: var(--accent-dark); background: none; border: 0; text-decoration: underline; cursor: pointer; }
   .sys { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 46px; font-size: 12.5px; color: var(--text-2); }
   .sys .sys-ic { width: 18px; text-align: center; }
   .sys .sys-text { min-width: 0; }
@@ -252,10 +253,10 @@ td.files a{white-space:nowrap}
   <div class="sh-body">
     <p id="sh-about" aria-live="polite"></p>
     <fieldset id="sh-scope"><legend>Which messages</legend>
-      <label><input type="radio" name="sh-which" id="sh-threads">Matching messages with their whole threads</label>
+      <label><input type="radio" name="sh-which" id="sh-threads"><span id="sh-threads-say"></span></label>
       <label><input type="radio" name="sh-which" id="sh-only">Only the matching messages</label></fieldset>
     <fieldset id="sh-dates"><legend>Dates</legend>
-      <label><input type="checkbox" id="sh-whole">Include whole threads, also outside these dates</label></fieldset>
+      <label><input type="checkbox" id="sh-whole"><span id="sh-whole-say"></span></label></fieldset>
     <fieldset><legend>Include</legend>
       <label><input type="checkbox" id="sh-files">File names</label>
       <label><input type="checkbox" id="sh-reacts">Reactions</label>
@@ -931,13 +932,15 @@ td.files a{white-space:nowrap}
     return out;
   };
 
+  // Beside each thread's bar, and under a thread whose first message is not there
+  const shareButton = (key) => `<button type="button" class="tshare" data-share="${esc(key)}">Share thread</button>`;
   const threadHtml = (p, reps, hl, open) => {
     const key = `${p.c}:${p.t}`;
     const who = [...new Set(reps.map((r) => r.u))];
     const last = reps[reps.length - 1];
     const ofSlack = p.r > repliesOf.get(key).length ? ` of ${fmtNum(p.r)}` : ''; // some were never saved
     const bar = `<button type="button" class="tbar" data-thread="${esc(key)}" aria-expanded="${open}"><span class="tav">${who.slice(0, 4).map((u) => avatar(u, 'xs')).join('')}</span><b>${fmtNum(reps.length)}${ofSlack} repl${reps.length === 1 && !ofSlack ? 'y' : 'ies'}</b><span class="tmeta">${plural(who.length, 'person', 'people')} · last reply ${esc(fmtShortDay(new Date(last.ms)))}</span><span class="caret">${open ? 'Hide' : 'Show'}</span></button>`;
-    return { bar, box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
+    return { bar: bar + shareButton(key), box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
   };
   const setThread = (btn, open) => {
     const box = $('transcript').querySelector(`[data-for="${CSS.escape(btn.dataset.thread)}"]`);
@@ -1063,7 +1066,7 @@ td.files a{white-space:nowrap}
       if (p.orphan) {
         flushJoins();
         const at = p.orphan.indexOf(':'), t = p.orphan.slice(at + 1);
-        html += `<div class="thread orphan" id="${msgId({ c: F.open, t })}"><div class="note">${byKey.has(p.orphan) ? NO_FIRST : 'Replies to a message that was not saved'}</div>${runHtml(repsOf(p.orphan), hl, true)}</div>`;
+        html += `<div class="thread orphan" id="${msgId({ c: F.open, t })}"><div class="note">${byKey.has(p.orphan) ? NO_FIRST : 'Replies to a message that was not saved'}</div>${runHtml(repsOf(p.orphan), hl, true)}${shareButton(p.orphan)}</div>`;
         prev = null;
         continue;
       }
@@ -1097,6 +1100,7 @@ td.files a{white-space:nowrap}
     tr.innerHTML = html;
 
     tr.querySelectorAll('[data-thread]').forEach((b) => b.addEventListener('click', () => setThread(b, b.getAttribute('aria-expanded') !== 'true')));
+    tr.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => openShare(b.dataset.share)));
     const more = $('more'); if (more) more.addEventListener('click', () => { shown += PAGE; renderReader(filtered()); });
     tr.querySelectorAll('.thumb').forEach((b) => b.addEventListener('click', () => openLightbox(b)));
     $('jumpMonth').addEventListener('change', (e) => { if (e.target.value) { pendingMonth = e.target.value; renderReader(filtered()); } });
@@ -1161,6 +1165,7 @@ td.files a{white-space:nowrap}
   // The window, its count and every format read what buildSelection() returns and nothing else, so they cannot disagree.
   const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
   const dayWords = (ms) => DATE.format(new Date(ms));
+  const clock = (ms) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
   const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
 
   // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
@@ -1186,30 +1191,39 @@ td.files a{white-space:nowrap}
       if (first) it.message = m; else it.replies.push(m);
       if (!o.files) leftOut.files += m.f.length;
       if (!o.reacts && m.re.length) leftOut.reacts++;
-      if (first && !o.only) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length);
     }
-    for (const [k, it] of itemOf) if (!it.message) { const m = byKey.get(k); it.missing = why.get(m) || 'unsaved'; it.started = m ? m.ms : 0; }
+    for (const [k, it] of itemOf) {
+      const m = byKey.get(k); // the thread's first message, whether or not it goes out
+      if (!it.message) { it.missing = why.get(m) || 'unsaved'; it.started = m ? m.ms : 0; }
+      if (m && !o.only) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length);
+    }
     const named = []; // the filters, in words
-    if (dated) named.push(`Dates: ${!F.from ? `up to ${dayWords(end - 1)}` : !F.to ? `from ${dayWords(lo)}` : daySpan(lo, end - 1)}${o.whole ? ', and whole threads, also outside these dates' : ''}`);
-    if (narrowed) named.push(`Only messages${F.person ? ` from ${nameOf(F.person)}` : ''}${F.q.trim() ? ` that match "${F.q.trim()}"` : ''}${o.only ? '' : dated && !o.whole ? ', with their threads inside these dates' : ', with their whole threads'}`);
+    if (dated) named.push(`Dates: ${!F.from ? `up to ${dayWords(end - 1)}` : !F.to ? `from ${dayWords(lo)}` : daySpan(lo, end - 1)}${!o.whole ? '' : thread ? ', and the whole thread, also outside these dates' : ', and whole threads, also outside these dates'}`);
+    const which = `messages${F.person ? ` from ${nameOf(F.person)}` : ''}${F.q.trim() ? ` that match "${F.q.trim()}"` : ''}`;
+    if (narrowed) named.push(o.only ? `Only ${which}` : thread ? `The whole thread${dated && !o.whole ? ' inside these dates' : ''}, not only ${which}`
+      : `Only ${which}, with their ${dated && !o.whole ? 'threads inside these dates' : 'whole threads'}`);
+    // One thread: who started it, when that message goes out, and when it was started
+    const root = thread && items[0]?.message, started = thread ? byKey.get(thread)?.ms || secs(thread.slice(thread.indexOf(':') + 1)) * 1000 : 0;
     const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
     return {
-      about: { name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
+      about: { thread: thread ? { who: root ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
         gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, filters: named, zone: zoneAt(to) },
       items, leftOut, show: { files: o.files, reacts: o.reacts },
     };
   };
 
   // The same facts in words, for the window and for the top of every copy
-  const shareSize = (a) => [plural(a.count, 'message'), ...(a.count ? [daySpan(a.from, a.to)] : []), ...(a.people ? [plural(a.people, 'person', 'people')] : [])].join(', ');
+  const oneThread = ({ who, started }) => `one thread${who ? ` started by ${who}` : ' started'}${started ? ` on ${dayWords(started)} at ${clock(started)}` : ''}`;
+  const shareSize = (a) => [...(a.thread ? [oneThread(a.thread)] : []), plural(a.count, 'message'), ...(a.count ? [daySpan(a.from, a.to)] : []), ...(a.people ? [plural(a.people, 'person', 'people')] : [])].join(', ');
   const shareWords = ({ about: a, leftOut: l }) => {
+    const these = a.thread ? 'this thread' : 'these threads';
     const were = (n, one, rest = '') => (n ? [`${plural(n, one)}${rest} ${n === 1 ? 'was' : 'were'} left out.`] : []);
     return [...a.filters.map((f) => `${f}.`),
-      ...(l.dates ? [`${plural(l.dates, 'message')} of these threads ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
-      ...(l.others ? [`${plural(l.others, 'other message')} of these threads ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
+      ...(l.dates ? [`${plural(l.dates, 'message')} of ${these} ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
+      ...(l.others ? [`${plural(l.others, 'other message')} of ${these} ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
       ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
       ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
-      ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to these messages than the archive has.`] : []),
+      ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to ${a.thread ? 'this thread' : 'these messages'} than the archive has.`] : []),
       ...(a.files ? ['Files are given by name only.'] : []), `Times are in ${a.zone}.`].join(' ');
   };
   const shareTop = (sel) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel)];
@@ -1222,8 +1236,8 @@ td.files a{white-space:nowrap}
       if (dayWords(ms) !== day) { day = dayWords(ms); yield { day: `${WEEKDAY.format(new Date(ms))} ${day}` }; }
       if (!message) yield { gap: { gone: NO_FIRST, dates: `(the thread started on ${dayWords(started)}, outside these dates)`, others: '(the first message of this thread does not match the filters)' }[missing] || '(the message that started this thread is not in the archive)' };
       for (const m of message ? [message, ...replies] : replies) {
-        const d = new Date(m.ms), on = dayWords(m.ms);
-        yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        const on = dayWords(m.ms);
+        yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
           marks: [m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
           note: m.x.trim() || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
             : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
@@ -1309,6 +1323,9 @@ td.files a{white-space:nowrap}
     if ($('q').value !== F.q) { clearTimeout(qTimer); F.q = $('q').value; update(); } // typed a moment ago, and not searched for yet
     if (F.open !== c) return; // nothing here matches that, so another conversation is on the screen now
     sharing = { c, thread, sel: null };
+    $('sh-title').textContent = `Share this ${thread ? 'thread' : 'conversation'}`;
+    $('sh-threads-say').textContent = thread ? 'The whole thread' : 'Matching messages with their whole threads';
+    $('sh-whole-say').textContent = thread ? 'Include the whole thread, also outside these dates' : 'Include whole threads, also outside these dates';
     $('sh-scope').hidden = !(F.person || F.q.trim()); $('sh-dates').hidden = !(F.from || F.to);
     for (const id of ['sh-threads', 'sh-files']) $(id).checked = true;
     for (const id of ['sh-whole', 'sh-reacts', 'sh-notices']) $(id).checked = false;
@@ -1336,7 +1353,7 @@ td.files a{white-space:nowrap}
   const saveShare = () => {
     const { sel } = sharing, { name, from, to } = sel.about, a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([shareMd(sel)], { type: 'text/markdown' }));
-    a.download = `${safeName(name.replace(/^#/, ''))}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}.md`;
+    a.download = `${safeName(name.replace(/^#/, ''))}${sel.about.thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}.md`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000); // once the browser has surely begun
     $('sh-said').textContent = `The browser saves ${plural(sel.about.count, 'message')} as ${a.download}.`;
@@ -1345,7 +1362,10 @@ td.files a{white-space:nowrap}
   $('sh-copy').addEventListener('click', copyShare);
   $('sh-save').addEventListener('click', saveShare);
   $('sh-close').addEventListener('click', () => $('share').close());
-  $('share').addEventListener('close', () => { sharing = null; $('sh-preview').innerHTML = ''; if ($('shareBtn')) $('shareBtn').focus(); });
+  $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
+    const from = sharing?.thread && $('transcript').querySelector(`[data-share="${CSS.escape(sharing.thread)}"]`);
+    sharing = null; $('sh-preview').innerHTML = ''; (from || $('shareBtn'))?.focus();
+  });
   $('share').addEventListener('keydown', (e) => { // Tab goes round inside the window
     if (e.key !== 'Tab') return;
     const all = [...$('share').querySelectorAll('button, input, a[href], [tabindex]')].filter((n) => !n.disabled && n.getClientRects().length), last = all[all.length - 1];

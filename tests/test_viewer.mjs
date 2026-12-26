@@ -85,10 +85,10 @@ const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', 
 const WATCH = `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
 if (navigator.clipboard) navigator.clipboard.write = async ([item]) => { window.__copied = { html: await (await item.getType('text/html')).text(), md: await (await item.getType('text/plain')).text() }; };`;
 // Opens the Share window, sets the ticks named, presses Copy, and says what the window said and what was copied
-const SHARE = `window.__share = async (ticks = {}, stay = false) => {
+const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) => {
   const $ = (id) => document.getElementById(id);
   window.__copied = null;
-  if (!$('share').open) $('shareBtn').click();
+  if (!$('share').open) (from ? document.querySelector('[data-share="' + from + '"]') : $('shareBtn')).click();
   for (const [id, on] of Object.entries(ticks)) if ($(id).checked !== on) $(id).click();
   if (!$('sh-copy').disabled) $('sh-copy').click();
   for (let k = 0; k < 400 && !$('sh-copy').disabled && !window.__copied; k++) await new Promise((r) => setTimeout(r, 5));
@@ -144,6 +144,7 @@ const EXERCISE = `(async () => {
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
     const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan(); document.getElementById('sh-close').click();
     window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
+    for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
     for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
   }
   for (let k = 0; k < all('#threads [data-open]').length; k++) { all('#threads [data-open]')[k].click(); scan(); }
@@ -777,6 +778,56 @@ const goneSetting = async () => {
   } finally { await page.evaluate('localStorage.clear()').catch(() => {}); await page.close(); }
 };
 
+// One thread, shared from its own button
+const threadShares = async () => {
+  const folder = path.join(work, 'archive', 'conversations'), support = readdirSync(folder).find((d) => d.endsWith('_C0SUPPORT'));
+  const saved = Object.entries(JSON.parse(readFileSync(path.join(folder, support, 'messages.json'), 'utf8')).messages), replies = new Map();
+  for (const [, rec] of saved) if (rec.thread_ts) replies.set(rec.thread_ts, (replies.get(rec.thread_ts) || 0) + 1);
+  const [root] = [...replies].sort((a, b) => b[1] - a[1])[0], mine = saved.filter(([ts, rec]) => ts === root || rec.thread_ts === root).length;
+  let page = await open(pathToFileURL(path.join(work, 'archive', 'viewer.html')).href, 'UTC');
+  try {
+    const long = await page.evaluate(`(async () => {
+      [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === 'support').click();
+      document.querySelector('.navitem[data-page=messages]').click(); // only what is on the screen can take the focus back
+      const button = [...document.querySelectorAll('[data-share]')].find((b) => b.dataset.share.endsWith(':${root}')), key = button.dataset.share;
+      const folded = document.querySelector('[data-for="' + key + '"]').hidden, out = await window.__share(${JSON.stringify(ALL)}, true, key);
+      const title = document.getElementById('sh-title').textContent;
+      document.getElementById('sh-close').click(); await new Promise((r) => setTimeout(r, 50));
+      return { ...out, folded, title, label: button.textContent, back: document.activeElement.dataset.share === key, hidden: document.querySelector('[data-for="' + key + '"]').hidden };
+    })()`, 30000);
+    quiet('49. a folded thread of over 230 replies goes out whole, with as many messages as messages.json has', mine > 230 && long.folded && long.hidden && long.count === mine && cutUp(long.md).length === mine && inHtml(long.html) === mine
+      && long.label === 'Share thread' && long.title === 'Share this thread' && long.back && /^#support, one thread started by .+ on \d+ \w+ \d{4} at \d\d:\d\d, /.test(long.words) && /Public channel, one thread started by /.test(long.md), { mine, count: long.count, words: long.words, back: long.back, folded: long.folded });
+  } finally { await page.close(); }
+
+  const data = plan(), [q, taken, unsaved] = ['03-03T10:00', '04-02T12:00', '03-20T09:00'].map((w) => `0:${at(`2026-${w}:00Z`).t}`);
+  build([{ archive: path.join(work, 'thread'), data }]);
+  page = await open(pathToFileURL(path.join(work, 'thread', 'viewer.html')).href, 'UTC');
+  const ask = (filters, key, ...ticks) => page.evaluate(`(async () => { document.getElementById('reset').click(); ${setTo(filters)} const out = [];
+    for (const t of ${JSON.stringify(ticks)}) { const one = await window.__share(t, true, '${key}'); one.labels = [...document.querySelectorAll('#sh-scope label, #sh-dates label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()); document.getElementById('sh-close').click(); out.push(one); } return out; })()`, 20000);
+  const texts = (s) => cutUp(s.md).map((m) => m.text), WHOLE = '["the question","zebra one","late answer","told everyone","zebra regret"]';
+  try {
+    const [plain] = await ask({}, q, {});
+    quiet('50. a thread says who started it and when, and holds that thread only', plain.count === 5 && JSON.stringify(texts(plain)) === WHOLE && !plain.labels.length
+      && plain.md.startsWith('# #alpha\n\nPublic channel, one thread started by Ada on 3 March 2026 at 10:00, 5 messages, 3 March 2026 to 3 April 2026, 2 people\n\nSlack counts 5 more replies to this thread than the archive has. Times are in UTC.\n')
+      && plain.html.includes('one thread started by Ada on 3 March 2026 at 10:00, 5 messages'), [plain.words, plain.md]);
+    const [all, only] = await ask({ q: 'zebra' }, q, {}, { 'sh-only': true });
+    quiet('51. with a word filter, the whole thread unless only what matches is asked for, and the window says which', JSON.stringify(texts(all)) === WHOLE && all.words.includes('The whole thread, not only messages that match "zebra".')
+      && all.labels.join('|') === 'The whole thread|Only the matching messages' && JSON.stringify(texts(only)) === '["zebra one","zebra regret"]' && only.words.includes('Only messages that match "zebra".')
+      && /3 other messages of this thread do not match and were left out/.test(only.words) && /one thread started on 3 March 2026 at 10:00, 2 messages/.test(only.words) && !/by Ada|the question/.test(only.words + only.md + only.html), [all.words, all.labels, only.words, only.md]);
+    const [inside, around] = await ask({ from: '2026-04-02', to: '2026-04-03' }, q, {}, { 'sh-whole': true });
+    quiet('52. with dates, only what is inside them, and no name of a starter who is outside', JSON.stringify(texts(inside)) === '["late answer","told everyone","zebra regret"]' && inside.md.includes('_(the thread started on 3 March 2026, outside these dates)_')
+      && /one thread started on 3 March 2026 at 10:00, 3 messages/.test(inside.words) && /2 messages of this thread are outside the dates and were left out/.test(inside.words) && !/by Ada|the question/.test(inside.words + inside.md + inside.html)
+      && inside.labels.join() === 'Include the whole thread, also outside these dates' && JSON.stringify(texts(around)) === WHOLE && /by Ada/.test(around.words) && /and the whole thread, also outside these dates\./.test(around.words), [inside.words, inside.md, inside.labels, around.words]);
+    const [gone] = await ask({}, taken, { 'sh-gone': false });
+    const [lost] = await ask({}, unsaved, {});
+    await page.evaluate(`(() => { const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); })()`);
+    const [hid] = await ask({}, taken, {});
+    quiet('53. a thread whose first message is hidden or was not saved is shared too, with a line that says so', [gone, hid].every((s) => s.count === 1 && JSON.stringify(texts(s)) === '["a zebra too"]' && s.md.includes('_(first message possibly deleted in Slack, hidden)_')
+      && /one thread started on 2 April 2026 at 12:00, 1 message,/.test(s.words) && !/Bea|taken back/.test(s.words + s.md + s.html))
+      && lost.count === 1 && lost.md.includes('_(the message that started this thread is not in the archive)_') && /one thread started on 20 March 2026 at 09:00, 1 message,/.test(lost.words), [gone.words, gone.md, lost.words, lost.md, hid.words]);
+  } finally { await page.evaluate('localStorage.clear()').catch(() => {}); await page.close(); }
+};
+
 // Copying refused, saving, and everything from the keyboard
 const shareActions = async () => {
   const downloads = path.join(work, 'downloads'), data = plan();
@@ -900,7 +951,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
