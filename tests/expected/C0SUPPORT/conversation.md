@@ -6,7 +6,7 @@ Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone o
 
 **Gus** 17:17  
 Old macro list from last year, for reference. Slack may hide this one, it's older than our plan keeps files.  
-📎 F00041ORT
+📎 File hidden by the storage limit of the Slack plan
 
 > **Noor** 17:36  
 > Still opens for me. For now.
@@ -46,7 +46,9 @@ Family plans are our biggest group in the waitlist survey: 👩‍👩‍👧‍
 ## Saturday 31 October 2026
 
 **Gus** 21:18  
-Forwarding so everyone answering tickets sees it:
+Forwarding so everyone answering tickets sees it:  
+> Forwarded message: Ari Lee, Posted in #general, 2026-10-31 21:01  
+> @here Some people may be unable to save trips right now. We're on it in #inc-sync-outage. Support has a ready answer if customers ask.
 
 **Gus** 21:19  
 is refreshing the status page every 30 seconds
@@ -63,7 +65,9 @@ is refreshing the status page every 30 seconds
 ## Saturday 28 November 2026
 
 **Gus** 20:44  
-We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them.
+We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them.  
+> Forwarded message: Sam Rivera, Posted in #product-launch, 2026-11-28 20:05  
+> Flag to 100% :tada: Shared trips is live for everyone.
 
 > **Gus** 21:00  
 > #4100 invite link expired: closed, no reply

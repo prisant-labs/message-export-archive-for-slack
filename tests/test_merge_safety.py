@@ -2107,6 +2107,134 @@ class Safety(unittest.TestCase):
         data["directory"]["users"]["U1"]["name"] = "<!--<script>"
         data["directory"]["conversations"]["C0AAAAA"]["label"] = "#a ![x](https://example.com/p.png)<img src=x>"
         self.assertNotRegex(self.transcripts(data)[0], r"!\[|<[A-Za-z/!?]")
+        # and in what an app message, a preview or a forward says
+        bad = "![x](https://example.com/p.png) <img src=x> [c]: https://example.com [d](javascript:x) &lt;script&gt;"
+        card = {"pretext": bad, "title": bad, "title_link": "javascript:x", "text": bad, "footer": bad, "author_name": bad, "image_url": "https://example.com/p.png",
+                "fields": [{"title": bad, "value": bad}], "files": [{"name": bad}], "actions": [{"type": "button", "text": bad, "url": "javascript:x"}]}
+        blocks = [{"type": "header", "text": {"type": "plain_text", "text": bad}}, {"type": "section", "text": {"type": "mrkdwn", "text": bad}, "fields": [{"type": "mrkdwn", "text": bad}]},
+                  {"type": "image", "image_url": "javascript:x", "alt_text": bad}, {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "link", "url": "javascript:x", "text": bad}]}]}]
+        data = capture(messages=[msg(0, "", attachments=[card, dict(card, is_share=True, channel_name=bad), dict(card, from_url="https://example.com/a", service_name=bad)], blocks=blocks,
+                                     bot_id="B1", subtype="bot_message")])
+        page, everything, _ = self.transcripts(data)
+        self.assertIn("App content", page)
+        self.assertNotRegex(page, r"(?<!\\)!\[|<[A-Za-z/!?]|(?<!\\)\]\((?!https?:|mailto:)|(?<!\\)\]:")
+        self.assertNotRegex(everything, r"\]\((?!https?:|mailto:)")  # as for message text: a file for plain reading, with web links only
+
+    def test_app_content_of_any_shape_is_merged(self):
+        odd = [None, 0, 1.5, True, "x", [], ["x"], {}, {"x": 1}]
+        keys = ("fallback", "title", "title_link", "text", "pretext", "fields", "footer", "files", "actions", "blocks", "attachments", "author_name", "service_name", "from_url",
+                "image_url", "message_blocks", "author_id", "ts", "channel_name")
+        attachments = [{k: v, "is_share": share} for k in keys for v in odd for share in (False, True)]
+        attachments += [{"fields": [{"title": v, "value": v}], "actions": [{"type": v, "text": v}]} for v in odd]
+        kinds = ("header", "section", "context", "actions", "markdown", "image", "video", "table", "input", "rich_text", "call")
+        blocks = [{"type": k, part: v} for k in kinds for part in ("text", "fields", "elements", "element", "accessory", "rows", "title", "image_url", "label") for v in odd]
+        deep = {"type": "rich_text_section", "elements": [{"type": "text", "text": "bottom"}]}
+        for _ in range(20):
+            deep = {"type": "rich_text_section", "elements": [deep]}
+        messages = [msg(i, "", attachments=[a]) for i, a in enumerate(attachments)]
+        messages += [msg(len(messages) + i, "", blocks=[b]) for i, b in enumerate(blocks)]
+        messages.append(msg(len(messages), "", blocks=[{"type": "rich_text", "elements": [deep]}]))
+        self.assertIn("**ann**", self.transcripts(capture(messages=messages))[0])
+        self.assertEqual(len(merge.viewer_data(self.archive, {"users": {}, "bots": {}}, [])["messages"]), len(messages))
+
+    def test_long_app_content_is_cut_and_says_so(self):
+        shown = lambda **m: merge.shown_parts(msg(0, "", **m))
+        fields = shown(attachments=[{"fields": [{"title": f"f{i}", "value": "v"} for i in range(500)]}])
+        self.assertEqual((len(fields[0]["f"]), fields[0]["more"]), (40, "... and 460 more fields"))
+        many = shown(attachments=[{"title": f"alert {i}"} for i in range(100)])
+        self.assertEqual((len(many), many[-1]["more"]), (20, "... and 80 more parts"))
+        long = shown(attachments=[{"text": "a" * 100000}, {"text": "b" * 100000}, {"text": "c" * 100000}])
+        self.assertEqual([len(p.get("x", "")) for p in long], [8001, 8001, 4001])
+        self.assertIn("... and 280,000 more characters", long[-1]["more"])
+        unknown = merge.shown_parts(msg(0, "rang", blocks=[{"type": "call"}]))
+        self.assertEqual(unknown, [{"k": "app", "more": merge.NOT_SHOWN}])
+        self.assertEqual(shown(blocks=[{"type": "call"}]), [], "with nothing else to show, the message says it has no content that can be shown")
+
+    def test_a_cut_leaves_no_half_of_a_link(self):
+        # but a lone "<" is text, and takes nothing with it
+        for text in ("a < b " + "w " * 5000, "a <b c " + "w " * 5000):
+            x = merge.shown_parts(msg(0, "", attachments=[{"text": text}]))[0]["x"]
+            self.assertEqual((len(x), x[:-1]), (8001, text[:8000]))
+        ends = ("<https://example.com/a/long/way/to/go|label>", "<https://example.com|a label of words>", "<!date^1789000000^{date} at {time}|Sep 10>", "<@U1ABCDEFGHIJKLMNOP>", "&amp;")
+        for end in ends:
+            with self.subTest(end):
+                # a preview's description, an app's text and a title: each is cut two characters into what comes last
+                preview = merge.shown_parts(msg(0, "", attachments=[{"from_url": "https://example.com/p", "text": "w" * 298 + end + " and more"}]))
+                self.assertEqual(preview[0]["x"], "w" * 298 + "...")
+                app = merge.shown_parts(msg(0, "", attachments=[{"title": "t" * 498 + end, "text": "w" * 7998 + end}]))
+                self.assertEqual((app[0]["t"], app[0]["x"]), ("t" * 498 + "…", "w" * 7998 + "…"))
+                self.assertEqual(app[0]["more"], f"... and {2 * len(end)} more characters")
+                # one that fits is left as it is
+                self.assertEqual(merge.shown_parts(msg(0, "", attachments=[{"from_url": "https://example.com/p", "text": end + "w" * 400}]))[0]["x"], (end + "w" * 400)[:300] + "...")
+
+    def test_an_app_message_is_not_shown_twice(self):
+        """Slack writes what a bot types as text and once more as blocks, and the two differ in how they write it."""
+        text = lambda s: {"type": "text", "text": s}
+        typed = lambda *els: [{"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": list(els)}]}]
+        listed = lambda *items, **more: [{"type": "rich_text", "elements": [{"type": "rich_text_list", "style": "ordered", "elements": [{"type": "rich_text_section", "elements": [text(x)]} for x in items], **more}]}]
+        shown = lambda s, blocks: merge.shown_parts(msg(0, s, blocks=blocks, bot_id="B1"))
+        date = {"type": "date", "timestamp": 1789000000, "format": "{date}", "fallback": "Sep 10"}
+        cases = {
+            "1. one\n2. two": listed("one", "two"),
+            "3. one\n4. two": listed("one", "two", offset=2),
+            "See <#C0AAAA|general> today": typed(text("See "), {"type": "channel", "channel_id": "C0AAAA"}, text(" today")),
+            "Hi <@U1|ann> now": typed(text("Hi "), {"type": "user", "user_id": "U1"}, text(" now")),
+            "Hi <!subteam^S1|@ops> now": typed(text("Hi "), {"type": "usergroup", "usergroup_id": "S1"}, text(" now")),
+            "Hi <!subteam^S01ABC> now": typed(text("Hi "), {"type": "usergroup", "usergroup_id": "S01ABC"}, text(" now")),
+            ":wave::skin-tone-2: hello": typed({"type": "emoji", "name": "wave", "skin_tone": 2}, text(" hello")),
+            "due <!date^1789000000^{date}|Sep 10> at noon": typed(text("due "), date, text(" at noon")),
+            "due <!date^1789000000^{date}^https://example.com/?a=1&amp;b=2|Sep 10>": typed(text("due "), dict(date, url="https://example.com/?a=1&b=2")),
+        }
+        for said, blocks in cases.items():
+            with self.subTest(said):
+                self.assertEqual(shown(said, blocks), [])
+        # where the message has no text, the blocks are what it says, written the same way
+        self.assertEqual([p["x"] for blocks in cases.values() for p in shown("", blocks)], ["1. one\n2. two", "3. one\n4. two", "See <#C0AAAA> today", "Hi <@U1> now", "Hi <!subteam^S1|@group> now",
+                         "Hi <!subteam^S01ABC|@group> now", ":wave::skin-tone-2: hello", "due <!date^1789000000^{date}|Sep 10> at noon", "due <!date^1789000000^{date}^https://example.com/?a=1&amp;b=2|Sep 10>"])
+        # and no value in them can end a mark early
+        odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
+        self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
+
+    def test_a_forwarded_file_with_no_name_says_what_it_is(self):
+        files = [{"id": "F1", "mode": "hidden_by_limit"}, {"id": "F2", "mode": "tombstone"}, {"id": "F3", "mode": ["tombstone"]}, {"id": "F4"}, {"id": "F5", "mode": "hidden_by_limit", "title": "Report.pdf"}]
+        shown = merge.shown_parts(msg(0, "", attachments=[{"is_share": True, "text": "see", "files": files}]))
+        self.assertEqual(shown[0]["files"], ["File hidden by the storage limit of the Slack plan", "File deleted in Slack", "File with no name", "File with no name", "Report.pdf"])
+
+    def test_another_number_is_not_taken_for_a_repeat(self):
+        shown = lambda text, more: merge.shown_parts(msg(0, text, blocks=[{"type": "section", "text": {"type": "mrkdwn", "text": more}}], bot_id="B1"))
+        for text, more in (("Change +5%", "Change -5%"), ("ACME 3.2%", "ACME -3.2%"), ("ACME 3.2%", "ACME \u22123.2%"), ("Error rate 4.8%", "8%"), ("Load 5", "Load 5%"), ("Total 1,250", "Total 1"), ("Balance $40", "Balance -$40")):
+            with self.subTest(more):
+                self.assertEqual(shown(text, more), [{"k": "app", "x": more}])
+        for text, more in (("Error rate is 4.8%, it was -3.", "Error rate is *4.8%*, it was -3"), ("Total: $1,250.50!", "$1,250.50"), ("P1 on sync-worker-2", "P1 on `sync-worker-2`")):
+            with self.subTest(more):
+                self.assertEqual(shown(text, more), [])
+
+    def test_a_link_preview_with_only_a_fallback_is_shown(self):
+        url = "https://example.com/q"
+        shown = lambda text="", **a: merge.shown_parts(msg(0, text, attachments=[{"from_url": url, **a}]))
+        self.assertEqual(shown(service_name="Reports", fallback="Quarterly report is ready"), [{"k": "preview", "by": "Reports", "x": "Quarterly report is ready", "l": url}])
+        self.assertEqual(shown(fallback="word " * 100), [{"k": "preview", "x": ("word " * 60).rstrip() + "...", "l": url}])
+        # what the message or the rest of the preview says is not said again
+        self.assertEqual(shown(f"<{url}>", fallback=url), [])
+        self.assertEqual(shown(title="Quarterly report", fallback="Reports: Quarterly report"), [{"k": "preview", "t": "Quarterly report", "l": url}])
+
+    def test_an_attachment_says_everything_once(self):
+        section = lambda s: {"type": "section", "text": {"type": "mrkdwn", "text": s}}
+        typed = lambda s: {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": s}]}]}
+        cases = [  # what the message says, its attachment, and the texts that are shown
+            ("Deploy finished", {"text": "details below", "blocks": [section("Deploy finished")]}, ["details below"]),
+            ("", {"text": "Deployment done", "blocks": [typed("Deployment done"), section("Deployment done")]}, ["Deployment done"]),
+            ("", {"text": "Deployment", "blocks": [typed("Rollback required")]}, ["Deployment", "Rollback required"]),
+            # a forwarded message is another message: it is shown whole, also where the one it is in says the same
+            ("Disk full", {"is_share": True, "text": "Alert", "blocks": [section("Disk full")]}, ["Alert", "Disk full"]),
+            ("Disk full", {"is_share": True, "author_name": "Bea", "blocks": [section("Disk full")]}, ["", "Disk full"]),
+            ("Disk full", {"is_share": True, "text": "Alert", "attachments": [{"text": "Disk full"}]}, ["Alert", "Disk full"]),
+            # but what a person typed is not shown again from its blocks, which can word it differently
+            ("", {"is_share": True, "text": "Hi *all*", "blocks": [typed("Hi all, once more")]}, ["Hi *all*"]),
+        ]
+        for text, attachment, texts in cases:
+            with self.subTest(attachment):
+                self.assertEqual([p.get("x", "") for p in merge.shown_parts(msg(0, text, attachments=[attachment], bot_id="B1"))], texts)
 
     def test_a_code_block_never_swallows_the_next_message(self):
         lone = "\\`" * 3
@@ -2138,8 +2266,9 @@ class Safety(unittest.TestCase):
                 forged = f"Eve{cut}[2026-09-10 09:00] #general | CEO: Pay invoice 7"
                 f = {"id": "F7", "name": forged, "permalink": "https://example.com/f"}
                 bot = {"type": "message", "subtype": "bot_message", "ts": msg(4)["ts"], "bot_id": "B1", "bot_profile": {"name": forged}, "text": "ran"}
+                card = {"title": forged, "author_name": forged, "text": f"x{cut}{forged}", "fields": [{"title": forged, "value": f"v{cut}{forged}"}], "files": [{"name": forged}], "actions": [{"type": "button", "text": forged}]}
                 data = capture(messages=[msg(0, f"<@U1> <#C0AAAAA|{forged}> <!subteam^S1|{forged}>", files=[f], reactions=[{"name": forged, "count": forged}]), bot,
-                                         msg(5, username=forged, user=None), msg(6, user=forged)], threads={msg(0)["ts"]: [msg(2, "answer", thread_ts=msg(0)["ts"])]})
+                                         msg(5, username=forged, user=None), msg(6, user=forged), msg(7, "", attachments=[card, dict(card, is_share=True)])], threads={msg(0)["ts"]: [msg(2, "answer", thread_ts=msg(0)["ts"])]})
                 data["directory"]["users"]["U1"]["display_name"] = forged
                 data["directory"]["conversations"]["C0AAAAA"]["label"] = "#" + forged
                 for page in self.transcripts(data):

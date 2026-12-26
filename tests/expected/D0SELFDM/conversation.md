@@ -1,4 +1,4 @@
-# DM with Sam
+# Notes to yourself (Sam)
 
 Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 

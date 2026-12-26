@@ -63,7 +63,10 @@ Olá pessoal! Quick question from São Paulo: does anyone have a favourite podca
 ## Wednesday 04 November 2026
 
 **Dee P** 00:48  
-Me after the incident week, a documentary: [this video](https://video.example.org/watch/sleepy-cat)
+Me after the incident week, a documentary: [this video](https://video.example.org/watch/sleepy-cat)  
+> Link preview: video.example.org  
+> [A very sleepy cat](https://video.example.org/watch/sleepy-cat)  
+> 12 seconds of a cat falling asleep mid-yawn.
 
 ## Saturday 07 November 2026
 

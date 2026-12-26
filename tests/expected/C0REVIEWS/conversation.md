@@ -5,7 +5,11 @@ Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone o
 ## Tuesday 20 October 2026
 
 **Code Review** 17:11  
-*Kai Mensah* opened a pull request: [Invite email template for shared trips](https://git.example.com/driftwood/web/pull/941)
+*Kai Mensah* opened a pull request: [Invite email template for shared trips](https://git.example.com/driftwood/web/pull/941)  
+> App content  
+> Review requested  
+> driftwood/web · +214 −37 · 6 files changed  
+> Buttons (not usable here): Review, Approve, Snooze
 
 > **Ari** 17:19  
 > :eyes: taking this one.
@@ -19,7 +23,11 @@ Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone o
 ## Monday 26 October 2026
 
 **Code Review** 22:33  
-*Cam Nguyen* opened a pull request: [Per-field merge for itinerary items](https://git.example.com/driftwood/sync/pull/1203)
+*Cam Nguyen* opened a pull request: [Per-field merge for itinerary items](https://git.example.com/driftwood/sync/pull/1203)  
+> App content  
+> Review requested  
+> driftwood/sync · +1,048 −212 · 23 files changed · needs 2 approvals  
+> Buttons (not usable here): Review, Approve, Snooze
 
 > **Ivan** 22:40  
 > :eyes: I'll do the retry and config parts.
@@ -46,7 +54,11 @@ Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone o
 ## Thursday 12 November 2026
 
 **Code Review** 19:05  
-*Ari Lee* opened a pull request: [Single-use invite links with request-access fallback](https://git.example.com/driftwood/api/pull/377)
+*Ari Lee* opened a pull request: [Single-use invite links with request-access fallback](https://git.example.com/driftwood/api/pull/377)  
+> App content  
+> Review requested  
+> driftwood/api · +388 −95 · 9 files changed · security label  
+> Buttons (not usable here): Review, Approve, Snooze
 
 > **Cam Nguyen** 19:16  
 > :eyes:

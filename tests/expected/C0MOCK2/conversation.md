@@ -129,7 +129,7 @@ Blog hero, three crops for different places: blog, email, social.
 
 **Bea** 23:02  
 Small thing: someone deleted the old exploration board link I posted here, it pointed to a file we no longer share. Sorry for the noise.  
-📎 F00030CK2
+📎 File deleted in Slack
 
 > **Sam** 23:22  
 > No worries.

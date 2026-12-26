@@ -253,6 +253,58 @@ const normal = async () => {
     })()`, 30000);
     check('23. a reply also sent to the channel is in both places, and counted once, as a reply', also.broadcasts === 3 && also.inChannel === 3 && also.inThread === 3 && !also.short.length && !also.twice.length
       && also.replies === also.answers && also.messages + also.replies === also.total, JSON.stringify(also));
+    // Every capture of the test workspace is a complete save of a conversation, from before captures said what they saved
+    // One of them is an update: its bar starts where it went on from, not at the start of the chart
+    const drawn = await page.evaluate(`(() => {
+      const bars = [...document.querySelectorAll('#coverage svg rect[data-tip]')], later = bars.filter((b) => !b.dataset.tip.includes('Saved from the start'));
+      return { bars: bars.length, runs: JSON.parse(document.getElementById('data').textContent).runs.length, later: later.map((b) => Number(b.getAttribute('x'))) };
+    })()`);
+    check('73. a complete save has its bar, also one made before captures said what they saved', drawn.runs === 19 && drawn.bars === 19 && drawn.later.length === 1 && drawn.later[0] > 200, JSON.stringify(drawn));
+    const gaps = await page.evaluate(`(() => {
+      const pick = (name) => {
+        [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === name)?.click();
+        while (document.getElementById('more')) document.getElementById('more').click();
+        document.getElementById('openAll')?.click();
+      };
+      const cards = [], listed = [...document.querySelectorAll('#convList .crow b')].map((b) => b.textContent);
+      for (const name of ['support', 'design-crit']) { pick(name); cards.push(...[...document.querySelectorAll('#transcript .fcard')].map((c) => [c.querySelector('b').textContent, c.getAttribute('href')])); }
+      pick('ext-tidewater-maps');
+      const tagged = new Set(), plain = new Set();
+      for (const head of document.querySelectorAll('#transcript .msg:not(.cont) .head')) ([...head.querySelectorAll('.tag')].some((t) => t.textContent === 'From another company') ? tagged : plain).add(head.querySelector('.who').textContent);
+      return { cards, listed, tagged: [...tagged], plain: [...plain], runs: document.getElementById('runsTable').textContent };
+    })()`, 30000);
+    const nameless = gaps.cards.filter(([title]) => /^File (deleted|hidden)/.test(title));
+    quiet('78. a file Slack hands over no name for says what it is, is no link, and never shows an ID', !gaps.cards.some(([title]) => /^F[0-9A-Z]{8}$/.test(title))
+      && nameless.length === 2 && nameless.every(([, link]) => link === null), gaps.cards);
+    quiet('79. people from another company are marked, and nobody else', gaps.tagged.length >= 2 && gaps.plain.includes('Sam') && !gaps.tagged.some((w) => gaps.plain.includes(w)), [gaps.tagged, gaps.plain]);
+    quiet('80. the direct message with yourself reads as notes to yourself', gaps.listed.includes('Notes to yourself (Sam)') && !gaps.listed.includes('DM with Sam') && !gaps.runs.includes('DM with Sam'), gaps.listed);
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- what the chart says is saved
+// A bar stands only for a period that a save proved: \`saved\`, as merge.py works it out. Not for what was asked for.
+const coverageBars = async () => {
+  const day = (n) => ts(n * 86400), run = (id, channel, more) => ({ id, status: 'complete', label: `run-${id}`, finished_at: '2026-09-20T00:00:00Z', started_at: '2026-09-19T00:00:00Z',
+    target: { kind: 'conversation', channel }, range: { mode: 'all' }, counts: {}, ...more });
+  const data = { ...base(), runs: [
+    run('update-cut-short', 'C1', { status: 'partial', partial_reason: 'stopped', range: { mode: 'since_last', since: day(0), oldest: day(0) }, saved: null }),
+    run('cancelled', 'C1', { status: 'cancelled', range: { mode: 'dates', oldest: day(0), latest: day(30) }, saved: null }),
+    run('one-thread', 'C1', { target: { kind: 'thread', channel: 'C1' }, msg_min_ts: T, msg_max_ts: T + 5, saved: null }),
+    run('nothing-said', 'C1', { range: { mode: 'dates', oldest: day(0), latest: day(30) } }),
+    run('everything', 'G1', { saved: ['0', day(30)] }),
+    run('limit', 'D1', { status: 'partial', partial_reason: 'Messages per run limit (5) reached', range: { mode: 'dates', oldest: day(0), latest: day(30) }, saved: { from: day(20), to: day(30) } }),
+  ] };
+  build([{ archive: path.join(work, 'bars'), data }]);
+  const page = await open(pathToFileURL(path.join(work, 'bars', 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(() => {
+      const bars = [...document.querySelectorAll('#coverage svg rect[data-tip]')].map((b) => ({ name: b.dataset.tip.match(/run-[a-z-]+/)[0], x: Number(b.getAttribute('x')), width: Number(b.getAttribute('width')), tip: b.dataset.tip }));
+      return { bars, dots: document.querySelectorAll('#coverage svg circle[data-tip], #coverage svg g[data-tip]').length, card: document.getElementById('coverage').previousElementSibling.textContent };
+    })()`);
+    const [all, limit] = ['run-everything', 'run-limit'].map((n) => r.bars.find((b) => b.name === n));
+    quiet('72. the chart has a bar only for what a save proved: none for one cut short, cancelled or of one thread, and every dot stays',
+      r.bars.length === 2 && r.dots === 6 && all?.x === 200 && /from the start/.test(all.tip) && limit?.x > 600 && /No bar means/.test(r.card) && /bar end at the newest message/.test(r.card)
+      && /a save without thread replies has its bar too/.test(r.card), r);
   } finally { await page.close(); }
 };
 
@@ -275,7 +327,9 @@ const base = () => ({
   messages: [
     { c: 0, t: ts(0), u: 'U1', x: 'Look at <https://example.com/a|this page>, <@U2>, <#C1|alpha>, <!here>, <!date^1^{date}|May 1> :tada:', r: 2, e: 1, v: 1, d: '2026-01-03T00:00:00+00:00',
       f: [['pic.png', 'conversations/a_C1/attachments/pic.png', 10, 'image/png', 'https://example.com/p'], ['doc.pdf', 'conversations/a_C1/attachments/doc.pdf', 10, 'application/pdf', ''], ['far.bin', null, 10, '', 'https://example.com/f']],
-      re: [['tada', 2], ['custom', 1]] },
+      re: [['tada', 2], ['custom', 1]],
+      a: [{ k: 'forward', by: 'Ada', at: ts(0), t: 'a title', l: 'https://example.com/t', x: 'part text', f: [['Name', 'value']], files: ['z.txt'], b: ['Go'], n: 'where', more: '... and 1 more' },
+        { k: 'app', t: 'another', n: 'foot' }] },
     { c: 0, t: ts(1), p: ts(0), u: 'U2', x: 'first reply' },
     { c: 0, t: ts(2), b: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
     { c: 0, t: ts(400), u: 'U2', x: '<@U2> has joined the channel', s: 'channel_join' },
@@ -288,9 +342,9 @@ const base = () => ({
   runs: [
     { id: 'a', status: 'complete', finished_at: '2026-09-10T00:00:00Z', started_at: '2026-09-09T23:59:00Z', duration_ms: 1000, label: '#alpha', file: 'a.json', raw_path: 'raw/2026-09/a.json',
       target: { kind: 'conversation', channel: 'C1' }, range: { mode: 'since_last', since: ts(0), oldest: ts(0), latest: ts(100000) },
-      counts: { messages: 5, reread_messages: 1, replies: 2, files_downloaded: 2, api_calls: 3 }, attachments_dir: 'conversations/a_C1/attachments/', markdown: 'conversations/a_C1/conversation.md', messages_json: 'conversations/a_C1/messages.json' },
-    { id: 'b', status: 'partial', partial_reason: 'stopped', finished_at: '2026-09-11T00:00:00Z', started_at: '2026-09-11T00:00:00Z', target: { kind: 'thread', channel: 'C1' }, range: { mode: 'dates', oldest: ts(0), latest: ts(5) }, counts: {}, msg_min_ts: T, msg_max_ts: T + 5 },
-    { id: 'c', status: 'cancelled', finished_at: '2026-09-12T00:00:00Z', started_at: '2026-09-12T00:00:00Z', target: { kind: 'conversation', channel: 'G1' }, range: { mode: 'all' }, counts: { files_downloaded: 1 }, attachments_dir: 'conversations/g_G1/attachments/' },
+      counts: { messages: 5, reread_messages: 1, replies: 2, files_downloaded: 2, api_calls: 3 }, saved: [ts(0), ts(100000)], attachments_dir: 'conversations/a_C1/attachments/', markdown: 'conversations/a_C1/conversation.md', messages_json: 'conversations/a_C1/messages.json' },
+    { id: 'b', status: 'partial', partial_reason: 'stopped', finished_at: '2026-09-11T00:00:00Z', started_at: '2026-09-11T00:00:00Z', target: { kind: 'thread', channel: 'C1' }, range: { mode: 'dates', oldest: ts(0), latest: ts(5) }, counts: {}, msg_min_ts: T, msg_max_ts: T + 5, saved: null },
+    { id: 'c', status: 'cancelled', finished_at: '2026-09-12T00:00:00Z', started_at: '2026-09-12T00:00:00Z', target: { kind: 'conversation', channel: 'G1' }, range: { mode: 'all' }, counts: { files_downloaded: 1 }, saved: null, attachments_dir: 'conversations/g_G1/attachments/' },
   ],
 });
 
@@ -302,18 +356,24 @@ const FIELDS = [
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
   ['message text', 'messages.0.x', [MARK, TYPED, MARKDOWN, `\`${TYPED}\` \`\`\`${TYPED}\`\`\`\n&gt; ${TYPED}`, `<https://example.com|${TYPED}>`, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
   ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
-  ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
+  ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['other company mark', 'messages.0.o', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
   ['file name', 'messages.0.f.0.0', [...TEXT, MARKDOWN]], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
   ['picture path', 'messages.0.f.0.1', PATH], ['file path', 'messages.0.f.1.1', PATH], ['file size', 'messages.0.f.1.2', NUM], ['file type', 'messages.0.f.1.3', TEXT], ['file link', 'messages.0.f.2.4', LINK],
   ['reaction name', 'messages.0.re.0.0', [...TEXT, MARKDOWN, `tada::${MARK}`, 7]], ['reaction count', 'messages.0.re.0.1', NUM],
   ['file list', 'messages.0.f', [MARK, {}, [null], [MARK]]], ['reaction list', 'messages.0.re', [MARK, {}, [null], [MARK]]], ['one message', 'messages.1', [null, MARK]],
+  ...['k', 'by', 't', 'x', 'n', 'more'].map((k) => [`part ${k}`, `messages.0.a.0.${k}`, [...TEXT, TYPED, MARKDOWN, `<javascript:window.__pwned=1|${TYPED}>`, `<https://example.com|${TYPED}>`]]),
+  ['part time', 'messages.0.a.0.at', TIME], ['part title link', 'messages.0.a.0.l', LINK], ['title with a link', 'messages.0.a.0.t', [`${TYPED} <@U2>`]],
+  ['part field name', 'messages.0.a.0.f.0.0', [...TEXT, TYPED, MARKDOWN]], ['part field value', 'messages.0.a.0.f.0.1', [...TEXT, TYPED, MARKDOWN]], ['part file name', 'messages.0.a.0.files.0', [...TEXT, TYPED, MARKDOWN]],
+  ['part button', 'messages.0.a.0.b.0', [...TEXT, TYPED, MARKDOWN]], ['part field list', 'messages.0.a.0.f', [MARK, {}, [null], [MARK]]], ['part name list', 'messages.0.a.0.files', [MARK, {}, [null]]],
+  ['part button list', 'messages.0.a.0.b', [MARK, {}, [null]]], ['part list', 'messages.0.a', [MARK, {}, [null], [MARK]]], ['one part', 'messages.0.a.0', [MARK, { f: MARK, files: MARK, b: MARK }]],
   ['run id', 'runs.0.id', TEXT], ['run status', 'runs.1.status', TEXT], ['partial reason', 'runs.1.partial_reason', TEXT], ['run start', 'runs.0.started_at', TIME], ['run end', 'runs.0.finished_at', TIME],
   ['run duration', 'runs.0.duration_ms', NUM], ['run kind', 'runs.0.target.kind', TEXT], ['run channel', 'runs.0.target.channel', TEXT], ['run range mode', 'runs.0.range.mode', TEXT],
   ['range start', 'runs.0.range.since', TIME], ['range oldest', 'runs.1.range.oldest', TIME], ['range latest', 'runs.1.range.latest', TIME],
   ...['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((k) => [`run count of ${k}`, `runs.0.counts.${k}`, NUM]),
   ['run label', 'runs.0.label', TEXT], ['run file', 'runs.0.file', TEXT], ['first message time of a run', 'runs.1.msg_min_ts', TIME], ['last message time of a run', 'runs.1.msg_max_ts', TIME],
   ['capture link', 'runs.0.raw_path', PATH], ['attachments link', 'runs.0.attachments_dir', PATH], ['transcript link', 'runs.0.markdown', PATH], ['messages link', 'runs.0.messages_json', PATH],
+  ['saved period', 'runs.0.saved', [MARK, {}, [MARK, MARK], { from: MARK, to: MARK }, ['0', '1e300'], [ts(9), ts(1)]]], ['saved from', 'runs.0.saved.0', [...TIME, '0']], ['saved to', 'runs.0.saved.1', TIME],
   ['run list', 'runs', [MARK, {}, [null], [MARK]]], ['one run', 'runs.0', [MARK, { target: MARK, counts: MARK, range: MARK }]], ['name list', 'names', [null, MARK]],
 ];
 const set = (data, where, value) => {
@@ -349,6 +409,9 @@ const CAPTURE_CASES = [
   ['reply count', (c, m) => { m.reply_count = MARK; }], ['numbers that are not numbers', (c, m, f) => { m.reactions[0].count = '__NaN__'; f.size = '__NaN__'; }], ['thread time', (c) => { c.threads = { [ts(0)]: [{ type: 'message', ts: `${ts(2)}${MARK}`, thread_ts: ts(0), user: 'U1', text: 'reply' }] }; }],
   ['display name', (c) => { c.directory.users.U1.display_name = MARK; }], ['conversation label', (c) => { c.directory.conversations.C1.label = MARK; }], ['conversation type', (c) => { c.directory.conversations.C1.type = MARK; }],
   ['capture status', (c) => { c.capture.status = MARK; }], ['partial reason', (c) => { c.capture.status = 'partial'; c.capture.partial_reason = MARK; }], ['range mode', (c) => { c.capture.range.mode = MARK; }],
+  ['attachment', (c, m) => { m.attachments = [{ title: MARK, title_link: 'javascript:window.__pwned=1', text: MARK, pretext: MARK, footer: MARK, author_name: MARK, image_url: MARK, fields: [{ title: MARK, value: MARK }], files: [{ name: MARK }], actions: [{ type: MARK, text: MARK }] }]; }],
+  ['forwarded message', (c, m) => { m.attachments = [{ is_share: true, author_id: MARK, channel_name: MARK, ts: MARK, text: `<javascript:window.__pwned=1|${MARK}>` }]; }],
+  ['app layout', (c, m) => { m.blocks = [{ type: 'header', text: { type: 'plain_text', text: MARK } }, { type: 'section', text: { type: 'mrkdwn', text: MARK }, fields: [{ type: 'mrkdwn', text: MARK }] }, { type: 'image', image_url: MARK, alt_text: MARK }, { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: MARK } }] }]; }],
   ['target kind', (c) => { c.capture.target.kind = MARK; }], ['run duration', (c) => { c.capture.duration_ms = MARK; }], ['run count', (c) => { c.capture.counts.api_calls = MARK; }],
 ];
 const NAMES = [['<!--<script>', 'comment then script'], ['</script><img data-pwn src=x onerror=window.__pwned=1>', 'closing script tag'], ['Ada\u2028Lovelace\u2029', 'line and paragraph separators']];
@@ -401,7 +464,7 @@ const hostileData = async () => {
   check('10. the made-up archive with nothing hostile in it passes the same checks', !plain.wrong.length, plain.wrong.slice(0, 3).join('; '));
   const wrong = new Map(FIELDS.map(([name]) => [name, new Set()]));
   await few(cases, async (c, i) => {
-    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.f\.\d\.0$/.test(c.where) ? 'a' : '');
+    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.(f\.\d\.0$|a\.)/.test(c.where) ? 'a' : '');
     for (const w of r.wrong) wrong.get(c.name).add(w);
   });
   for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
@@ -569,6 +632,73 @@ const broadcasts = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- what app messages, previews and forwards say
+const appContent = async () => {
+  const inbox = path.join(work, 'apps-in'), archive = path.join(work, 'apps');
+  const said = (n, more) => ({ type: 'message', ts: ts(n), user: 'U1', text: '', ...more });
+  const app = (n, more) => ({ type: 'message', subtype: 'bot_message', ts: ts(n), bot_id: 'B1', username: 'Pager', text: '', ...more });
+  put(path.join(inbox, 'chatexport_a_C1.json'), capture((c) => {
+    c.messages = [
+      app(0, { attachments: [{ fallback: 'Disk full', title: 'Disk almost full', title_link: 'https://example.com/a?b=1&c=2', text: '*walrus* at 91%\nsecond line, <@U1>', fields: [{ title: 'Severity', value: 'P1' }], footer: 'from the monitor',
+        actions: [{ type: 'button', text: 'Acknowledge', url: 'https://example.com/ack' }], image_url: 'https://127.0.0.1/graph.png', color: 'a30200' }] }),
+      said(1, { attachments: [{ is_share: true, author_name: 'Bea <B>', footer: 'Posted in #secret', ts: ts(-5000), text: 'the narwhal plan <https://x.test|here>', files: [{ name: 'tusk.pdf' }] }] }),
+      said(2, { text: 'see <https://x.test/p>', attachments: [{ from_url: 'https://x.test/p', service_name: 'x.test', title: 'Puffin | News', title_link: 'https://x.test/p', text: 'p'.repeat(900) }] }),
+      app(3, { blocks: [{ type: 'header', text: { type: 'plain_text', text: 'Review <wanted>' } }, { type: 'section', text: { type: 'mrkdwn', text: '```\nquokka = 1\n```' } },
+        { type: 'context', elements: [{ type: 'mrkdwn', text: '&gt; a quoted context' }] }, { type: 'actions', elements: [{ type: 'static_select', placeholder: { type: 'plain_text', text: 'Choose one' } }] }, { type: 'call' }] }),
+      app(4, {}),
+      said(5, { subtype: 'pinned_item', text: '<@U1> pinned a message to this channel.', attachments: [{ author_name: 'Robin', text: 'the okapi words\non two lines' }] }),
+      said(6, { subtype: 'channel_join', text: '<@U1> has joined the channel', attachments: [{ title: 'Invited by tapir' }] }),
+      said(7, { user: 'U2', subtype: 'channel_join', text: '<@U2> has joined the channel' }),
+    ];
+    c.threads = { [ts(0)]: [app(10, { thread_ts: ts(0), attachments: [{ title: 'Disk fine again' }] })] };
+  }));
+  const failed = build([{ archive, inboxes: [inbox], more: ['--markdown'] }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 260)), q = document.getElementById('q'), text = () => document.getElementById('transcript').innerText;
+      document.querySelector('.navitem[data-page=messages]').click(); await tick(); // so that the text is as it is laid out
+      document.getElementById('openAll')?.click();
+      const notices =[...document.querySelectorAll('#transcript .sys')].map((s) => [s.innerText, s.nextElementSibling?.className === 'sys-parts' ? s.nextElementSibling.innerText : '']);
+      const shown = text(), buttons = document.querySelectorAll('#transcript .att button').length, links = [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href'));
+      const sent = await window.__share(${JSON.stringify(ALL)}, true), printed = (await window.__print()) && document.getElementById('print').innerText;
+      window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
+      const bare = await window.__share({ 'sh-files': false }), found = [];
+      for (const word of ['walrus', 'severity', 'acknowledge', 'narwhal', 'tusk.pdf', 'puffin', 'quokka', 'choose one', 'okapi', 'tapir']) {
+        q.value = word; q.dispatchEvent(new Event('input')); await tick();
+        found.push([word, document.getElementById('count').textContent.split(' ')[0], !!document.querySelector('#transcript mark')]);
+      }
+      document.getElementById('reset').click();
+      return { shown, notices, buttons, links, sent, printed, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
+    })()`, 30000);
+    const wanted = ['Disk almost full', 'walrus at 91%', 'second line, @Ada', 'Severity', 'P1', 'Acknowledge', 'not usable here', 'from the monitor', 'Forwarded message: Bea <B>, Posted in #secret', 'the narwhal plan', 'tusk.pdf',
+      'Link preview: x.test', 'Puffin | News', 'Review <wanted>', 'quokka = 1', 'a quoted context', 'Choose one', 'cannot show', 'Disk fine again'];
+    const missing = wanted.filter((w) => !r.shown.includes(w)), unsent = wanted.filter((w) => w !== 'not usable here' && !r.sent.preview.includes('Nothing') && !r.sent.html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/ +/g, ' ').includes(w));
+    quiet('74. app messages, link previews and forwarded messages show what they say, with nothing that can be pressed or loads a picture', !failed[0] && !missing.length && !r.buttons
+      && !r.shown.includes('p'.repeat(400)) && r.shown.includes('p'.repeat(300) + '...') && r.links.includes('https://example.com/a?b=1&c=2') && !r.links.some((l) => /127\.0\.0\.1|\/ack/.test(l)) && !(await page.evaluate('window.__csp.length')),
+      [failed[0], missing, r.buttons, r.links]);
+    const mine = cutUp(r.sent.md), theirs = cutUp(readFileSync(path.join(archive, 'conversations', readdirSync(path.join(archive, 'conversations'))[0], 'conversation.md'), 'utf8'));
+    const differ = mine.map((m, i) => (m.text.replace(/^\(app message.*\)$/, '') === theirs[i]?.text ? '' : JSON.stringify([m.text, theirs[i]?.text]))).filter(Boolean); // only the share says why a message is empty
+    // the Markdown escapes what a page shows plainly, so only words without marks are looked for
+    quiet('75. a share holds it too, as the transcript of merge.py does, and only the message with nothing to show says so', mine.length === 9 && theirs.length === 9 && !differ.length && !unsent.length
+      && ['Disk almost full', 'Severity: P1', 'Buttons (not usable here): Acknowledge', 'Forwarded message: ', '📎 tusk.pdf', 'Disk fine again'].every((w) => r.sent.md.includes(w))
+      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 9 && ['Disk almost full', 'Forwarded message: ', 'tusk.pdf', 'Disk fine again'].every((w) => String(r.printed).includes(w))
+      && !r.bare.md.includes('tusk.pdf') && !r.bare.html.includes('tusk.pdf') && /1 file name was left out/.test(r.bare.words),
+      [differ.slice(0, 2), unsent, r.sent.md.slice(0, 400), r.bare.words]);
+    quiet('76. search finds it and marks it, and the lists use it for a message with no text of its own', r.found.every(([, n, marked]) => n === '1' && marked) && r.lists.includes('Disk almost full'), [r.found, r.lists.slice(0, 200)]);
+    const [pinned, came, plain] = r.notices;
+    quiet('82. a notice from Slack stays one quiet line, with what is attached to it below', r.notices.length === 3 && /pinned a message/.test(pinned[0]) && /App content: Robin\s+the okapi words\non two lines/.test(pinned[1])
+      && /joined/.test(came[0]) && /Invited by tapir/.test(came[1]) && /joined/.test(plain[0]) && plain[1] === '', r.notices);
+  } finally { await page.close(); }
+  const changed = path.join(work, 'versions');
+  build([{ archive: changed, data: only([at('2026-09-10T00:00:00Z', '', { v: 2, a: [{ k: 'app', t: 'status' }] })]) }]);
+  const other = await open(pathToFileURL(path.join(changed, 'viewer.html')).href);
+  try {
+    const shown = await other.evaluate(`document.getElementById('transcript').innerText`);
+    quiet('77. a message that changed without Slack marking it says how many earlier versions are kept', /2 earlier versions kept/.test(shown) && !/\(edited\)/.test(shown), shown.slice(0, 200));
+  } finally { await other.close(); }
+};
+
 // ---------------------------------------------------------------- whose time zone
 const zoneNamed = async () => {
   const archive = path.join(work, 'named');
@@ -626,6 +756,15 @@ const sharedWhole = async (archive) => {
       && cutUp(support?.md || '').filter((m) => m.reply).length > 230, wrong.slice(0, 3).join('; ') || `${support?.count} in #support, longer than one page: ${long.join(', ')}`);
     quiet('28. the text of each message is the same as in the transcript merge.py writes', compared === 1031 && !drift.length, `${compared} compared; ${drift.slice(0, 3).join('; ')}`);
     const join = list.find((s) => s.id === 'C0EXTMAPS'), dm = list.find((s) => s.id === 'D0MOCKIM'), group = list.find((s) => s.id === 'G0MOCKMP'), closed = list.find((s) => s.id === 'C0MOCK2');
+    // What is shared says what the screen and the transcripts say
+    const of = (id) => list.find((s) => s.id === id), times = (text, what) => text.split(what).length - 1;
+    const ext = readFileSync(path.join(folder.get('C0EXTMAPS'), 'conversation.md'), 'utf8'), marks = times(ext, 'from another company');
+    const nameless = [['C0MOCK2', 'File deleted in Slack'], ['C0SUPPORT', 'File hidden by the storage limit of the Slack plan']];
+    quiet('81. a share marks people from another company, names a file Slack no longer hands over, and calls the notes to yourself that',
+      marks === 10 && times(of('C0EXTMAPS').md, 'from another company') === marks && times(of('C0EXTMAPS').html, 'from another company') === marks
+      && nameless.every(([id, said]) => [of(id).md, of(id).html].every((text) => text.includes(`📎 ${said}`) && !/📎 F[0-9A-Z]{8}/.test(text)))
+      && of('D0SELFDM').md.startsWith('# Notes to yourself (Sam)\n') && of('D0SELFDM').html.startsWith('<h2>Notes to yourself (Sam)</h2>'),
+      [marks, times(of('C0EXTMAPS').md, 'from another company'), times(of('C0EXTMAPS').html, 'from another company'), of('D0SELFDM').md.slice(0, 40)]);
     quiet('29. notices stay out unless they are wanted, and the window says how many', /^#ext-tidewater-maps, 16 messages, /.test(join?.usual) && /3 notices from Slack, such as joins and renames, were left out\./.test(join.usual) && !/left out/.test(join.words), join?.usual);
     quiet('30. a warning for private conversations, and none for a public channel', [dm, group, closed].every((s) => /^This is a private conversation\. Check that the people in it are happy/.test(s?.caution)) && support.caution === '', [dm?.caution, support?.caution]);
   } finally { await page.close(); }
@@ -636,30 +775,30 @@ const HARD = ['R&amp;D &lt;b&gt; <@U2> <@U9|x> <@U2|label> <@constructor> <@> <#
   '<https://x.test/a?b=1&amp;c=2|one\ttwo> <https://x.test|> <mailto:a@x.test|mail> <MAILTO:a@x.test|mail> <ftp://x.test|no> <javascript:x|no> <ftp://x.test|> <https://x.test> <https://x.test/$&|$1>',
   '![pic](https://x.test/p.png) ![![ [a]: https://x.test ]:]: [b](javascript:x) [c](  https://x.test) [d](\ufeffhttps://x.test) [e](\u00a0mailto:x) [f](http\u017f://x.test) [g](\x1cHTTPS://x.test) ](',
   '<a\nb|c\n\nd> a < b <img src=x> </p> <!-- <?x &lt;img&gt; &amp;lt;i&gt; <@U3>', '```code <https://x.test|y>\n> quoted``` ` $& $1 $$ \\ * _ ~\n> :tada:', '  spaces \n\n\n lines\r\nand more \u2028 \u0085 \ufeff<@U4>',
-  'Run this:\n```first line\nsecond line```', 'a lone ``` here\nand more', 'see ```one``` and ```two\r\nlines```then `````` ```\nthree```'];
+  '~~~\n&gt; ~~~ note\n- ~~~~\n  1. ~~~\n```\n~~~\n``` `~~~` a ~~~ b\r~~~', 'Run this:\n```first line\nsecond line```', 'a lone ``` here\nand more', 'see ```one``` and ```two\r\nlines```then `````` ```\nthree```'];
 const sameText = async () => {
-  const archive = path.join(work, 'hard'), data = only(HARD.map((x, i) => at(`2026-09-10T10:0${i}:00Z`, x)));
+  const archive = path.join(work, 'hard'), data = only(HARD.map((x, i) => at(`2026-09-10T10:${String(i).padStart(2, '0')}:00Z`, x)));
   data.names = { ...data.names, U3: '</script><b>', U4: ' \ufeffOdd\u0085 na\u2028me\n**Bea** 10:00  ' };
   const [bodies] = Object.values(build([{ archive, data, texts: HARD }]));
   const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
   try {
     const { md } = await page.evaluate('window.__share()');
-    const rest = `\n## Thursday 10 September 2026\n\n${bodies.map((b, i) => `**Ada Lovelace** 10:0${i}  \n${b}\n`).join('\n')}`;
+    const rest = `\n## Thursday 10 September 2026\n\n${bodies.map((b, i) => `**Ada Lovelace** 10:${String(i).padStart(2, '0')}  \n${b}\n`).join('\n')}`;
     const from = [...rest].findIndex((_, i) => !md.endsWith(rest.slice(-i - 1)));
     quiet('31. so is text that is hard to write safely', bodies.length === HARD.length && md.endsWith(rest), from < 0 ? '' : `differs before ${JSON.stringify(rest.slice(-from).slice(0, 60))}`);
     const lone = '\\`\\`\\`', code = `
-**Ada Lovelace** 10:06  
+**Ada Lovelace** 10:07  
 Run this:
 \`\`\`
 first line
 second line
 \`\`\`
 
-**Ada Lovelace** 10:07  
+**Ada Lovelace** 10:08  
 a lone ${lone} here
 and more
 
-**Ada Lovelace** 10:08  
+**Ada Lovelace** 10:09  
 see \`\`\`one\`\`\` and 
 \`\`\`
 two\r
@@ -1165,7 +1304,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

@@ -111,9 +111,107 @@ class MergeFernwood(unittest.TestCase):
         users = merge.load_json(self.archive / "directory.json", {}).get("users", {})
         self.assertEqual(users.get("U0TTOMAS", {}).get("current", {}).get("real_name"), "Tomás Ibáñez")
 
+    def viewer(self):
+        return merge.viewer_data(self.archive, merge.load_json(self.archive / "directory.json", {}), merge.load_json(self.archive / "history.json", {})["runs"])
+
+    def page_of(self, cid):
+        return next((self.archive / "conversations").glob(f"*_{cid}/conversation.md")).read_text(encoding="utf-8")
+
+    def test_a_file_with_no_name_says_what_it_is(self):
+        names = [f[0] for m in self.viewer()["messages"] for f in m.get("f", [])]
+        self.assertFalse([n for n in names if re.fullmatch(r"F[0-9A-Z]{8}", n)])
+        text = self.page_of("C0SUPPORT") + self.page_of("C0MOCK2") + (self.archive / "all-conversations.md").read_text(encoding="utf-8")
+        for said in ("File deleted in Slack", "File hidden by the storage limit of the Slack plan"):
+            self.assertIn(said, names)
+            self.assertIn(f"📎 {said}", text)
+            self.assertIn(f"[file: {said}, not saved]", text)
+        self.assertFalse(re.search(r"(📎 |\[file: )F[0-9A-Z]{8}\b", text))
+
+    def test_the_direct_message_with_yourself_reads_as_notes(self):
+        data = self.viewer()
+        labels = {c["id"]: c["label"] for c in data["conversations"]}
+        self.assertEqual((labels["D0SELFDM"], labels["D0MOCKIM"]), ("Notes to yourself (Sam)", "DM with Bea"))
+        self.assertEqual({r["label"] for r in data["runs"] if r["target"]["channel"] == "D0SELFDM"}, {"Notes to yourself (Sam)"})
+        self.assertTrue(self.page_of("D0SELFDM").startswith("# Notes to yourself (Sam)\n"))
+        text = (self.archive / "all-conversations.md").read_text(encoding="utf-8")
+        self.assertIn("\n## Notes to yourself (Sam)\n", text)
+        self.assertNotIn("DM with Sam", text)
+        self.assertEqual(self.convs["D0SELFDM"]["label"], "DM with Sam")  # only what is shown changes
+        # elsewhere a run keeps the name it was saved under, also after a channel was renamed
+        runs = [dict(r, label="#as-it-was") for r in merge.load_json(self.archive / "history.json", {})["runs"]]
+        shown = merge.viewer_data(self.archive, {"users": {}, "bots": {}}, runs)["runs"]
+        self.assertEqual({r["label"] == "#as-it-was" for r in shown if r["target"]["channel"] != "D0SELFDM"}, {True})
+        self.assertEqual({r["label"] for r in shown if r["target"]["channel"] == "D0SELFDM"}, {"Notes to yourself (U01SELF)"})
+
+    def test_people_from_another_company_are_marked(self):
+        data = self.viewer()
+        ext = next(i for i, c in enumerate(data["conversations"]) if c["id"] == "C0EXTMAPS")
+        marked = {data["names"][m["u"]] for m in data["messages"] if m.get("o")}
+        unmarked = {data["names"][m["u"]] for m in data["messages"] if m["c"] == ext and not m.get("o")}
+        self.assertEqual({m["c"] for m in data["messages"] if m.get("o")}, {ext})
+        self.assertTrue(marked and unmarked and not marked & unmarked and "Sam" in unmarked, (marked, unmarked))
+        page = self.page_of("C0EXTMAPS")
+        for who in marked:
+            self.assertRegex(page, rf"\*\*{re.escape(who)}\*\* [^\n]*from another company")
+        self.assertNotRegex(page, r"\*\*Sam\*\* [^\n]*from another company")
+        self.assertRegex((self.archive / "all-conversations.md").read_text(encoding="utf-8"), rf"\| {re.escape(sorted(marked)[0])} \(from another company")
+
+    def test_no_mark_and_no_new_name_without_proof(self):
+        path = self.tmp / "proof" / "messages.json"
+        msg = lambda n, who, team: {"msg": {"ts": f"178900000{n}.000100", "user": who, "user_team": team, "text": "x"}, "kind": "top"}
+        def shown(runs, records=(("U2", "T0OTHER"),), **info):
+            msgs = {r["msg"]["ts"]: r for r in (msg(n, *who) for n, who in enumerate(records))}
+            merge.write_json(path, {"id": "D1", "label": "DM with Ann", "type": "im", "conversation": {"is_im": True, "user": "U1", **info}, "messages": msgs})
+            conv = merge.load_shown(path, {"users": {"U1": {"current": {"display_name": "Ann"}}}, "bots": {}}, runs)
+            return conv["label"], conv["outside"]
+        run = lambda by="U1", **ws: {"target": {"channel": "D1"}, "captured_by": {"user_id": by}, "workspace": {"team_id": "T0MINE", **ws}}
+        self.assertEqual(shown([run()]), ("Notes to yourself (Ann)", {"U2"}))
+        self.assertEqual(shown([]), ("DM with Ann", set()))
+        self.assertEqual(shown([run(), run(by="U9")])[0], "DM with Ann")  # someone else saved it too: it is between two people
+        self.assertEqual(shown([run(by=["U1"])])[0], "DM with Ann")
+        self.assertEqual(shown([run()], is_im=False)[0], "DM with Ann")
+        for runs in ([run(enterprise_id="E0BIG")], [run(team_id=None)], [run(), run(team_id="T0OTHER")]):
+            self.assertEqual(shown(runs)[1], set(), runs)
+        self.assertEqual(shown([run()], is_org_shared=True)[1], set())
+        self.assertEqual(shown([run()], records=(("U2", "T0OTHER"), ("U2", "T0MINE")))[1], set())  # in doubt
+        self.assertEqual(shown([run()], records=(("U2", None), ("U3", ["T0X"]), ("U4", "E0BIG")))[1], set())
+
     def test_app_messages_keep_their_layout(self):
         kinds = {b["type"] for r in self.recs("C0REVIEWS").values() for b in r["msg"].get("blocks") or []}
         self.assertTrue({"header", "section", "context", "actions"} <= kinds, kinds)
+
+    def shown(self, cid):
+        """The conversation as its two transcripts and the viewer give it."""
+        page = (merge.conv_folder(self.archive, cid) / "conversation.md").read_text(encoding="utf-8")
+        label = merge.label_of(self.convs[cid])
+        lines = "\n".join(ln for ln in (self.archive / merge.ALL_FILE).read_text(encoding="utf-8").splitlines() if f"] {label} | " in ln)
+        data = merge.viewer_data(self.archive, merge.load_json(self.archive / "directory.json", {}), [])
+        ci = [c["id"] for c in data["conversations"]].index(cid)
+        return page, lines, json.dumps([m for m in data["messages"] if m["c"] == ci], ensure_ascii=False)
+
+    def assert_shown(self, cid, *words):
+        for where, text in zip(("conversation.md", "all-conversations.md", "the viewer's data"), self.shown(cid)):
+            for word in words:
+                self.assertIn(word, text, f"{word!r} is not in {where}")
+
+    def assert_labelled(self, cid, label, kind):
+        page, lines, data = self.shown(cid)
+        self.assertIn(f"> {label}", page)
+        self.assertIn(f" / {label}", lines)
+        self.assertIn(f'"k": "{kind}"', data)
+
+    def test_an_app_alert_shows_what_it_says(self):
+        self.assert_shown("C0INCSYNC", "Sync error rate high", "sync-worker error rate 4.8% (threshold 2%)", "Severity", "P1", "Sync error rate normal")
+
+    def test_a_forwarded_message_and_an_app_layout_are_shown(self):
+        self.assert_labelled("C0SUPPORT", "Forwarded message", "forward")
+        self.assert_shown("C0SUPPORT", "Ari Lee", "Posted in #general", "Some people may be unable to save trips right now.")
+        self.assert_shown("C0REVIEWS", "Review requested", "driftwood/web", "6 files changed", "Approve")
+        self.assert_labelled("C0OLD1X", "Link preview", "preview")
+        self.assert_shown("C0OLD1X", "help.example.com", "Faster trip loading and photo exports.")
+        page = self.shown("C0REVIEWS")[0]
+        self.assertEqual(page.count("Invite email template for shared trips]"), 1, "a section that repeats the message's text is shown once")
+        self.assertNotIn("(no text", "".join(self.shown("C0REVIEWS")[1]))
 
     def test_large_conversation_over_several_pages(self):
         self.assertGreater(len(self.recs("C0DEPLOYS")), 400)
@@ -278,6 +376,19 @@ class MergeFernwood(unittest.TestCase):
         self.assertEqual([ln.split(": ", 1)[1] for ln in got], ["The question", "A late answer", "New today"])
         self.assertIn("(earlier message, shown for context)", got[0])
         self.assertIn("(reply to U1, ", got[1])
+
+    def test_a_line_of_tildes_does_not_open_a_code_block(self):
+        body = lambda text: merge.md_body(text, {"users": {}, "bots": {}})
+        fence = re.compile(r"(?m)^(?: {0,3}(?:&gt;|>|[-+*] |\d+[.)] ))* {0,3}~~~")
+        for text in ("~~~", "~~~~~\nafter", "a\n~~~ note\nb", "   ~~~", "&gt; ~~~", "- ~~~", "1. ~~~", "&gt; - ~~~", "a\r\n~~~\r~~~", "```one\ntwo```~~~"):
+            self.assertNotRegex(body(text), fence, text)
+            self.assertEqual(body(text).replace("\\~", "~").count("~"), text.count("~"), text)
+        # inside a code block, in a line and after four spaces, tildes stay as they are
+        for text in ("```\n~~~\n```", "a ~~~ b", "~~done~~", "    ~~~", "`~~~`"):
+            self.assertEqual(body(text), text)
+        # a line also ends at a lone CR, and where a code block ends
+        self.assertEqual(body("a\r\n~~~\r~~~"), "a\r\n\\~\\~\\~\r\\~\\~\\~")
+        self.assertEqual(body("```one\ntwo```~~~"), "```\none\ntwo\n```\n\\~\\~\\~")
 
     def test_long_message_is_split_without_losing_text(self):
         words = " ".join(f"word{i}" for i in range(900))

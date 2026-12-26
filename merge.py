@@ -1592,6 +1592,298 @@ def md_safe(text):
     return no_tags(web_links_only(text).replace("![", "!\\[").replace("]:", "]\\:"))
 
 
+# ---------------------------------------------------------------- what app messages, previews and forwards say
+# A message's attachments and blocks as a short list of simple parts, which the transcripts and the viewer show alike.
+# A part: k = "forward", "preview" or "app"; by = who or what it is from; at = when a forwarded message was written;
+# t and l = the title and its link; x = the text; f = fields as [title, value]; files = file names; b = what the
+# buttons and menus are called; n = the footer, or where a forward came from; more = what was left out. The words
+# are as Slack writes them, so links, mentions and marks in them read as in a message.
+SHOWN_ONE, SHOWN_ALL = 8000, 20000  # characters of one value, and of all the parts of one message
+SHOWN_PARTS, SHOWN_ITEMS, PREVIEW_CHARS = 20, 40, 300
+ADDRESS = re.compile(r"(https?|mailto):[^\s<>|]{1,2000}", re.IGNORECASE)
+NOT_SHOWN = "(part of this message is of a kind this tool cannot show)"
+
+
+def as_dict(v):
+    return v if isinstance(v, dict) else {}
+
+
+def dict_list(v):
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
+
+
+def said(v):
+    """A value from a capture as text, or "" when it is neither text nor a number."""
+    return v if isinstance(v, str) else str(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else ""
+
+
+def address(v):
+    return said(v) if ADDRESS.fullmatch(said(v)) else ""
+
+
+def as_typed(s):
+    """Plain text, written so that none of it reads as a link or a mention."""
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def first_of(s, most):
+    """The first characters of a text, with no half of a link, a mention or an entity at its end."""
+    return s if len(s) <= most else re.sub(r"(<([@#!][^<>]*|[^\s<>|]*(\|[^<>]*)?)|&[a-z]*)$", "", s[:most])
+
+
+def object_text(v):
+    """The words of a text object of an app's layout."""
+    v = as_dict(v)
+    return as_typed(said(v.get("text"))) if v.get("type") == "plain_text" else said(v.get("text"))
+
+
+def rich_text(el, depth=0):
+    """Slack's typed-out text, which a message's own text normally repeats."""
+    if depth > 8:
+        return "…"
+    kind, s = el.get("type"), said(el.get("text"))
+    if kind == "text":
+        return as_typed(s)
+    if kind == "link":
+        url = address(el.get("url"))
+        return f"<{url.replace('&', '&amp;')}{'|' + as_typed(s) if s else ''}>" if url else as_typed(s or said(el.get("url")))
+    if kind in ("user", "channel"):
+        who = said(el.get(f"{kind}_id"))
+        return f"<{'@' if kind == 'user' else '#'}{who}>" if ID.fullmatch(who) else ""
+    if kind == "broadcast":
+        return "@" + as_typed(said(el.get("range")))
+    if kind == "usergroup":
+        who = said(el.get("usergroup_id"))
+        return f"<!subteam^{who}|@group>" if ID.fullmatch(who) else "@group"
+    if kind == "emoji":
+        tone = el.get("skin_tone")
+        return f":{as_typed(said(el.get('name')))}:" + (f":skin-tone-{tone}:" if tone in (2, 3, 4, 5, 6) else "")
+    if kind == "date":  # what reads as the date comes last, after a "|"
+        when = "^".join(as_typed(one_line(said(el.get(k)))).replace("|", " ") for k in ("timestamp", "format", "url") if el.get(k))
+        return f"<!date^{when}|{as_typed(one_line(said(el.get('fallback'))))}>"
+    inner = [rich_text(x, depth + 1) for x in dict_list(el.get("elements"))]
+    if kind == "rich_text_list":
+        first = el["offset"] + 1 if type(el.get("offset")) is int else 1
+        return "\n".join((f"{n}. " if el.get("style") == "ordered" else "• ") + x for n, x in enumerate(inner, first))
+    if kind == "rich_text_preformatted":
+        return f"```{''.join(inner)}```"
+    if kind == "rich_text_quote":
+        return "\n".join("&gt; " + x for x in "".join(inner).split("\n"))
+    return ("\n" if kind == "rich_text" else "").join(inner)
+
+
+def words_of(s):
+    # a person, a channel or a group counts by its ID: a message's text can give its name too, and its blocks do not
+    s = re.sub(r"<([^<>]*)>", lambda m: " ".join(m[1].split("|", 1)[:1 if m[1][:1] in ("@", "#", "!") else 2]), s)
+    # a number is one word with its sign, its decimals and its unit, so that -5% is not taken for +5%
+    return " " + " ".join(re.findall(r"[+−-]?[$€£¥]?\d+(?:[.,]\d+)*%?|[^\W_]+", s)) + " "
+
+
+def adds_to(text):
+    """Says whether a piece of an app's content says something that `text` does not already say word for word."""
+    had = words_of(text)
+    return lambda s: bool(s) and (s != text if words_of(s) == "  " else words_of(s) not in had)
+
+
+def button_names(elements):
+    out = []
+    for e in dict_list(elements):
+        kind = said(e.get("type"))
+        if kind in ("image", "mrkdwn", "plain_text"):
+            continue
+        label = object_text(e["text"]) if isinstance(e.get("text"), dict) else as_typed(said(e.get("text")))
+        out.append(label or object_text(e.get("placeholder")) or ("button" if kind == "button" else "menu"))
+    return out
+
+
+def layout_parts(blocks, new, typed):
+    """An app's layout blocks as parts, and whether some of them are of a kind that cannot be shown. `new` says which
+    texts the message does not say already, and `typed` whether its typed-out text is wanted too."""
+    out, unknown, order = [], False, ("t", "x", "f", "n", "b")
+
+    def put(key, value):
+        if not value:
+            return
+        part = out[-1] if out else None
+        # a title starts a part, and so does anything that belongs above what the part already holds
+        if part is None or (key == "t" and len(part) > 1) or any(k in part for k in order[order.index(key) + 1:]):
+            out.append(part := {"k": "app"})
+        if key == "t":
+            part[key] = value
+        elif key == "x":
+            part[key] = f"{part[key]}\n{value}" if key in part else value
+        elif key == "n":
+            part[key] = f"{part[key]} {value}" if key in part else value
+        else:
+            part.setdefault(key, []).extend(value)
+
+    for b in blocks:
+        kind = b.get("type")
+        if kind == "rich_text":
+            s = rich_text(b) if typed else ""
+            put("x", s if new(s) else "")
+        elif kind == "header":
+            s = object_text(b.get("text"))
+            put("t", s if new(s) else "")
+        elif kind == "section":
+            s = object_text(b.get("text"))
+            put("x", s if new(s) else "")
+            put("f", [["", v] for v in map(object_text, dict_list(b.get("fields"))) if v])
+            put("b", button_names([b.get("accessory")]))
+        elif kind == "context":
+            s = " ".join(filter(None, (object_text(e) for e in dict_list(b.get("elements")) if e.get("type") in ("mrkdwn", "plain_text"))))
+            put("n", s if new(s) else "")
+        elif kind == "actions":
+            put("b", button_names(b.get("elements")))
+        elif kind == "markdown":
+            s = as_typed(said(b.get("text")))
+            put("x", s if new(s) else "")
+        elif kind in ("image", "video"):  # the picture or the video is the content, so it is named, with its address
+            put("t", object_text(b.get("title")) or as_typed(said(b.get("alt_text"))) or ("Picture" if kind == "image" else "Video"))
+            link = address(b.get("image_url") if kind == "image" else b.get("title_url") or b.get("video_url"))
+            if link:
+                out[-1]["l"] = link
+            put("x", object_text(b.get("description")))
+        elif kind == "table":
+            rows = b.get("rows") if isinstance(b.get("rows"), list) else []
+            put("x", "\n".join(" | ".join(as_typed(said(c.get("text"))) if c.get("type") == "raw_text" else rich_text(c) for c in dict_list(row)) for row in rows))
+        elif kind == "input":
+            put("x", object_text(b.get("label")))
+            put("b", button_names([b.get("element")]))
+        elif kind != "divider":
+            unknown = True
+    return out, unknown
+
+
+def attachment_parts(a, new, depth=0):
+    """One attachment as parts, and whether some of it cannot be shown."""
+    shared = bool(a.get("is_share"))
+    preview = not shared and bool(a.get("from_url") or a.get("original_url") or a.get("is_msg_unfurl"))
+    text, title, link = said(a.get("text")), said(a.get("title")), address(a.get("title_link"))
+    fields = [f for f in ([one_line(said(x.get("title"))), said(x.get("value"))] for x in dict_list(a.get("fields"))) if any(f)]
+    files = [as_typed(file_name(f)) for f in dict_list(a.get("files"))]
+    author = as_typed(said(a.get("author_name")))
+    channel = as_typed(said(a.get("channel_name")))
+    part = {"k": "forward" if shared else "preview" if preview else "app", "t": title, "l": link, "f": fields, "files": files}
+    blocks = dict_list(a.get("blocks"))
+    if shared:
+        new = adds_to("")  # another message is shown whole, also where the one it is in says the same
+        who, at = said(a.get("author_id")), said(a.get("ts"))
+        part["by"] = author or (f"<@{who}>" if ID.fullmatch(who) else "")
+        part["n"] = said(a.get("footer")) or (f"#{channel}" if channel else "")
+        part["at"] = at if TS.fullmatch(at) and float(at) < 4102444800 else ""
+        part["x"] = text
+        if not text:
+            blocks = blocks or [b for m in dict_list(a.get("message_blocks")) for b in dict_list(as_dict(m.get("message")).get("blocks"))]
+    elif preview:
+        part["by"] = as_typed(said(a.get("service_name"))) or (f"#{channel}" if channel else "")
+        part["t"] = title or author
+        part["l"] = link or address(a.get("from_url"))
+        part["x"] = text
+        if not (part["t"] or text or fields or files):
+            part["t"] = "Picture" if a.get("image_url") else ""
+    else:
+        part["by"] = author or as_typed(said(a.get("service_name")))
+        part["x"] = "\n".join(s for s in (said(a.get("pretext")), text) if new(s))
+        part["t"] = title if new(title) or link else ""
+        part["n"] = said(a.get("footer"))
+        part["b"] = button_names(a.get("actions"))
+    # what the message or the attachment's own text says would be twice; the text of a forward or a preview is what a
+    # person typed, so there the typed-out text only repeats it
+    own = adds_to(text)
+    inner, unknown = layout_parts(blocks, lambda s: new(s) and own(s), not text or not (shared or preview))
+    if not (shared or preview):
+        picture = address(a.get("image_url"))
+        if picture and not (text or fields):  # the picture is the content
+            part["t"], part["l"] = title or "Picture", link or picture
+    if not shared:
+        fallback = said(a.get("fallback"))
+        if not (inner or any(part.get(k) for k in ("t", "x", "f", "files", "b", "n")) or text or title or a.get("pretext")) and new(fallback):
+            part["x"] = fallback
+    if preview and len(part["x"]) > PREVIEW_CHARS:
+        part["x"] = first_of(part["x"], PREVIEW_CHARS).rstrip() + "..."
+    for other in dict_list(a.get("attachments")) if depth < 1 else []:
+        more, odd = attachment_parts(other, new, depth + 1)
+        inner, unknown = inner + more, unknown or odd
+    if shared and not (part["x"] or files or title or inner):
+        part["more"] = "(its content is not shown by this tool)"
+    full = shared and (part["by"] or part.get("more")) or any(part.get(k) for k in ("t", "x", "f", "files", "b", "n"))
+    return ([part] if full else []) + inner, unknown or bool(a.get("attachments")) and depth >= 1
+
+
+def shown_parts(msg):
+    """What a message's attachments and blocks say, ready to show: see above. Long values and lists are cut, and say so."""
+    text = said(msg.get("text"))
+    new = adds_to(text)
+    # a person's typed-out text always repeats the message's own, though not always word for word
+    parts, unknown = layout_parts(dict_list(msg.get("blocks")), new, not text or bool(msg.get("bot_id")) or msg.get("subtype") == "bot_message")
+    for a in dict_list(msg.get("attachments")):
+        more, odd = attachment_parts(a, new)
+        parts, unknown = parts + more, unknown or odd
+    left, cut, out = SHOWN_ALL, 0, []
+    # a value of several lines keeps its line breaks, as one kind, and no other control character
+    lines = lambda s: re.sub(r"[\x00-\x08\x0e-\x1f\x7f-\x9f]", " ", "\n".join(s.splitlines()))
+
+    def take(s, most=SHOWN_ONE):
+        nonlocal left, cut
+        kept = first_of(s, min(most, left))
+        left, cut = left - len(kept), cut + len(s) - len(kept)
+        return kept + "…" if kept and len(kept) < len(s) else kept
+
+    def some(values, what, notes):
+        if len(values) > SHOWN_ITEMS:
+            notes.append(f"... and {len(values) - SHOWN_ITEMS:,} more {what}")
+        return values[:SHOWN_ITEMS]
+
+    for part in parts[:SHOWN_PARTS]:
+        notes, clean = [part["more"]] if part.get("more") else [], {"k": part["k"]}
+        for key in ("by", "t", "x", "f", "files", "b", "n"):
+            v = part.get(key)
+            if not v:
+                continue
+            if key == "f":
+                v = [f for f in ([take(one_line(t), 500), take(lines(x))] for t, x in some(v, "fields", notes)) if any(f)]
+            elif key in ("files", "b"):
+                v = [x for x in (take(one_line(x), 500) for x in some(v, "files" if key == "files" else "buttons", notes)) if x]
+            else:
+                v = take(lines(v)) if key in ("x", "n") else take(one_line(v), 500)
+            if v:
+                clean[key] = v
+        if len(clean) > 1 or notes:
+            if part.get("at"):
+                clean["at"] = part["at"]
+            if part.get("l") and ("t" in clean or "x" in clean):
+                clean["l"] = part["l"]
+            if notes:
+                clean["more"] = " ".join(notes)
+            out.append(clean)
+    notes = [NOT_SHOWN] if unknown and (out or text) else []
+    if len(parts) > SHOWN_PARTS:
+        notes.append(f"... and {len(parts) - SHOWN_PARTS:,} more parts")
+    if cut:
+        notes.append(f"... and {cut:,} more characters")
+    if notes:
+        if not out:
+            out.append({"k": "app"})
+        out[-1]["more"] = " ".join(([out[-1]["more"]] if out[-1].get("more") else []) + notes)
+    return out
+
+
+PART_HEADS = {"forward": "Forwarded message", "preview": "Link preview", "app": "App content"}
+
+
+def part_pieces(part):
+    """A part as the pieces of text a transcript gives it, one below the other. The viewer's Markdown does the same."""
+    forward = part["k"] == "forward"
+    when = local_time(part["at"]).strftime("%Y-%m-%d %H:%M") if part.get("at") else ""
+    origin = ", ".join(x for x in (part.get("by"), forward and part.get("n"), when) if x)
+    title, link = part.get("t", ""), part.get("l", "").replace("&", "&amp;")
+    titled = [title] if not link else [f"<{link}|{title}>"] if title and not re.search(r"[<>]", title) else [title, f"<{link}>"]
+    pieces = [PART_HEADS[part["k"]] + (f": {origin}" if origin else ""), *titled, part.get("x"), *(f"{t}: {v}" if t and v else t or v for t, v in part.get("f", [])),
+              *(f"📎 {name}" for name in part.get("files", [])), not forward and part.get("n"), "b" in part and f"Buttons (not usable here): {', '.join(part['b'])}", part.get("more")]
+    return [x for x in pieces if x]
+
+
 # ---------------------------------------------------------------- markdown
 def name_of(uid, directory):
     for group in ("users", "bots"):
@@ -1604,6 +1896,38 @@ def name_of(uid, directory):
 
 def label_of(conv):
     return one_line(conv.get("label") or conv.get("id"))
+
+
+# Slack hands over no name for a file that it no longer gives out: the pages say what it is instead
+NO_FILE = {"tombstone": "File deleted in Slack", "hidden_by_limit": "File hidden by the storage limit of the Slack plan"}
+
+
+def file_name(f):
+    return said(f.get("name")) or said(f.get("title")) or NO_FILE.get(said(f.get("mode")), "File with no name")
+
+
+def load_shown(conv_path, directory, history):
+    """A conversation as the pages show it: load_conv(), with the name it goes by ("label") and who in it is from
+    another company ("outside"). "notes" is that name where it is not the stored one. Only what the archive proves counts, and nothing stored changes."""
+    conv = load_conv(conv_path)
+    info = as_dict(conv.get("conversation"))
+    runs = [r for r in history if as_dict(r.get("target")).get("channel") == conv.get("id")]
+    # The direct message with yourself: everyone who saved it is the person it is with
+    me = said(info.get("user"))
+    if info.get("is_im") and me and {said(as_dict(r.get("captured_by")).get("user_id")) for r in runs} == {me}:
+        conv["label"] = conv["notes"] = f"Notes to yourself ({name_of(me, directory)})"
+    # Another company: each message of theirs that names a team names one that no save was made from. In an Enterprise
+    # Grid another team can be of the same company, so there nobody is marked.
+    spaces = [as_dict(r.get("workspace")) for r in runs]
+    ours = {said(w.get("team_id")) for w in spaces}
+    known = ours and all(t.startswith("T") for t in ours) and not info.get("is_org_shared") and not any(w.get("enterprise_id") for w in spaces)
+    teams = {}
+    for rec in conv["messages"].values() if known else ():
+        who, team = said(rec["msg"].get("user")), said(rec["msg"].get("user_team"))
+        if who and team:
+            teams.setdefault(who, set()).add(team)
+    conv["outside"] = {who for who, own in teams.items() if not own & ours and all(t.startswith("T") and ID.fullmatch(t) for t in own)}
+    return conv
 
 
 def mrkdwn_to_md(text, directory):
@@ -1626,20 +1950,26 @@ def mrkdwn_to_md(text, directory):
     return out.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 
+# A line of three or more tildes opens a code block too, also inside a quote or a list item
+TILDES = r"(?:(?<![^\r\n])|(?<=```))((?: {0,3}(?:>|(?:[-+*]|[0-9]{1,9}[.)])[ \t]))* {0,3})(~{3,})"
+
+
 def code_blocks(text):
     """Slack writes a code block of several lines with its marks against the text. On a markdown page the first line would
     be lost, and the block would run on into the next message. So the marks get lines of their own, and marks with no
-    partner, or with nothing between them, become plain text."""
+    partner, or with nothing between them, become plain text. So does a line of tildes."""
     alone = lambda near: "" if near in "\r\n" else "\n"  # `near` is empty where the text begins or ends
 
     def block(m):
         code, at, end = m[1], m.start(), m.end()
+        if m[3]:
+            return m[2] + "\\~" * len(m[3])
         if not code:
             return "\\`" * len(m[0])
         if "\n" not in code:
             return m[0]
         return f"{alone(text[at - 1:at])}```{alone(code[0])}{code}{alone(code[-1])}```{alone(text[end:end + 1])}"
-    return re.sub(r"```(.*?)```|```", block, text, flags=re.DOTALL)
+    return re.sub(rf"```(.*?)```|```|{TILDES}", block, text, flags=re.DOTALL)
 
 
 def md_body(text, directory):
@@ -1672,10 +2002,11 @@ def also_sent(rec):
 
 
 def write_markdown(archive, directory, existing_only=False):
+    history = load_records(archive)[1]
     for conv_path in conv_files(archive):
         if existing_only and not (conv_path.parent / "conversation.md").exists():
             continue
-        conv = load_conv(conv_path)
+        conv = load_shown(conv_path, directory, history)
         recs = conv["messages"]
         tops = sorted((r for r in recs.values() if r["kind"] == "top" or also_sent(r)), key=lambda r: ts_float(r["msg"]["ts"]))
         replies = {}
@@ -1694,6 +2025,8 @@ def write_markdown(archive, directory, existing_only=False):
             # a reply sits under its message's day; one posted on another day says which
             other_day = indent and t.date() != day
             flags = []
+            if said(m.get("user")) in conv["outside"]:
+                flags.append("from another company")
             if also_sent(rec):
                 flags.append("also sent to the channel")
             if m.get("edited"):
@@ -1707,8 +2040,12 @@ def write_markdown(archive, directory, existing_only=False):
                 if f.get("id"):
                     # from this file's own folder, so links open from here and survive a renamed folder
                     local = rec["local_files"].get(f["id"])
-                    files.append(md_link(f.get("name") or f["id"], "attachments/" + local.rpartition("/")[2] if local else f.get("permalink") or ""))
+                    files.append(md_link(file_name(f), "attachments/" + local.rpartition("/")[2] if local else f.get("permalink") or ""))
             text = head + "  \n" + body + ("  \n" + " ".join("📎 " + x for x in files) if files else "")
+            # what an app message, a preview or a forward says is quoted below, each part by itself
+            quotes = "\n\n".join("\n".join("> " + ln for ln in "  \n".join(md_body(x, directory) for x in part_pieces(p)).split("\n")) for p in shown_parts(m))
+            if quotes:
+                text = (text if body or files else head) + "  \n" + quotes
             prefix = "> " if indent else ""
             return "\n".join(prefix + ln for ln in text.split("\n"))
 
@@ -1738,6 +2075,8 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
     m = rec["msg"]
     when = lambda ts: local_time(ts).strftime("%Y-%m-%d %H:%M")
     notes = []
+    if said(m.get("user")) in conv.get("outside", ()):
+        notes.append("from another company")
     if parent:
         notes.append(f"reply to {author_of(parent['msg'], directory)}, {when(parent['msg']['ts'])}" + (", also posted to the conversation" if also_sent(rec) else ""))
     elif rec["kind"] == "reply":
@@ -1750,10 +2089,11 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
         notes.append("not seen in a later capture")
     head = f"[{when(m['ts'])}] {label_of(conv)} | {author_of(m, directory)}" + (f" ({'; '.join(notes)})" if notes else "")
     parts = [ln.strip() for ln in mrkdwn_to_md(m.get("text"), directory).splitlines() if ln.strip()]
+    parts += [one_line(ln) for p in shown_parts(m) for x in part_pieces(p) for ln in mrkdwn_to_md(x, directory).splitlines() if ln.strip()]
     for f in m.get("files") or []:
         if f.get("id"):
             local = rec["local_files"].get(f["id"])
-            parts.append("[file: " + one_line(f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{f.get('name') or f.get('title') or f['id']}, not saved") + "]")
+            parts.append("[file: " + one_line(f"conversations/{folder}/attachments/{local.rpartition('/')[2]}" if local else f"{file_name(f)}, not saved") + "]")
     if not parts:
         parts = ["(no text: an app message or preview this tool does not show)"]
     if m.get("reactions"):
@@ -1788,8 +2128,7 @@ def write_llm_files(archive, directory, history):
             last_save[ch] = max(last_save.get(ch, 0), iso_to_ts(end))
     convs = []
     for conv_path in conv_files(archive):
-        conv = load_conv(conv_path)
-        convs.append((conv, conv_path.parent.name))
+        convs.append((load_shown(conv_path, directory, history), conv_path.parent.name))
     convs.sort(key=lambda c: (c[0].get("label") or c[0].get("id") or "").lower())
     for name, since in ((ALL_FILE, None), (RECENT_FILE, saved - RECENT_DAYS * 86400)):
         sections = []
@@ -1932,8 +2271,10 @@ def write_restore(archive, history):
 def viewer_data(archive, directory, history):
     conversations = []
     messages = []
+    labels = {}
     for conv_path in conv_files(archive):
-        conv = load_conv(conv_path)
+        conv = load_shown(conv_path, directory, history)
+        labels[conv.get("id")] = conv.get("notes")
         ci = len(conversations)
         recs = conv.get("messages", {})
         conversations.append({"id": conv.get("id"), "label": conv.get("label") or conv.get("id"), "type": conv.get("type") or ""})
@@ -1945,11 +2286,13 @@ def viewer_data(archive, directory, history):
             for f in m.get("files") or []:
                 if not f.get("id"):
                     continue
-                files.append([f.get("name") or f.get("title") or f.get("id"), rec["local_files"].get(f["id"]), f.get("size") or 0, f.get("mimetype") or "", f.get("permalink") or ""])
+                files.append([file_name(f), rec["local_files"].get(f["id"]), f.get("size") or 0, f.get("mimetype") or "", f.get("permalink") or ""])
             item = {"c": ci, "t": ts, "x": m.get("text") or ""}
             item["u"] = m.get("user") or m.get("bot_id") or ("~" + (m.get("username") or "unknown"))
             if m.get("bot_id") and not m.get("user"):
                 directory["bots"].setdefault(m["bot_id"], {"current": {"name": (m.get("bot_profile") or {}).get("name") or m.get("username") or m["bot_id"]}})
+            if said(m.get("user")) in conv["outside"]:
+                item["o"] = 1
             if parent:
                 item["p"] = parent
             if sent:
@@ -1966,6 +2309,8 @@ def viewer_data(archive, directory, history):
                 item["s"] = m["subtype"]
             if files:
                 item["f"] = files
+            if shown := shown_parts(m):
+                item["a"] = shown
             if m.get("reactions"):
                 item["re"] = [[r.get("name"), r.get("count", 0)] for r in m["reactions"]]
             messages.append(item)
@@ -1977,9 +2322,10 @@ def viewer_data(archive, directory, history):
     runs = []
     folders = {folder_id(p.parent): p.parent for p in conv_files(archive)}
     for h in sorted(history, key=lambda x: x.get("finished_at") or ""):
-        r = {k: h.get(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "target", "range", "counts", "label", "file", "raw_path", "msg_min_ts", "msg_max_ts", "options", "errors")}
+        r = {k: h.get(k) for k in ("id", "status", "partial_reason", "started_at", "finished_at", "duration_ms", "target", "range", "counts", "label", "file", "raw_path", "msg_min_ts", "msg_max_ts", "saved", "options", "errors")}
         ch = (h.get("target") or {}).get("channel")
         if ch:
+            r["label"] = labels.get(ch) or r["label"]
             folder = folders.get(ch) or conv_folder(archive, ch)
             if (folder / "attachments").is_dir():
                 r["attachments_dir"] = f"conversations/{folder.name}/attachments/"
