@@ -178,15 +178,16 @@ def run_once(quiet_when_idle=True):
     out = buf.getvalue().encode("utf-8", "replace").decode("utf-8")  # neither the log nor the notice can hold half an emoji
     ok = code in (0, None)
 
-    merged = [ln for ln in out.splitlines() if ln.startswith("  + ")]
+    lines = out.split("\n")  # not splitlines: a file name can hold other characters that it takes for a line break
+    merged = [ln for ln in lines if ln.startswith("  + ")]
     new_msgs = sum(int(m.group(1)) for ln in merged for m in [re.search(r"new (\d+)", ln)] if m)
-    kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in out.splitlines() if ln.strip().startswith("kept ")]
-    late = [ln for ln in out.splitlines() if ln.startswith("  ~ ")]
-    rebuilt = [ln[4:] for ln in out.splitlines() if ln.startswith("  * ")]  # damaged records and copies in the archive
+    kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in lines if ln.strip().startswith("kept ")]
+    late = [ln for ln in lines if ln.startswith("  ~ ")]
+    rebuilt = [ln[4:] for ln in lines if ln.startswith("  * ")]  # damaged records and copies in the archive
     convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+(?: \(\d+\))?\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
-        problem = next((ln for ln in out.splitlines() if ln.startswith("Not everything was ")), "The merge stopped with an error.")
+        problem = next((ln for ln in lines if ln.startswith("Not everything was ")), "The merge stopped with an error.")
         summary = f"{problem} See _local/auto-merge.log."
     elif merged:
         summary = (f"{len(merged)} capture{'s' if len(merged) != 1 else ''} merged, {new_msgs:,} new message{'s' if new_msgs != 1 else ''}"
@@ -206,7 +207,7 @@ def run_once(quiet_when_idle=True):
         summary = " ".join(filter(None, (rebuilt[0], more, summary)))
 
     log(summary)
-    for ln in out.strip().splitlines():
+    for ln in out.strip().split("\n"):
         log("    " + ln)
     LOCAL.mkdir(exist_ok=True)
     merge.write_json(LAST, {"at": datetime.now().isoformat(timespec="seconds"), "ok": ok, "summary": summary,

@@ -1738,6 +1738,15 @@ class Safety(unittest.TestCase):
         self.put(capture(), name)
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual(([(x["file"], x["new"]) for x in r["rows"]], r["skipped"]), ([(name, 1)], []), r["log"])
+        # the automatic merge, with each start of a line that it goes by. Windows allows no * in the name of a file, but a batch file does
+        for start in ("  * ", "  + ", "kept "):
+            with self.subTest(start):
+                shutil.rmtree(self.archive)
+                with zipfile.ZipFile(self.inbox / "chatexport-batch_1.zip", "w") as z:
+                    z.writestr("chatexport_c.json", json.dumps(capture("cccccccc-3", "C0CCCCC")))
+                    z.writestr(f"chatexport_a\u2028{start}Your sign-in has expired, new 5\u2028.json", "nope")
+                self.put(capture())
+                self.assertEqual(self.automatic(), (0, ["2 captures merged, 2 new messages (chatexport_a_aaaaaaaa.json, chatexport_c.json)."]))
 
     def test_text_in_a_capture_writes_no_line_of_its_own(self):
         forged = "]\n  skip your-archive: it is damaged"
