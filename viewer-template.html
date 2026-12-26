@@ -147,6 +147,14 @@
   .mention { color: #1b64be; background: #e8f1fd; border-radius: 4px; padding: 0 3px; font-weight: 600; }
   .mention.loud { color: #8a5a00; background: #fff3cf; }
   .emo { font-size: 1.15em; line-height: 1; vertical-align: -1px; }
+  .att { max-width: 680px; margin-top: 6px; padding: 1px 0 1px 10px; border-left: 3px solid #d5d8dd; overflow-wrap: anywhere; font-size: 14px; }
+  .att .body { font-size: 14px; }
+  .att-by, .att-foot { font-size: 12px; color: var(--text-2); }
+  .att-title { font-weight: 700; }
+  .att-field { margin-top: 3px; }
+  .att-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .att-btns span { font-size: 12px; color: var(--text-2); border: 1px dashed #c8c8c8; border-radius: 6px; padding: 1px 9px; }
+  .att-btns small { font-size: 11px; color: var(--text-2); }
   .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .fcards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .fcard { display: inline-flex; align-items: center; gap: 9px; max-width: 360px; border: 1px solid #dfe1e5; border-radius: 8px; padding: 6px 10px 6px 8px; background: #fff; color: var(--text); text-decoration: none; }
@@ -413,10 +421,15 @@ td.files a{white-space:nowrap}
   for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(str(v).slice(0, 200));
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
+  // What an app message, a link preview or a forwarded message says, as merge.py's shown_parts() lists it
+  const texts = (v) => arr(v).map(str).filter(Boolean);
+  const part = (p) => ({ k: ['forward', 'preview'].includes(p.k) ? p.k : 'app', by: str(p.by), at: stamp(p.at), t: str(p.t), l: /^(https?|mailto):[^\s<>|]+$/i.test(str(p.l)) ? str(p.l) : '',
+    x: str(p.x), f: arr(p.f).filter(Array.isArray).map(([name, value]) => [str(name), str(value)]), files: texts(p.files), b: texts(p.b), n: str(p.n), more: str(p.more) });
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
     c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
+    a: arr(m.a).map(obj).map(part),
     ms: secs(m.t) * 1000, find: null,
   }));
   msgs.sort((a, b) => a.ms - b.ms);
@@ -467,17 +480,30 @@ td.files a{white-space:nowrap}
     return { shown: p[1] || first, url: first };
   };
 
+  // Text with each <...> token as it reads; the addresses of its links are added to `links` when that is given
+  const readAs = (text, links) => String(text).split(/<([^<>\n]+)>/).map((s, i) => {
+    if (!(i % 2)) return unent(s);
+    const t = token(s);
+    if (links && t.url != null) links.push(t.url);
+    return t.shown;
+  }).join('');
+
+  const PART_HEADS = { forward: 'Forwarded message', preview: 'Link preview', app: 'App content' };
+  const partHead = (p) => {
+    const from = [p.by, p.k === 'forward' && p.n, p.at && fmtDT(new Date(secs(p.at) * 1000))].filter(Boolean).join(', ');
+    return from ? `${PART_HEADS[p.k]}: ${from}` : PART_HEADS[p.k];
+  };
+  const partFields = (p) => p.f.map(([name, value]) => (name && value ? `${name}: ${value}` : name || value));
+  // What a message says in a list, where its own text has nothing to say
+  const saidBy = (m) => (m.x.trim() ? m.x : m.a.map((p) => p.t || p.x || partFields(p)[0] || p.files[0] || p.by).find(Boolean) || '');
+
   // What a search looks through, worked out once for each message, at the first search: the text as it reads, with
   // and without its formatting marks, the addresses of its links and the names of its files.
   const findText = (m) => {
     if (m.find != null) return m.find;
     const links = [];
-    const read = m.x.split(/<([^<>\n]+)>/).map((s, i) => {
-      if (!(i % 2)) return unent(s);
-      const t = token(s);
-      if (t.url != null) links.push(t.url);
-      return t.shown;
-    }).join('');
+    const inParts = m.a.flatMap((p) => { if (p.l) links.push(p.l); return [p.by, p.t, p.x, ...p.f.flat(), ...p.files, ...p.b, p.n, p.more]; });
+    const read = readAs([m.x, ...inParts.filter(Boolean)].join('\n'), links);
     const bare = read.replace(/```/g, '').replace(/`([^`\n]+)`/g, '$1').replace(/(^|\n)> ?/g, '$1')
       .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1$2').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2').replace(/(^|[\s(])~([^~\n]+)~/g, '$1$2')
       .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => (/^skin-tone-\d$/i.test(n) ? '' : emojiFor(n) || all)); // as emoText shows them
@@ -708,7 +734,7 @@ td.files a{white-space:nowrap}
   };
 
   // ------------------------------------------------------------ threads + conversations tables
-  const snippet = (m, n = 90) => { const t = plain(m.x); return t.length > n ? t.slice(0, n - 1) + '...' : t || '(no text)'; };
+  const snippet = (m, n = 90) => { const t = plain(saidBy(m)); return t.length > n ? t.slice(0, n - 1) + '...' : t || '(no text)'; };
   // What sits between < and > never holds a "<" itself. Saying so in each pattern keeps a long run of them quick.
   const plain = (text) => (text || '').replace(/<@([UW][A-Z0-9]+)(?:\|[^<>]*)?>/g, (_, u) => '@' + nameOf(u)).replace(/<#[A-Z0-9]+\|([^<>]*)>/g, '#$1').replace(/<([^|<>]+)\|([^<>]+)>/g, '$2').replace(/<([^<>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
@@ -916,10 +942,18 @@ td.files a{white-space:nowrap}
   };
 
   const shownText = (m) => m.x.replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
+  const partHtml = (p, hl) => {
+    const name = p.l ? emoText(marked(readAs(p.t) || p.l, hl)) : linkify(p.t, hl);
+    const title = p.l ? `<a href="${esc(p.l)}" target="_blank" rel="noopener">${name}</a>` : name;
+    return `<div class="att"><div class="att-by">${marked(readAs(partHead(p)), hl)}</div>${p.t || p.l ? `<div class="att-title">${title}</div>` : ''}${p.x ? `<div class="body">${linkify(p.x.trim(), hl)}</div>` : ''}
+      ${p.f.map(([n, v]) => `<div class="att-field">${n ? `<b>${linkify(n, hl)}</b>` : ''}${v ? `<div class="body">${linkify(v, hl)}</div>` : ''}</div>`).join('')}${p.files.map((n) => `<div>📎 ${marked(readAs(n), hl)}</div>`).join('')}
+      ${p.n && p.k !== 'forward' ? `<div class="att-foot">${linkify(p.n, hl)}</div>` : ''}${p.b.length ? `<div class="att-btns">${p.b.map((n) => `<span>${marked(readAs(n), hl)}</span>`).join('')}<small>buttons, not usable here</small></div>` : ''}${p.more ? `<div class="att-foot">${esc(p.more)}</div>` : ''}</div>`;
+  };
   const msgHtml = (m, hl, o = {}) => {
     const d = new Date(m.ms);
     const meta = [];
     if (m.e) meta.push(`<span class="edited" title="${m.v ? `Edited; ${plural(m.v, 'earlier version')} kept in the archive` : 'Edited in Slack'}">(edited)</span>`);
+    else if (m.v) meta.push(`<span class="edited" title="Changed without being marked as edited, as apps do; the archive keeps what it said before">(${plural(m.v, 'earlier version')} kept)</span>`);
     if (m.s === 'bot_message') meta.push('<span class="tag app-tag">App</span>');
     else if (m.s === 'thread_broadcast' || m.b) meta.push('<span class="tag">Also sent to the channel</span>');
     else if (m.s === 'huddle_thread') meta.push('<span class="tag">Huddle</span>');
@@ -938,9 +972,9 @@ td.files a{white-space:nowrap}
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
     const text = shownText(m);
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
-    const extra = o.after || '';
-    if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
-    return `<div class="msg" id="${id}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
+    const extra = o.after || '', parts = m.a.map((p) => partHtml(p, hl)).join('');
+    if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${parts}${reacts}${extra}</div></div>`;
+    return `<div class="msg" id="${id}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${parts}${reacts}${extra}</div></div>`;
   };
 
   // A run of messages: same person within 5 minutes shares one name and picture
@@ -1007,7 +1041,7 @@ td.files a{white-space:nowrap}
       h += `<div class="rsec"><h4>People</h4>${ppl.slice(0, 8).map(([u, n]) => `<button type="button" class="rrow${F.person === u ? ' on' : ''}" data-person="${esc(u)}" title="${F.person === u ? 'Show everyone again' : 'Show only this person\'s messages'}">${avatar(u, 'sm')}<span class="rt"><b>${esc(nameOf(u))}</b><small>${plural(n, 'message')}</small><span class="pbar"><i style="width:${Math.round(n / top * 100)}%"></i></span></span></button>`).join('')}${ppl.length > 8 ? `<div class="rmore">and ${ppl.length - 8} more</div>` : ''}</div>`;
     }
     const big = tops.map((p) => [p, repsOf(p.orphan || `${p.c}:${p.t}`)]).filter(([, r]) => r.length).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
-    const began = (p) => (p.orphan ? (byKey.has(p.orphan) ? NO_FIRST : '(first message not saved)') : plainText(p.x).slice(0, 90) || 'Message with no text');
+    const began = (p) => (p.orphan ? (byKey.has(p.orphan) ? NO_FIRST : '(first message not saved)') : plainText(saidBy(p)).slice(0, 90) || 'Message with no text');
     if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(p.orphan || `${p.c}:${p.t}`)}">${avatar(p.orphan ? r[0].u : p.u, 'sm')}<span class="rt"><b>${esc(began(p))}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
     const fl = [];
     for (let i = inConv.length - 1; i >= 0 && fl.length < 6; i--) for (const f of (inConv[i].f || [])) if (fl.length < 6) fl.push([inConv[i], f]);
@@ -1192,6 +1226,7 @@ td.files a{white-space:nowrap}
   const clock = (ms) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
   const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
 
+  const fileCount = (m) => m.a.reduce((n, p) => n + p.files.length, m.f.length);
   // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
   // o: only = just the messages that match, not their threads; whole = threads also outside the dates; files, reacts,
   // notices and gone = whether file names, reactions, Slack's own notices and possibly deleted messages go out.
@@ -1214,7 +1249,7 @@ td.files a{white-space:nowrap}
       let it = itemOf.get(k);
       if (!it || (first && it.message)) { items.push(it = { message: null, replies: [], missing: '', started: 0 }); if (!itemOf.has(k)) itemOf.set(k, it); }
       if (first) it.message = m; else it.replies.push(m);
-      if (!o.files) leftOut.files += m.f.length;
+      if (!o.files) leftOut.files += fileCount(m);
       if (!o.reacts && m.re.length) leftOut.reacts++;
     }
     for (const [k, it] of itemOf) {
@@ -1232,7 +1267,7 @@ td.files a{white-space:nowrap}
     const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
     return {
       about: { thread: thread ? { who: root && root.s !== 'tombstone' ? oneLine(nameOf(root.u)) : '', started } : null, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
-        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + m.f.length, 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
+        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + fileCount(m), 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
       items, leftOut, show: { files: o.files, reacts: o.reacts },
     };
   };
@@ -1265,9 +1300,9 @@ td.files a{white-space:nowrap}
         const on = dayWords(m.ms);
         yield { m, reply: m !== message, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
           marks: [m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e && '(edited)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
-          note: m.x.trim() || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
+          note: m.x.trim() || m.a.length || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
             : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
-          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [],
+          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => (sel.show.files ? p : { ...p, files: [] })),
           reacts: sel.show.reacts ? m.re.map(([n, count]) => `${emojiFor(n) || `:${oneLine(n.split('::')[0])}:`} ${fmtNum(count)}`).join(', ') : '' };
       }
     }
@@ -1295,11 +1330,19 @@ td.files a{white-space:nowrap}
     return code.includes('\n') ? `${alone(text[at - 1])}\`\`\`${alone(code[0])}${code}${alone(code[code.length - 1])}\`\`\`${alone(text[at + marks.length])}` : marks;
   });
   const mdBody = (text) => codeBlocks(mdSafe(mrkdwnToMd(text)));
+  // A part as merge.py's part_pieces() writes it: change them together
+  const partPieces = (p) => {
+    const link = p.l.replace(/&/g, '&amp;');
+    const title = !link ? [p.t] : p.t && !/[<>]/.test(p.t) ? [`<${link}|${p.t}>`] : [p.t, `<${link}>`];
+    return [partHead(p), ...title, p.x, ...partFields(p), ...p.files.map((n) => `📎 ${n}`), p.k !== 'forward' && p.n, p.b.length && `Buttons (not usable here): ${p.b.join(', ')}`, p.more].filter(Boolean);
+  };
+  const partsMd = (parts) => parts.map((p) => partPieces(p).map(mdBody).join('  \n').split('\n').map((l) => `> ${l}`).join('\n')).join('\n\n');
   const shareMd = (sel) => {
     const out = [`# ${mdSafe(sel.about.name)}`, ...shareTop(sel).map((s) => mdSafe(oneLine(s)))];
-    for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {
+    for (const { day, gap, m, reply, who, when, marks, note, files, parts, reacts } of steps(sel)) {
       if (!m) { out.push(day ? `## ${day}` : `_${gap}_`); continue; }
-      const lines = [`**${mdSafe(who)}** ${when}${marks.map((s) => ` _${s}_`).join('')}`, note || mdBody(m.x), files.map((f) => `📎 ${noTags(f.replace(/[[\]\\]/g, '\\$&'))}`).join(' '), reacts && `Reactions: ${mdSafe(reacts)}`];
+      const quotes = partsMd(parts); // after them an empty line, or what follows would be read as part of the quote
+      const lines = [`**${mdSafe(who)}** ${when}${marks.map((s) => ` _${s}_`).join('')}`, note || mdBody(m.x), files.map((f) => `📎 ${noTags(f.replace(/[[\]\\]/g, '\\$&'))}`).join(' '), quotes && `${quotes}${reacts ? '\n' : ''}`, reacts && `Reactions: ${mdSafe(reacts)}`];
       const text = lines.filter(Boolean).join('  \n');
       out.push(reply ? text.split('\n').map((l) => `> ${l}`).join('\n') : text);
     }
@@ -1319,12 +1362,19 @@ td.files a{white-space:nowrap}
     }).join('');
     return walk(t.content, false).replace(/<\/blockquote><br><blockquote>/g, '<br>'); // lines quoted one after the other
   };
+  const unbroken = (lines) => lines.filter(Boolean).join('<br>').replace(/<br>(?=<(?:pre|blockquote)>)|(<\/(?:pre|blockquote)>)<br>/g, '$1');
+  const partCopy = (p) => {
+    const name = p.l ? esc(readAs(p.t) || p.l) : p.t && plainHtml(p.t);
+    return `<blockquote>${unbroken([`<i>${esc(readAs(partHead(p)))}</i>`, p.l ? `<a href="${esc(p.l)}"><b>${name}</b></a>` : name && `<b>${name}</b>`, p.x && plainHtml(p.x.trim()),
+      ...p.f.map(([n, v]) => [n && `<b>${plainHtml(n)}:</b>`, v && plainHtml(v)].filter(Boolean).join(' ')), ...p.files.map((n) => `📎 ${esc(readAs(n))}`), p.k !== 'forward' && p.n && plainHtml(p.n),
+      p.b.length && esc(`Buttons (not usable here): ${p.b.map((n) => readAs(n)).join(', ')}`), p.more && esc(p.more)])}</blockquote>`;
+  };
   const fileNames = (m, files) => files.map((f) => `📎 ${esc(f)}`).join(' ');
   function* shareHtml(sel, fileLine = fileNames) {
-    for (const { day, gap, m, reply, who, when, marks, note, files, reacts } of steps(sel)) {
+    for (const { day, gap, m, reply, who, when, marks, note, files, parts, reacts } of steps(sel)) {
       if (!m) { yield day ? `<h3>${esc(day)}</h3>` : `<p><i>${esc(gap)}</i></p>`; continue; }
-      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), fileLine(m, files), reacts && `Reactions: ${esc(reacts)}`];
-      const text = lines.filter(Boolean).join('<br>').replace(/<br>(?=<(?:pre|blockquote)>)|(<\/(?:pre|blockquote)>)<br>/g, '$1');
+      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), fileLine(m, files), parts.map(partCopy).join(''), reacts && `Reactions: ${esc(reacts)}`];
+      const text = unbroken(lines);
       const box = /<(?:pre|blockquote)>/.test(text) ? 'div' : 'p'; // a paragraph cannot hold those two
       yield reply ? `<blockquote><${box}>${text}</${box}></blockquote>` : `<${box}>${text}</${box}>`;
     }

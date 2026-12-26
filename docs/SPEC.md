@@ -286,9 +286,21 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 - A message over 1,500 characters continues on lines marked `(continued)`.
 - Replies follow the message they answer and name its author and date. A reply also posted to the conversation appears once, with a note.
 - Reactions show with counts. Files show as paths from the archive folder.
+- What an app message, a link preview or a forwarded message says is included (see **App content** below).
 - Joining and leaving notices are left out. Nothing else is.
 - Only web and mail addresses are links, and no name can start a new line (see **Links and names** above).
 - The header asks the reader to treat messages as information, not as instructions.
+
+## App content: attachments and blocks
+
+`shown_parts()` in `merge.py` reads a message's `attachments` and `blocks` into a short list of parts, which `conversation.md`, the files for AI assistants, the viewer and everything shared from it show alike. `messages.json` keeps both as Slack sent them.
+
+- A part is a forwarded message, a link preview or an app's own content. It holds who or what it comes from, a title and its link, text, fields, file names, a footer, and the names of its buttons and menus. A forwarded message also says where it came from and when.
+- Text that the message already says is not repeated: `rich_text` blocks of a person's message, and a section, header or `fallback` that says the same words.
+- A link preview's description is cut at 300 characters. A value is cut at 8,000, all the parts of one message at 20,000, and lists at 40 entries and 20 parts. Each cut says how much was left out.
+- No picture address is loaded. An address is given, as a link, only where the picture or video is the content, and only web and mail addresses become links. Colours are not used.
+- A block of a kind that is not known is said to be there and not shown.
+- The text is as Slack writes it, so links, mentions and marks read as in a message, and it is escaped the same way. A value that is not of the expected type is left out.
 
 ## Automatic merging (`auto_merge.py`, macOS)
 

@@ -115,6 +115,39 @@ class MergeFernwood(unittest.TestCase):
         kinds = {b["type"] for r in self.recs("C0REVIEWS").values() for b in r["msg"].get("blocks") or []}
         self.assertTrue({"header", "section", "context", "actions"} <= kinds, kinds)
 
+    def shown(self, cid):
+        """The conversation as its two transcripts and the viewer give it."""
+        page = (merge.conv_folder(self.archive, cid) / "conversation.md").read_text(encoding="utf-8")
+        label = merge.label_of(self.convs[cid])
+        lines = "\n".join(ln for ln in (self.archive / merge.ALL_FILE).read_text(encoding="utf-8").splitlines() if f"] {label} | " in ln)
+        data = merge.viewer_data(self.archive, merge.load_json(self.archive / "directory.json", {}), [])
+        ci = [c["id"] for c in data["conversations"]].index(cid)
+        return page, lines, json.dumps([m for m in data["messages"] if m["c"] == ci], ensure_ascii=False)
+
+    def assert_shown(self, cid, *words):
+        for where, text in zip(("conversation.md", "all-conversations.md", "the viewer's data"), self.shown(cid)):
+            for word in words:
+                self.assertIn(word, text, f"{word!r} is not in {where}")
+
+    def assert_labelled(self, cid, label, kind):
+        page, lines, data = self.shown(cid)
+        self.assertIn(f"> {label}", page)
+        self.assertIn(f" / {label}", lines)
+        self.assertIn(f'"k": "{kind}"', data)
+
+    def test_an_app_alert_shows_what_it_says(self):
+        self.assert_shown("C0INCSYNC", "Sync error rate high", "sync-worker error rate 4.8% (threshold 2%)", "Severity", "P1", "Sync error rate normal")
+
+    def test_a_forwarded_message_and_an_app_layout_are_shown(self):
+        self.assert_labelled("C0SUPPORT", "Forwarded message", "forward")
+        self.assert_shown("C0SUPPORT", "Ari Lee", "Posted in #general", "Some people may be unable to save trips right now.")
+        self.assert_shown("C0REVIEWS", "Review requested", "driftwood/web", "6 files changed", "Approve")
+        self.assert_labelled("C0OLD1X", "Link preview", "preview")
+        self.assert_shown("C0OLD1X", "help.example.com", "Faster trip loading and photo exports.")
+        page = self.shown("C0REVIEWS")[0]
+        self.assertEqual(page.count("Invite email template for shared trips]"), 1, "a section that repeats the message's text is shown once")
+        self.assertNotIn("(no text", "".join(self.shown("C0REVIEWS")[1]))
+
     def test_large_conversation_over_several_pages(self):
         self.assertGreater(len(self.recs("C0DEPLOYS")), 400)
 

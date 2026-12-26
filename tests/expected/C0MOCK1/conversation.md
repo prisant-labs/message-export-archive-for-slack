@@ -277,7 +277,10 @@ Flag to 100% :tada: Shared trips is live for everyone.
 > Proud of this team. Thank you all.
 
 > **Fay** 20:26  
-> Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips)
+> Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips)  
+> > Link preview: blog.example.org  
+> > [Introducing shared trips in Driftwood](https://blog.example.org/introducing-shared-trips)  
+> > Plan a trip together, keep one itinerary, and split costs without a spreadsheet.
 
 > **Gus** 20:47 _(also sent to the channel)_  
 > Support queue is calm so far. Three "how do I invite" questions, all answered by the help article.

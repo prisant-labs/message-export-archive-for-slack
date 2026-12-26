@@ -20,7 +20,10 @@ Proposal for shared-trip sync: keep per-field versions on each itinerary item, m
 > Yes please!
 
 > **Omar** 20:20  
-> Here: [PR 812, tombstones for notes](https://git.example.com/driftwood/sync/pull/812)
+> Here: [PR 812, tombstones for notes](https://git.example.com/driftwood/sync/pull/812)  
+> > Link preview: git.example.com  
+> > [Tombstones for deleted notes #812](https://git.example.com/driftwood/sync/pull/812)  
+> > Keeps a deletion marker for 30 days so late edits can't bring a note back.
 
 ## Thursday 17 September 2026
 

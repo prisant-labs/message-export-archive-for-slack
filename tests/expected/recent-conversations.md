@@ -31,116 +31,116 @@ How to read this file:
 
 ## #deploys
 
-[2026-11-09 20:35] #deploys | Deploy Bot: Deploy of *api* 2.0.37 to production failed and was rolled back
-[2026-11-09 21:56] #deploys | Deploy Bot: Deployed *web* 2.2.7 to staging
-[2026-11-09 22:51] #deploys | Deploy Bot: Deployed *android* 2.8.5 to production
-[2026-11-09 23:04] #deploys | Deploy Bot: Deployed *web* 2.2.8 to production
-[2026-11-09 23:50] #deploys | Deploy Bot: Deployed *worker* 2.4.3 to production
-[2026-11-10 00:40] #deploys | Deploy Bot: Deployed *sync* 2.4.0 to staging
-[2026-11-10 01:42] #deploys | Deploy Bot: Deployed *ios* 2.3.0 to production
-[2026-11-10 17:10] #deploys | Deploy Bot: Deployed *sync* 2.4.1 to staging
-[2026-11-10 18:18] #deploys | Deploy Bot: Deployed *ios* 2.3.1 to production
-[2026-11-10 19:12] #deploys | Deploy Bot: Deployed *web* 2.2.9 to production
-[2026-11-10 21:46] #deploys | Deploy Bot: Deployed *api* 2.0.38 to production
-[2026-11-10 23:27] #deploys | Deploy Bot: Deployed *api* 2.0.39 to production
-[2026-11-10 23:48] #deploys | Deploy Bot: Deployed *sync* 2.4.2 to production
-[2026-11-11 01:50] #deploys | Deploy Bot: Deployed *android* 2.8.6 to production
-[2026-11-11 17:54] #deploys | Deploy Bot: Deployed *web* 2.3.0 to production
-[2026-11-11 19:41] #deploys | Deploy Bot: Deployed *android* 2.8.7 to staging
-[2026-11-11 21:21] #deploys | Deploy Bot: Deployed *web* 2.3.1 to production
-[2026-11-12 00:59] #deploys | Deploy Bot: Deployed *android* 2.8.8 to production
-[2026-11-12 17:00] #deploys | Deploy Bot: Deployed *web* 2.3.2 to production
-[2026-11-12 20:19] #deploys | Deploy Bot: Deployed *ios* 2.3.2 to staging
-[2026-11-12 20:48] #deploys | Deploy Bot: Deployed *ios* 2.3.3 to production
-[2026-11-12 21:20] #deploys | Deploy Bot: Deployed *worker* 2.5.0 to staging
-[2026-11-12 23:38] #deploys | Deploy Bot: Deployed *android* 2.8.9 to production
-[2026-11-12 23:46] #deploys | Deploy Bot: Deployed *android* 2.8.10 to staging
-[2026-11-13 01:20] #deploys | Deploy Bot: Deployed *worker* 2.4.4 to staging
-[2026-11-13 01:21] #deploys | Deploy Bot: Deployed *sync* 2.4.3 to staging
-[2026-11-13 17:16] #deploys | Deploy Bot: Deployed *sync* 2.4.5 to staging
-[2026-11-13 18:01] #deploys | Deploy Bot: Deployed *ios* 2.3.4 to staging
-[2026-11-13 19:05] #deploys | Deploy Bot: Deployed *web* 2.3.4 to production
-[2026-11-13 19:15] #deploys | Deploy Bot: Deploy of *sync* 2.4.4 to production failed and was rolled back
-[2026-11-13 20:36] #deploys | Deploy Bot: Deployed *web* 2.3.3 to staging
-[2026-11-13 22:47] #deploys | Deploy Bot: Deployed *android* 2.8.11 to production
-[2026-11-13 23:54] #deploys | Deploy Bot: Deployed *worker* 2.5.1 to production
-[2026-11-14 01:07] #deploys | Deploy Bot: Deployed *worker* 2.5.2 to production
-[2026-11-16 19:25] #deploys | Deploy Bot: Deployed *ios* 2.3.5 to production
-[2026-11-16 19:27] #deploys | Deploy Bot: Deployed *worker* 2.5.3 to staging
-[2026-11-16 21:25] #deploys | Deploy Bot: Deployed *sync* 2.4.6 to production
-[2026-11-17 19:50] #deploys | Deploy Bot: Deployed *api* 2.0.41 to production
-[2026-11-17 21:34] #deploys | Deploy Bot: Deployed *sync* 2.5.1 to production
-[2026-11-17 21:34] #deploys | Deploy Bot: Deployed *sync* 2.5.0 to production
-[2026-11-17 21:38] #deploys | Deploy Bot: Deployed *sync* 2.4.7 to production
-[2026-11-17 22:54] #deploys | Deploy Bot: Deployed *web* 2.3.5 to production
-[2026-11-17 23:57] #deploys | Deploy Bot: Deploy of *api* 2.0.40 to production failed and was rolled back
-[2026-11-18 18:01] #deploys | Deploy Bot: Deployed *sync* 2.5.2 to production
-[2026-11-18 19:20] #deploys | Deploy Bot: Deployed *android* 2.8.12 to staging
-[2026-11-18 19:41] #deploys | Deploy Bot: Deployed *web* 2.3.6 to staging
-[2026-11-19 00:21] #deploys | Deploy Bot: Deployed *web* 2.3.7 to production
-[2026-11-19 01:21] #deploys | Deploy Bot: Deployed *ios* 2.3.6 to production
-[2026-11-19 20:21] #deploys | Deploy Bot: Deployed *web* 2.3.8 to production
-[2026-11-19 21:02] #deploys | Deploy Bot: Deployed *android* 2.9.0 to production
-[2026-11-19 21:05] #deploys | Deploy Bot: Deployed *sync* 2.5.3 to production
-[2026-11-19 23:22] #deploys | Deploy Bot: Deployed *api* 2.0.42 to production
-[2026-11-20 17:02] #deploys | Deploy Bot: Deployed *worker* 2.5.4 to production
-[2026-11-20 20:03] #deploys | Deploy Bot: Deployed *ios* 2.4.1 to production
-[2026-11-20 20:26] #deploys | Deploy Bot: Deployed *api* 2.0.43 to production
-[2026-11-20 20:50] #deploys | Deploy Bot: Deployed *ios* 2.4.0 to production
-[2026-11-23 18:51] #deploys | Deploy Bot: Deployed *android* 2.9.1 to staging
-[2026-11-23 19:28] #deploys | Deploy Bot: Deployed *ios* 2.4.3 to production
-[2026-11-23 22:38] #deploys | Deploy Bot: Deployed *ios* 2.4.2 to production
-[2026-11-24 00:26] #deploys | Deploy Bot: Deployed *web* 2.3.9 to production
-[2026-11-24 17:18] #deploys | Deploy Bot: Deployed *api* 2.0.44 to production
-[2026-11-24 18:05] #deploys | Deploy Bot: Deployed *sync* 2.5.5 to production
-[2026-11-24 19:20] #deploys | Deploy Bot: Deployed *android* 2.10.0 to staging
-[2026-11-24 21:38] #deploys | Deploy Bot: Deployed *api* 2.0.45 to production
-[2026-11-24 22:51] #deploys | Deploy Bot: Deploy of *android* 2.11.0 to production failed and was rolled back
-[2026-11-24 23:44] #deploys | Deploy Bot: Deployed *sync* 2.5.4 to production
-[2026-11-24 23:48] #deploys | Deploy Bot: Deployed *ios* 2.4.4 to staging
-[2026-11-25 01:32] #deploys | Deploy Bot: Deployed *android* 2.11.1 to production
-[2026-11-25 18:11] #deploys | Deploy Bot: Deployed *android* 2.11.2 to production
-[2026-11-25 20:57] #deploys | Deploy Bot: Deployed *api* 2.1.1 to production
-[2026-11-26 00:08] #deploys | Deploy Bot: Deployed *web* 2.3.10 to staging
-[2026-11-26 00:54] #deploys | Deploy Bot: Deployed *api* 2.1.0 to production
-[2026-11-26 23:33] #deploys | Deploy Bot: Deploy of *sync* 2.5.6 to production failed and was rolled back
-[2026-11-26 23:58] #deploys | Deploy Bot: Deployed *api* 2.2.0 to production
-[2026-11-27 01:39] #deploys | Deploy Bot: Deployed *api* 2.2.1 to production
-[2026-11-27 17:16] #deploys | Deploy Bot: Deployed *ios* 2.4.5 to production
-[2026-11-27 18:36] #deploys | Deploy Bot: Deployed *api* 2.2.3 to production
-[2026-11-27 19:37] #deploys | Deploy Bot: Deployed *api* 2.2.2 to staging
-[2026-11-27 19:44] #deploys | Deploy Bot: Deploy of *web* 2.3.11 to production failed and was rolled back
-[2026-11-27 20:14] #deploys | Deploy Bot: Deployed *sync* 2.5.7 to staging
-[2026-11-27 22:03] #deploys | Deploy Bot: Deployed *sync* 2.5.8 to staging
-[2026-11-27 23:33] #deploys | Deploy Bot: Deployed *web* 2.3.12 to staging
-[2026-11-28 16:02] #deploys | Deploy Bot: Deployed *api* 2.9.0 to production. Feature flag `shared_trips` is ready. / [reactions: rocket 5]
+[2026-11-09 20:35] #deploys | Deploy Bot: Deploy of *api* 2.0.37 to production failed and was rolled back / App content / Started by: @Ari / Duration: 7m 35s
+[2026-11-09 21:56] #deploys | Deploy Bot: Deployed *web* 2.2.7 to staging / App content / Started by: @Ivan / Duration: 4m 4s
+[2026-11-09 22:51] #deploys | Deploy Bot: Deployed *android* 2.8.5 to production / App content / Started by: @Dee P / Duration: 1m 38s
+[2026-11-09 23:04] #deploys | Deploy Bot: Deployed *web* 2.2.8 to production / App content / Started by: @Ivan / Duration: 4m 53s
+[2026-11-09 23:50] #deploys | Deploy Bot: Deployed *worker* 2.4.3 to production / App content / Started by: @Ari / Duration: 7m 48s
+[2026-11-10 00:40] #deploys | Deploy Bot: Deployed *sync* 2.4.0 to staging / App content / Started by: @Cam Nguyen / Duration: 6m 47s
+[2026-11-10 01:42] #deploys | Deploy Bot: Deployed *ios* 2.3.0 to production / App content / Started by: @Ari / Duration: 8m 43s
+[2026-11-10 17:10] #deploys | Deploy Bot: Deployed *sync* 2.4.1 to staging / App content / Started by: @Dee P / Duration: 9m 4s
+[2026-11-10 18:18] #deploys | Deploy Bot: Deployed *ios* 2.3.1 to production / App content / Started by: @Kai / Duration: 5m 39s
+[2026-11-10 19:12] #deploys | Deploy Bot: Deployed *web* 2.2.9 to production / App content / Started by: @Dee P / Duration: 6m 34s
+[2026-11-10 21:46] #deploys | Deploy Bot: Deployed *api* 2.0.38 to production / App content / Started by: @Dee P / Duration: 9m 51s
+[2026-11-10 23:27] #deploys | Deploy Bot: Deployed *api* 2.0.39 to production / App content / Started by: @Kai / Duration: 9m 48s
+[2026-11-10 23:48] #deploys | Deploy Bot: Deployed *sync* 2.4.2 to production / App content / Started by: @Cam Nguyen / Duration: 8m 40s
+[2026-11-11 01:50] #deploys | Deploy Bot: Deployed *android* 2.8.6 to production / App content / Started by: @Ivan / Duration: 6m 26s
+[2026-11-11 17:54] #deploys | Deploy Bot: Deployed *web* 2.3.0 to production / App content / Started by: @Cam Nguyen / Duration: 3m 37s
+[2026-11-11 19:41] #deploys | Deploy Bot: Deployed *android* 2.8.7 to staging / App content / Started by: @Ari / Duration: 4m 16s
+[2026-11-11 21:21] #deploys | Deploy Bot: Deployed *web* 2.3.1 to production / App content / Started by: @Ari / Duration: 2m 53s
+[2026-11-12 00:59] #deploys | Deploy Bot: Deployed *android* 2.8.8 to production / App content / Started by: @Cam Nguyen / Duration: 7m 56s
+[2026-11-12 17:00] #deploys | Deploy Bot: Deployed *web* 2.3.2 to production / App content / Started by: @Kai / Duration: 8m 41s
+[2026-11-12 20:19] #deploys | Deploy Bot: Deployed *ios* 2.3.2 to staging / App content / Started by: @Kai / Duration: 3m 12s
+[2026-11-12 20:48] #deploys | Deploy Bot: Deployed *ios* 2.3.3 to production / App content / Started by: @Cam Nguyen / Duration: 9m 58s
+[2026-11-12 21:20] #deploys | Deploy Bot: Deployed *worker* 2.5.0 to staging / App content / Started by: @Cam Nguyen / Duration: 4m 13s
+[2026-11-12 23:38] #deploys | Deploy Bot: Deployed *android* 2.8.9 to production / App content / Started by: @Ivan / Duration: 9m 10s
+[2026-11-12 23:46] #deploys | Deploy Bot: Deployed *android* 2.8.10 to staging / App content / Started by: @Ivan / Duration: 4m 52s
+[2026-11-13 01:20] #deploys | Deploy Bot: Deployed *worker* 2.4.4 to staging / App content / Started by: @Kai / Duration: 1m 57s
+[2026-11-13 01:21] #deploys | Deploy Bot: Deployed *sync* 2.4.3 to staging / App content / Started by: @Dee P / Duration: 6m 55s
+[2026-11-13 17:16] #deploys | Deploy Bot: Deployed *sync* 2.4.5 to staging / App content / Started by: @Kai / Duration: 8m 44s
+[2026-11-13 18:01] #deploys | Deploy Bot: Deployed *ios* 2.3.4 to staging / App content / Started by: @Dee P / Duration: 4m 20s
+[2026-11-13 19:05] #deploys | Deploy Bot: Deployed *web* 2.3.4 to production / App content / Started by: @Ari / Duration: 4m 1s
+[2026-11-13 19:15] #deploys | Deploy Bot: Deploy of *sync* 2.4.4 to production failed and was rolled back / App content / Started by: @Cam Nguyen / Duration: 4m 34s
+[2026-11-13 20:36] #deploys | Deploy Bot: Deployed *web* 2.3.3 to staging / App content / Started by: @Ivan / Duration: 7m 7s
+[2026-11-13 22:47] #deploys | Deploy Bot: Deployed *android* 2.8.11 to production / App content / Started by: @Ivan / Duration: 9m 9s
+[2026-11-13 23:54] #deploys | Deploy Bot: Deployed *worker* 2.5.1 to production / App content / Started by: @Ivan / Duration: 5m 41s
+[2026-11-14 01:07] #deploys | Deploy Bot: Deployed *worker* 2.5.2 to production / App content / Started by: @Ivan / Duration: 5m 32s
+[2026-11-16 19:25] #deploys | Deploy Bot: Deployed *ios* 2.3.5 to production / App content / Started by: @Ivan / Duration: 7m 57s
+[2026-11-16 19:27] #deploys | Deploy Bot: Deployed *worker* 2.5.3 to staging / App content / Started by: @Kai / Duration: 5m 43s
+[2026-11-16 21:25] #deploys | Deploy Bot: Deployed *sync* 2.4.6 to production / App content / Started by: @Kai / Duration: 8m 33s
+[2026-11-17 19:50] #deploys | Deploy Bot: Deployed *api* 2.0.41 to production / App content / Started by: @Ari / Duration: 5m 43s
+[2026-11-17 21:34] #deploys | Deploy Bot: Deployed *sync* 2.5.1 to production / App content / Started by: @Cam Nguyen / Duration: 1m 33s
+[2026-11-17 21:34] #deploys | Deploy Bot: Deployed *sync* 2.5.0 to production / App content / Started by: @Ari / Duration: 5m 38s
+[2026-11-17 21:38] #deploys | Deploy Bot: Deployed *sync* 2.4.7 to production / App content / Started by: @Dee P / Duration: 1m 51s
+[2026-11-17 22:54] #deploys | Deploy Bot: Deployed *web* 2.3.5 to production / App content / Started by: @Ari / Duration: 1m 26s
+[2026-11-17 23:57] #deploys | Deploy Bot: Deploy of *api* 2.0.40 to production failed and was rolled back / App content / Started by: @Ari / Duration: 7m 3s
+[2026-11-18 18:01] #deploys | Deploy Bot: Deployed *sync* 2.5.2 to production / App content / Started by: @Kai / Duration: 8m 46s
+[2026-11-18 19:20] #deploys | Deploy Bot: Deployed *android* 2.8.12 to staging / App content / Started by: @Ivan / Duration: 2m 38s
+[2026-11-18 19:41] #deploys | Deploy Bot: Deployed *web* 2.3.6 to staging / App content / Started by: @Cam Nguyen / Duration: 7m 3s
+[2026-11-19 00:21] #deploys | Deploy Bot: Deployed *web* 2.3.7 to production / App content / Started by: @Ari / Duration: 7m 19s
+[2026-11-19 01:21] #deploys | Deploy Bot: Deployed *ios* 2.3.6 to production / App content / Started by: @Cam Nguyen / Duration: 3m 43s
+[2026-11-19 20:21] #deploys | Deploy Bot: Deployed *web* 2.3.8 to production / App content / Started by: @Kai / Duration: 6m 48s
+[2026-11-19 21:02] #deploys | Deploy Bot: Deployed *android* 2.9.0 to production / App content / Started by: @Kai / Duration: 5m 26s
+[2026-11-19 21:05] #deploys | Deploy Bot: Deployed *sync* 2.5.3 to production / App content / Started by: @Dee P / Duration: 7m 6s
+[2026-11-19 23:22] #deploys | Deploy Bot: Deployed *api* 2.0.42 to production / App content / Started by: @Dee P / Duration: 9m 22s
+[2026-11-20 17:02] #deploys | Deploy Bot: Deployed *worker* 2.5.4 to production / App content / Started by: @Kai / Duration: 8m 2s
+[2026-11-20 20:03] #deploys | Deploy Bot: Deployed *ios* 2.4.1 to production / App content / Started by: @Dee P / Duration: 6m 6s
+[2026-11-20 20:26] #deploys | Deploy Bot: Deployed *api* 2.0.43 to production / App content / Started by: @Dee P / Duration: 1m 26s
+[2026-11-20 20:50] #deploys | Deploy Bot: Deployed *ios* 2.4.0 to production / App content / Started by: @Ivan / Duration: 4m 3s
+[2026-11-23 18:51] #deploys | Deploy Bot: Deployed *android* 2.9.1 to staging / App content / Started by: @Ari / Duration: 3m 7s
+[2026-11-23 19:28] #deploys | Deploy Bot: Deployed *ios* 2.4.3 to production / App content / Started by: @Kai / Duration: 6m 29s
+[2026-11-23 22:38] #deploys | Deploy Bot: Deployed *ios* 2.4.2 to production / App content / Started by: @Ivan / Duration: 5m 1s
+[2026-11-24 00:26] #deploys | Deploy Bot: Deployed *web* 2.3.9 to production / App content / Started by: @Ivan / Duration: 2m 47s
+[2026-11-24 17:18] #deploys | Deploy Bot: Deployed *api* 2.0.44 to production / App content / Started by: @Kai / Duration: 2m 49s
+[2026-11-24 18:05] #deploys | Deploy Bot: Deployed *sync* 2.5.5 to production / App content / Started by: @Dee P / Duration: 8m 24s
+[2026-11-24 19:20] #deploys | Deploy Bot: Deployed *android* 2.10.0 to staging / App content / Started by: @Kai / Duration: 4m 0s
+[2026-11-24 21:38] #deploys | Deploy Bot: Deployed *api* 2.0.45 to production / App content / Started by: @Ari / Duration: 8m 14s
+[2026-11-24 22:51] #deploys | Deploy Bot: Deploy of *android* 2.11.0 to production failed and was rolled back / App content / Started by: @Ari / Duration: 7m 36s
+[2026-11-24 23:44] #deploys | Deploy Bot: Deployed *sync* 2.5.4 to production / App content / Started by: @Cam Nguyen / Duration: 9m 26s
+[2026-11-24 23:48] #deploys | Deploy Bot: Deployed *ios* 2.4.4 to staging / App content / Started by: @Cam Nguyen / Duration: 9m 31s
+[2026-11-25 01:32] #deploys | Deploy Bot: Deployed *android* 2.11.1 to production / App content / Started by: @Dee P / Duration: 6m 5s
+[2026-11-25 18:11] #deploys | Deploy Bot: Deployed *android* 2.11.2 to production / App content / Started by: @Dee P / Duration: 9m 10s
+[2026-11-25 20:57] #deploys | Deploy Bot: Deployed *api* 2.1.1 to production / App content / Started by: @Kai / Duration: 6m 29s
+[2026-11-26 00:08] #deploys | Deploy Bot: Deployed *web* 2.3.10 to staging / App content / Started by: @Dee P / Duration: 3m 11s
+[2026-11-26 00:54] #deploys | Deploy Bot: Deployed *api* 2.1.0 to production / App content / Started by: @Kai / Duration: 4m 26s
+[2026-11-26 23:33] #deploys | Deploy Bot: Deploy of *sync* 2.5.6 to production failed and was rolled back / App content / Started by: @Cam Nguyen / Duration: 6m 44s
+[2026-11-26 23:58] #deploys | Deploy Bot: Deployed *api* 2.2.0 to production / App content / Started by: @Ivan / Duration: 6m 39s
+[2026-11-27 01:39] #deploys | Deploy Bot: Deployed *api* 2.2.1 to production / App content / Started by: @Dee P / Duration: 8m 3s
+[2026-11-27 17:16] #deploys | Deploy Bot: Deployed *ios* 2.4.5 to production / App content / Started by: @Ari / Duration: 3m 16s
+[2026-11-27 18:36] #deploys | Deploy Bot: Deployed *api* 2.2.3 to production / App content / Started by: @Kai / Duration: 4m 16s
+[2026-11-27 19:37] #deploys | Deploy Bot: Deployed *api* 2.2.2 to staging / App content / Started by: @Ari / Duration: 1m 32s
+[2026-11-27 19:44] #deploys | Deploy Bot: Deploy of *web* 2.3.11 to production failed and was rolled back / App content / Started by: @Ivan / Duration: 2m 53s
+[2026-11-27 20:14] #deploys | Deploy Bot: Deployed *sync* 2.5.7 to staging / App content / Started by: @Kai / Duration: 2m 19s
+[2026-11-27 22:03] #deploys | Deploy Bot: Deployed *sync* 2.5.8 to staging / App content / Started by: @Cam Nguyen / Duration: 8m 25s
+[2026-11-27 23:33] #deploys | Deploy Bot: Deployed *web* 2.3.12 to staging / App content / Started by: @Ari / Duration: 2m 45s
+[2026-11-28 16:02] #deploys | Deploy Bot: Deployed *api* 2.9.0 to production. Feature flag `shared_trips` is ready. / App content / Shared trips launch build / Started by: Ari / Duration: 6m 03s / [reactions: rocket 5]
 [2026-11-28 16:07] #deploys | Ari (reply to Deploy Bot, 2026-11-28 16:02): This is the launch build. Flag changes happen in #product-launch, not here.
-[2026-11-30 19:48] #deploys | Deploy Bot: Deployed *android* 2.11.4 to production
-[2026-11-30 21:14] #deploys | Deploy Bot: Deployed *ios* 2.5.0 to production
-[2026-12-01 00:20] #deploys | Deploy Bot: Deployed *android* 2.11.3 to production
-[2026-12-01 01:49] #deploys | Deploy Bot: Deployed *ios* 2.4.6 to production
-[2026-12-01 17:30] #deploys | Deploy Bot: Deployed *web* 2.3.13 to production
-[2026-12-01 21:39] #deploys | Deploy Bot: Deployed *worker* 2.5.5 to production
-[2026-12-01 22:52] #deploys | Deploy Bot: Deployed *sync* 2.5.9 to staging
-[2026-12-02 00:57] #deploys | Deploy Bot: Deployed *worker* 2.5.6 to production
-[2026-12-02 17:19] #deploys | Deploy Bot: Deployed *sync* 2.5.10 to staging
-[2026-12-02 20:00] #deploys | Deploy Bot: Deployed *ios* 2.5.1 to staging
-[2026-12-02 20:12] #deploys | Deploy Bot: Deploy of *android* 2.11.5 to staging failed and was rolled back
-[2026-12-03 18:45] #deploys | Deploy Bot: Deployed *sync* 2.6.0 to production
-[2026-12-03 22:46] #deploys | Deploy Bot: Deployed *worker* 2.5.7 to production
-[2026-12-04 01:36] #deploys | Deploy Bot: Deployed *android* 2.11.6 to staging
-[2026-12-04 19:13] #deploys | Deploy Bot: Deployed *api* 2.2.4 to staging
-[2026-12-04 19:56] #deploys | Deploy Bot: Deployed *ios* 2.5.2 to staging
-[2026-12-04 21:11] #deploys | Deploy Bot: Deployed *web* 2.3.15 to staging
-[2026-12-04 22:23] #deploys | Deploy Bot: Deployed *sync* 2.6.1 to production
-[2026-12-04 22:26] #deploys | Deploy Bot: Deployed *web* 2.3.14 to production
-[2026-12-07 17:22] #deploys | Deploy Bot: Deployed *ios* 2.5.3 to production
-[2026-12-07 21:38] #deploys | Deploy Bot: Deployed *ios* 2.5.4 to staging
-[2026-12-07 22:41] #deploys | Deploy Bot: Deployed *ios* 2.5.5 to staging
-[2026-12-08 21:40] #deploys | Deploy Bot: Deployed *api* 2.2.6 to production
-[2026-12-08 21:41] #deploys | Deploy Bot: Deployed *api* 2.2.5 to staging
-[2026-12-08 21:57] #deploys | Deploy Bot: Deployed *api* 2.3.0 to production
-[2026-12-08 23:51] #deploys | Deploy Bot: Deployed *worker* 2.5.8 to production
+[2026-11-30 19:48] #deploys | Deploy Bot: Deployed *android* 2.11.4 to production / App content / Started by: @Ari / Duration: 6m 34s
+[2026-11-30 21:14] #deploys | Deploy Bot: Deployed *ios* 2.5.0 to production / App content / Started by: @Cam Nguyen / Duration: 3m 1s
+[2026-12-01 00:20] #deploys | Deploy Bot: Deployed *android* 2.11.3 to production / App content / Started by: @Ivan / Duration: 6m 48s
+[2026-12-01 01:49] #deploys | Deploy Bot: Deployed *ios* 2.4.6 to production / App content / Started by: @Ari / Duration: 4m 25s
+[2026-12-01 17:30] #deploys | Deploy Bot: Deployed *web* 2.3.13 to production / App content / Started by: @Cam Nguyen / Duration: 7m 19s
+[2026-12-01 21:39] #deploys | Deploy Bot: Deployed *worker* 2.5.5 to production / App content / Started by: @Cam Nguyen / Duration: 8m 1s
+[2026-12-01 22:52] #deploys | Deploy Bot: Deployed *sync* 2.5.9 to staging / App content / Started by: @Dee P / Duration: 1m 4s
+[2026-12-02 00:57] #deploys | Deploy Bot: Deployed *worker* 2.5.6 to production / App content / Started by: @Kai / Duration: 5m 58s
+[2026-12-02 17:19] #deploys | Deploy Bot: Deployed *sync* 2.5.10 to staging / App content / Started by: @Cam Nguyen / Duration: 8m 27s
+[2026-12-02 20:00] #deploys | Deploy Bot: Deployed *ios* 2.5.1 to staging / App content / Started by: @Ivan / Duration: 8m 5s
+[2026-12-02 20:12] #deploys | Deploy Bot: Deploy of *android* 2.11.5 to staging failed and was rolled back / App content / Started by: @Ivan / Duration: 3m 7s
+[2026-12-03 18:45] #deploys | Deploy Bot: Deployed *sync* 2.6.0 to production / App content / Started by: @Cam Nguyen / Duration: 7m 42s
+[2026-12-03 22:46] #deploys | Deploy Bot: Deployed *worker* 2.5.7 to production / App content / Started by: @Ivan / Duration: 4m 40s
+[2026-12-04 01:36] #deploys | Deploy Bot: Deployed *android* 2.11.6 to staging / App content / Started by: @Dee P / Duration: 2m 2s
+[2026-12-04 19:13] #deploys | Deploy Bot: Deployed *api* 2.2.4 to staging / App content / Started by: @Ari / Duration: 9m 3s
+[2026-12-04 19:56] #deploys | Deploy Bot: Deployed *ios* 2.5.2 to staging / App content / Started by: @Cam Nguyen / Duration: 3m 36s
+[2026-12-04 21:11] #deploys | Deploy Bot: Deployed *web* 2.3.15 to staging / App content / Started by: @Kai / Duration: 1m 34s
+[2026-12-04 22:23] #deploys | Deploy Bot: Deployed *sync* 2.6.1 to production / App content / Started by: @Cam Nguyen / Duration: 8m 5s
+[2026-12-04 22:26] #deploys | Deploy Bot: Deployed *web* 2.3.14 to production / App content / Started by: @Ari / Duration: 5m 11s
+[2026-12-07 17:22] #deploys | Deploy Bot: Deployed *ios* 2.5.3 to production / App content / Started by: @Dee P / Duration: 8m 34s
+[2026-12-07 21:38] #deploys | Deploy Bot: Deployed *ios* 2.5.4 to staging / App content / Started by: @Dee P / Duration: 8m 47s
+[2026-12-07 22:41] #deploys | Deploy Bot: Deployed *ios* 2.5.5 to staging / App content / Started by: @Cam Nguyen / Duration: 1m 17s
+[2026-12-08 21:40] #deploys | Deploy Bot: Deployed *api* 2.2.6 to production / App content / Started by: @Ivan / Duration: 7m 32s
+[2026-12-08 21:41] #deploys | Deploy Bot: Deployed *api* 2.2.5 to staging / App content / Started by: @Kai / Duration: 4m 45s
+[2026-12-08 21:57] #deploys | Deploy Bot: Deployed *api* 2.3.0 to production / App content / Started by: @Dee P / Duration: 2m 9s
+[2026-12-08 23:51] #deploys | Deploy Bot: Deployed *worker* 2.5.8 to production / App content / Started by: @Dee P / Duration: 7m 43s
 
 ## #design-crit
 
@@ -160,7 +160,7 @@ How to read this file:
 
 ## #eng-reviews
 
-[2026-11-12 19:05] #eng-reviews | Code Review: *Ari Lee* opened a pull request: [Single-use invite links with request-access fallback](https://git.example.com/driftwood/api/pull/377)
+[2026-11-12 19:05] #eng-reviews | Code Review: *Ari Lee* opened a pull request: [Single-use invite links with request-access fallback](https://git.example.com/driftwood/api/pull/377) / App content / Review requested / driftwood/api · +388 −95 · 9 files changed · security label / Buttons (not usable here): Review, Approve, Snooze
 [2026-11-12 19:16] #eng-reviews | Cam Nguyen (reply to Code Review, 2026-11-12 19:05): :eyes:
 [2026-11-12 19:40] #eng-reviews | Cam Nguyen (reply to Code Review, 2026-11-12 19:05): Looks right. One question: what happens to links already sent before this ships?
 [2026-11-12 19:56] #eng-reviews | Ari (reply to Code Review, 2026-11-12 19:05): They keep working once, then become single use. Covered in the migration test.
@@ -187,7 +187,7 @@ How to read this file:
 
 [2026-11-12 18:36] #general | Noor: Office closed next Monday for the public holiday. On call as usual: @oncall.
 [2026-11-28 01:36] #general | Jo: @channel Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in #product-launch. / [reactions: rocket 14]
-[2026-11-28 20:25] #general | Fay: Shared trips is live! Blog post: [Introducing shared trips](https://blog.example.org/introducing-shared-trips). Please share it with friends who plan trips together. / [reactions: tada 14]
+[2026-11-28 20:25] #general | Fay: Shared trips is live! Blog post: [Introducing shared trips](https://blog.example.org/introducing-shared-trips). Please share it with friends who plan trips together. / Link preview: blog.example.org / [Introducing shared trips in Driftwood](https://blog.example.org/introducing-shared-trips) / Plan a trip together, keep one itinerary, and split costs without a spreadsheet. / [reactions: tada 14]
 [2026-12-03 17:06] #general | Noor: Team dinner to celebrate the launch is on Friday at 7. Vegetarian and vegan options confirmed. Reply in thread if you have other needs.
 [2026-12-03 17:13] #general | Lena (reply to Noor, 2026-12-03 17:06): Gluten free please :pray:
 [2026-12-03 17:19] #general | Noor (reply to Noor, 2026-12-03 17:06): Noted!
@@ -213,7 +213,7 @@ How to read this file:
 [2026-11-28 18:05] #product-launch | Sam (not seen in a later capture): Flag to 50%.
 [2026-11-28 20:05] #product-launch | Sam: Flag to 100% :tada: Shared trips is live for everyone. / [reactions: tada 13, confetti_ball 1]
 [2026-11-28 20:18] #product-launch | Jo (reply to Sam, 2026-11-28 20:05): Proud of this team. Thank you all.
-[2026-11-28 20:26] #product-launch | Fay (reply to Sam, 2026-11-28 20:05): Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips)
+[2026-11-28 20:26] #product-launch | Fay (reply to Sam, 2026-11-28 20:05): Blog post and email are out: [Introducing shared trips](https://blog.example.org/introducing-shared-trips) / Link preview: blog.example.org / [Introducing shared trips in Driftwood](https://blog.example.org/introducing-shared-trips) / Plan a trip together, keep one itinerary, and split costs without a spreadsheet.
 [2026-11-28 20:47] #product-launch | Gus (reply to Sam, 2026-11-28 20:05, also posted to the conversation): Support queue is calm so far. Three "how do I invite" questions, all answered by the help article.
 [2026-11-30 17:20] #product-launch | Hana: First 48 hours: 18% of active planners created a shared trip, and shared trips have twice as many itinerary items on average. Details: / [file: conversations/product-launch_C0MOCK1/attachments/F00012CK1_launch-48h.png] / [file: conversations/product-launch_C0MOCK1/attachments/F00013CK1_shared-trips-week1.sql]
 [2026-11-30 17:22] #product-launch | Sam (reply to Hana, 2026-11-30 17:20): That's well above the 10% we hoped for.
@@ -255,7 +255,7 @@ How to read this file:
 
 ## #support
 
-[2026-11-28 20:44] #support | Gus: We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them. / [reactions: rocket 4]
+[2026-11-28 20:44] #support | Gus: We're live. Launch week ticket log in the thread below, one reply per ticket so Hana can count them. / Forwarded message: Sam Rivera, Posted in #product-launch, 2026-11-28 20:05 / Flag to 100% :tada: Shared trips is live for everyone. / [reactions: rocket 4]
 [2026-11-28 21:00] #support | Gus (reply to Gus, 2026-11-28 20:44): #4100 invite link expired: closed, no reply
 [2026-11-28 21:34] #support | Noor (reply to Gus, 2026-11-28 20:44): #4101 export a shared trip: bug filed
 [2026-11-28 21:47] #support | Eli (reply to Gus, 2026-11-28 20:44): #4102 who can see my costs: bug filed

@@ -308,7 +308,9 @@ const base = () => ({
   messages: [
     { c: 0, t: ts(0), u: 'U1', x: 'Look at <https://example.com/a|this page>, <@U2>, <#C1|alpha>, <!here>, <!date^1^{date}|May 1> :tada:', r: 2, e: 1, v: 1, d: '2026-01-03T00:00:00+00:00',
       f: [['pic.png', 'conversations/a_C1/attachments/pic.png', 10, 'image/png', 'https://example.com/p'], ['doc.pdf', 'conversations/a_C1/attachments/doc.pdf', 10, 'application/pdf', ''], ['far.bin', null, 10, '', 'https://example.com/f']],
-      re: [['tada', 2], ['custom', 1]] },
+      re: [['tada', 2], ['custom', 1]],
+      a: [{ k: 'forward', by: 'Ada', at: ts(0), t: 'a title', l: 'https://example.com/t', x: 'part text', f: [['Name', 'value']], files: ['z.txt'], b: ['Go'], n: 'where', more: '... and 1 more' },
+        { k: 'app', t: 'another', n: 'foot' }] },
     { c: 0, t: ts(1), p: ts(0), u: 'U2', x: 'first reply' },
     { c: 0, t: ts(2), b: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
     { c: 0, t: ts(400), u: 'U2', x: '<@U2> has joined the channel', s: 'channel_join' },
@@ -341,6 +343,11 @@ const FIELDS = [
   ['picture path', 'messages.0.f.0.1', PATH], ['file path', 'messages.0.f.1.1', PATH], ['file size', 'messages.0.f.1.2', NUM], ['file type', 'messages.0.f.1.3', TEXT], ['file link', 'messages.0.f.2.4', LINK],
   ['reaction name', 'messages.0.re.0.0', [...TEXT, MARKDOWN, `tada::${MARK}`, 7]], ['reaction count', 'messages.0.re.0.1', NUM],
   ['file list', 'messages.0.f', [MARK, {}, [null], [MARK]]], ['reaction list', 'messages.0.re', [MARK, {}, [null], [MARK]]], ['one message', 'messages.1', [null, MARK]],
+  ...['k', 'by', 't', 'x', 'n', 'more'].map((k) => [`part ${k}`, `messages.0.a.0.${k}`, [...TEXT, TYPED, MARKDOWN, `<javascript:window.__pwned=1|${TYPED}>`, `<https://example.com|${TYPED}>`]]),
+  ['part time', 'messages.0.a.0.at', TIME], ['part title link', 'messages.0.a.0.l', LINK], ['title with a link', 'messages.0.a.0.t', [`${TYPED} <@U2>`]],
+  ['part field name', 'messages.0.a.0.f.0.0', [...TEXT, TYPED, MARKDOWN]], ['part field value', 'messages.0.a.0.f.0.1', [...TEXT, TYPED, MARKDOWN]], ['part file name', 'messages.0.a.0.files.0', [...TEXT, TYPED, MARKDOWN]],
+  ['part button', 'messages.0.a.0.b.0', [...TEXT, TYPED, MARKDOWN]], ['part field list', 'messages.0.a.0.f', [MARK, {}, [null], [MARK]]], ['part name list', 'messages.0.a.0.files', [MARK, {}, [null]]],
+  ['part button list', 'messages.0.a.0.b', [MARK, {}, [null]]], ['part list', 'messages.0.a', [MARK, {}, [null], [MARK]]], ['one part', 'messages.0.a.0', [MARK, { f: MARK, files: MARK, b: MARK }]],
   ['run id', 'runs.0.id', TEXT], ['run status', 'runs.1.status', TEXT], ['partial reason', 'runs.1.partial_reason', TEXT], ['run start', 'runs.0.started_at', TIME], ['run end', 'runs.0.finished_at', TIME],
   ['run duration', 'runs.0.duration_ms', NUM], ['run kind', 'runs.0.target.kind', TEXT], ['run channel', 'runs.0.target.channel', TEXT], ['run range mode', 'runs.0.range.mode', TEXT],
   ['range start', 'runs.0.range.since', TIME], ['range oldest', 'runs.1.range.oldest', TIME], ['range latest', 'runs.1.range.latest', TIME],
@@ -383,6 +390,9 @@ const CAPTURE_CASES = [
   ['reply count', (c, m) => { m.reply_count = MARK; }], ['numbers that are not numbers', (c, m, f) => { m.reactions[0].count = '__NaN__'; f.size = '__NaN__'; }], ['thread time', (c) => { c.threads = { [ts(0)]: [{ type: 'message', ts: `${ts(2)}${MARK}`, thread_ts: ts(0), user: 'U1', text: 'reply' }] }; }],
   ['display name', (c) => { c.directory.users.U1.display_name = MARK; }], ['conversation label', (c) => { c.directory.conversations.C1.label = MARK; }], ['conversation type', (c) => { c.directory.conversations.C1.type = MARK; }],
   ['capture status', (c) => { c.capture.status = MARK; }], ['partial reason', (c) => { c.capture.status = 'partial'; c.capture.partial_reason = MARK; }], ['range mode', (c) => { c.capture.range.mode = MARK; }],
+  ['attachment', (c, m) => { m.attachments = [{ title: MARK, title_link: 'javascript:window.__pwned=1', text: MARK, pretext: MARK, footer: MARK, author_name: MARK, image_url: MARK, fields: [{ title: MARK, value: MARK }], files: [{ name: MARK }], actions: [{ type: MARK, text: MARK }] }]; }],
+  ['forwarded message', (c, m) => { m.attachments = [{ is_share: true, author_id: MARK, channel_name: MARK, ts: MARK, text: `<javascript:window.__pwned=1|${MARK}>` }]; }],
+  ['app layout', (c, m) => { m.blocks = [{ type: 'header', text: { type: 'plain_text', text: MARK } }, { type: 'section', text: { type: 'mrkdwn', text: MARK }, fields: [{ type: 'mrkdwn', text: MARK }] }, { type: 'image', image_url: MARK, alt_text: MARK }, { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: MARK } }] }]; }],
   ['target kind', (c) => { c.capture.target.kind = MARK; }], ['run duration', (c) => { c.capture.duration_ms = MARK; }], ['run count', (c) => { c.capture.counts.api_calls = MARK; }],
 ];
 const NAMES = [['<!--<script>', 'comment then script'], ['</script><img data-pwn src=x onerror=window.__pwned=1>', 'closing script tag'], ['Ada\u2028Lovelace\u2029', 'line and paragraph separators']];
@@ -435,7 +445,7 @@ const hostileData = async () => {
   check('10. the made-up archive with nothing hostile in it passes the same checks', !plain.wrong.length, plain.wrong.slice(0, 3).join('; '));
   const wrong = new Map(FIELDS.map(([name]) => [name, new Set()]));
   await few(cases, async (c, i) => {
-    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.f\.\d\.0$/.test(c.where) ? 'a' : '');
+    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.(f\.\d\.0$|a\.)/.test(c.where) ? 'a' : '');
     for (const w of r.wrong) wrong.get(c.name).add(w);
   });
   for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
@@ -601,6 +611,62 @@ const broadcasts = async () => {
       && JSON.stringify(r.tags.map((t) => t === 'Also sent to the channel')) === '[false,true,true,true,true]' && r.pictures.every((p) => p === '1 of 1') && JSON.stringify(r.rows) === '["2","1","2"]'
       && /^1 of 3 /.test(r.count) && r.marks === 2, JSON.stringify(r));
   } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- what app messages, previews and forwards say
+const appContent = async () => {
+  const inbox = path.join(work, 'apps-in'), archive = path.join(work, 'apps');
+  const said = (n, more) => ({ type: 'message', ts: ts(n), user: 'U1', text: '', ...more });
+  const app = (n, more) => ({ type: 'message', subtype: 'bot_message', ts: ts(n), bot_id: 'B1', username: 'Pager', text: '', ...more });
+  put(path.join(inbox, 'chatexport_a_C1.json'), capture((c) => {
+    c.messages = [
+      app(0, { attachments: [{ fallback: 'Disk full', title: 'Disk almost full', title_link: 'https://example.com/a?b=1&c=2', text: '*walrus* at 91%\nsecond line, <@U1>', fields: [{ title: 'Severity', value: 'P1' }], footer: 'from the monitor',
+        actions: [{ type: 'button', text: 'Acknowledge', url: 'https://example.com/ack' }], image_url: 'https://127.0.0.1/graph.png', color: 'a30200' }] }),
+      said(1, { attachments: [{ is_share: true, author_name: 'Bea <B>', footer: 'Posted in #secret', ts: ts(-5000), text: 'the narwhal plan <https://x.test|here>', files: [{ name: 'tusk.pdf' }] }] }),
+      said(2, { text: 'see <https://x.test/p>', attachments: [{ from_url: 'https://x.test/p', service_name: 'x.test', title: 'Puffin | News', title_link: 'https://x.test/p', text: 'p'.repeat(900) }] }),
+      app(3, { blocks: [{ type: 'header', text: { type: 'plain_text', text: 'Review <wanted>' } }, { type: 'section', text: { type: 'mrkdwn', text: '```\nquokka = 1\n```' } },
+        { type: 'context', elements: [{ type: 'mrkdwn', text: '&gt; a quoted context' }] }, { type: 'actions', elements: [{ type: 'static_select', placeholder: { type: 'plain_text', text: 'Choose one' } }] }, { type: 'call' }] }),
+      app(4, {}),
+    ];
+    c.threads = { [ts(0)]: [app(10, { thread_ts: ts(0), attachments: [{ title: 'Disk fine again' }] })] };
+  }));
+  const failed = build([{ archive, inboxes: [inbox], more: ['--markdown'] }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 260)), q = document.getElementById('q'), text = () => document.getElementById('transcript').innerText;
+      document.getElementById('openAll')?.click();
+      const shown = text(), buttons = document.querySelectorAll('#transcript .att button').length, links = [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href'));
+      const sent = await window.__share(${JSON.stringify(ALL)}), bare = await window.__share({ 'sh-files': false }), found = [];
+      for (const word of ['walrus', 'severity', 'acknowledge', 'narwhal', 'tusk.pdf', 'puffin', 'quokka', 'choose one']) {
+        q.value = word; q.dispatchEvent(new Event('input')); await tick();
+        found.push([word, document.getElementById('count').textContent.split(' ')[0], !!document.querySelector('#transcript mark')]);
+      }
+      document.getElementById('reset').click();
+      return { shown, buttons, links, sent, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
+    })()`, 30000);
+    const wanted = ['Disk almost full', 'walrus at 91%', 'second line, @Ada', 'Severity', 'P1', 'Acknowledge', 'not usable here', 'from the monitor', 'Forwarded message: Bea <B>, Posted in #secret', 'the narwhal plan', 'tusk.pdf',
+      'Link preview: x.test', 'Puffin | News', 'Review <wanted>', 'quokka = 1', 'a quoted context', 'Choose one', 'cannot show', 'Disk fine again'];
+    const missing = wanted.filter((w) => !r.shown.includes(w)), unsent = wanted.filter((w) => w !== 'not usable here' && !r.sent.preview.includes('Nothing') && !r.sent.html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/ +/g, ' ').includes(w));
+    quiet('74. app messages, link previews and forwarded messages show what they say, with nothing that can be pressed or loads a picture', !failed[0] && !missing.length && !r.buttons
+      && !r.shown.includes('p'.repeat(400)) && r.shown.includes('p'.repeat(300) + '...') && r.links.includes('https://example.com/a?b=1&c=2') && !r.links.some((l) => /127\.0\.0\.1|\/ack/.test(l)) && !(await page.evaluate('window.__csp.length')),
+      [failed[0], missing, r.buttons, r.links]);
+    const mine = cutUp(r.sent.md), theirs = cutUp(readFileSync(path.join(archive, 'conversations', readdirSync(path.join(archive, 'conversations'))[0], 'conversation.md'), 'utf8'));
+    const differ = mine.map((m, i) => (m.text.replace(/^\(app message.*\)$/, '') === theirs[i]?.text ? '' : JSON.stringify([m.text, theirs[i]?.text]))).filter(Boolean); // only the share says why a message is empty
+    // the Markdown escapes what a page shows plainly, so only words without marks are looked for
+    quiet('75. a share holds it too, as the transcript of merge.py does, and only the message with nothing to show says so', mine.length === 6 && theirs.length === 6 && !differ.length && !unsent.length
+      && ['Disk almost full', 'Severity: P1', 'Buttons (not usable here): Acknowledge', 'Forwarded message: ', '📎 tusk.pdf', 'Disk fine again'].every((w) => r.sent.md.includes(w))
+      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 6 && !r.bare.md.includes('tusk.pdf') && !r.bare.html.includes('tusk.pdf') && /1 file name was left out/.test(r.bare.words),
+      [differ.slice(0, 2), unsent, r.sent.md.slice(0, 400), r.bare.words]);
+    quiet('76. search finds it and marks it, and the lists use it for a message with no text of its own', r.found.every(([, n, marked]) => n === '1' && marked) && r.lists.includes('Disk almost full'), [r.found, r.lists.slice(0, 200)]);
+  } finally { await page.close(); }
+  const changed = path.join(work, 'versions');
+  build([{ archive: changed, data: only([at('2026-09-10T00:00:00Z', '', { v: 2, a: [{ k: 'app', t: 'status' }] })]) }]);
+  const other = await open(pathToFileURL(path.join(changed, 'viewer.html')).href);
+  try {
+    const shown = await other.evaluate(`document.getElementById('transcript').innerText`);
+    quiet('77. a message that changed without Slack marking it says how many earlier versions are kept', /2 earlier versions kept/.test(shown) && !/\(edited\)/.test(shown), shown.slice(0, 200));
+  } finally { await other.close(); }
 };
 
 // ---------------------------------------------------------------- whose time zone
@@ -1185,7 +1251,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

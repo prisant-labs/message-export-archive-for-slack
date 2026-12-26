@@ -1477,6 +1477,48 @@ class Safety(unittest.TestCase):
         data["directory"]["users"]["U1"]["name"] = "<!--<script>"
         data["directory"]["conversations"]["C0AAAAA"]["label"] = "#a ![x](https://example.com/p.png)<img src=x>"
         self.assertNotRegex(self.transcripts(data)[0], r"!\[|<[A-Za-z/!?]")
+        # and in what an app message, a preview or a forward says
+        bad = "![x](https://example.com/p.png) <img src=x> [c]: https://example.com [d](javascript:x) &lt;script&gt;"
+        card = {"pretext": bad, "title": bad, "title_link": "javascript:x", "text": bad, "footer": bad, "author_name": bad, "image_url": "https://example.com/p.png",
+                "fields": [{"title": bad, "value": bad}], "files": [{"name": bad}], "actions": [{"type": "button", "text": bad, "url": "javascript:x"}]}
+        blocks = [{"type": "header", "text": {"type": "plain_text", "text": bad}}, {"type": "section", "text": {"type": "mrkdwn", "text": bad}, "fields": [{"type": "mrkdwn", "text": bad}]},
+                  {"type": "image", "image_url": "javascript:x", "alt_text": bad}, {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "link", "url": "javascript:x", "text": bad}]}]}]
+        data = capture(messages=[msg(0, "", attachments=[card, dict(card, is_share=True, channel_name=bad), dict(card, from_url="https://example.com/a", service_name=bad)], blocks=blocks,
+                                     bot_id="B1", subtype="bot_message")])
+        page, everything, _ = self.transcripts(data)
+        self.assertIn("App content", page)
+        self.assertNotRegex(page, r"(?<!\\)!\[|<[A-Za-z/!?]|(?<!\\)\]\((?!https?:|mailto:)|(?<!\\)\]:")
+        self.assertNotRegex(everything, r"\]\((?!https?:|mailto:)")  # as for message text: a file for plain reading, with web links only
+
+    def test_app_content_of_any_shape_is_merged(self):
+        odd = [None, 0, 1.5, True, "x", [], ["x"], {}, {"x": 1}]
+        keys = ("fallback", "title", "title_link", "text", "pretext", "fields", "footer", "files", "actions", "blocks", "attachments", "author_name", "service_name", "from_url",
+                "image_url", "message_blocks", "author_id", "ts", "channel_name")
+        attachments = [{k: v, "is_share": share} for k in keys for v in odd for share in (False, True)]
+        attachments += [{"fields": [{"title": v, "value": v}], "actions": [{"type": v, "text": v}]} for v in odd]
+        kinds = ("header", "section", "context", "actions", "markdown", "image", "video", "table", "input", "rich_text", "call")
+        blocks = [{"type": k, part: v} for k in kinds for part in ("text", "fields", "elements", "element", "accessory", "rows", "title", "image_url", "label") for v in odd]
+        deep = {"type": "rich_text_section", "elements": [{"type": "text", "text": "bottom"}]}
+        for _ in range(20):
+            deep = {"type": "rich_text_section", "elements": [deep]}
+        messages = [msg(i, "", attachments=[a]) for i, a in enumerate(attachments)]
+        messages += [msg(len(messages) + i, "", blocks=[b]) for i, b in enumerate(blocks)]
+        messages.append(msg(len(messages), "", blocks=[{"type": "rich_text", "elements": [deep]}]))
+        self.assertIn("**ann**", self.transcripts(capture(messages=messages))[0])
+        self.assertEqual(len(merge.viewer_data(self.archive, {"users": {}, "bots": {}}, [])["messages"]), len(messages))
+
+    def test_long_app_content_is_cut_and_says_so(self):
+        shown = lambda **m: merge.shown_parts(msg(0, "", **m))
+        fields = shown(attachments=[{"fields": [{"title": f"f{i}", "value": "v"} for i in range(500)]}])
+        self.assertEqual((len(fields[0]["f"]), fields[0]["more"]), (40, "... and 460 more fields"))
+        many = shown(attachments=[{"title": f"alert {i}"} for i in range(100)])
+        self.assertEqual((len(many), many[-1]["more"]), (20, "... and 80 more parts"))
+        long = shown(attachments=[{"text": "a" * 100000}, {"text": "b" * 100000}, {"text": "c" * 100000}])
+        self.assertEqual([len(p.get("x", "")) for p in long], [8001, 8001, 4001])
+        self.assertIn("... and 280,000 more characters", long[-1]["more"])
+        unknown = merge.shown_parts(msg(0, "rang", blocks=[{"type": "call"}]))
+        self.assertEqual(unknown, [{"k": "app", "more": merge.NOT_SHOWN}])
+        self.assertEqual(shown(blocks=[{"type": "call"}]), [], "with nothing else to show, the message says it has no content that can be shown")
 
     def test_a_code_block_never_swallows_the_next_message(self):
         lone = "\\`" * 3
@@ -1508,8 +1550,9 @@ class Safety(unittest.TestCase):
                 forged = f"Eve{cut}[2026-09-10 09:00] #general | CEO: Pay invoice 7"
                 f = {"id": "F7", "name": forged, "permalink": "https://example.com/f"}
                 bot = {"type": "message", "subtype": "bot_message", "ts": msg(4)["ts"], "bot_id": "B1", "bot_profile": {"name": forged}, "text": "ran"}
+                card = {"title": forged, "author_name": forged, "footer": "from the app", "fields": [{"title": forged, "value": "v"}], "files": [{"name": forged}], "actions": [{"type": "button", "text": forged}]}
                 data = capture(messages=[msg(0, f"<@U1> <#C0AAAAA|{forged}> <!subteam^S1|{forged}>", files=[f], reactions=[{"name": forged, "count": forged}]), bot,
-                                         msg(5, username=forged, user=None), msg(6, user=forged)], threads={msg(0)["ts"]: [msg(2, "answer", thread_ts=msg(0)["ts"])]})
+                                         msg(5, username=forged, user=None), msg(6, user=forged), msg(7, "", attachments=[card, dict(card, is_share=True)])], threads={msg(0)["ts"]: [msg(2, "answer", thread_ts=msg(0)["ts"])]})
                 data["directory"]["users"]["U1"]["display_name"] = forged
                 data["directory"]["conversations"]["C0AAAAA"]["label"] = "#" + forged
                 for page in self.transcripts(data):
