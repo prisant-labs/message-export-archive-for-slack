@@ -236,7 +236,7 @@ const PARTS = {
     } finally { await rig.stop(); }
   },
 
-  // ------------------------------------------------------------ files just inside a gap, and single threads
+  // ------------------------------------------------------------ files just inside a gap, single threads, and Find
   async edges(check) {
     const rig = await startRig(PORT);
     try {
@@ -262,6 +262,59 @@ const PARTS = {
       await tab.run(`const r = $('input[name=scope][value=thread]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); await wait(300); $('[data-act=start]').click(); return true;`);
       await tab.settle();
       check('3. saving one thread sets no starting point', !((await rig.store())[`${SAM}conv:${F}`] || {}).lastLatestTs && rig.captures().at(-1).capture.saved === null);
+
+      // Find, when Slack cannot name somebody, or gives the same page of the list again and again
+      const asked = async (method, key) => { const n = {}; for (const c of await rig.mock('/mock/calls')) if (c.method === method) n[c[key] || ''] = (n[c[key] || ''] || 0) + 1; return n; };
+      const type = (...words) => tab.run(`const q = $('[data-in=find]'); for (const w of ${JSON.stringify(words)}) { q.value = w; q.dispatchEvent(new Event('input', { bubbles: true })); } return true;`);
+      const shown = () => tab.run(`return $$('[data-pick]').map((b) => b.textContent.replace(/\\s+/g, ' ').trim());`);
+      const results = () => tab.run(`return $('[data-id=finder-results]').textContent.replace(/\\s+/g, ' ');`);
+      const reload = async () => { await tab.run(`$('[data-act=find-refresh]').click(); return true;`); await sleep(1500); };
+      await tab.close(); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+      await rig.mock('/mock/fault', { method: 'users.info', match: {}, kind: 'error', code: 'user_not_found', times: -1 });
+      await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      await asked(); await type('dm', 'dm w', 'dm wi', 'dm with'); await sleep(2000);
+      const first = await asked('users.info', 'user'), ids = Object.keys(first), dms = (await shown()).filter((x) => /^DM with U/.test(x)).length;
+      check('4. Find asks once for a person Slack cannot name, however often the results are drawn', ids.length > 1 && dms === ids.length && Object.values(first).every((n) => n === 1), { first, dms });
+      await reload(); const again = await asked('users.info', 'user');
+      check('5. after Reload it asks once more', same(again, first), { first, again });
+      await rig.mock('/mock/fault', {}); await reload();
+      check('6. and then it shows the names', (await shown()).length > 1 && !(await shown()).some((x) => /^DM with U/.test(x)), await shown());
+
+      await rig.mock('/mock/fault', { method: 'users.conversations', match: {}, kind: 'same_cursor', times: -1 });
+      await asked(); await reload();
+      const pages = Object.values(await asked('users.conversations', 'cursor')).reduce((a, b) => a + b, 0), cut = await results(), list = await shown();
+      check('7. a list whose next page is the same page again ends there, and Find says that it may be incomplete', pages === 2 && /may be incomplete/.test(cut) && list.length > 1 && new Set(list).size === list.length, { pages, cut: cut.slice(0, 300) });
+      await rig.mock('/mock/fault', {}); await reload();
+      check('8. a list that was read to its end says nothing of the kind', !/may be incomplete/.test(await results()) && same(await shown(), list), await results());
+
+      // A name Slack is slow to give: the look-up that waits for it must not hold up the next list, or the next person
+      const slow = async (then) => {
+        await tab.close(); await afresh(rig); tab = await rig.open('/client/T0MOCK/C0RANDOM'); // no names known yet
+        await rig.mock('/mock/fault', { method: 'users.info', match: {}, kind: 'error', code: 'ratelimited', times: 1 });
+        await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+        await asked(); await type('dm'); await sleep(1000);
+        const held = Object.keys(await asked('users.info', 'user'));
+        await then();
+        const named = await tab.until(`$$('[data-pick]').length > 1 && !$$('[data-pick]').some((b) => /DM with [UW][A-Z0-9]+ /.test(b.textContent))`, 'the names', 5000).catch(() => false);
+        return [held.length === 1 && !!named, { held, asked: await asked('users.info', 'user'), shown: await shown() }];
+      };
+      check('9. after Reload names are looked up, also while an earlier look-up still waits for Slack', ...await slow(() => tab.run(`$('[data-act=find-refresh]').click(); return true;`)));
+      check('10. and so they are for somebody else who signs in meanwhile', ...await slow(async () => {
+        await tab.becomes('bea');
+        await tab.run(`$('[data-act=find]').click(); await wait(300); if (!/Close/.test($('[data-act=find]').textContent)) $('[data-act=find]').click(); return true;`);
+        await tab.until(`!!$('[data-act=find-refresh]')`, 'her list'); await type('dm');
+      }));
+
+      // Reload when the day's requests are used up, and Find opened again once there are some
+      await tab.close(); await afresh(rig); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+      const toggle = () => tab.run(`$('[data-act=find]').click(); return true;`);
+      await toggle(); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      const [today, used] = Object.entries(await rig.store()).find(([k]) => k.startsWith('calls:'));
+      await rig.put({ [today]: 2000 }); await reload();
+      const refused = await results();
+      await rig.put({ [today]: used }); await toggle(); await sleep(300); await asked(); await toggle(); await sleep(1500);
+      const reads = Object.values(await asked('users.conversations', 'cursor')).reduce((a, b) => a + b, 0), after = await results();
+      check('11. after a Reload that failed, Find reads the list again when it is opened again', /per day limit/.test(refused) && reads === 1 && !/Could not load/.test(after) && !!await tab.run(`return !!$('[data-act=find-refresh]');`), { refused, reads, after: after.slice(0, 300) });
     } finally { await rig.stop(); }
   },
 
