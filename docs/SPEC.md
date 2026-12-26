@@ -296,7 +296,7 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 `shown_parts()` in `merge.py` reads a message's `attachments` and `blocks` into a short list of parts, which `conversation.md`, the files for AI assistants, the viewer and everything shared from it show alike. `messages.json` keeps both as Slack sent them.
 
 - A part is a forwarded message, a link preview or an app's own content. It holds who or what it comes from, a title and its link, text, fields, file names, a footer, and the names of its buttons and menus. A forwarded message also says where it came from and when.
-- Text that the message already says is not repeated: `rich_text` blocks of a person's message, and a section, header or `fallback` that says the same words.
+- Text that the message already says is not repeated: `rich_text` blocks of a person's message, and a section, header or `fallback` that says the same words. A number counts with its sign, decimals and unit, so `-5%` does not repeat `+5%`. A forwarded message is shown whole, also where the message it is in says the same.
 - A link preview's description is cut at 300 characters and then ends in `...`. A value is cut at 8,000, a title or a name at 500, all the parts of one message at 20,000, and lists at 40 entries and 20 parts. Each of these cuts says how much was left out. No cut leaves half of a link, a mention or an entity.
 - No picture address is loaded. An address is given, as a link, only where the picture or video is the content, and only web and mail addresses become links. Colours are not used.
 - A block of a kind that is not known is said to be there and not shown.
