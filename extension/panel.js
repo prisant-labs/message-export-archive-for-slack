@@ -1300,10 +1300,18 @@
     if (!again.every((ts) => capture.threads[ts])) return null;
     return fingerprintOf({ ...capture, messages, threads: Object.fromEntries(again.map((ts) => [ts, capture.threads[ts]])) }, next);
   };
-  // Did an update read just what the last save had? In any doubt it did not: a thread or an attachment was or is missing, one was
-  // downloaded, or the last merge does not have all that was saved.
-  const nothingNew = async (db, st, { capture }) => {
-    const { channel } = st.job, { fingerprint } = await savedOf(db, channel), { status, threads_missing: threads } = capture.capture;
+  // A run can leave a file that never comes on record: the tab closes, the storage fails, or the extension is loaded again and
+  // its old panel saves an ordinary download. So every run takes the fingerprint away before it reads anything. The records it
+  // leaves bring a new one, and an update that finds nothing new puts this one back.
+  const takeFingerprint = async (db, channel) => {
+    const { fingerprint, ...rec } = (await db.get(`conv:${channel}`)) || {};
+    if (fingerprint) await db.set(`conv:${channel}`, rec);
+    return fingerprint;
+  };
+  // Did an update read just what the last save had, which left this fingerprint? In any doubt it did not: a thread or an
+  // attachment was or is missing, one was downloaded, or the last merge does not have all that was saved.
+  const nothingNew = async (db, st, { capture }, fingerprint) => {
+    const { channel } = st.job, { status, threads_missing: threads } = capture.capture;
     if (!fingerprint || status !== 'complete' || capture.files.some((f) => /^(downloaded|failed)/.test(f.status))) return false;
     const missing = [threads, await db.get(`missing:${channel}`), await db.get(`files-missing:${channel}`)];
     if (missing.some((x) => Object.keys(x || {}).length) || (await archiveSays(db, [{ channel }])).length) return false;
@@ -1546,7 +1554,7 @@
     }
     items.push([`missing:${channel}`, missing], [`threads:${channel}`, known]);
     const fingerprint = await nextFingerprint(capture, after, known);
-    if (proven || stopped || fingerprint || old) items.push([`conv:${channel}`, { ...after, ...(fingerprint ? { fingerprint } : {}) }]); // also to take away the old one
+    if (proven || stopped || fingerprint || old || checkedAt) items.push([`conv:${channel}`, { ...after, ...(fingerprint ? { fingerprint } : {}) }]); // also to take away the old ones
     const w = watch.find((x) => x.channel === channel);
     if (w) {
       Object.assign(w, { label, lastSavedAt: savedAt, runs: (w.runs || 0) + 1 });
@@ -2605,14 +2613,15 @@
     };
     let outcome = 'complete';
     try {
+      const fingerprint = await takeFingerprint(db, st.job.channel);
       await runCapture(st, ctx, hooks);
       const status = st.partialReason ? 'partial' : 'complete';
       outcome = status;
       const built = await buildCapture(st, ctx, status, st.partialReason || null);
       // Only in a watch-list update, and not when it fills gaps too: a save by hand always writes its file
-      const same = !!item && !item.gaps.length && await nothingNew(db, st, built);
+      const same = !!item && !item.gaps.length && await nothingNew(db, st, built, fingerprint);
       if (same) { // the records stay as they are, so the next update starts from the same place
-        await db.set(`conv:${st.job.channel}`, { ...await db.get(`conv:${st.job.channel}`), checkedAt: nowIso() });
+        await db.set(`conv:${st.job.channel}`, { ...await db.get(`conv:${st.job.channel}`), fingerprint, checkedAt: nowIso() });
         Object.assign(item, { state: 'same', note: 'No file was saved' });
       } else await keep(built, status, st.partialReason || null);
       await dropUnfinished(db);

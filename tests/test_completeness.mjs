@@ -1346,13 +1346,13 @@ const PARTS = {
       });
       await step('10. it goes by the last save of all: after one of a thread or of dates, or without a fingerprint that fits, the next update writes', async () => {
         await begin();
-        const out = [], { fingerprint, ...bare } = await conv(), put = (x) => rig.put({ [`${SAM}conv:${A}`]: x });
+        const out = [], noted = [], { fingerprint, ...bare } = await conv(), put = (x) => rig.put({ [`${SAM}conv:${A}`]: x });
         for (const between of [() => put(bare), () => put({ ...bare, fingerprint: 7 }), () => put({ ...bare, fingerprint: `${fingerprint}`.split('').reverse().join('') }),
           () => tab.save({ range: 'dates', from: day(now - 3 * 86400), to: day(now - 2 * 86400) }),
           async () => { await tab.show('save'); await tab.run(`const l = $('[data-in=link]'); l.value = '${rig.origin}/archives/${A}/p${going.replace('.', '')}'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); $('[data-act=start]').click(); return begun();`); await tab.settle(); }]) {
-          await between(); out.push(tell(await update()), left(await update()));
+          await between(); noted.push((await conv()).checkedAt); out.push(tell(await update()), left(await update()));
         }
-        return [!!fingerprint && out.length === 10 && out.every((x) => x === true || (x.files && x.files.length === 1)), out];
+        return [!!fingerprint && out.length === 10 && out.every((x) => x === true || (x.files && x.files.length === 1)) && !noted.some(Boolean), { out, noted }];
       });
       await step('11. after Import everything the next update writes a file: the last save here can be a later one than the file knows', async () => {
         await tab.show('settings'); await tab.run(`await hush(); $('[data-act=s-backup]').click(); return true;`); await tab.until('/records to/.test(said())', 'the export');
@@ -1401,6 +1401,68 @@ const PARTS = {
         const gone = [T[1], ago(4.9), ago(0.0003)].sort();
         return [!!first && kept.length === 9 && same(row, [0, ...Array(8).fill([1, 0]).flat()]) && files === 9 && runs(less) === 9 && runs(more) === 18 && !differ.length && same(less.gone, gone) && same(more.gone, gone)
           && less.all.messages.find(([ts]) => ts === T[0])[4].length === 1, { row, kept: kept.length, files, runs: [runs(less), runs(more)], differ, gone: [less.gone, more.gone, gone], what: differ.map((k) => [plain(less.all[k]).slice(0, 200), plain(more.all[k]).slice(0, 200)]) }];
+      });
+    } finally { await rig.stop(); }
+  },
+
+  // ------------------------------------------------------------ files that went astray, before an update that finds nothing new
+  // More is on the disk or less is in the archive than the records say. The update reads just what the last save on record had
+  async astray(check) {
+    const rig = await startRig(PORT), step = stepper(check);
+    const A = 'C0ENGBE', B = 'C0RANDOM', now = Math.floor(Date.now() / 1000), ago = (days) => `${now - Math.round(days * 86400)}.000100`;
+    const old = ago(30), usual = ago(4);
+    let tab;
+    const post = (ts, text, more = {}) => rig.mock('/mock/post', { channel: A, ts, text, ...more });
+    const change = (ts, what) => rig.mock('/mock/change', { channel: A, ts, ...what });
+    const open = async (c = A) => { if (tab) await tab.close(); tab = await rig.open(`/client/T0MOCK/${c}`); };
+    // Nothing on record but the watch list, and everything in the conversation saved by hand
+    const begin = async () => {
+      if (tab) { await tab.close(); tab = null; }
+      await rig.mock('/mock/fault', {}); rmSync(rig.folder, { recursive: true, force: true });
+      await afresh(rig, { [`${SAM}watch`]: [W(A)] });
+      await open(); await tab.save({ range: 'all' });
+    };
+    // From here on, one download with a name like this fails, as on a full disk
+    const refuse = (like) => rig.inWorker(`(() => { const real = chrome.downloads.download.bind(chrome.downloads);
+      chrome.downloads.download = async (o) => { if (!/${like}/.test(o.filename)) return real(o); chrome.downloads.download = real; throw new Error('download interrupted: FILE_NO_SPACE'); }; return true; })()`);
+    const press = async () => { await tab.show('watch'); await tab.run(`window.confirm = () => true; $('[data-act=update-all]').click(); return begun();`); };
+    const update = async () => { const had = rig.files(), u = await tab.update(); return { rows: u.rows.join(), text: u.text.slice(0, 260), files: rig.files().filter((f) => !had.includes(f)) }; };
+    const wroteOne = (u) => u.files.length === 1 && u.rows === `${A}:saved`, wroteNone = (u) => !u.files.length && u.rows === `${A}:same`;
+    // Merges the save folder, and gives the restore file and the messages of the conversation
+    const merged = (name) => {
+      const at = path.join(rig.profile, name), { restore } = rig.merge(at), dir = readdirSync(path.join(at, 'conversations')).find((x) => x.endsWith(`_${A}`));
+      return { restore, messages: JSON.parse(readFileSync(path.join(at, 'conversations', dir, 'messages.json'), 'utf8')).messages };
+    };
+    const isGone = (m) => !!m && m.not_seen_in.map((x) => x.at).sort().at(-1) > m.last_seen_at;
+    const waitFor = async (get, what) => { for (const end = Date.now() + 30000; Date.now() < end; await sleep(100)) if (await get()) return; throw new Error(`timed out waiting for ${what}`); };
+
+    try {
+      await post(old, 'an old question'); await post(ago(6), 'an answer, weeks later', { thread_ts: old }); await post(usual, 'a plain message'); await post(ago(0.02), 'the newest message');
+      await open(); // the rig puts its settings in with the first tab
+
+      await step('1. a file that was written and never came on record counts: when what it had is deleted, the next update writes a file, and the merge marks it', async () => {
+        const out = [];
+        for (const how of ['tab closed', 'extension loaded again']) {
+          await begin();
+          const M = ago(0.01 - out.length / 1000), name = `astray-${out.length}`;
+          await post(M, 'saved, and then deleted');
+          if (how === 'tab closed') { // the file is on the disk, and the tab goes before the records are stored
+            await tab.run(`const area = chrome.storage.local, real = area.set.bind(area); area.set = (x) => (Object.keys(x).some((k) => /:history$/.test(k)) ? (window.__cut = true, new Promise(() => {})) : real(x)); return true;`);
+            await press(); await tab.until('window.__cut', 'the file to be written');
+          } else { // the old panel can store nothing any more, and saves what it holds as an ordinary download
+            await refuse('chatexport-batch_'); await press(); await tab.until(`!!$('[data-act=b-again]')`, 'the update to fail to save');
+            await tab.reloadExtension(); await waitFor(() => tab.inOld(`return !!$('[data-act=lost-save]');`), 'the old panel to notice');
+            await tab.mouse(...await tab.inOld(`const b = $('[data-act=lost-save]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`));
+            const there = () => readdirSync(rig.downloads).filter((f) => /^chatexport-batch_.*\.zip$/.test(f));
+            await waitFor(async () => there().length && !await rig.inWorker(`chrome.downloads.search({ state: 'in_progress' }).then((l) => l.length)`), 'the file from the old panel');
+            there().forEach((f) => renameSync(path.join(rig.downloads, f), path.join(rig.folder, f)));
+          }
+          const first = merged(name).messages[M];
+          await change(M, { gone: true }); await open();
+          const u = await update(), then = merged(name).messages[M];
+          out.push({ how, right: !!first && !isGone(first) && wroteOne(u) && isGone(then) && wroteNone(await update()), first: !!first, u, marked: isGone(then) });
+        }
+        return [out.length === 2 && out.every((x) => x.right), out];
       });
     } finally { await rig.stop(); }
   },
