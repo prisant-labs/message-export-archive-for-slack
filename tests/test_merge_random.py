@@ -8,7 +8,9 @@ deletions, files shared in several messages, renames. While time passes it captu
 the ways the panel saves, with batch files and attachments. Two people save. The captures are merged in a random order and in
 random groups, some of them twice, and some merges are stopped half way. The archive is then compared with what
 the captures held, worked out here, and with an archive made from the same captures in one merge that is never
-stopped. SEED=<n> runs one seed, RUNS=<n> runs seeds 1 to n, and TOOL_DIR=<folder> checks another merge.py.
+stopped. A second test damages the records of such an archive, and copies in raw/ whose originals are still in the
+save folder, and expects the next merges to put everything right.
+SEED=<n> runs one seed, RUNS=<n> runs seeds 1 to n, and TOOL_DIR=<folder> checks another merge.py.
 Everything here is made up and lives in temporary folders. Python 3 standard library only; no browser needed.
 """
 import contextlib
@@ -29,7 +31,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, os.path.abspath(os.environ.get("TOOL_DIR") or HERE.parent))
 import merge  # noqa: E402
 
-FIXED = 200  # the seeds 1 to FIXED run every time, and FRESH new ones beside them
+FIXED, DAMAGED = 200, 80  # the seeds from 1 to this run every time, in the first and in the second test, and FRESH new ones beside them
 FRESH = 6
 T = 1748736000  # 1 June 2025, midnight UTC
 DAY = 86400
@@ -237,6 +239,18 @@ class World:
                                 "names": [name for name, _, _ in parts]})
 
 
+def made_up(rng):
+    """A workspace that has lived for a while, and the captures made of it."""
+    world = World(rng)
+    for _ in range(rng.randint(25, 60)):
+        world.step()
+        if rng.random() < 0.18:
+            world.save()
+    for _ in range(rng.randint(1, 3)):
+        world.save()
+    return world
+
+
 # ---------------------------------------------------------------- what the archive must hold
 def every(deliveries):
     """Every capture, oldest first."""
@@ -401,7 +415,8 @@ def comparable(archive):
       - the order of keys and lists: messages, runs and names are added as they come;
       - when each merge ran (imported_at, exported_at) and the file name a state entry last saw;
       - a version's date, capture and other fields: they are those of the capture that brought that text first;
-      - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since."""
+      - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since.
+    And without the damaged files that a rebuild has set aside."""
     out = {}
     load = lambda name: json.loads((archive / name).read_text(encoding="utf-8"))
     for c, conv in records(archive).items():
@@ -420,7 +435,7 @@ def comparable(archive):
     out["restore-watchlist.json"] = {k: v for k, v in load("restore-watchlist.json").items() if k != "exported_at"}
     for p in sorted(archive.rglob("*")):
         name = p.relative_to(archive).as_posix()
-        if not p.is_file():
+        if not p.is_file() or ".damaged-" in name:
             continue
         if name.startswith("raw/") or "/attachments/" in name:
             out[name] = p.read_bytes()
@@ -466,13 +481,7 @@ def run_seed(seed):
     story = []
     tmp = Path(tempfile.mkdtemp(prefix="sb-random-")).resolve()
     try:
-        world = World(rng)
-        for _ in range(rng.randint(25, 60)):
-            world.step()
-            if rng.random() < 0.18:
-                world.save()
-        for _ in range(rng.randint(1, 3)):
-            world.save()
+        world = made_up(rng)
         seen["batches"] = sum("names" in x for x in world.deliveries)
 
         waiting = rng.sample(world.deliveries, len(world.deliveries))
@@ -539,6 +548,68 @@ def run_seed(seed):
         shutil.rmtree(tmp, True)
 
 
+def damage(rng, body):
+    """What a full disk or a power cut can leave of a file: its beginning, nothing, or a part that was never written."""
+    at = rng.randrange(len(body) - 9)
+    return rng.choice((body[:at], b"", body[:at] + bytes(9) + body[at + 9:]))
+
+
+def run_damaged(seed):
+    """One random archive, damaged in two ways, each time from new. Returns what run_seed does."""
+    rng = random.Random(seed)
+    seen, story = dict.fromkeys(("records", "copies", "gone", "stops"), 0), []
+    tmp = Path(tempfile.mkdtemp(prefix="sb-damaged-")).resolve()
+    try:
+        fill(tmp / "all", made_up(rng).deliveries)
+        run_merge(tmp / "all", tmp / "ref")
+        want = comparable(tmp / "ref")
+        for waiting in (False, True):  # whether the originals are still in the save folder: only then can a copy in raw/ be put right
+            box, archive, hurt = tmp / f"in{waiting}", tmp / f"ar{waiting}", {}
+            shutil.copytree(tmp / "ref", archive)
+            shutil.copytree(tmp / "all", box) if waiting else box.mkdir()
+            kept = [archive / n for n in ("state.json", "history.json", "directory.json")] + sorted(archive.glob("conversations/*/messages.json"))
+            copies = sorted((archive / "raw").rglob("*.json"))
+            for p in rng.sample(kept, rng.randint(1, len(kept))):
+                hurt[p] = damage(rng, p.read_bytes())
+                p.write_bytes(hurt[p])
+            seen["records"] += len(hurt)
+            bad = rng.sample(copies, rng.randint(1, (len(copies) + 1) // 2)) if waiting else []
+            for p in bad:
+                if rng.random() < 0.3:
+                    p.unlink()
+                    seen["gone"] += 1
+                else:
+                    p.write_bytes(damage(rng, p.read_bytes()))
+                    seen["copies"] += 1
+            move = ["--move"] if rng.random() < 0.5 else []
+            story = [f"  damaged{', while the originals wait' if waiting else ''}: {', '.join(p.relative_to(archive).as_posix() for p in [*hurt, *bad])}", f"  merged{' with --move' if move else ''}"]
+            for _ in range(rng.randint(0, 3)):
+                at = rng.randint(1, 60)
+                STOP.update(at=at, n=0, root=str(tmp))
+                try:
+                    run_merge(box, archive, *move)
+                except Stopped as e:
+                    seen["stops"] += 1
+                    story.append(f"  stopped at operation {at}, {e}, and merged again")
+                finally:
+                    STOP["at"] = None
+            run_merge(box, archive, *move)
+            got = comparable(archive)
+            if got != want:
+                raise AssertionError("the rebuilt archive differs from the one before the damage:\n    " + first_difference(got, want, ("after the damage", "before it")))
+            for p, body in hurt.items():
+                same(f"what was left of {p.name} is kept beside it", body in [k.read_bytes() for k in p.parent.glob(p.name + ".damaged-*")], True)
+            run_merge(box, archive, *move)
+            if comparable(archive) != want:
+                raise AssertionError("one more merge changed the rebuilt archive")
+        return seed, None, seen
+    except Exception as e:
+        why = str(e) if isinstance(e, AssertionError) else f"{type(e).__name__}: {e}"
+        return seed, "\n".join([why, *story]), seen
+    finally:
+        shutil.rmtree(tmp, True)
+
+
 def setup_process():
     merge.ZONE = timezone.utc
     os.fsync = lambda f: None  # thousands of files, and merges stopped in ways that do not reach the disk
@@ -546,26 +617,34 @@ def setup_process():
 
 
 class Random(unittest.TestCase):
-    def test_random_merges(self):
+    def run_seeds(self, run, fixed, least):
+        """Run the seeds 1 to `fixed` and a few new ones, and check that the fixed ones really did what they are for: more
+        than `least` of each thing. If they had not, passing would prove nothing."""
+        chosen = os.environ.get("SEED") or os.environ.get("RUNS")
         if os.environ.get("SEED"):
             seeds = [int(os.environ["SEED"])]
         elif os.environ.get("RUNS"):
             seeds = list(range(1, int(os.environ["RUNS"]) + 1))
         else:
             fresh = [random.SystemRandom().randrange(1000, 10 ** 9) for _ in range(FRESH)]
-            print(f"seeds 1 to {FIXED}, and new ones: {' '.join(map(str, fresh))} ", end="", file=sys.stderr, flush=True)
-            seeds = [*range(1, FIXED + 1), *fresh]
+            print(f"seeds 1 to {fixed}, and new ones: {' '.join(map(str, fresh))} ", end="", file=sys.stderr, flush=True)
+            seeds = [*range(1, fixed + 1), *fresh]
         with ProcessPoolExecutor(min(8, os.cpu_count() or 1, len(seeds)), initializer=setup_process) as pool:
-            results = list(pool.map(run_seed, seeds))
+            results = list(pool.map(run, seeds))
         bad = [(seed, why) for seed, why, _ in results if why]
         if bad:
             self.fail(f"{len(bad)} of {len(seeds)} runs differ: seeds {', '.join(str(s) for s, _ in bad)}. "
-                      f"The first, run alone with SEED={bad[0][0]}:\n{bad[0][1]}")
-        if not os.environ.get("SEED") and not os.environ.get("RUNS"):
-            covered = {k: sum(seen[k] for seed, _, seen in results if seed <= FIXED) for k in results[0][2]}
-            # the runs must really have done these, or passing would prove nothing
-            for k, least in {"versions": 100, "flags": 100, "flags late": 40, "came back": 10, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50}.items():
-                self.assertGreater(covered[k], least, f"{k} in the fixed seeds: {covered}")
+                      f"The first, run alone with SEED={bad[0][0]} and {self.id().partition('.')[2]}:\n{bad[0][1]}")
+        if not chosen:
+            covered = {k: sum(seen[k] for seed, _, seen in results if seed <= fixed) for k in results[0][2]}
+            for k, n in least.items():
+                self.assertGreater(covered[k], n, f"{k} in the fixed seeds: {covered}")
+
+    def test_random_merges(self):
+        self.run_seeds(run_seed, FIXED, {"versions": 100, "flags": 100, "flags late": 40, "came back": 10, "linked": 100, "stops": 50, "removals": 10, "late": 100, "batches": 20, "repeats": 20, "moves": 50})
+
+    def test_random_damage(self):
+        self.run_seeds(run_damaged, DAMAGED, {"records": 200, "copies": 40, "gone": 20, "stops": 50})
 
 
 if __name__ == "__main__":
