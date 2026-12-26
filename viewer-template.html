@@ -1414,8 +1414,10 @@ td.files a{white-space:nowrap}
     const { shown, url } = token(x);
     return url != null && url !== shown && url !== `mailto:${shown}` && /^(https?|mailto):/i.test(url) ? `${shown} (${url})` : shown;
   }).join('');
+  // A message's own text with its empty lines, which the page draws closer together; nothing where it is only spaces
+  const ownText = (m) => (m.x.trim() ? asRead(m.x) : '');
   // What one message says, with its link previews, app content and forwards
-  const saidText = (m, note, parts) => [note || asRead(shownText(m)), ...parts.map((p) => partPieces(p).map(asRead).join('\n'))].filter(Boolean).join('\n\n');
+  const saidText = (m, note, parts) => [note || ownText(m), ...parts.map((p) => partPieces(p).map(asRead).join('\n'))].filter(Boolean).join('\n\n');
   // The marks that have no column or field of their own
   const otherMarks = (marks) => marks.filter((s) => s !== '(edited)' && s !== '(possibly deleted in Slack)').map((s) => s.slice(1, -1));
 
@@ -1448,7 +1450,7 @@ td.files a{white-space:nowrap}
       const { m, reply, started, who, marks, note, files, parts, reactions } = s;
       if (!m) { gap = s.gap || gap; continue; }
       if (!reply) gap = '';
-      messages.push({ message_id: `${a.id}-${m.t}`, ts: m.t, sent_at: isoAt(m.ms), author: who, text: asRead(shownText(m)), note, is_reply: reply, thread_started: started ? isoAt(started) : '', thread_note: gap,
+      messages.push({ message_id: `${a.id}-${m.t}`, ts: m.t, sent_at: isoAt(m.ms), author: who, text: ownText(m), note, is_reply: reply, thread_started: started ? isoAt(started) : '', thread_note: gap,
         edited: m.e, possibly_deleted: !!m.d, marks: otherMarks(marks), files, reactions: reactions.map(([name, count]) => ({ name, count })), parts: parts.map(jsonPart) });
     }
     return `${JSON.stringify({ format: 'chat-export-selection', format_version: 1, conversation: { id: a.id, name: a.name, type: a.type },
