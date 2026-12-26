@@ -1478,6 +1478,30 @@ class Safety(unittest.TestCase):
         data["directory"]["conversations"]["C0AAAAA"]["label"] = "#a ![x](https://example.com/p.png)<img src=x>"
         self.assertNotRegex(self.transcripts(data)[0], r"!\[|<[A-Za-z/!?]")
 
+    def test_a_code_block_never_swallows_the_next_message(self):
+        lone = "\\`" * 3
+        cases = {  # Slack writes the marks of a code block against its text; on a page they need lines of their own
+            "Run this:\n```first line\nsecond line```": "Run this:\n```\nfirst line\nsecond line\n```",
+            "```first\nsecond\n``` then ```\nthird```, done": "```\nfirst\nsecond\n```\n then \n```\nthird\n```\n, done",
+            "```\nalone\nalready\n```\nand on": "```\nalone\nalready\n```\nand on",
+            "```one line``` and ```two```": "```one line``` and ```two```",
+            "```no end\nto this": f"{lone}no end\nto this",
+            "```one\ntwo```\n```": f"```\none\ntwo\n```\n{lone}",
+            "``````\nnothing in it": f"{lone}{lone}\nnothing in it",
+        }
+        for text, shown in cases.items():
+            with self.subTest(text):
+                page = self.transcripts(capture(messages=[msg(0, text), msg(5, "the next message")]))[0]
+                self.assertIn("  \n" + shown + "\n", page)
+                mark, code = "", []  # the lines a reader of Markdown takes for code
+                for ln in page.splitlines():
+                    fence = re.match(r"(`{3,})([^`]*)$", ln.strip())
+                    if fence and (not mark or (len(fence[1]) >= len(mark) and not fence[2])):
+                        mark = "" if mark else fence[1]
+                    elif mark:
+                        code.append(ln)
+                self.assertEqual((mark, [ln for ln in code if "**" in ln or "next" in ln]), ("", []))
+
     def test_a_name_never_starts_a_new_line(self):
         for cut in ("\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029", "\0"):
             with self.subTest(repr(cut)):
@@ -1494,7 +1518,7 @@ class Safety(unittest.TestCase):
                     self.assertFalse(set(page) & set("\r\v\f\x1c\x1d\x1e\x85\u2028\u2029\0"))
 
     def test_long_runs_of_one_character_are_quick(self):
-        for text in ("<" * 200000, " " * 200000, "a" + " " * 200000 + "b", "<a" * 100000, "](" * 100000, "![" * 100000, "&lt;" * 50000):
+        for text in ("<" * 200000, " " * 200000, "a" + " " * 200000 + "b", "<a" * 100000, "](" * 100000, "![" * 100000, "&lt;" * 50000, "`" * 200000, "```a\n" * 50000):
             with self.subTest(text[:6]):
                 start = time.perf_counter()
                 merge.md_body(text, {})

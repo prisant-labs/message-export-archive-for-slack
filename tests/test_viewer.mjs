@@ -6,10 +6,12 @@
 // puts a script payload into one field at a time, first in captures that go through merge.py, then in the data
 // write_viewer is handed, and opens each page with its content security policy removed, so that the escaping is
 // tested by itself. The last part checks the policy and the merge page. All data is made up.
+// What the Share window sends out is checked in the same way: on normal data in the first part, and with every
+// hostile value in the other two. Nothing here reaches the clipboard or the downloads folder of this computer.
 // TOOL_DIR=<folder> checks another copy of merge.py, merge_ui.py and viewer-template.html.
 // The checks run in three parts side by side, each with its own browser. PART=pages, captures or data runs one.
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +26,7 @@ const TOOL = path.resolve(process.env.TOOL_DIR || path.join(HERE, '..'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
+const quiet = (name, ok, what) => check(name, ok, ok ? '' : typeof what === 'string' ? what : JSON.stringify(what)); // for a check that has a lot to say, and only when it fails
 
 const work = mkdtempSync(path.join(tmpdir(), 'viewer-'));
 const profile = path.join(work, 'profile');
@@ -39,7 +42,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 import merge
-real, failed = merge.viewer_data, {}
+real, said = merge.viewer_data, {}
 for i, job in enumerate(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))):
     archive = Path(job["archive"])
     out = io.StringIO()
@@ -49,13 +52,15 @@ for i, job in enumerate(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")
                 archive.mkdir(parents=True, exist_ok=True)
                 merge.viewer_data = lambda *a: job["data"]
                 merge.write_viewer(archive, {}, [])
+                if "texts" in job:  # each as merge.py writes it in a transcript
+                    said[i] = [merge.md_body(x, {"users": {u: {"current": {"display_name": n}} for u, n in job["data"]["names"].items()}}) for x in job["texts"]]
             else:
                 merge.viewer_data = real
                 for inbox in job["inboxes"]:
                     merge.main(["--inbox", inbox, "--archive", str(archive), *job.get("more", [])])
     except BaseException as e:  # a hostile capture may stop merge.py after the viewer is written
-        failed[i] = repr(e)
-print(json.dumps(failed))
+        said[i] = repr(e)
+print(json.dumps(said))
 `;
 const build = (jobs) => {
   put(path.join(work, 'build.py'), BUILD);
@@ -77,7 +82,38 @@ const { chrome, send } = await startBrowser(profile, ['--window-size=1500,900', 
 });
 
 // What the page is watched for, added before its own script runs
-const WATCH = `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);`;
+const WATCH = `window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI), true);
+if (navigator.clipboard) navigator.clipboard.write = async ([item]) => { window.__copied = { html: await (await item.getType('text/html')).text(), md: await (await item.getType('text/plain')).text() }; };
+window.__printed = 0; window.print = () => { window.__printed++; window.__atPrint?.(); }; /* no test reaches the real one */
+`;
+// Opens the Share window, sets the ticks named, presses Copy, and says what the window said and what was copied
+const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) => {
+  const $ = (id) => document.getElementById(id);
+  window.__copied = null;
+  if (!$('share').open) (from ? document.querySelector('[data-share="' + CSS.escape(from) + '"]') : $('shareBtn')).click();
+  for (const [id, on] of Object.entries(ticks)) if ($(id).checked !== on) $(id).click();
+  if (!$('sh-copy').disabled) $('sh-copy').click();
+  for (let k = 0; k < 400 && !$('sh-copy').disabled && !window.__copied; k++) await new Promise((r) => setTimeout(r, 5));
+  const out = { html: '', md: '', ...window.__copied, words: $('sh-about').innerText, caution: $('sh-caution').textContent, preview: $('sh-preview').innerText,
+    count: Number(($('sh-about').textContent.match(/([\\d,.]+) messages?,/) || [, '0'])[1].replace(/\\D/g, '')) };
+  if (!stay) $('sh-close').click();
+  return out;
+};
+window.__print = async () => { // presses Print, and says whether the page was handed to the printer
+  const had = window.__printed;
+  document.getElementById('sh-print').click();
+  for (let k = 0; k < 600 && window.__printed === had; k++) await new Promise((r) => setTimeout(r, 5));
+  return window.__printed > had;
+};
+window.__judgeShare = ({ html, md }, bad) => { // nothing but plain tags, and nothing in either text that opens or loads by itself
+  const t = document.createElement('template'); t.innerHTML = html;
+  for (const el of t.content.querySelectorAll('*')) {
+    if (!/^(h2|h3|p|div|b|i|s|a|code|pre|blockquote|br)$/.test(el.localName)) bad.add('the copy holds a ' + el.localName);
+    for (const a of el.attributes) if (el.localName !== 'a' || a.name !== 'href' || !/^(https?|mailto):/i.test(a.value)) bad.add('the copy holds ' + a.name + '=' + a.value.slice(0, 40));
+  }
+  const m = md.match(/<[a-z\\/!?].{0,30}|!\\[.{0,30}|(?<!\\\\)\\]:.{0,30}|(?<!\\\\)\\]\\((?!\\s*(https?|mailto):).{0,30}/i);
+  if (m) bad.add('the Markdown holds ' + m[0]);
+};`;
 // Everything that would mean data got out of its place
 const SCAN = `window.__scan = (bad) => {
   if (document.querySelector('[data-pwn]')) bad.add('an element came from the data');
@@ -114,6 +150,10 @@ const EXERCISE = `(async () => {
     document.getElementById('openAll')?.click(); scan(); hover();
     const thumb = document.querySelector('.thumb');
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
+    const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan();
+    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
+    window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
+    for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
     for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
   }
   for (let k = 0; k < all('#threads [data-open]').length; k++) { all('#threads [data-open]')[k].click(); scan(); }
@@ -143,7 +183,7 @@ const open = async (url, zone) => {
   events.set(sid, log);
   for (const d of ['Log', 'Page']) await send(`${d}.enable`, {}, sid);
   if (zone) await send('Emulation.setTimezoneOverride', { timezoneId: zone }, sid);
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SCAN }, sid);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH + SHARE + SCAN }, sid);
   const loaded = new Promise((r) => loads.set(sid, r));
   await send('Page.navigate', { url }, sid);
   await Promise.race([loaded, sleep(8000)]);
@@ -152,7 +192,7 @@ const open = async (url, zone) => {
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description?.split('\n')[0] || r.exceptionDetails.text);
     return r.result.value;
   };
-  return { evaluate, log, close: async () => { events.delete(sid); loads.delete(sid); await send('Target.closeTarget', { targetId }).catch(() => {}); } };
+  return { evaluate, log, sid, close: async () => { events.delete(sid); loads.delete(sid); await send('Target.closeTarget', { targetId }).catch(() => {}); } };
 };
 
 // ---------------------------------------------------------------- normal data
@@ -219,6 +259,8 @@ const normal = async () => {
 // ---------------------------------------------------------------- hostile data
 const MARK = `"'></title></style></textarea></script><img data-pwn src=x onerror="window.__pwned=1">`;
 const TEXT = [MARK, 'constructor', '__proto__'];
+const TYPED = MARK.replaceAll('<', '&lt;').replaceAll('>', '&gt;'); // as Slack writes it when a person types it
+const MARKDOWN = '[a](javascript:window.__pwned=1) ![b](https://127.0.0.1/x.png) [c]: file:///x'; // links and a picture, once it is saved as Markdown
 const TIME = [`1789000100.000100${MARK}`, MARK, '1e300', 'constructor'];
 const NUM = [MARK, `7${MARK}`, 1e300, { toString: 1, valueOf: 1 }];
 const LINK = [`javascript:window.__pwned=1//${MARK}`, 'JavaScript:window.__pwned=1', ' javascript:window.__pwned=1', 'data:text/html,<script>alert(1)</script>', 'file:///C:/Windows/win.ini', '//127.0.0.1/x', MARK];
@@ -255,16 +297,16 @@ const base = () => ({
 // field name, where it is in the data, the values to try
 const FIELDS = [
   ['generated_at', 'generated_at', TIME], ['tool_version', 'tool_version', TEXT],
-  ['conversation id', 'conversations.0.id', TEXT], ['conversation label', 'conversations.0.label', TEXT], ['conversation type', 'conversations.0.type', TEXT],
-  ['a person’s name', 'names.U1', TEXT],
+  ['conversation id', 'conversations.0.id', TEXT], ['conversation label', 'conversations.0.label', [...TEXT, MARKDOWN]], ['conversation type', 'conversations.0.type', TEXT],
+  ['a person’s name', 'names.U1', [...TEXT, MARKDOWN]],
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
-  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
+  ['message text', 'messages.0.x', [MARK, TYPED, MARKDOWN, `\`${TYPED}\` \`\`\`${TYPED}\`\`\`\n&gt; ${TYPED}`, `<https://example.com|${TYPED}>`, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
   ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
   ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
-  ['file name', 'messages.0.f.0.0', TEXT], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
+  ['file name', 'messages.0.f.0.0', [...TEXT, MARKDOWN]], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
   ['picture path', 'messages.0.f.0.1', PATH], ['file path', 'messages.0.f.1.1', PATH], ['file size', 'messages.0.f.1.2', NUM], ['file type', 'messages.0.f.1.3', TEXT], ['file link', 'messages.0.f.2.4', LINK],
-  ['reaction name', 'messages.0.re.0.0', [...TEXT, `tada::${MARK}`, 7]], ['reaction count', 'messages.0.re.0.1', NUM],
+  ['reaction name', 'messages.0.re.0.0', [...TEXT, MARKDOWN, `tada::${MARK}`, 7]], ['reaction count', 'messages.0.re.0.1', NUM],
   ['file list', 'messages.0.f', [MARK, {}, [null], [MARK]]], ['reaction list', 'messages.0.re', [MARK, {}, [null], [MARK]]], ['one message', 'messages.1', [null, MARK]],
   ['run id', 'runs.0.id', TEXT], ['run status', 'runs.1.status', TEXT], ['partial reason', 'runs.1.partial_reason', TEXT], ['run start', 'runs.0.started_at', TIME], ['run end', 'runs.0.finished_at', TIME],
   ['run duration', 'runs.0.duration_ms', NUM], ['run kind', 'runs.0.target.kind', TEXT], ['run channel', 'runs.0.target.channel', TEXT], ['run range mode', 'runs.0.range.mode', TEXT],
@@ -416,9 +458,10 @@ const longText = async () => {
       while (!count.textContent) await new Promise((r) => setTimeout(r, 10));
       return Math.round(performance.now() - t) - 200; // the box waits this long for more typing
     })()`, 30000);
-    slow = took.length === many + 1 && took.every((ms) => ms < 1000) && found < 1000 ? '' : `${took.join(', ')} ms to open, ${found} ms to search`;
+    const shared = await page.evaluate(`(async () => { document.getElementById('reset').click(); const out = []; for (let i = 0; i <= ${many}; i++) { document.querySelectorAll('#convList .crow')[i].click(); const t = performance.now(), { md } = await window.__share(); out.push(md.length > 9999 ? Math.round(performance.now() - t) : Infinity); } return out; })()`, 30000);
+    slow = took.length === many + 1 && [...took, found].every((ms) => ms < 1000) && shared.length === many + 1 && shared.every((ms) => ms < 1500) ? '' : `${took.join(', ')} ms to open, ${found} ms to search, ${shared.join(', ')} ms to share`;
   } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
-  check('18. messages of 200,000 characters open and are searched in under a second each', !slow, slow);
+  check('18. messages of 200,000 characters open, are searched and are copied without a wait', !slow, slow);
 };
 
 // ---------------------------------------------------------------- saved files that are pages
@@ -542,6 +585,470 @@ const zoneNamed = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- sharing one conversation
+const ALL = { 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }; // everything that can go out
+// A transcript, or what was copied, cut into its messages: who, when, the marks, and the text without the lines for its files and reactions
+const cutUp = (md) => {
+  const out = [];
+  let day = '', now = null;
+  for (const line of md.replace(/\r\n/g, '\n').split('\n')) {
+    const text = line.replace(/^> /, ''), head = text.match(/^\*\*(.+)\*\* (?:0?(\d+ \w+ \d{4}) )?(\d\d:\d\d)((?: _\([^)]+\)_)*) {2}$/), on = line.match(/^## \w+day 0?(\d+ \w+ \d{4})$/);
+    if (on) { day = on[1]; now = null; } else if (head) out.push(now = { key: `${head[1]}, ${head[2] || day} ${head[3]}`, marks: head[4], reply: text !== line, lines: [] });
+    else if (/^(\*\*\d\d:\d\d\*\* )?_\((the message that started|the first message|first message|the thread started).*\)_$/.test(line)) now = null;
+    else now?.lines.push(text);
+  }
+  return out.map((m) => ({ ...m, text: m.lines.join('\n').split(/(?:^| {2}\n)(?:📎|Reactions:) /)[0].trim() }));
+};
+const inHtml = (html) => (html.match(/<(?:p|div)><b>[^<]*<\/b> (?:\d+ \w+ \d{4} )?\d\d:\d\d/g) || []).length;
+
+const sharedWhole = async (archive) => {
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href), folder = new Map(readdirSync(path.join(archive, 'conversations')).map((d) => [d.split('_').pop(), path.join(archive, 'conversations', d)]));
+  try {
+    const list = await page.evaluate(`(async () => {
+      const out = [], ids = JSON.parse(document.getElementById('data').textContent).conversations.map((c) => c.id);
+      for (let i = 0; i < document.querySelectorAll('#convList .crow').length; i++) {
+        const row = document.querySelectorAll('#convList .crow')[i]; row.click();
+        out.push({ id: ids[row.dataset.c], older: !!document.getElementById('more'), usual: (await window.__share()).words, ...await window.__share(${JSON.stringify(ALL)}) });
+      }
+      return out;
+    })()`, 60000);
+    const wrong = [], drift = [];
+    let compared = 0;
+    for (const s of list) {
+      const saved = Object.keys(JSON.parse(readFileSync(path.join(folder.get(s.id), 'messages.json'), 'utf8')).messages).length, mine = cutUp(s.md);
+      if (s.count !== saved || mine.length !== saved || inHtml(s.html) !== saved) wrong.push(`${s.id}: ${saved} saved, ${s.count} in the window, ${mine.length} in the Markdown, ${inHtml(s.html)} in the formatted text`);
+      const theirs = new Set(cutUp(readFileSync(path.join(folder.get(s.id), 'conversation.md'), 'utf8')).map((m) => `${m.key}\n${m.text}`));
+      for (const m of mine) if (theirs.has(`${m.key}\n${m.text}`)) { compared++; theirs.delete(`${m.key}\n${m.text}`); } else drift.push(`${s.id} ${m.key}: ${m.text.slice(0, 60)}`);
+      for (const t of theirs) drift.push(`${s.id}, only in the transcript: ${t.slice(0, 80)}`);
+    }
+    const support = list.find((s) => s.id === 'C0SUPPORT'), long = list.filter((s) => s.older).map((s) => s.id);
+    check('27. a share holds every message of a conversation, long threads and all, without loading older ones', list.length === 17 && !wrong.length && long.includes('C0DEPLOYS')
+      && cutUp(support?.md || '').filter((m) => m.reply).length > 230, wrong.slice(0, 3).join('; ') || `${support?.count} in #support, longer than one page: ${long.join(', ')}`);
+    quiet('28. the text of each message is the same as in the transcript merge.py writes', compared === 1031 && !drift.length, `${compared} compared; ${drift.slice(0, 3).join('; ')}`);
+    const join = list.find((s) => s.id === 'C0EXTMAPS'), dm = list.find((s) => s.id === 'D0MOCKIM'), group = list.find((s) => s.id === 'G0MOCKMP'), closed = list.find((s) => s.id === 'C0MOCK2');
+    quiet('29. notices stay out unless they are wanted, and the window says how many', /^#ext-tidewater-maps, 16 messages, /.test(join?.usual) && /3 notices from Slack, such as joins and renames, were left out\./.test(join.usual) && !/left out/.test(join.words), join?.usual);
+    quiet('30. a warning for private conversations, and none for a public channel', [dm, group, closed].every((s) => /^This is a private conversation\. Check that the people in it are happy/.test(s?.caution)) && support.caution === '', [dm?.caution, support?.caution]);
+  } finally { await page.close(); }
+};
+
+// Texts that could come out differently in the viewer and in merge.py
+const HARD = ['R&amp;D &lt;b&gt; <@U2> <@U9|x> <@U2|label> <@constructor> <@> <#C1|ops|x> <#C9> <!here> <!here|@here> <!subteam^S1|@crew> <!date^1^{date}|May 1> <!x|a|b> <|c>',
+  '<https://x.test/a?b=1&amp;c=2|one\ttwo> <https://x.test|> <mailto:a@x.test|mail> <MAILTO:a@x.test|mail> <ftp://x.test|no> <javascript:x|no> <ftp://x.test|> <https://x.test> <https://x.test/$&|$1>',
+  '![pic](https://x.test/p.png) ![![ [a]: https://x.test ]:]: [b](javascript:x) [c](  https://x.test) [d](\ufeffhttps://x.test) [e](\u00a0mailto:x) [f](http\u017f://x.test) [g](\x1cHTTPS://x.test) ](',
+  '<a\nb|c\n\nd> a < b <img src=x> </p> <!-- <?x &lt;img&gt; &amp;lt;i&gt; <@U3>', '```code <https://x.test|y>\n> quoted``` ` $& $1 $$ \\ * _ ~\n> :tada:', '  spaces \n\n\n lines\r\nand more \u2028 \u0085 \ufeff<@U4>',
+  'Run this:\n```first line\nsecond line```', 'a lone ``` here\nand more', 'see ```one``` and ```two\r\nlines```then `````` ```\nthree```'];
+const sameText = async () => {
+  const archive = path.join(work, 'hard'), data = only(HARD.map((x, i) => at(`2026-09-10T10:0${i}:00Z`, x)));
+  data.names = { ...data.names, U3: '</script><b>', U4: ' \ufeffOdd\u0085 na\u2028me\n**Bea** 10:00  ' };
+  const [bodies] = Object.values(build([{ archive, data, texts: HARD }]));
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  try {
+    const { md } = await page.evaluate('window.__share()');
+    const rest = `\n## Thursday 10 September 2026\n\n${bodies.map((b, i) => `**Ada Lovelace** 10:0${i}  \n${b}\n`).join('\n')}`;
+    const from = [...rest].findIndex((_, i) => !md.endsWith(rest.slice(-i - 1)));
+    quiet('31. so is text that is hard to write safely', bodies.length === HARD.length && md.endsWith(rest), from < 0 ? '' : `differs before ${JSON.stringify(rest.slice(-from).slice(0, 60))}`);
+    const lone = '\\`\\`\\`', code = `
+**Ada Lovelace** 10:06  
+Run this:
+\`\`\`
+first line
+second line
+\`\`\`
+
+**Ada Lovelace** 10:07  
+a lone ${lone} here
+and more
+
+**Ada Lovelace** 10:08  
+see \`\`\`one\`\`\` and 
+\`\`\`
+two\r
+lines
+\`\`\`
+then ${lone}${lone} 
+\`\`\`
+three
+\`\`\`
+`;
+    quiet('68. the marks of a code block stand on lines of their own, so it ends before the next message', md.endsWith(code), md.slice(-code.length));
+  } finally { await page.close(); }
+};
+
+// One conversation in which everything a share has to tell apart comes once
+const plan = () => {
+  const d = (day, time, x, more) => at(`2026-${day}T${time}:00Z`, x, more), root = (m) => m.t;
+  const q = d('03-03', '10:00', 'the question', { r: 9 }), taken = d('04-02', '12:00', 'taken back', { u: 'U2', d: '2026-05-02T00:00:00Z' });
+  return { ...only([q, d('03-03', '10:05', 'zebra one', { u: 'U2', p: root(q) }), d('04-02', '09:00', 'late answer', { p: root(q) }), d('04-03', '09:00', 'told everyone', { u: 'U2', b: root(q), s: 'thread_broadcast' }),
+    d('04-03', '10:00', 'zebra regret', { u: 'U2', p: root(q), d: '2026-05-02T00:00:00Z' }),
+    d('04-01', '08:00', '<@U2> has joined the channel', { u: 'U2', s: 'channel_join' }), taken, d('04-02', '12:30', 'a zebra too', { p: root(taken) }),
+    d('04-02', '15:00', '', { u: 'B1', s: 'bot_message' }), d('04-02', '16:00', '', { u: 'U2', f: [['a [plan].pdf', 'conversations/a_C1/attachments/F1_a.pdf', 10, 'application/pdf', 'https://example.com/slack-file']] }),
+    d('04-02', '17:00', 'to nobody', { u: 'U2', p: d('03-20', '09:00').t }), d('05-01', '09:00', '*bold* &lt;b&gt; <https://x.test/a|here>', { e: 1, v: 1, re: [['tada', 2], ['own', 1]], f: [['notes.txt', null, 10, '', '']] })]),
+  names: { U1: 'Ada', U2: 'Bea', B1: 'Builder' } };
+};
+const heads = (md) => md.split('\n').filter((l) => /^(> )?\*\*|^_\(/.test(l)).map((l) => l.trim());
+const setTo = (o) => `for (const [id, v] of Object.entries(${JSON.stringify(o)})) { document.getElementById(id).value = v; document.getElementById(id).dispatchEvent(new Event(id === 'q' ? 'input' : 'change')); }
+  await new Promise((r) => setTimeout(r, ${'q' in o ? 260 : 0}));`;
+const shareChoices = async () => {
+  const archive = path.join(work, 'choices');
+  build([{ archive, data: plan() }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  const ask = (filters, ...ticks) => page.evaluate(`(async () => { document.getElementById('reset').click(); ${setTo(filters)} return [${ticks.map((t) => `await window.__share(${JSON.stringify(t)})`).join(', ')}]; })()`, 20000);
+  try {
+    const [whole] = await ask({}, { 'sh-reacts': true });
+    quiet('32. the Markdown says what it is of, marks what needs a mark, and has each message once', whole.md === `# #alpha
+
+Public channel, 11 messages, 3 March 2026 to 1 May 2026, 3 people
+
+1 notice from Slack, such as joins and renames, was left out. Slack counts 5 more replies to these messages than the archive has. Files are given by name only. Times are in UTC.
+
+## Tuesday 3 March 2026
+
+**Ada** 10:00  
+the question
+
+> **Bea** 10:05  
+> zebra one
+
+> **Ada** 2 April 2026 09:00  
+> late answer
+
+> **Bea** 3 April 2026 09:00 _(also sent to the channel)_  
+> told everyone
+
+> **Bea** 3 April 2026 10:00 _(possibly deleted in Slack)_  
+> zebra regret
+
+## Thursday 2 April 2026
+
+**Bea** 12:00 _(possibly deleted in Slack)_  
+taken back
+
+> **Ada** 12:30  
+> a zebra too
+
+**Builder** 15:00 _(app)_  
+(app message: its content is not shown by this tool)
+
+**Bea** 16:00  
+📎 a \\[plan\\].pdf
+
+_(the message that started this thread is not in the archive)_
+
+> **Bea** 17:00  
+> to nobody
+
+## Friday 1 May 2026
+
+**Ada** 09:00 _(edited)_  
+*bold* &lt;b> [here](https://x.test/a)  
+📎 notes.txt  
+Reactions: 🎉 2, :own: 1
+`, whole.md);
+    quiet('33. the formatted text says the same, in plain tags', whole.html.startsWith('<h2>#alpha</h2><p>Public channel, 11 messages, 3 March 2026 to 1 May 2026, 3 people</p><p>1 notice from Slack')
+      && whole.html.includes('<h3>Tuesday 3 March 2026</h3><p><b>Ada</b> 10:00<br>the question</p><blockquote><p><b>Bea</b> 10:05<br>zebra one</p></blockquote>')
+      && whole.html.includes('<b>Bea</b> 3 April 2026 10:00 <i>(possibly deleted in Slack)</i><br>zebra regret') && whole.html.includes('<p><i>(the message that started this thread is not in the archive)</i></p>')
+      && whole.html.endsWith('<p><b>Ada</b> 09:00 <i>(edited)</i><br><b>bold</b> &lt;b&gt; <a href="https://x.test/a">here</a><br>📎 notes.txt<br>Reactions: 🎉 2, :own: 1</p>') && !/slack-file|F1_a|attachments/.test(whole.html + whole.md)
+      && /^Tuesday 3 March 2026\s+Ada 10:00\s+the question\s+Bea 10:05\s+zebra one\s/.test(whole.preview) && /…$/.test(whole.preview), [whole.html, whole.preview]);
+
+    const [threads, matches] = await ask({ q: 'zebra' }, {}, { 'sh-only': true });
+    const bare = (s) => cutUp(s.md).map((m) => m.text);
+    quiet('34. with a word filter: whole threads or only what matches, as the window says', threads.count === 7 && JSON.stringify(bare(threads)) === '["the question","zebra one","late answer","told everyone","zebra regret","taken back","a zebra too"]' && /messages that match "zebra", with their whole threads/.test(threads.words)
+      && matches.count === 3 && JSON.stringify(bare(matches)) === '["zebra one","zebra regret","a zebra too"]' && /4 other messages of these threads do not match and were left out/.test(matches.words) && [matches.words, matches.md].every((t) => /messages that match "zebra"\./.test(t))
+      && !/the question|taken back/.test(matches.md + matches.html) && matches.md.split('_(the first message of this thread does not match the filters)_').length === 3, [threads.words, matches.words, bare(threads), bare(matches)]);
+    quiet('70. replies that were never saved are named also when only what matches goes out, because they may match too', [threads, matches].every((s) => [s.words, s.md, s.html].every((x) => x.includes('Slack counts 5 more replies to these messages than the archive has.'))), [threads.words, matches.words]);
+    const typed = await page.evaluate(`(async () => {
+      const q = document.getElementById('q'), type = (v) => { q.value = v; q.dispatchEvent(new Event('input')); };
+      document.getElementById('reset').click(); type('regret'); const { md } = await window.__share({ 'sh-only': true });
+      type('nowhere'); document.getElementById('shareBtn').click(); return { md, open: document.getElementById('share').open };
+    })()`);
+    quiet('47. Share pressed right after typing goes by what was typed, and opens nothing when nothing matches', JSON.stringify(cutUp(typed.md).map((m) => m.text)) === '["zebra regret"]' && !typed.open, typed);
+    const [person] = await ask({ person: 'U2', q: '' }, { 'sh-only': true });
+    quiet('35. with a person filter, only what that person wrote', person.count === 6 && /only messages from Bea\./i.test(person.words) && cutUp(person.md).every((m) => /^Bea, /.test(m.key)) && !/Ada/.test(person.md + person.html), [person.words, person.md]);
+
+    const [inside, around] = await ask({ from: '2026-04-02', to: '2026-04-02' }, {}, { 'sh-whole': true });
+    const [both] = await ask({ q: 'zebra', from: '2026-04-02', to: '2026-04-03' }, {});
+    quiet('36. with dates, nothing from outside them, and a line where a thread began earlier', inside.count === 6 && cutUp(inside.md).every((m) => / 2 April 2026 /.test(m.key)) && !/the question|zebra one|told everyone/.test(inside.md + inside.html)
+      && inside.md.includes('## Thursday 2 April 2026\n\n_(the thread started on 3 March 2026, outside these dates)_\n\n> **Ada** 09:00  \n> late answer\n') && inside.html.includes('<i>(the thread started on 3 March 2026, outside these dates)</i>')
+      && [inside.words, inside.md].every((t) => /Dates: 2 April 2026\. 4 messages of these threads are outside the dates and were left out\./.test(t)), [inside.words, heads(inside.md)]);
+    quiet('48. dates and a word filter together: the threads with a match, inside the dates', JSON.stringify(bare(both)) === '["late answer","told everyone","zebra regret","taken back","a zebra too"]'
+      && /Dates: 2 April 2026 to 3 April 2026\. Only messages that match "zebra", with their threads inside these dates\. 2 messages of these threads are outside the dates/.test(both.words), [both.words, bare(both)]);
+    quiet('37. with the tick for whole threads, the rest of those threads too', around.count === 10 && /Dates: 2 April 2026, and whole threads, also outside these dates\./.test(around.words) && !/outside the dates/.test(around.words)
+      && ['the question', 'zebra one', 'told everyone', 'zebra regret'].every((x) => bare(around).includes(x)) && !/\*bold\*/.test(around.md), [around.words, heads(around.md)]);
+
+    const [without] = await ask({}, { 'sh-gone': false, 'sh-files': false });
+    const none = await page.evaluate(`(async () => { document.getElementById('reset').click(); ${setTo({ from: '2026-04-01', to: '2026-04-01' })} return { ...await window.__share({}, true), off: [document.getElementById('sh-copy').disabled, document.getElementById('sh-save').disabled] }; })()`);
+    quiet('38. messages left out for one share are counted, their text and author with them', without.count === 9 && /2 messages possibly deleted in Slack were left out\./.test(without.words) && /2 file names were left out\./.test(without.md) && !/taken back|zebra regret|plan|notes\.txt/.test(without.md + without.html)
+      && without.md.includes('_(first message possibly deleted in Slack, hidden)_\n\n> **Ada** 12:30  \n') && without.md.includes('**Bea** 16:00  \n(1 file, not named here)\n') && /^Includes 2 messages possibly deleted in Slack\. Someone may have removed them on purpose\.$/m.test(whole.words)
+      && none.count === 0 && none.off.every(Boolean) && /1 notice from Slack/.test(none.words), [without.words, without.md, none.words]);
+  } finally { await page.close(); }
+};
+
+// The setting for messages that may have been deleted, and what each part of the viewer makes of it
+const goneSetting = async () => {
+  const archive = path.join(work, 'gone'), url = pathToFileURL(path.join(archive, 'viewer.html')).href;
+  build([{ archive, data: plan() }]);
+  const look = `(async () => {
+    const $ = (id) => document.getElementById(id), all = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent);
+    $('openAll')?.click();
+    const shared = await window.__share();
+    return { setting: $('gone').value, tiles: all('#tiles b').slice(1, 3).join('+'), nav: $('navMsgs').textContent, head: document.querySelector('#convHead .csub').textContent, body: all('#transcript .body'), notes: all('#transcript .note'),
+      bars: all('.tbar b'), marks: all('#transcript .tag.warn').length, tables: all('#threads td').concat(all('#convTable td.num')).join('|'), menus: all('#convMenu label .muted').concat(all('#person option')).join('|'), rail: $('rail').textContent, count: $('count').textContent, hidden: $('goneNote').textContent, shared: shared.count, md: shared.md, words: shared.words };
+  })()`;
+  let page = await open(url, 'UTC');
+  try {
+    const before = await page.evaluate(look);
+    await page.evaluate(`(() => { const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); })()`);
+    const after = await page.evaluate(look);
+    await page.close(); page = await open(url, 'UTC');
+    const later = await page.evaluate(look);
+    const again = await page.evaluate(`(async () => { document.querySelector('#goneNote button').click(); return ${look}; })()`);
+    quiet('39. possibly deleted messages are shown and marked until they are hidden', before.setting === 'show' && before.nav === '12' && before.marks === 2 && before.body.includes('taken back') && before.shared === 11 && !before.hidden && !/\d of 12/.test(before.count), before);
+    quiet('40. hidden, they are in no text, no count and no share, and the page says how many', after.nav === '10' && after.tiles === '5+5' && / 10 messages/.test(after.head) && after.marks === 0 && after.shared === 9 && after.count === '' && /^2 possibly deleted messages are hidden/.test(after.hidden)
+      && !/taken back|zebra regret/.test(JSON.stringify([after.body, after.tables, after.rail, after.md])) && after.notes.includes('(first message possibly deleted in Slack, hidden)') && after.md.includes('_(first message possibly deleted in Slack, hidden)_')
+      && after.bars[0] === '3 of 9 replies' && /^10\|.*\|Bea \(5\)/.test(after.menus) && /2 messages possibly deleted in Slack were left out/.test(after.words), after);
+    quiet('41. the choice is still there the next time, and one press shows them again', JSON.stringify(later) === JSON.stringify(after) && JSON.stringify(again) === JSON.stringify(before), [later.setting, later.nav, again.setting, again.nav]);
+    const threads = await page.evaluate(`(async () => {
+      const $ = (id) => document.getElementById(id), hide = (v) => { $('gone').value = v; $('gone').dispatchEvent(new Event('change')); };
+      const see = () => ({ insights: document.querySelectorAll('#tiles b')[3].textContent, details: [...document.querySelectorAll('#rail .fact')].find((f) => f.firstChild.textContent === 'Threads').lastChild.textContent,
+        big: [...document.querySelectorAll('#rail .rrow[data-open]:not([data-target])')].map((b) => [b.querySelector('b'), b.querySelector('small'), b.querySelector('.av')].map((e) => e.textContent.split(' · ')[0]).join(', ')), folds: !!$('openAll') });
+      const shown = see(); hide('hide'); const hidden = see();
+      const row = [...document.querySelectorAll('#rail .rrow')].find((b) => b.textContent.includes('hidden')); row?.click(); await new Promise((r) => setTimeout(r, 100));
+      const opened = document.querySelector('#transcript .flash')?.textContent || '';
+      $('q').value = 'a zebra too'; $('q').dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260)); const alone = see();
+      $('reset').click(); hide('show'); return { shown, hidden, opened, alone };
+    })()`);
+    quiet('66. Details counts and lists the threads that Insights does, also one whose first message is hidden or was not saved', JSON.stringify([threads.shown, threads.hidden, threads.alone]) === JSON.stringify([
+      { insights: '3', details: '3', big: ['the question, 4 replies, AD', 'taken back, 1 reply, BE', '(first message not saved), 1 reply, BE'], folds: true },
+      { insights: '3', details: '3', big: ['the question, 3 replies, AD', '(first message possibly deleted in Slack, hidden), 1 reply, AD', '(first message not saved), 1 reply, BE'], folds: true },
+      { insights: '1', details: '1', big: ['(first message possibly deleted in Slack, hidden), 1 reply, AD'], folds: false }]) && threads.opened.includes('a zebra too'), threads);
+    // a browser that keeps nothing for a page opened from a file
+    const kept = await page.evaluate(`(() => { Object.defineProperty(window, 'localStorage', { get() { throw new Error('no'); } }); const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); return document.getElementById('navMsgs').textContent; })()`);
+    quiet('42. where the browser keeps nothing, the choice still works for this visit', kept === '10' && !page.log.exceptions.length, `${kept} ${page.log.exceptions.join()}`);
+  } finally { await page.evaluate('localStorage.clear()').catch(() => {}); await page.close(); }
+};
+
+// One thread, shared from its own button
+const threadShares = async () => {
+  const folder = path.join(work, 'archive', 'conversations'), support = readdirSync(folder).find((d) => d.endsWith('_C0SUPPORT'));
+  const saved = Object.entries(JSON.parse(readFileSync(path.join(folder, support, 'messages.json'), 'utf8')).messages), replies = new Map();
+  for (const [, rec] of saved) if (rec.thread_ts) replies.set(rec.thread_ts, (replies.get(rec.thread_ts) || 0) + 1);
+  const [root] = [...replies].sort((a, b) => b[1] - a[1])[0], mine = saved.filter(([ts, rec]) => ts === root || rec.thread_ts === root).length;
+  let page = await open(pathToFileURL(path.join(work, 'archive', 'viewer.html')).href, 'UTC');
+  try {
+    const long = await page.evaluate(`(async () => {
+      [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === 'support').click();
+      document.querySelector('.navitem[data-page=messages]').click(); // only what is on the screen can take the focus back
+      const button = [...document.querySelectorAll('[data-share]')].find((b) => b.dataset.share.endsWith(':${root}')), key = button.dataset.share;
+      const folded = document.querySelector('[data-for="' + key + '"]').hidden, out = await window.__share(${JSON.stringify(ALL)}, true, key);
+      const title = document.getElementById('sh-title').textContent;
+      document.getElementById('sh-close').click(); await new Promise((r) => setTimeout(r, 50));
+      return { ...out, folded, title, label: button.textContent, back: document.activeElement.dataset.share === key, hidden: document.querySelector('[data-for="' + key + '"]').hidden };
+    })()`, 30000);
+    quiet('49. a folded thread of over 230 replies goes out whole, with as many messages as messages.json has', mine > 230 && long.folded && long.hidden && long.count === mine && cutUp(long.md).length === mine && inHtml(long.html) === mine
+      && long.label === 'Share thread' && long.title === 'Share this thread' && long.back && /^#support, one thread started by .+ on \d+ \w+ \d{4} at \d\d:\d\d, /.test(long.words) && /Public channel, one thread started by /.test(long.md), { mine, count: long.count, words: long.words, back: long.back, folded: long.folded });
+    // Slack puts a notice of its own in the place of a deleted message, so who wrote that one is not known
+    const taken = await page.evaluate(`(async () => {
+      [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === 'random').click();
+      return window.__share({}, false, [...document.querySelectorAll('[data-share]')].find((b) => b.dataset.share.endsWith(':1794015195.715119')).dataset.share);
+    })()`);
+    quiet('69. a thread whose first message was deleted before it was saved names nobody as the one who started it', taken.count === 3 && /Me!!/.test(taken.md) && [taken.words, taken.md, taken.html].every((s) => /one thread started on \d+ \w+ \d{4} at \d\d:\d\d, 3 messages, /.test(s) && !/started by/.test(s)), [taken.words, taken.md]);
+  } finally { await page.close(); }
+
+  const data = plan(), [q, taken, unsaved] = ['03-03T10:00', '04-02T12:00', '03-20T09:00'].map((w) => `0:${at(`2026-${w}:00Z`).t}`);
+  build([{ archive: path.join(work, 'thread'), data }]);
+  page = await open(pathToFileURL(path.join(work, 'thread', 'viewer.html')).href, 'UTC');
+  const ask = (filters, key, ...ticks) => page.evaluate(`(async () => { document.getElementById('reset').click(); ${setTo(filters)} const out = [];
+    for (const t of ${JSON.stringify(ticks)}) { const one = await window.__share(t, true, '${key}'); one.off = document.getElementById('sh-copy').disabled; one.labels = [...document.querySelectorAll('#sh-scope label, #sh-dates label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()); document.getElementById('sh-close').click(); out.push(one); } return out; })()`, 20000);
+  const texts = (s) => cutUp(s.md).map((m) => m.text), WHOLE = '["the question","zebra one","late answer","told everyone","zebra regret"]';
+  try {
+    const [plain] = await ask({}, q, {});
+    quiet('50. a thread says who started it and when, and holds that thread only', plain.count === 5 && JSON.stringify(texts(plain)) === WHOLE && !plain.labels.length
+      && plain.md.startsWith('# #alpha\n\nPublic channel, one thread started by Ada on 3 March 2026 at 10:00, 5 messages, 3 March 2026 to 3 April 2026, 2 people\n\nSlack counts 5 more replies to this thread than the archive has. Times are in UTC.\n')
+      && plain.html.includes('one thread started by Ada on 3 March 2026 at 10:00, 5 messages'), [plain.words, plain.md]);
+    const [all, only] = await ask({ q: 'zebra' }, q, {}, { 'sh-only': true });
+    quiet('51. with a word filter, the whole thread unless only what matches is asked for, and the window says which', JSON.stringify(texts(all)) === WHOLE && all.words.includes('The whole thread, not only messages that match "zebra".')
+      && all.labels.join('|') === 'The whole thread|Only the matching messages' && JSON.stringify(texts(only)) === '["zebra one","zebra regret"]' && only.words.includes('Only messages that match "zebra".')
+      && /3 other messages of this thread do not match and were left out/.test(only.words) && /one thread started on 3 March 2026 at 10:00, 2 messages/.test(only.words) && !/by Ada|the question/.test(only.words + only.md + only.html), [all.words, all.labels, only.words, only.md]);
+    quiet('71. the same for one thread', [all, only].every((s) => [s.words, s.md, s.html].every((x) => x.includes('Slack counts 5 more replies to this thread than the archive has.'))), [all.words, only.words]);
+    const [inside, around] = await ask({ from: '2026-04-02', to: '2026-04-03' }, q, {}, { 'sh-whole': true });
+    quiet('52. with dates, only what is inside them, and no name of a starter who is outside', JSON.stringify(texts(inside)) === '["late answer","told everyone","zebra regret"]' && inside.md.includes('_(the thread started on 3 March 2026, outside these dates)_')
+      && /one thread started on 3 March 2026 at 10:00, 3 messages/.test(inside.words) && /2 messages of this thread are outside the dates and were left out/.test(inside.words) && !/by Ada|the question/.test(inside.words + inside.md + inside.html)
+      && inside.labels.join() === 'Include the whole thread, also outside these dates' && JSON.stringify(texts(around)) === WHOLE && /by Ada/.test(around.words) && /and the whole thread, also outside these dates\./.test(around.words), [inside.words, inside.md, inside.labels, around.words]);
+    // the one message that matches does not go out: the rest of a thread asked for by name still does, unless only matches are
+    const [rest, none] = await ask({ q: 'taken back' }, taken, { 'sh-gone': false }, { 'sh-gone': false, 'sh-only': true });
+    const whole = await page.evaluate(`window.__share({ 'sh-gone': false })`); // the conversation, through the same filter
+    quiet('67. a thread is still shared whole when the only message that matches is left out', rest.count === 1 && !rest.off && JSON.stringify(texts(rest)) === '["a zebra too"]' && rest.md.includes('_(first message possibly deleted in Slack, hidden)_')
+      && [rest.words, rest.md].every((s) => /The whole thread, not only messages that match "taken back"\. 1 message possibly deleted in Slack was left out\./.test(s)) && !/Bea/.test(rest.words + rest.md + rest.html)
+      && none.count === 0 && none.off && /1 other message of this thread does not match and was left out\. 1 message possibly deleted in Slack was left out\./.test(none.words)
+      && whole.count === 0 && /1 message possibly deleted in Slack was left out\./.test(whole.words), [rest.words, rest.off, rest.md, none.words, whole.words]);
+    const [gone] = await ask({}, taken, { 'sh-gone': false });
+    const [lost] = await ask({}, unsaved, {});
+    await page.evaluate(`(() => { const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); })()`);
+    const [hid] = await ask({}, taken, {});
+    quiet('53. a thread whose first message is hidden or was not saved is shared too, with a line that says so', [gone, hid].every((s) => s.count === 1 && JSON.stringify(texts(s)) === '["a zebra too"]' && s.md.includes('_(first message possibly deleted in Slack, hidden)_')
+      && /one thread started on 2 April 2026 at 12:00, 1 message,/.test(s.words) && !/Bea|taken back/.test(s.words + s.md + s.html))
+      && lost.count === 1 && lost.md.includes('_(the message that started this thread is not in the archive)_') && /one thread started on 20 March 2026 at 09:00, 1 message,/.test(lost.words), [gone.words, gone.md, lost.words, lost.md, hid.words]);
+  } finally { await page.evaluate('localStorage.clear()').catch(() => {}); await page.close(); }
+};
+
+// Print or save as PDF. Pictures that are there, one that is not, a saved page that says it is a picture, and more
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAD0lEQVR4nGNo+M+AjBgAAKsRB/3nG5kaAAAAAElFTkSuQmCC', 'base64');
+const printed = () => {
+  const data = plan(), file = (name, saved, mime) => [name, saved && `conversations/a_C1/attachments/${saved}`, 10, mime, 'https://example.com/slack-file'];
+  data.messages.push(at('2026-05-02T09:00:00Z', `<img src=x onerror="window.__pwned=1"> ${'w'.repeat(400)}\n\`\`\`${'code '.repeat(100)}\`\`\``.replaceAll('<img', '&lt;img').replace('">', '"&gt;'), {
+    f: [file('here #1.png', 'F1 #1.png', 'image/png'), file('drawing.svg', 'F2_x.svg', 'image/svg+xml'), file('gone.png', 'F3_gone.png', 'image/png'), file('looks.png', 'F4_x.html', 'image/png'), file('doc.pdf', 'F5_x.pdf', 'application/pdf'), file('elsewhere.png', null, 'image/png')] }));
+  return data;
+};
+// What is on the page at the moment the printer is asked for
+const AT_PRINT = `window.__atPrint = () => { const box = document.getElementById('print'); window.__at = { title: document.title, on: document.documentElement.className, html: box.innerHTML, text: box.textContent,
+  messages: (box.innerHTML.match(/<(?:p|div)><b>[^<]*<\\/b> (?:\\d+ \\w+ \\d{4} )?\\d\\d:\\d\\d/g) || []).length, links: [...box.querySelectorAll('a')].map((a) => a.getAttribute('href')),
+  pictures: [...box.querySelectorAll('img')].map((i) => [decodeURIComponent(i.getAttribute('src').split('/').pop()), i.complete && i.naturalWidth > 0]), when: performance.now() }; };`;
+const printing = async () => {
+  const archive = path.join(work, 'print'), attachments = path.join(archive, 'conversations', 'a_C1', 'attachments');
+  build([{ archive, data: printed() }]);
+  put(path.join(attachments, 'F1 #1.png'), PNG);
+  put(path.join(attachments, 'F2_x.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><script>window.__pwned=1</script><rect width="40" height="20"/></svg>');
+  put(path.join(attachments, 'F4_x.html'), '<script>window.__pwned=1</script>');
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'UTC');
+  const media = (of) => send('Emulation.setEmulatedMedia', { media: of }, page.sid);
+  const shown = () => page.evaluate(`[...document.body.children].filter((e) => e.tagName !== 'SCRIPT' && getComputedStyle(e).display !== 'none').map((e) => e.id || e.className)`);
+  const pdf = async (more) => Buffer.from((await send('Page.printToPDF', { printBackground: true, ...more }, page.sid)).data, 'base64').toString('latin1');
+  const now = `({ title: document.title, on: document.documentElement.className, left: document.getElementById('print').childNodes.length, open: document.getElementById('share').open, said: document.getElementById('sh-about').textContent })`;
+  try {
+    await page.evaluate(AT_PRINT);
+    await media('print'); const menu = await shown(); await media('screen');
+    const before = await page.evaluate(now);
+    const out = await page.evaluate(`(async () => {
+      document.querySelector('.navitem[data-page=messages]').click();
+      const share = await window.__share({ 'sh-reacts': true }, true);
+      // a picture that is slow to arrive: the printer is asked for only when it has
+      const decode = HTMLImageElement.prototype.decode; let arrived = 0;
+      HTMLImageElement.prototype.decode = function () { return decode.call(this).finally(() => new Promise((r) => setTimeout(() => { arrived = performance.now(); r(); }, 400))); };
+      const went = await window.__print();
+      HTMLImageElement.prototype.decode = decode;
+      return { share, went, after: window.__at.when - arrived, arrived, at: window.__at, said: document.getElementById('sh-said').textContent };
+    })()`, 30000);
+    const { share, at: laid } = out;
+    quiet('54. print lays out every message of the share, threads open, with what the window says at the top', out.went && share.count === 12 && laid.messages === 12 && inHtml(share.html) === 12 && /printing/.test(laid.on)
+      && laid.html.includes('<h2>#alpha</h2><p>Public channel, 12 messages, 3 March 2026 to 2 May 2026, 3 people</p>') && laid.text.includes('1 notice from Slack') && laid.text.includes('Times are in UTC.') && laid.text.includes('zebra regret (possibly'.slice(0, 12))
+      && /Saved pictures are shown; other files are given by name only\./.test(laid.text) && /Files are given by name only\. Print or save as PDF also shows 3 saved pictures\./.test(share.words) && /Files are given by name only\. Times/.test(share.md), [share.count, laid.messages, laid.text.slice(0, 500), share.words]);
+    quiet('55. a message that holds HTML is text, saved pictures are waited for, and other files are names', laid.text.includes('<img src=x onerror="window.__pwned=1">') && !/onerror="[^&]/.test(laid.html.replace(/&lt;.*?&gt;/g, ''))
+      && JSON.stringify(laid.pictures) === '[["F1 #1.png",true],["F2_x.svg",true]]' && out.arrived > 0 && out.after >= 0 && /\(picture not shown\) 📎 gone\.png/.test(laid.text)
+      && ['here #1.png', 'drawing.svg', 'looks.png', 'doc.pdf', 'elsewhere.png', 'a [plan].pdf', 'notes.txt'].every((n) => laid.text.includes(`📎 ${n}`)) && JSON.stringify(laid.links) === '["https://x.test/a"]' && !/slack-file|F4_x|F5_x/.test(laid.html), [laid.pictures, out.arrived, out.after, laid.links, laid.text.slice(-600)]);
+    quiet('56. the title is the name a PDF is saved under, while it prints', laid.title === 'alpha_2026-03-03_2026-05-02', laid.title);
+
+    await media('print'); const only = await shown(), shell = await page.evaluate(`[document.documentElement, document.body].map((e) => getComputedStyle(e).overflow)`);
+    const wide = await page.evaluate(`[...document.querySelectorAll('#print *')].filter((e) => e.getBoundingClientRect().right > document.getElementById('print').getBoundingClientRect().right + 1).map((e) => e.tagName)`);
+    await media('screen'); const screen = await shown();
+    quiet('57. on paper there is the share and nothing else, long words and code wrap, and the screen is as it was', JSON.stringify(only) === '["print"]' && shell.join() === 'visible,visible' && !wide.length && !screen.includes('print') && screen.includes('app'), [only, shell, wide, screen]);
+    const file = await pdf();
+    await page.evaluate(`window.dispatchEvent(new Event('afterprint'))`);
+    const after = await page.evaluate(now);
+    quiet('58. a PDF of more than one page comes out, and afterwards all is as before', file.startsWith('%PDF') && (file.match(/\/Type *\/Page\b/g) || []).length > 1 && after.title === before.title && after.on === '' && after.left === 0 && after.open && out.said === '1 picture could not be shown, and is named instead.', [(file.match(/\/Type *\/Page\b/g) || []).length, before, after, out.said]);
+    // the browser's headers and footers would put the file's own address on every page: there is no room for them
+    await page.evaluate(`window.__print()`);
+    const headed = await pdf({ displayHeaderFooter: true });
+    quiet('65. the browser cannot print where the file is, even with its headers and footers on', headed.length === file.length && headed.startsWith('%PDF'), [file.length, headed.length]);
+    await media('print'); const again = await shown(); await media('screen');
+    quiet('59. printing from the browser’s own menu is as it was', menu.includes('app') && !menu.includes('print') && JSON.stringify(again.filter((x) => x !== 'share')) === JSON.stringify(menu), [menu, again]);
+
+    const bare = await page.evaluate(`(async () => {
+      document.getElementById('sh-files').click(); await window.__print(); const at = window.__at; window.dispatchEvent(new Event('afterprint'));
+      // a picture that neither loads nor fails does not hold up the printer for ever
+      document.getElementById('sh-files').click();
+      const wait = window.setTimeout; window.setTimeout = (f, ms) => wait(f, Math.min(ms, 300));
+      const decode = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = () => new Promise(() => {});
+      const went = await window.__print(), stuck = window.__at; HTMLImageElement.prototype.decode = decode; window.setTimeout = wait;
+      document.getElementById('sh-close').click(); await new Promise((r) => setTimeout(r, 50));
+      return { at, went, stuck, closed: [document.title, document.documentElement.className, document.getElementById('print').childNodes.length] };
+    })()`, 30000);
+    quiet('60. with file names off, no picture goes out either', !bare.at.pictures.length && !/📎|drawing\.svg|here #1/.test(bare.at.text) && /8 file names were left out\./.test(bare.at.text), [bare.at.pictures, bare.at.text.slice(0, 400)]);
+    quiet('61. a picture that never answers is named instead, and the printer is still reached', bare.went && !bare.stuck.pictures.length && (bare.stuck.text.match(/\(picture not shown\)/g) || []).length === 3, [bare.went, bare.stuck.pictures]);
+    quiet('62. closing the window puts the page back even where the browser says nothing after printing', bare.closed[0] === before.title && bare.closed[1] === '' && bare.closed[2] === 0, bare.closed);
+    check('63. nothing from a saved file ran, and nothing was blocked', !(await page.evaluate('window.__pwned || 0')) && !(await page.evaluate('window.__csp.length')) && !page.log.exceptions.length, page.log.exceptions[0] || '');
+  } finally { await page.close(); }
+
+  // More than 2,000 messages: it asks first
+  const many = (n) => only(Array.from({ length: n }, (_, i) => at(new Date(Date.parse('2026-01-01T00:00:00Z') + i * 600000).toISOString(), `message ${i}`)));
+  const jobs = [2000, 2001].map((n) => ({ archive: path.join(work, 'print', `${n}`), data: many(n) }));
+  build(jobs);
+  const seen = [];
+  for (const job of jobs) {
+    const tab = await open(pathToFileURL(path.join(job.archive, 'viewer.html')).href, 'UTC');
+    try {
+      seen.push(await tab.evaluate(`(async () => {
+        document.getElementById('sh-print') && document.getElementById('shareBtn').click();
+        const $ = (id) => document.getElementById(id), tick = () => new Promise((r) => setTimeout(r, 300));
+        $('sh-print').click(); await tick(); const first = [window.__printed, $('sh-said').textContent];
+        if (!first[0]) { $('sh-reacts').click(); $('sh-print').click(); await tick(); } // a changed tick asks again
+        const changed = window.__printed;
+        if (!changed) { $('sh-print').click(); await tick(); }
+        return { first, changed, then: window.__printed, messages: $('print').querySelectorAll('p').length };
+      })()`, 60000));
+    } finally { await tab.close(); }
+  }
+  quiet('64. more than 2,000 messages are printed only after it has asked', seen[0].first[0] === 1 && !seen[0].first[1] && seen[1].first[0] === 0 && /^That is 2,001 messages\b.*Press Print or save as PDF again/.test(seen[1].first[1]) && seen[1].changed === 0 && seen[1].then === 1 && seen[1].messages >= 2001, seen);
+};
+
+// Copying refused, saving, and everything from the keyboard
+const shareActions = async () => {
+  const downloads = path.join(work, 'downloads'), data = plan();
+  data.conversations[0].label = '#al/pha: "x"';
+  build([{ archive: path.join(work, 'actions'), data }]);
+  const page = await open(pathToFileURL(path.join(work, 'actions', 'viewer.html')).href, 'UTC');
+  try {
+    mkdirSync(downloads);
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
+    const saved = await page.evaluate(`(async () => {
+      const urls = [], back = [], make = URL.createObjectURL, take = URL.revokeObjectURL, wait = window.setTimeout;
+      URL.createObjectURL = (b) => { const u = make.call(URL, b); urls.push(u); return u; }; URL.revokeObjectURL = (u) => { back.push(u); take.call(URL, u); };
+      window.setTimeout = (f, ms) => wait(f, Math.min(ms, 300));
+      const { md } = await window.__share({}, true);
+      document.getElementById('sh-save').click();
+      await new Promise((r) => wait(r, 600));
+      const bad = new Set(); window.__scan(bad);
+      document.getElementById('sh-close').click();
+      return { md, urls, back, bad: [...bad], links: document.querySelectorAll('a[download], a[href^="blob:"]').length };
+    })()`);
+    const name = 'al_pha_ _x__2026-03-03_2026-05-01.md';
+    for (let k = 0; k < 40 && !existsSync(path.join(downloads, name)); k++) await sleep(100);
+    const text = existsSync(path.join(downloads, name)) ? readFileSync(path.join(downloads, name), 'utf8') : '';
+    quiet('43. Save as Markdown saves what Copy copies, under the name and the dates, and leaves no link behind', text === saved.md && text.length > 500 && saved.urls.length === 1 && JSON.stringify(saved.back) === JSON.stringify(saved.urls) && !saved.links && !saved.bad.length,
+      [readdirSync(downloads), text.length, saved.md.length, saved.urls, saved.back, saved.bad]);
+
+    const refused = await page.evaluate(`(async () => {
+      navigator.clipboard.write = async () => { throw new DOMException('no', 'NotAllowedError'); };
+      document.getElementById('shareBtn').click(); document.getElementById('sh-copy').click(); await new Promise((r) => setTimeout(r, 50));
+      const out = { said: document.getElementById('sh-said').textContent, text: String(getSelection()), inside: document.getElementById('sh-preview').contains(getSelection().anchorNode) };
+      document.getElementById('sh-reacts').click(); out.then = document.getElementById('sh-said').textContent; document.getElementById('sh-close').click();
+      return out;
+    })()`);
+    quiet('44. when copying is refused, all of the text is there and selected, to copy by hand', /did not allow copying/.test(refused.said) && refused.inside && ['al/pha', '11 messages', 'the question', 'zebra regret', 'to nobody', 'notes.txt'].every((x) => refused.text.includes(x)) && refused.then === '', refused);
+
+    const press = async (key, shift) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key, code: key === ' ' ? 'Space' : key, windowsVirtualKeyCode: { Tab: 9, Enter: 13, Escape: 27, ' ': 32 }[key], modifiers: shift ? 8 : 0, ...(type === 'keyDown' && { Enter: { text: '\r' }, ' ': { text: ' ' } }[key]) }, page.sid); };
+    const where = () => page.evaluate(`document.activeElement.id || document.activeElement.name || document.activeElement.tagName`);
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true }, page.sid);
+    await page.evaluate(`document.querySelector('.navitem[data-page=messages]').click()`);
+    for (const [n, width] of [[45, 1500], [46, 400]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false }, page.sid);
+      await page.evaluate(`navigator.clipboard.write = async (items) => { window.__copied = items.length; }; window.__copied = null; document.getElementById('shareBtn').focus()`);
+      await press('Enter');
+      const opened = await where(), seen = [opened];
+      for (let k = 0; k < 30; k++) { await press('Tab'); const at = await where(); if (at === opened) break; seen.push(at); }
+      await press('Tab', true); const back = await where(); // from the first one back to the last
+      const at = await page.evaluate(`(() => { document.getElementById('sh-notices').focus(); const d = document.getElementById('share'), r = d.getBoundingClientRect(), wide = [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right + 1 && !e.closest('#sh-preview')).map((e) => e.id || e.tagName);
+        return { name: document.getElementById(d.getAttribute('aria-labelledby'))?.textContent, box: [r.left >= 0, r.right <= innerWidth, r.top >= 0, r.bottom <= innerHeight], wide }; })()`);
+      await press(' '); const ticked = await page.evaluate(`document.getElementById('sh-notices').checked && /12 messages/.test(document.getElementById('sh-about').textContent)`);
+      await page.evaluate(`document.getElementById('sh-copy').focus()`); await press('Enter'); await sleep(50);
+      const copied = await page.evaluate('window.__copied');
+      await press('Escape'); await sleep(50);
+      const shut = [await page.evaluate(`document.getElementById('share').open`), await where()];
+      quiet(`${n}. everything works from the keyboard alone, ${width} pixels wide`, opened === 'sh-close' && ['sh-files', 'sh-reacts', 'sh-notices', 'sh-gone', 'sh-preview', 'sh-copy', 'sh-save', 'sh-print'].every((id) => seen.includes(id)) && seen.every((id) => /^sh-/.test(id)) && back === seen.at(-1)
+        && at.name === 'Share this conversation' && at.box.every(Boolean) && !at.wide.length && ticked && copied === 1 && shut.join() === 'false,shareBtn', [opened, seen, back, at, ticked, copied, shut]);
+    }
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -644,7 +1151,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
