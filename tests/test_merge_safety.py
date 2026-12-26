@@ -1232,15 +1232,15 @@ class Safety(unittest.TestCase):
         self.addCleanup(end)
         return end
 
-    def automatic(self):
+    def automatic(self, out=None):
         """Merge as automatic merging does. Returns its exit code and what the notice said."""
         said = []
-        for name, fake in (("notify", lambda t, x: said.append(x)), ("log", lambda line: None), ("LOCAL", self.tmp / "auto"), ("LAST", self.tmp / "auto" / "last.json"),
+        for name, fake in (("notify", lambda t, x: said.append(x)), ("LOG", self.tmp / "auto" / "log.txt"), ("LOCAL", self.tmp / "auto"), ("LAST", self.tmp / "auto" / "last.json"),
                            ("settings", lambda: (self.inbox, self.archive)), ("wait_until_settled", lambda i, a: True)):
             self.addCleanup(setattr, auto_merge, name, getattr(auto_merge, name))
             setattr(auto_merge, name, fake)
-        with contextlib.redirect_stdout(io.StringIO()):
-            return auto_merge.run_once(), said
+        with contextlib.redirect_stdout(out or io.StringIO()):
+            return auto_merge.main([]), said
 
     def test_a_record_that_the_computer_cannot_read_is_not_damaged(self):
         self.an_archive(self.tmp / "base").rename(self.archive)
@@ -1301,6 +1301,33 @@ class Safety(unittest.TestCase):
         next(self.archive.rglob("messages.json")).write_bytes(b"")
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual((r["rows"], len(r["rebuilt"])), ([], 1), r["log"])
+
+    def test_a_name_that_cannot_be_shown_never_stops_a_merge(self):
+        """A console or a log file may not have the letters of a name, and an imported file can hold half an emoji, which no file takes."""
+        for label, encoding, shown in (("#zesp\u00f3\u0142-\u65e5\u672c", "cp1252", b"#zesp\xf3?-??"), ("#team \ud83d", "cp1252", b"#team ?"), ("#team \ud83d", "utf-8", b"#team ?")):
+            with self.subTest(ascii(label), encoding=encoding):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                data = capture()
+                data["directory"]["conversations"]["C0AAAAA"]["label"] = label
+                self.put(data)
+                self.merge("--move")
+                record, line = next(self.archive.rglob("messages.json")), b"The record of " + shown + b" was damaged. It was rebuilt from 1 saved capture;"
+                record.write_bytes(b"{")
+                ran = subprocess.run([sys.executable, str(HERE.parent / "merge.py"), "--inbox", str(self.inbox), "--archive", str(self.archive), "--markdown"],
+                                     env={**os.environ, "PYTHONIOENCODING": encoding}, capture_output=True)
+                self.assertEqual((ran.returncode, ran.stderr), (0, b""))
+                self.assertIn(line, ran.stdout)
+                self.assertTrue((self.archive / "viewer.html").exists())
+                self.assertNotIn("rebuilding", merge.load_json(self.archive / "state.json", {}))
+                # the automatic merge: its window, its log and its notice
+                record.write_bytes(b"{again")
+                out = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+                code, said = self.automatic(out)
+                out.flush()
+                self.assertEqual((code, len(said)), (0, 1))
+                self.assertIn(line, out.buffer.getvalue())
+                self.assertIn("was damaged. It was rebuilt", said[0].encode("utf-8").decode("utf-8"))
+                self.assertIn(said[0], (self.tmp / "auto" / "log.txt").read_text(encoding="utf-8"))
 
     def test_a_copy_that_is_gone_makes_room_for_no_other(self):
         """A record still names a copy that somebody deleted, and another capture with that ID and name comes in."""

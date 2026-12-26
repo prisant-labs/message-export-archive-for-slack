@@ -175,7 +175,7 @@ def run_once(quiet_when_idle=True):
         except Exception as e:  # report, never crash silently
             print(f"Error: {e!r}")
             code = 1
-    out = buf.getvalue()
+    out = buf.getvalue().encode("utf-8", "replace").decode("utf-8")  # neither the log nor the notice can hold half an emoji
     ok = code in (0, None)
 
     merged = [ln for ln in out.splitlines() if ln.startswith("  + ")]
@@ -288,6 +288,7 @@ def main(argv=None):
     g.add_argument("--toggle", action="store_true", help="turn it on if off, off if on")
     g.add_argument("--from-job", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    merge.print_any_name()
     if a.install or a.status or (a.toggle and not PLIST.exists()):
         try:
             settings()

@@ -91,6 +91,13 @@ def write_json(path, data):
     write_text(path, text)
 
 
+def print_any_name():
+    """A name can hold letters that a window or a file has no code for, and half an emoji has none anywhere. When this program
+    prints one, it becomes a question mark instead of stopping the merge."""
+    with contextlib.suppress(AttributeError):  # there may be no window, and the merge page collects the lines in memory
+        sys.stdout.reconfigure(errors="replace")
+
+
 def ts_float(ts):
     try:
         return float(ts)
@@ -1998,6 +2005,7 @@ def main(argv=None):
     ap.add_argument("--no-viewer", action="store_true", help="do not rebuild viewer.html")
     ap.add_argument("--open", action="store_true", help="open viewer.html when done")
     args = ap.parse_args(argv)
+    print_any_name()
 
     archive = Path(args.archive).expanduser().resolve()
     inbox = Path(args.inbox).expanduser().resolve()
