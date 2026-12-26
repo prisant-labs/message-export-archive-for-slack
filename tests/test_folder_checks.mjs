@@ -74,6 +74,13 @@ const press = async (id, act, sid = page) => {
 };
 const card = (id, sid = page) => js(`(() => { const c = document.getElementById('${id}'); return c ? { mark: c.dataset.mark, found: c.querySelector('.found').textContent } : { mark: 'no card', found: '' }; })()`, sid);
 const said = (c) => `${c.mark}: ${c.found.slice(0, 160)}`;
+// Presses Copy all results and gives the text. The page says that it is done only once the box is filled.
+const copyResults = async () => {
+  await js(`document.querySelector('#results .said').textContent = ''; true`);
+  await press('results', 'copy');
+  await until(`document.querySelector('#results .said').textContent`, 'the copied results');
+  return js(`document.querySelector('#results textarea').value`);
+};
 // What the private folder holds, so that a card's own word is not the only proof.
 const inFolder = () => js(`(async () => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('stand-in', { create: true });
   const out = []; for await (const [name, h] of d.entries()) out.push({ name, text: h.kind === 'file' && name.endsWith('.txt') ? await (await h.getFile()).text() : '' }); return out; })()`);
@@ -117,8 +124,10 @@ try {
     await press('t5', 'save');
     await js(`FileSystemFileHandle.prototype.createWritable = window.__write; true`);
     await press('t4', 'write'); // another card, which draws every card again
-    await press('results', 'copy');
-    const c = await card('t5'), text = await js(`document.querySelector('#results textarea').value`);
+    // storage made slow, as on a busy computer: the results have to be read only once Copy has finished
+    await js(`window.__get = chrome.storage.local.get.bind(chrome.storage.local); chrome.storage.local.get = async (k) => { await new Promise((r) => setTimeout(r, 300)); return window.__get(k); }; true`);
+    const text = await copyResults(), c = await card('t5');
+    await js(`chrome.storage.local.get = window.__get; true`);
     check('a refused write stays on its card as a cross, with the reason, and is copied', c.mark === 'fail' && /the disk said no/.test(c.found) && /^T5 .*FAILED$/m.test(text) && text.includes('NotAllowedError: the disk said no'), said(c));
     await press('t5', 'save');
     check('a second try that works replaces the cross', (await card('t5')).mark === 'pass');
@@ -253,8 +262,7 @@ try {
   });
 
   await group('copied results', async () => {
-    await press('results', 'copy');
-    const text = await js(`document.querySelector('#results textarea').value`);
+    const text = await copyResults();
     const version = (await browser.send('Browser.getVersion')).product.split('/')[1];
     const lines = ['T1', 'T5', 'T7', 'T4', 'T2', 'T3', 'T6'].map((t) => new RegExp(`^${t} .*: passed$`, 'm').test(text));
     check('the copied results name the browser and its version', /^Browser: .*\d/m.test(text) && text.includes(version), text.split('\n').find((l) => l.startsWith('Browser:')));
@@ -264,10 +272,7 @@ try {
     const early = new Date().getUTCHours() < 12;
     await browser.send('Emulation.setTimezoneOverride', { timezoneId: early ? 'Etc/GMT+12' : 'Pacific/Kiritimati' }, page);
     const local = new Date(Date.now() + (early ? -12 : 14) * 3600000).toISOString().slice(0, 10);
-    await js(`document.querySelector('#results .said').textContent = ''; true`);
-    await press('results', 'copy');
-    await until(`document.querySelector('#results .said').textContent`, 'the copied results');
-    const dated = (await js(`document.querySelector('#results textarea').value`)).split('\n').find((l) => l.startsWith('Date:'));
+    const dated = (await copyResults()).split('\n').find((l) => l.startsWith('Date:'));
     await browser.send('Emulation.setTimezoneOverride', { timezoneId: '' }, page);
     check('the copied results give the day where the person is', local !== new Date().toISOString().slice(0, 10) && dated === `Date: ${local}`, `${dated}, local day ${local}`);
   });
