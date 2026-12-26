@@ -93,6 +93,12 @@ def capture(cid="aaaaaaaa-1", channel="C0AAAAA", messages=None, threads=None, fi
             "messages": [msg(0)] if messages is None else messages, "threads": threads or {}, "files": files or []}
 
 
+def by_ann(data):
+    """The capture, naming who saved it, as the panel's do: only then can it say that a message is gone."""
+    data["capture"].update(workspace={"team_id": "T1"}, captured_by={"user_id": "U1"})
+    return data
+
+
 def loose(cid="aaaaaaaa-1", fid="F1", name="doc.txt", saved_as=None):
     return {"file_id": fid, "name": name, "message_ts": msg(0)["ts"], "downloaded_as": saved_as or f"chatexport-file_{cid[:8]}_{fid}_{name}"}
 
@@ -141,11 +147,11 @@ class Safety(unittest.TestCase):
     def fill(self, inbox):
         """Two saves of one conversation. The second edits a message, misses another, and has both kinds of attachment."""
         inbox.mkdir()
-        first = capture(messages=[msg(0), msg(1, "before"), msg(2, "deleted later")], files=[loose()])
+        first = by_ann(capture(messages=[msg(0), msg(1, "before"), msg(2, "deleted later")], files=[loose()]))
         self.put(first, folder=inbox)
         (inbox / loose()["downloaded_as"]).write_bytes(DOC)
         cid = "bbbbbbbb-2"
-        second = capture(cid, messages=[msg(0), msg(1, "after")], files=[zipped(cid)], at="2026-12-02T00:00:00.000Z")
+        second = by_ann(capture(cid, messages=[msg(0), msg(1, "after")], files=[zipped(cid)], at="2026-12-02T00:00:00.000Z"))
         self.put(second, folder=inbox)
         self.put_zip(zipped(cid), folder=inbox)
         third = capture("cccccccc-3", "C0BBBBB", files=[zipped("cccccccc-3", "C0BBBBB", "F3")], at="2026-12-03T00:00:00.000Z")
@@ -603,15 +609,21 @@ class Safety(unittest.TestCase):
         runs = merge.load_json(archive / "history.json", {})["runs"]
         rows = sorted(({k: v for k, v in r.items() if k != "imported_at"} for r in runs), key=lambda r: (r["finished_at"], r.get("raw_path", "")))
         files = {k: v for k, v in self.contents(archive).items() if not k.endswith(".part")}  # 1.5.2 can leave half a file under this name
+        for k, v in files.items():
+            if k.endswith("/messages.json"):  # an earlier version did not say who had seen a message, and need not be read again for it
+                conv = json.loads(v)
+                for r in conv["messages"].values():
+                    r.pop("seen_by", None)
+                files[k] = conv
         return files, rows, merge.load_json(archive / "restore-watchlist.json", {})["items"]
 
     def two_at_once(self, box):
         """Two captures with one ID that are merged together. The first names an attachment."""
         box.mkdir(parents=True, exist_ok=True)
         f = zipped()
-        self.put(capture(messages=[msg(0, "first")], files=[f]), "chatexport_a_one.json", box)
+        self.put(by_ann(capture(messages=[msg(0, "first")], files=[f])), "chatexport_a_one.json", box)
         self.put_zip(f, folder=box)
-        self.put(capture(messages=[msg(5, "second")], at="2026-12-02T00:00:00.000Z", mode="dates"), "chatexport_a_two.json", box)
+        self.put(by_ann(capture(messages=[msg(5, "second")], at="2026-12-02T00:00:00.000Z", mode="dates")), "chatexport_a_two.json", box)
 
     def test_an_earlier_version_stopped_anywhere(self):
         """The archive is what 1.5.2 or 1.5.3 left when it was stopped. This version finishes it."""
@@ -1222,7 +1234,7 @@ class Safety(unittest.TestCase):
         for when in ("9999-12-31T23:59:59Z", "9999-12-31T23:59:59-12:00", "3500-01-01T00:00:00Z", "0001-01-01T00:00:00Z", "0001-01-01T00:00:00+12:00", "soon"):
             with self.subTest(when):
                 shutil.rmtree(self.archive, ignore_errors=True)
-                self.put(capture(messages=[msg(0, "before"), msg(1, "deleted since")], at="2025-12-01T00:00:00.000Z"))
+                self.put(by_ann(capture(messages=[msg(0, "before"), msg(1, "deleted since")], at="2025-12-01T00:00:00.000Z")))
                 self.merge()
                 runs, conv = self.archive / "history.json", next(self.archive.rglob("messages.json"))
                 data = merge.load_json(runs, None)
@@ -1234,7 +1246,7 @@ class Safety(unittest.TestCase):
                 for r in data["messages"].values():
                     r.update(first_seen_at=when, last_seen_at=when, not_seen_in=[{"capture": "x", "at": when}])
                 merge.write_json(conv, data)
-                second = capture("bbbbbbbb-2", messages=[msg(0, "after")], at="2025-12-02T00:00:00.000Z")
+                second = by_ann(capture("bbbbbbbb-2", messages=[msg(0, "after")], at="2025-12-02T00:00:00.000Z"))
                 second["directory"]["conversations"]["C0AAAAA"]["label"] = "#renamed"
                 self.put(second)
                 self.merge("--markdown", viewer=True)

@@ -71,6 +71,9 @@
     "user": "U01FFF"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -182,6 +185,9 @@
     "user": "U01MMM"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": "1794852538.777426",
    "versions": []
   },
@@ -219,6 +225,9 @@
     "user": "U01LLL"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": "1794852538.777426",
    "versions": []
   },
@@ -256,6 +265,9 @@
     "user": "U01SELF"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": "1794852538.777426",
    "versions": []
   },
@@ -302,6 +314,9 @@
     "user": "U01MMM"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": "1794852538.777426",
    "versions": []
   },
@@ -383,6 +398,9 @@
     "user": "U01LLL"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -418,6 +436,9 @@
     "user": "U01FFF"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -453,6 +474,9 @@
     "user": "U01MMM"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:42.444Z"
+   },
    "thread_ts": null,
    "versions": []
   }

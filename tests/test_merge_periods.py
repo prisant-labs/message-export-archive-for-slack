@@ -197,6 +197,76 @@ class Periods(unittest.TestCase):
         self.save([4], "since_last", oldest=at(4), since=at(4), threads={at(2): reply(2)})
         self.assertEqual(self.item()["missing_threads"], {at(3): "left out"})
 
+    # ------------------------------------------------------------ whose save can say that a message is gone
+    def gone(self):
+        """Merge, and return the texts of the messages that show as not seen."""
+        self.items()
+        recs = merge.load_json(next(self.archive.rglob("messages.json")), {})["messages"].values()
+        return sorted(r["msg"]["text"] for r in recs if merge.gone(r))
+
+    def thread(self, *names):
+        return {at(1): [{"type": "message", "ts": at(1, n), "thread_ts": at(1), "user": "U1", "text": f"reply {n}"} for n in names]}
+
+    def forget(self):
+        """Make the records as an earlier version wrote them, which did not say who had seen a message."""
+        path = next(self.archive.rglob("messages.json"))
+        conv = merge.load_json(path, {})
+        for r in conv["messages"].values():
+            r.pop("seen_by", None)
+        merge.write_json(path, conv)
+
+    def test_only_the_person_who_had_a_message_can_miss_it(self):
+        self.save([1, 2], who="T1/U1", run=10, replies=[1], threads=self.thread(5, 6))
+        self.save([1], who="T1/U2", run=11, replies=[1], threads=self.thread(5))
+        self.assertEqual(self.gone(), [], "U2 may never have had them")
+        self.save([1], who="T1/U1", run=12, replies=[1], threads=self.thread(5))
+        self.assertEqual(self.gone(), ["day 2", "reply 6"])
+
+    def test_a_save_that_names_no_person_marks_nothing(self):
+        for who in ("T1/", "/U1"):
+            with self.subTest(who):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1, 2], who=who, run=10, replies=[1], threads=self.thread(5, 6))
+                self.save([1], who=who, run=11, replies=[1], threads=self.thread(5))
+                self.assertEqual(self.gone(), [])
+
+    def test_a_save_merged_late_marks_only_what_that_person_had_by_then(self):
+        self.save([1, 2], who="T1/U2", run=10)
+        self.save([1, 2], who="T1/U1", run=30)
+        self.items()
+        self.save([1], who="T1/U1", run=20)  # before U1 is known to have had day 2
+        self.items()
+        recs = merge.load_json(next(self.archive.rglob("messages.json")), {})["messages"]
+        self.assertEqual(recs[at(2)]["not_seen_in"], [])
+
+    def test_an_archive_from_before_still_marks_what_its_history_proves(self):
+        # U1's save is the first that a record names, or the last: both are proof, and stay so when a later save comes
+        for first, then in (("T1/U1", "T1/U2"), ("T1/U2", "T1/U1")):
+            with self.subTest(first=first):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1, 2], who=first, run=10, replies=[1], threads=self.thread(5, 6))
+                self.save([1, 2], who=then, run=11, replies=[1], threads=self.thread(5, 6))
+                self.items()
+                self.forget()
+                self.save([1, 2], who="T1/U2", run=12, replies=[1], threads=self.thread(5, 6))
+                self.items()
+                self.save([1], who="T1/U1", run=13, replies=[1], threads=self.thread(5))
+                self.assertEqual(self.gone(), ["day 2", "reply 6"])
+
+    def test_nothing_is_marked_without_proof_and_marks_stay(self):
+        self.save([1, 2, 3], who="T1/U1", run=10)
+        self.save([1, 2], who="T1/U1", run=11)
+        self.assertEqual(self.gone(), ["day 3"])
+        self.forget()
+        history = merge.load_json(self.archive / "history.json", {})
+        for r in history["runs"]:
+            r.pop("captured_by", None)
+        merge.write_json(self.archive / "history.json", history)
+        self.save([1], who="T1/U1", run=12)
+        self.assertEqual(self.gone(), ["day 3"], "who had day 2 is not known")
+
     # ------------------------------------------------------------ when a thread is complete
     @staticmethod
     def reply(day, n, **more):

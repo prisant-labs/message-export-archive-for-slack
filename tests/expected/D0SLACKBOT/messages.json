@@ -46,6 +46,9 @@
     "user": "USLACKBOT"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -88,6 +91,9 @@
     "user": "USLACKBOT"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -123,6 +129,9 @@
     "user": "U01SELF"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -157,6 +166,9 @@
     "user": "USLACKBOT"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -191,6 +203,9 @@
     "user": "USLACKBOT"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -229,6 +244,9 @@
     "user": "USLACKBOT"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   },
@@ -264,6 +282,9 @@
     "user": "U01SELF"
    },
    "not_seen_in": [],
+   "seen_by": {
+    "T0MOCK/U01SELF": "2026-12-09T15:59:40.896Z"
+   },
    "thread_ts": null,
    "versions": []
   }

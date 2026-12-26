@@ -777,20 +777,44 @@ def changed(old, new):
     return any(json.dumps(old.get(k), sort_keys=True) != json.dumps(new.get(k), sort_keys=True) for k in VERSION_FIELDS)
 
 
-def upsert(conv, msg, kind, cap):
+def who_saved(history):
+    """(capture ID, when it was saved) -> whose it was, or "" when that is not known. Two captures can share an ID."""
+    out = {}
+    for r in history:
+        key, person = (str(r.get("id")), str(r.get("finished_at"))), account_of(r)
+        out[key] = person if out.get(key, person) == person else ""
+    return out
+
+
+def seen_by(rec, who, *more):
+    """{person: when they are first known to have had the message}. From the record, from the captures it names (a record
+    from an earlier version has only these, and `who` says whose they were), and from `more`, as (person, when)."""
+    seen = dict(rec["seen_by"]) if isinstance(rec.get("seen_by"), dict) else {}
+    named = [(rec.get("first_seen"), rec.get("first_seen_at")), (rec.get("last_seen"), rec.get("last_seen_at")),
+             *((v.get("capture"), v.get("captured_at")) for v in rec.get("versions") or [])]
+    for person, at in [*((who.get((str(c), str(t))), t) for c, t in named), *more]:
+        if person:  # a time that cannot be real counts as long ago
+            seen[person] = min(real_date(seen.get(person, at)), real_date(at))
+    return seen
+
+
+def upsert(conv, msg, kind, cap, who):
     msgs = conv["messages"]
     ts = msg.get("ts")
     if not ts:
         return
     cid, at = cap["id"], cap["finished_at"]
-    rec = msgs.get(ts)
+    rec, person = msgs.get(ts), account_of(cap)
     if rec is None:
         msgs[ts] = {
             "msg": msg, "kind": kind, "thread_ts": msg.get("thread_ts"),
             "first_seen": cid, "first_seen_at": at, "last_seen": cid, "last_seen_at": at,
-            "versions": [], "not_seen_in": [], "local_files": {},
+            "versions": [], "not_seen_in": [], "local_files": {}, **({"seen_by": {person: at}} if person else {}),
         }
         return "new"
+    seen = seen_by(rec, who, (person, at))  # before this capture takes the place of one that the record names
+    if seen:
+        rec["seen_by"] = seen
     if real_date(rec.get("last_seen_at")) > at:  # an older capture imported late: keep the newer copy, and this one as an earlier version
         if at < (real_date(rec.get("first_seen_at")) or at):
             rec["first_seen"], rec["first_seen_at"] = cid, at
@@ -810,11 +834,16 @@ def upsert(conv, msg, kind, cap):
     return result
 
 
-def mark_not_seen(conv, data):
-    """Flag archived messages a complete capture should have returned but did not."""
+def mark_not_seen(conv, data, who):
+    """Flag archived messages a complete capture should have returned but did not. Only a message that the same person had
+    in an earlier save counts: another may never have been able to see it."""
     cap = data["capture"]
-    if cap.get("status") != "complete":
+    person = account_of(cap)
+    if cap.get("status") != "complete" or not person:
         return 0
+    def had(rec):
+        since = seen_by(rec, who).get(person)
+        return since is not None and real_date(since) < cap["finished_at"]
     flagged = 0
     note = {"capture": cap["id"], "at": cap["finished_at"]}
     if cap["target"]["kind"] == "conversation":
@@ -827,7 +856,7 @@ def mark_not_seen(conv, data):
         for ts, rec in conv["messages"].items():
             if rec["kind"] != "top" or ts in seen:
                 continue
-            if lo <= ts_float(ts) <= hi and real_date(rec.get("first_seen_at")) < cap["finished_at"]:
+            if lo <= ts_float(ts) <= hi and had(rec):
                 rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []  # a merge that was stopped comes by twice
                 flagged += 1
     for parent, replies in (data.get("threads") or {}).items():
@@ -835,7 +864,7 @@ def mark_not_seen(conv, data):
         hi = iso_to_ts(cap["started_at"])
         for ts, rec in conv["messages"].items():
             if rec["kind"] == "reply" and rec.get("thread_ts") == parent and ts not in seen and ts_float(ts) <= hi:
-                if real_date(rec.get("first_seen_at")) < cap["finished_at"]:
+                if had(rec):
                     rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []
                     flagged += 1
     return flagged
@@ -1120,13 +1149,14 @@ def import_capture(path, data, archive, state, directory, history, failed, attac
         conv["type"] = dconv.get("type") or conv.get("type")
         conv["info_as_of"] = at
 
+    who = who_saved(history)
     for m in data.get("messages") or []:
         kind = "reply" if m.get("thread_ts") and m.get("thread_ts") != m.get("ts") and m.get("subtype") != "thread_broadcast" else "top"
-        stats[upsert(conv, m, kind, cap) or "same"] += 1
+        stats[upsert(conv, m, kind, cap, who) or "same"] += 1
     for parent, replies in (data.get("threads") or {}).items():
         for r in replies:
-            stats[upsert(conv, r, "reply", cap) or "same"] += 1
-    stats["not_seen"] = mark_not_seen(conv, data)
+            stats[upsert(conv, r, "reply", cap, who) or "same"] += 1
+    stats["not_seen"] = mark_not_seen(conv, data, who)
 
     # attachments: they sit next to the capture file
     stats["files"], stats["files_missing"] = attach_files(data, conv, conv_dir, attachments or path.parent, archive, failed)
