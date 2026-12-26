@@ -340,7 +340,8 @@ td.files a{white-space:nowrap}
 
   const convs = arr(DATA.conversations).map(obj).map((c) => ({ id: str(c.id), label: str(c.label), type: ['channel', 'private', 'im', 'mpim'].includes(c.type) ? c.type : '' }));
   const names = Object.create(null);
-  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(v);
+  // A name is cut short: one message can say it thousands of times over, more than a page can hold
+  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(str(v).slice(0, 200));
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({

@@ -400,6 +400,11 @@ const LONG = ['<', ' ', '<a', '<@U1|', '<a|', '<#C1|', '&lt;'];
 const longText = async () => {
   const data = { ...base(), runs: [], conversations: LONG.map((_, i) => ({ id: `C${i}`, label: `#c${i}`, type: 'channel' })), messages: [] };
   LONG.forEach((bit, c) => data.messages.push({ ...at('2026-09-10T00:00:00Z', `a${bit.repeat(200000 / bit.length)}b`), c }, { ...at('2026-09-10T00:01:00Z', 'reply'), p: at('2026-09-10T00:00:00Z').t, c }));
+  // and a person with a very long name, named over and over in one message
+  const many = LONG.length;
+  data.names = { ...data.names, U2: 'n'.repeat(100000) };
+  data.conversations.push({ id: `C${many}`, label: '#names', type: 'channel' });
+  data.messages.push({ ...at('2026-09-10T00:00:00Z', '<@U2> '.repeat(10000)), c: many });
   build([{ archive: path.join(work, 'long'), data }]);
   let page, slow;
   try {
@@ -411,7 +416,7 @@ const longText = async () => {
       while (!count.textContent) await new Promise((r) => setTimeout(r, 10));
       return Math.round(performance.now() - t) - 200; // the box waits this long for more typing
     })()`, 30000);
-    slow = took.length === LONG.length && took.every((ms) => ms < 1000) && found < 1000 ? '' : `${took.join(', ')} ms to open, ${found} ms to search`;
+    slow = took.length === many + 1 && took.every((ms) => ms < 1000) && found < 1000 ? '' : `${took.join(', ')} ms to open, ${found} ms to search`;
   } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
   check('18. messages of 200,000 characters open and are searched in under a second each', !slow, slow);
 };
