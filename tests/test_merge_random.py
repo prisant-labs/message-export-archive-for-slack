@@ -471,18 +471,18 @@ def comparable(archive):
     return out
 
 
-def first_difference(got, want, at=""):
+def first_difference(got, want, names=("made at random", "made in order"), at=""):
     if isinstance(got, dict) and isinstance(want, dict):
         for k in sorted(set(got) | set(want)):
             if k not in got or k not in want:
-                return f"{at}/{k} is only in the archive made {'in order' if k in want else 'at random'}"
+                return f"{at}/{k} is only in the archive {names[k in want]}"
             if got[k] != want[k]:
-                return first_difference(got[k], want[k], f"{at}/{k}")
+                return first_difference(got[k], want[k], names, f"{at}/{k}")
     if isinstance(got, list) and isinstance(want, list):
         for i, (a, b) in enumerate(zip(got, want)):
             if a != b:
-                return first_difference(a, b, f"{at} line {i + 1}")
-    return f"{at}\n    made at random: {str(got)[:300]}\n    made in order:  {str(want)[:300]}"
+                return first_difference(a, b, names, f"{at} line {i + 1}")
+    return f"{at}\n    {names[0]}: {str(got)[:300]}\n    {names[1]}: {str(want)[:300]}"
 
 
 def kinds_differ(archive, reference):
@@ -582,7 +582,7 @@ def run_seed(seed):
         run_merge(tmp / "again", archive)
         after = comparable(archive)
         if before != after:
-            raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, before))
+            raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, before, ("after that", "before that")))
         lost = links - {(c, ts, fid) for c, conv in records(archive).items() for ts, r in conv["messages"].items() for fid in r["local_files"]}
         same("merging everything again took links away", sorted(lost), [])
         # with every capture back in the save folder, every message that shares a saved file must end up linked to it
