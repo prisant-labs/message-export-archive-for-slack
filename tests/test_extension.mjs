@@ -766,9 +766,9 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       // Slack that always has another page, so the list is still being read when the panel is unloaded
       const fault = (body) => fetch(`${ORIGIN}/mock/fault`, { method: 'POST', body: JSON.stringify(body) });
       await setSetting({ delayMs: 300, jitter: 0 }); await openOn('C0MOCK1'); await fault({ method: 'users.conversations', match: {}, kind: 'endless', times: -1 });
-      const askedNow = async () => (await (await fetch(`${ORIGIN}/mock/calls`)).json()).filter((c) => c.method === 'users.conversations').length; await askedNow(); // since the last time it was asked
+      const askedNow = async (method) => (await (await fetch(`${ORIGIN}/mock/calls`)).json()).filter((c) => !method || c.method === method).length; await askedNow(); // since the last time it was asked
       await atPanel(page, `(() => { ${ROOT} root().querySelector('[data-act=find]').click(); return true; })()`); await sleep(1300);
-      await atPanel(page, 'window.__chatExport.stop(); true'); await sleep(200); const atStop = await askedNow(); await sleep(2000); const later = await askedNow();
+      await atPanel(page, 'window.__chatExport.stop(); true'); await sleep(200); const atStop = await askedNow('users.conversations'); await sleep(2000); const later = await askedNow();
       check('25f. after Unload nothing more is asked of Slack, also when the list of conversations was being read', atStop > 2 && !later, `${atStop} before, ${later} after`);
       await fault({}); await openOn('C0MOCK1');
       await setSetting({ delayMs: 5, jitter: 0, confirmMinutes: 2 });
