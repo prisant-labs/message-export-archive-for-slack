@@ -29,7 +29,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 - **Options**: thread replies on or off; attachments details only, images, or all files.
 - **Scan and estimate**, then the **Estimate** card: messages, threads, threads to re-check, files and their size, calls and minutes, how many earlier messages were read again, and a messages-per-day chart with hover counts. **Continue**, **Save without threads**, **Cancel**.
 - **Running / Last run**: progress by phase with counts, **Cancel** (then Save what was collected, Keep to resume later, Discard), and the result.
-- **The result message** names the file, and says how many thread replies and attachments are missing and whether another try will come. After a save that the message limit stopped it has **Get the rest**, unless earlier saves already cover the older part.
+- **The result message** names the file, and says how many threads are without their replies, how many attachments are missing, and whether another try will come. It also says when an attachment that was missing is no longer available in Slack. After a save that the message limit stopped it has **Get the rest**, unless earlier saves already cover the older part.
 - **Add to watch list** (shows **On watch list** when it already is).
 
 ### Watch list tab

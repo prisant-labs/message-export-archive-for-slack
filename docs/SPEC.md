@@ -143,7 +143,7 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 - The stored unfinished save names the tab that worked on it last (`tab`, the same random ID), and every write puts a new random `mark` on it. Before a tab resumes, saves or discards what it offers, it looks at what is stored. With another mark, it asks nothing and shows that instead. With nothing stored any more, it says that another tab has finished or discarded it. One without `mark`, from version 1.7.0 or before, goes by its capture ID and resumes as it always did.
 - While another tab works, a tab keeps what it offers and does not show it. It can have more than what is stored, when the storage refused its last writes. A finished save removes only its own copy.
 - A tab that cancelled, or stopped at a limit, is no longer working. Any tab may then go on with what is stored.
-- A tab signed in as somebody else has its own unfinished save. It asks once before it runs beside another one, because both share the limits.
+- A tab signed in as somebody else has its own unfinished save. A save by hand asks once before it runs beside another one, because both share the limits. A watch-list update does not ask.
 - Code in the page can reach the lock and the heartbeat. It can make the panel wait. When it takes the lock away, the panel asks for it again.
 - The daily call count is shared across tabs.
 
@@ -221,7 +221,7 @@ These belong to one person in one workspace, so their keys start with `o:<worksp
 
 In the page itself there are only the signs that a tab is at work: the Web Lock and `chatexport:lock` (**Multiple tabs**).
 
-**Forget all local data** (Settings) clears the records above, for every workspace and person, and the copy that a version from before the extension may have left in the page's IndexedDB `chat-export`. It drops the Slack sign-in and everything else the tab holds, and asks the first question again. Today's count of requests stays, and so do saved files. It refuses, and says why, while a save or an update runs in this tab or another, and while this tab holds an update that is collected but not saved. Such an update in another tab does not stop it: the question before forgetting warns that the tab can write some of it back. Other open tabs forget what they hold and ask again, except one that is busy or holds an unsaved update. In a tab that has forgotten, nothing that began before writes records or calls Slack.
+**Forget all local data** (Settings) clears the records above, for every workspace and person, and the copy that a version from before the extension may have left in the page's IndexedDB `chat-export`. It drops the Slack sign-in and everything else the tab holds, and asks the first question again. Today's count of requests stays, and so do saved files. It refuses, and says why, while a save or an update runs in this tab or another, and while this tab holds an update that is collected but not saved. Such an update in another tab does not stop it: the question before forgetting warns that the tab can write some of it back. Other open tabs forget what they hold and ask again, except one that is busy or holds an unsaved update. In a tab that has forgotten, nothing that began before writes records or calls Slack. An export whose file was still being saved is an exception: its name is added to `exports` when it is done.
 
 ## Capture file format (`format_version` 1)
 
