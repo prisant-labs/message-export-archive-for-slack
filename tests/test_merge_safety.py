@@ -1114,6 +1114,13 @@ class Safety(unittest.TestCase):
         (self.inbox / f["downloaded_as"]).write_text("no zip", encoding="utf-8")
         self.assertEqual([x.split(": ")[0] for x in skipped()], [f"could not copy {f['zip_entry']} from {f['downloaded_as']}"])
 
+    def test_two_skipped_files_with_one_name_are_both_listed(self):
+        for folder in ("one", "two"):
+            (self.inbox / folder).mkdir()
+            (self.inbox / folder / "chatexport_x.json").write_text("{", encoding="utf-8")
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(len(r["skipped"]), 2, r["log"])
+
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         said = []
