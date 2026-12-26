@@ -1474,7 +1474,8 @@ const mergePage = async () => {
       server.stdout.on('data', (d) => { said += d; const m = said.match(/http:\/\/127\.0\.0\.1:\d+\/\?key=[\w-]+/); if (m) done(m[0]); });
       setTimeout(() => no(new Error('merge_ui.py printed no address')), 15000);
     });
-    const csp = (await fetch(url)).headers.get('content-security-policy') || '';
+    const got = await fetch(url), csp = got.headers.get('content-security-policy') || '';
+    await got.text(); // left unread, a long page can stop Node when the server closes the connection
     check('14. the merge page sends a policy and refuses to be framed', /default-src 'none'/.test(csp) && /script-src 'sha256-/.test(csp) && /frame-ancestors 'none'/.test(csp) && /base-uri 'none'/.test(csp), csp.slice(0, 80) || 'no policy');
     page = await open(url);
     const r = await page.evaluate(`(async () => {
@@ -1550,6 +1551,86 @@ const mergePage = async () => {
       return [...document.querySelectorAll('#result table tr')].map((e) => e.textContent).find((t) => t.includes('chatexport_cap-0_C1.json')) || '';
     })()`, 30000);
     check('32. a row says how many messages of an older save a newer one no longer found', /json1 message not seen in a newer save1/.test(older), older.slice(0, 160));
+    // leave a conversation out of the files for AI assistants, on the page
+    const ai = (name) => readFileSync(path.join(work, 'ui-archive', name), 'utf8');
+    const had = /\| C1 \|/.test(ai('all-conversations.md'));
+    const chosen = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      for (let k = 0; k < 80 && !by('ai-save'); k++) await tick();
+      const one = document.querySelector('[data-ai="C1"]'), before = one.checked;
+      one.click();
+      const days = by('ai-days'); days.value = '7'; days.dispatchEvent(new Event('input'));
+      const unsaved = by('ai-said').textContent;
+      by('ai-save').click();
+      for (let k = 0; k < 100 && !/^Saved/.test(by('ai-said')?.textContent || ''); k++) await tick();
+      return { before, unsaved, said: by('ai-said').textContent, count: by('ai-count').textContent, after: document.querySelector('[data-ai="C1"]').checked,
+        page: by('ai').textContent, csp: window.__csp };
+    })()`, 30000);
+    check('94. what the merge page leaves out of the files for AI assistants is out of them at once', had && chosen.before && !chosen.after && chosen.unsaved === 'Not saved yet.'
+      && chosen.said === 'Saved. The two files were written again.' && chosen.count === 'Conversations (0 of 1 go in)' && /every conversation\.md and the viewer still hold everything/.test(chosen.page)
+      && !/\| C1 \|/.test(ai('all-conversations.md')) && /1 conversation was left out by choice/.test(ai('all-conversations.md')) && /the 7 days before/.test(ai('recent-conversations.md')) && !chosen.csp.length, JSON.stringify(chosen).slice(0, 200));
+    // a save made by a newer extension than the scripts
+    save('cap-4', 13, (c) => { c.capture.tool_version = '99.0.0'; });
+    const newer = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100));
+      document.getElementById('result').innerHTML = '';
+      document.getElementById('merge').click();
+      for (let k = 0; k < 100 && !document.querySelector('#result .note'); k++) await tick();
+      return [...document.querySelectorAll('#result .note')].map((e) => e.textContent);
+    })()`, 30000);
+    check('95. the merge page says once that the extension is newer than the merge scripts', /^Done\. 1 capture merged\./.test(newer[0])
+      && newer.filter((t) => /^The extension is newer than the merge scripts: it is version 99\.0\.0, they are version [\d.]+\. Update the merge scripts\.$/.test(t)).length === 1, newer.join(' | ').slice(0, 200));
+    // the saved choice gets damaged: the ticks the page then shows are not what was chosen
+    const choiceFile = path.join(work, 'ui-archive', 'ai-files-choice.json');
+    writeFileSync(choiceFile, '{half');
+    const broken = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      by('refresh').click();
+      for (let k = 0; k < 100 && !document.querySelector('#ai .note'); k++) await tick();
+      return { note: document.querySelector('#ai .note')?.textContent || '', said: by('ai-said').textContent };
+    })()`, 30000);
+    check('96. the merge page says that the ticks beside a damaged choice are not the earlier choice', /What is ticked here is not what you chose before/.test(broken.note)
+      && /Untick again what must stay out/.test(broken.note) && !/Saved/.test(broken.said), JSON.stringify(broken).slice(0, 200));
+    // a change made while a save waits, as it does while an automatic merge holds the archive
+    writeFileSync(choiceFile, JSON.stringify({ format_version: 1, leave_out_direct: false, leave_out: [], recent_days: 30 }));
+    const holder = spawn(PYTHON, ['-c', 'import sys\nsys.path.insert(0, sys.argv[1])\nimport merge\nwith merge.archive_lock(sys.argv[2]):\n    print("held", flush=True)\n    sys.stdin.read()',
+      tool, path.join(work, 'ui-archive')], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' }, stdio: ['pipe', 'pipe', 'inherit'] });
+    let pending;
+    try {
+      await new Promise((done, no) => { holder.stdout.once('data', done); setTimeout(() => no(new Error('the archive was not locked')), 15000); });
+      pending = await page.evaluate(`(async () => {
+        const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+        by('refresh').click();
+        for (let k = 0; k < 100 && document.querySelector('#ai .note'); k++) await tick();
+        document.querySelector('[data-ai="C1"]').click();
+        window.__button = by('ai-save');
+        window.__button.click();
+        for (let k = 0; k < 5; k++) await tick();
+        by('ai-days').value = '9'; by('ai-days').dispatchEvent(new Event('input'));
+        return { waiting: by('ai-save') === window.__button && window.__button.disabled };
+      })()`, 30000);
+    } finally { holder.stdin.end(); }
+    const after = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      for (let k = 0; k < 150 && by('ai-save') === window.__button; k++) await tick();
+      return { days: by('ai-days').value, said: by('ai-said').textContent, ticked: document.querySelector('[data-ai="C1"]').checked };
+    })()`, 30000);
+    check('97. a change made while a save waits stays on the merge page, marked as not saved', pending.waiting && after.days === '9' && after.said === 'Not saved yet.' && !after.ticked
+      && /"recent_days": 30/.test(ai('ai-files-choice.json')), JSON.stringify([pending, after]));
+    // save that change too, then let another tab save something else under this one
+    const press = () => page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id), button = by('ai-save'), alerts = [];
+      window.alert = (m) => alerts.push(m);
+      button.click();
+      for (let k = 0; k < 100 && by('ai-save') === button; k++) await tick();
+      return { alerts, days: by('ai-days').value, said: by('ai-said').textContent };
+    })()`, 30000);
+    const next = await press();
+    writeFileSync(choiceFile, JSON.stringify({ format_version: 1, leave_out_direct: true, leave_out: [], recent_days: 30 }));
+    await page.evaluate(`(() => { const days = document.getElementById('ai-days'); days.value = '5'; days.dispatchEvent(new Event('input')); })()`);
+    const stale = await press();
+    check('98. a choice saved in another tab is not undone, and the merge page then shows it', !next.alerts.length && next.said === 'Saved. The two files were written again.' && next.days === '9'
+      && /changed in another tab or window/.test(stale.alerts[0] || '') && stale.days === '30' && stale.said === '' && /"leave_out_direct": ?true/.test(ai('ai-files-choice.json')), JSON.stringify([next, stale]));
   } finally { await page?.close(); server.kill(); }
 };
 

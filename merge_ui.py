@@ -14,7 +14,8 @@ anywhere. It stops when you press Stop on the page, close its Terminal window,
 or after 30 minutes without the page open.
 
 Python 3 standard library only. Folders you choose are remembered in
-_local/merge-ui.json next to this script.
+_local/merge-ui.json next to this script. What you leave out of the files for AI
+assistants belongs to an archive, and is saved in the archive folder.
 """
 import argparse
 import base64
@@ -132,6 +133,7 @@ def scan(inbox, archive):
         try:
             records = archive, *merge.load_records(archive)
             out["damaged"] = merge.to_rebuild(archive, records[1])
+            out["ai"] = ai_files(archive)
         except OSError as e:
             records, out["unreadable"] = (archive, {"imported": {}}, []), str(e)
     if inbox.is_dir():
@@ -175,7 +177,29 @@ def scan(inbox, archive):
     return out
 
 
+def ai_files(archive):
+    """What goes into the files for AI assistants, and the conversations to choose from."""
+    choice, why = merge.page_choice(archive)
+    return {**choice, "problem": why, "conversations": merge.choosable(archive)}
+
+
 # ---------------------------------------------------------------- actions
+def save_ai_choice(asked):
+    """Save what goes into the files for AI assistants of the archive the page showed."""
+    choice = {k: asked.get(k) for k in ("leave_out_direct", "leave_out", "recent_days")}
+    folder = asked.get("archive")
+    if not isinstance(folder, str) or not folder.strip() or not resolve(folder).is_dir() or not merge.good_choice(choice):
+        return {"ok": False, "error": f"Nothing was saved. Give a number of days from 1 to {merge.MOST_DAYS}, or reload the page and try again."}
+    try:
+        with MERGE_LOCK:
+            written = merge.save_choice(resolve(folder), **choice, was=asked.get("was") or {})
+        if written is None:
+            return {"ok": False, "stale": True, "error": "This choice was changed in another tab or window. The page now shows it: make your change again and press Save choice."}
+        return {"ok": True, "written": written}
+    except (OSError, ValueError, SystemExit) as e:
+        return {"ok": False, "error": f"That did not work ({e}). Press Save choice again."}
+
+
 def run_merge(inbox, archive, markdown, move):
     argv = ["--inbox", str(resolve(inbox)), "--archive", str(resolve(archive))]
     if markdown:
@@ -207,8 +231,9 @@ def run_merge(inbox, archive, markdown, move):
     kept = [ln.strip()[5:] for ln in lines if ln.strip().startswith("kept ")]  # "name: why it stayed"
     late = [ln[4:].strip() for ln in lines if ln.startswith("  ~ ")]  # attachments added to a capture merged earlier
     rebuilt = [ln[4:].strip() for ln in lines if ln.startswith("  * ")]  # damaged records and copies in the archive
-    problem = next((ln for ln in lines if ln.startswith("Not everything was ")), "")
-    return {"ok": code in (0, None), "problem": problem, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped, "late": late, "rebuilt": rebuilt}
+    problem = " ".join(ln for ln in lines if ln.startswith("Not everything was "))
+    newer = " ".join(ln.strip() for ln in lines if ln.startswith("  " + merge.NEWER_EXTENSION))
+    return {"ok": code in (0, None), "problem": problem, "newer": newer, "log": log, "rows": rows, "removed": sorted(before - listing()), "kept": kept, "skipped": skipped, "late": late, "rebuilt": rebuilt}
 
 
 def merge_request(settings, asked):
@@ -321,6 +346,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"settings": s, **scan(s["inbox"], s["archive"])})
         if path == "/api/merge":
             return self.send(200, merge_request(s, body))
+        if path == "/api/ai-choice":
+            return self.send(200, save_ai_choice(body))
         if path == "/api/move-up":
             return self.send(200, move_up(s["inbox"], str(body.get("file") or "")))
         if path == "/api/open":
@@ -439,6 +466,8 @@ td.num,th.num{text-align:right; font-variant-numeric:tabular-nums}
 .opts input{margin-top:3px}
 details summary{cursor:pointer; color:var(--accent); font-weight:600; margin:6px 0}
 pre{background:var(--code); padding:10px; border-radius:7px; font-size:12px; white-space:pre-wrap; word-break:break-all; max-height:260px; overflow:auto}
+input[type=number]{font:inherit; padding:3px 7px; border:1px solid #c9d1dd; border-radius:7px; width:90px}
+.choose{max-height:300px; overflow:auto}
 .stopped{max-width:560px; margin:80px auto; text-align:center}
 </style>
 </head>
@@ -467,6 +496,8 @@ pre{background:var(--code); padding:10px; border-radius:7px; font-size:12px; whi
   <div class="row"><button class="primary" id="merge">Merge</button><span id="merge-state" class="muted"></span></div>
   <div id="result"></div>
 </section>
+
+<section class="card" id="ai" hidden></section>
 
 <section class="card" id="archive-card"></section>
 <p class="muted small">This page runs only on this computer (__HERE__/merge_ui.py) and sends nothing anywhere. It stops when you press Stop, close its Terminal window, or after 30 minutes without the page open.</p>
@@ -500,6 +531,62 @@ function table(rows, withMove){
   return `<table><tr><th>Conversation and file</th><th>Saved</th><th>Messages from / to</th><th class="num">Messages</th><th class="num">Replies</th><th>Files</th></tr>${rows.map((c) => capRow(c, withMove)).join('')}</table>`;
 }
 
+// What goes into the files for AI assistants, as ticked on the page. Ticks that are not saved yet stay until the folder changes.
+let ai = null;
+function takeAi(d){
+  if (ai && ai.archive === d.archive && ai.changed) { ai.conversations = d.ai ? d.ai.conversations : []; return; }
+  ai = d.ai ? {...d.ai, archive: d.archive, was: {leave_out_direct: d.ai.leave_out_direct, leave_out: d.ai.leave_out, recent_days: d.ai.recent_days}, off: new Set(d.ai.leave_out), changed: false, open: !!(ai && ai.open), said: ai && ai.archive === d.archive && !d.ai.problem ? ai.said : ''} : null;
+}
+function drawAi(){
+  const box = $('ai');
+  box.hidden = !ai || !(ai.conversations.length || ai.problem);
+  if (box.hidden) { box.innerHTML = ''; return; }
+  box.innerHTML = '<h2>Files for AI assistants</h2>'
+    + '<p class="muted small">Choose what goes into all-conversations.md and recent-conversations.md. It changes these two files only: every conversation.md and the viewer still hold everything. Saving writes the two files again at once if they are there; if not, the next merge with readable transcripts writes them.</p>'
+    + (ai.problem ? `<div class="note bad">The saved choice ${esc(ai.problem)}, so these two files are not written. What is ticked here is not what you chose before: only direct messages and group messages are left out, and the recent file covers 30 days. Untick again what must stay out, then press Save choice.</div>` : '')
+    + `<div class="opts"><label><input type="checkbox" id="ai-direct"> <span><b>Leave out all direct messages and group messages</b> <span class="muted">(also new ones, and any conversation whose kind is not known)</span></span></label></div>`
+    + `<p>recent-conversations.md covers the last <input type="number" id="ai-days" min="1" max="36500" value="${esc(ai.recent_days)}" aria-label="Number of days"> days before the newest save.</p>`
+    + `<details id="ai-list" ${ai.open ? 'open' : ''}><summary id="ai-count"></summary><div class="opts choose">`
+    + ai.conversations.map((c) => `<label><input type="checkbox" data-ai="${esc(c.id)}"> <span>${esc(c.label)}</span></label>`).join('')
+    + `</div></details><div class="row"><button id="ai-save">Save choice</button><span class="muted" id="ai-said"></span></div>`;
+  const ticks = box.querySelectorAll('[data-ai]');
+  const show = () => {  // without drawing the section again, which would lose the place in the list and a click on its way
+    $('ai-direct').checked = ai.leave_out_direct;
+    let n = 0;
+    ticks.forEach((b, i) => {
+      const direct = ai.leave_out_direct && ai.conversations[i].direct;
+      b.disabled = direct;
+      b.checked = !direct && !ai.off.has(b.dataset.ai);
+      if (b.checked) n++;
+    });
+    $('ai-count').textContent = `Conversations (${nf(n)} of ${nf(ticks.length)} go in)`;
+    $('ai-said').textContent = ai.changed ? 'Not saved yet.' : ai.said;
+  };
+  show();
+  const changed = () => { ai.changed = true; show(); };
+  $('ai-list').addEventListener('toggle', () => { ai.open = $('ai-list').open; });
+  $('ai-direct').addEventListener('change', () => { ai.leave_out_direct = $('ai-direct').checked; changed(); });
+  $('ai-days').addEventListener('input', () => { ai.recent_days = Number($('ai-days').value); changed(); });
+  ticks.forEach((b) => b.addEventListener('change', () => { ai.off[b.checked ? 'delete' : 'add'](b.dataset.ai); changed(); }));
+  $('ai-save').addEventListener('click', async () => {
+    $('ai-save').disabled = true;
+    const own = ai, asked = () => ({archive: own.archive, leave_out_direct: own.leave_out_direct, leave_out: [...own.off].sort(), recent_days: own.recent_days});
+    const sent = asked();
+    try {
+      const r = await api('/api/ai-choice', {...sent, was: own.was});
+      if (r.ok) {
+        own.was = {leave_out_direct: sent.leave_out_direct, leave_out: sent.leave_out, recent_days: sent.recent_days};
+        own.changed = JSON.stringify(asked()) !== JSON.stringify(sent);  // the ticks stay live while a save waits for a merge
+        own.said = r.written ? 'Saved. The two files were written again.' : 'Saved. The next merge with readable transcripts uses it.';
+      } else {
+        if (r.stale) { own.changed = false; own.said = ''; }  // the section then shows what is saved now
+        alert(r.error);
+      }
+    } catch (e) { alert(e.message); }
+    refresh();
+  });
+}
+
 function render(d){
   last = d;
   const s = d.settings;
@@ -524,6 +611,8 @@ function render(d){
     if (!r.ok) { alert(r.error); b.disabled = false; return; }
     refresh();
   }));
+  takeAi(d);
+  drawAi();
   const a = d.archive_summary;
   $('archive-card').innerHTML = `<h2>Archive</h2><p>${a.exists ? `<b>${nf(a.conversations)}</b> conversations from <b>${nf(a.captures)}</b> captures, in <span class="file">${esc(d.archive)}</span>` : 'No archive yet. The first merge creates it.'}</p>
     <div class="row"><button class="primary" id="open-viewer" ${a.viewer ? '' : 'disabled'}>Open the viewer</button><button id="open-archive" ${a.exists ? '' : 'disabled'}>Show archive folder</button></div>`;
@@ -555,6 +644,7 @@ $('merge').addEventListener('click', async () => {
     const skipped = r.skipped || [], late = r.late || [], rebuilt = r.rebuilt || [];
     const merged = r.rows.length ? `Done. ${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : late.length ? 'Done. Attachments that arrived late were added.' : skipped.length ? 'Nothing was merged. The viewer was rebuilt.' : 'Done. Nothing new to merge; the viewer was rebuilt.';
     $('result').innerHTML = (r.ok ? `<div class="note ${skipped.length ? 'warn' : 'ok'}">${merged}${nothingNew ? ` ${nothingNew} of them added nothing new (only messages the archive already had).` : ''}${r.removed.length ? ` ${nf(r.removed.length)} merged file${r.removed.length === 1 ? ' was' : 's were'} deleted from the save folder.` : ''}${late.length ? `<ul>${late.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${r.kept && r.kept.length ? ` ${nf(r.kept.length)} file${r.kept.length === 1 ? '' : 's'} stayed in the save folder:<ul>${r.kept.map((k) => `<li>${esc(k)}</li>`).join('')}</ul>` : ''}</div>` : `<div class="note bad">${esc(r.problem || 'The merge stopped with an error.')} The details are below.</div>`)
+      + (r.newer ? `<div class="note warn">${esc(r.newer)}</div>` : '')
       + (rebuilt.length ? `<div class="note warn"><b>Damaged in the archive (${nf(rebuilt.length)}):</b><ul>${rebuilt.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
       + (skipped.length ? `<div class="note warn"><b>Skipped (${nf(skipped.length)}):</b><ul>${skipped.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '')
       + (rows ? `<table><tr><th>Conversation and file</th><th class="num">New</th><th class="num">Edited</th><th class="num">Already had</th><th class="num">Files</th></tr>${rows}</table>` : '')
