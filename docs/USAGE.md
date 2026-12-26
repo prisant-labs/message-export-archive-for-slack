@@ -321,6 +321,8 @@ The files hold other people's messages, **including direct messages**. Use only 
 
 Open the conversation on the Messages page and press **Share**. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. **Copy** puts the conversation on the clipboard, to paste into a document, a mail or a chat. **Save as Markdown** saves it as a text file named after the conversation and its dates. **Print or save as PDF** opens the browser's print window with just what is being shared, threads open and saved pictures shown; choose Save as PDF there for a file. Above 2,000 messages it asks first. The person who receives it needs no tool.
 
+**Save as CSV** makes a table for Excel or Google Sheets, to sort and count: one row for each message or reply, with its time and that time's offset from UTC, the author, the text, file names, reactions and marks. A CSV holds only the messages, so the notes about filters and what was left out are not in it. So that a message cannot run as a formula, an apostrophe goes in front of `=`, `+`, `-` and `@` wherever a spreadsheet could take them for the start of a cell, which also shows on a line such as `- first point`.
+
 To share one thread, press **Share thread** beside it, folded or not. It goes out whole, first message and replies, and the filters work as below: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.
 
 - **It follows the filters at the top**, and holds every message that fits them, also the ones the page has not loaded yet.

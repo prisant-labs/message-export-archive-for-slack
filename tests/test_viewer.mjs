@@ -99,11 +99,26 @@ const SHARE = `window.__share = async (ticks = {}, stay = false, from = null) =>
   if (!stay) $('sh-close').click();
   return out;
 };
+window.__save = async (button) => { // presses a Save button and reads the file it would save; nothing reaches this computer
+  const make = URL.createObjectURL, click = HTMLAnchorElement.prototype.click;
+  let blob = null, name = '';
+  URL.createObjectURL = (b) => { blob = b; return make.call(URL, b); };
+  HTMLAnchorElement.prototype.click = function () { name = this.download; };
+  try {
+    document.getElementById(button)?.click();
+    for (let k = 0; k < 200 && !name; k++) await new Promise((r) => setTimeout(r, 5));
+  } finally { URL.createObjectURL = make; HTMLAnchorElement.prototype.click = click; }
+  return { name, type: blob ? blob.type : '', text: blob ? new TextDecoder('utf-8', { ignoreBOM: true }).decode(await blob.arrayBuffer()) : '' };
+};
 window.__print = async () => { // presses Print, and says whether the page was handed to the printer
   const had = window.__printed;
   document.getElementById('sh-print').click();
   for (let k = 0; k < 600 && window.__printed === had; k++) await new Promise((r) => setTimeout(r, 5));
   return window.__printed > had;
+};
+window.__judgeFile = ({ name, text }, bad) => { // what a saved file must never hold, whatever the data is
+  if (!name || !text) bad.add('nothing was saved');
+  if (/\\.csv$/.test(name) && /(^|[\\r\\n;])"*[=+\\-@\\t]/.test(text)) bad.add('a formula in the CSV');
 };
 window.__judgeShare = ({ html, md }, bad) => { // nothing but plain tags, and nothing in either text that opens or loads by itself
   const t = document.createElement('template'); t.innerHTML = html;
@@ -151,7 +166,9 @@ const EXERCISE = `(async () => {
     const thumb = document.querySelector('.thumb');
     if (thumb) { thumb.click(); scan(); document.getElementById('lb-close').click(); }
     const sent = await window.__share({ 'sh-files': true, 'sh-reacts': true, 'sh-notices': true, 'sh-gone': true }, true); scan();
-    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
+    if (!await window.__print()) bad.add('nothing was printed'); scan(); window.dispatchEvent(new Event('afterprint'));
+    for (const id of ['sh-csv']) window.__judgeFile(await window.__save(id), bad);
+    document.getElementById('sh-close').click();
     window.__judgeShare(sent, bad); if (!sent.count || !sent.md || !sent.html) bad.add('nothing was shared');
     for (const key of all('#transcript [data-share]').map((b) => b.dataset.share).slice(0, 4)) { const one = await window.__share({ 'sh-files': true, 'sh-gone': true }, true, key); scan(); window.__judgeShare(one, bad); document.getElementById('sh-close').click(); }
     for (let k = 0; k < all('#rail [data-open]').length; k++) { all('#rail [data-open]')[k].click(); scan(); }
@@ -1190,6 +1207,105 @@ const shareActions = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- the other formats
+// Text that a spreadsheet would run as a formula, or that could break a line of CSV, in every place a stranger writes
+const sheet = () => {
+  const d = (when, x, more) => at(`2026-${when}:00Z`, x, more), first = d('03-28T12:00', '=1+1', { r: 1, re: [['+1', 3], ['tada', 1]] });
+  const data = only([first,
+    d('03-28T12:05', 'a "quoted", line\n=2+2\n- a point\r\nwait;@SUM(A1);"=3+3"', { u: 'U2', p: first.t, o: 1, e: 1 }),
+    d('03-30T12:00', '<@U2> said <https://x.test/a|here> &amp; &lt;b&gt;', { u: 'U3', v: 1, d: '2026-05-02T00:00:00Z', f: [['-plan; =x.pdf', 'conversations/a_C1/attachments/F1_plan.pdf', 10, 'application/pdf', 'https://example.com/slack-file'], ['logo.png', null, 10, 'image/png', '']] }),
+    d('03-30T12:05', '', { u: 'B1', s: 'bot_message', a: [{ k: 'preview', by: '+example', t: '@title', l: 'https://x.test/p', x: '=in a preview' }] })]);
+  data.conversations[0].label = '=alpha';
+  data.names = { U1: '@Ada', U2: 'Bea', U3: '-Cy', B1: 'Builder' };
+  return data;
+};
+// CSV as a spreadsheet reads it: quoted cells can hold commas, quotes and line breaks
+const csvRows = (text) => {
+  const rows = [[]];
+  let cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
+    else if (c === '\r' && text[i + 1] === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); i++; }
+    else cell += c;
+  }
+  rows.pop();
+  return rows;
+};
+const csvFile = async () => {
+  const archive = path.join(work, 'sheet'), data = sheet(), [a, b, c, e] = data.messages.map((m) => `C1-${m.t}`);
+  build([{ archive, data }, { archive: path.join(work, 'sheet-plan'), data: plan() }]);
+  let page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'Europe/London');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = await window.__share({ 'sh-reacts': true }, true);
+      const all = await window.__save('sh-csv'), said = document.getElementById('sh-said').textContent, note = document.getElementById('share').innerText;
+      await window.__share({ 'sh-reacts': false, 'sh-files': false }, true);
+      return { count: out.count, all, said, note, bare: await window.__save('sh-csv') };
+    })()`);
+    const rows = csvRows(r.all.text.slice(1)), B = '=alpha', A = `'${B}`;
+    const want = [
+      ['sent_at', 'utc_offset', 'conversation', 'author', 'text', 'is_reply', 'thread_started', 'files', 'reactions', 'edited', 'possibly_deleted', 'message_id', 'marks'],
+      ['2026-03-28 12:00', '+00:00', A, "'@Ada", "'=1+1", 'no', '2026-03-28 12:00', '', "'+1 3; tada 1", '', '', a, ''],
+      ['2026-03-28 12:05', '+00:00', A, 'Bea', 'a "quoted", line\n\'=2+2\n\'- a point\nwait;\'@SUM(A1);\'"=3+3"', 'yes', '2026-03-28 12:00', '', '', 'yes', '', b, 'from another company'],
+      ['2026-03-30 13:00', '+01:00', A, "'-Cy", "'@Bea said here (https://x.test/a) & <b>", 'no', '', "'-plan; =x.pdf; logo.png", '', '', 'yes', c, 'changed'],
+      ['2026-03-30 13:05', '+01:00', A, 'Builder', "Link preview: +example\n'@title (https://x.test/p)\n'=in a preview", 'no', '', '', '', '', '', e, 'app'],
+    ];
+    const off = rows.flatMap((row, i) => row.map((x, k) => (x === want[i]?.[k] ? null : `row ${i} ${want[0][k]}: ${JSON.stringify(x)}`))).filter(Boolean);
+    quiet('83. a CSV has one row for each message the window counts, and a message =1+1 is text in it', r.count === 4 && rows.length === 5 && !off.length && r.all.text.startsWith('\ufeffsent_at,') && /;?charset=utf-8/.test(r.all.type)
+      && r.all.name === '=alpha_2026-03-28_2026-03-30.csv' && /^The browser saves 4 messages as /.test(r.said), [off.slice(0, 4), r.count, r.all.name, r.all.type, r.said]);
+    // Excel in many countries splits lines at semicolons, where quotes in the middle of a cell mean nothing
+    const loose = r.all.text.slice(1).split(/[\r\n;]/).map((s) => s.replace(/^"+/, '')).filter((s) => /^[=+\-@\t]/.test(s));
+    quiet('84. no formula starts a cell also where a spreadsheet splits at semicolons and lines, and the window speaks of the apostrophe', !loose.length && /apostrophe/.test(r.note), [loose, r.note.slice(-300)]);
+    const bare = csvRows(r.bare.text.slice(1));
+    quiet('85. with file names and reactions off, a CSV holds neither, and it never holds a path or an address of a file', bare.length === 5 && bare.slice(1).every((row) => row[7] === '' && row[8] === '') && !/plan|logo|tada/.test(r.bare.text)
+      && !/attachments|slack-file|F1_/.test(r.all.text + r.bare.text), bare.map((row) => [row[4], row[7], row[8]]));
+  } finally { await page.close(); }
+
+  page = await open(pathToFileURL(path.join(work, 'sheet-plan', 'viewer.html')).href, 'UTC');
+  try {
+    const r = await page.evaluate(`(async () => {
+      const out = [];
+      for (const [filters, ticks] of [[{}, {}], [{ q: 'zebra' }, { 'sh-only': true }], [{ from: '2026-04-02', to: '2026-04-02' }, {}], [{}, { 'sh-gone': false }]]) {
+        document.getElementById('reset').click();
+        for (const [id, v] of Object.entries(filters)) { document.getElementById(id).value = v; document.getElementById(id).dispatchEvent(new Event(id === 'q' ? 'input' : 'change')); }
+        await new Promise((r) => setTimeout(r, 260));
+        const shared = await window.__share(ticks, true);
+        out.push({ count: shared.count, csv: (await window.__save('sh-csv')).text });
+        document.getElementById('sh-close').click();
+      }
+      return out;
+    })()`, 30000);
+    const rows = r.map((s) => csvRows(s.csv.slice(1)).slice(1));
+    quiet('86. with filters and ticks too, a CSV has as many rows as the window counts, replies with the time their thread started', r.every((s, i) => s.count > 0 && rows[i].length === s.count) && JSON.stringify(r.map((s) => s.count)) === '[11,3,6,9]'
+      && rows[2].filter((row) => row[5] === 'yes' && row[6] === '2026-03-03 10:00').length > 0 && rows[0].some((row) => row[5] === 'yes' && row[6] === '2026-03-20 09:00'), [r.map((s) => s.count), rows.map((x) => x.length), rows[0].map((row) => row[6])]);
+  } finally { await page.close(); }
+};
+// A conversation's name in the name of a saved file: what Windows does not allow, what it keeps for itself, and a very long one
+const fileNames = async () => {
+  const labels = ['#a<b>:"c/d\\e|f?g*', '#CON', 'con.notes', `#${'long name '.repeat(60)}`], data = only(labels.map((_, c) => ({ ...at('2026-03-03T10:00:00Z'), c })));
+  data.conversations = labels.map((label, i) => ({ id: `C${i}`, label, type: 'channel' }));
+  build([{ archive: path.join(work, 'names'), data }]);
+  const page = await open(pathToFileURL(path.join(work, 'names', 'viewer.html')).href, 'UTC');
+  try {
+    const names = await page.evaluate(`(async () => {
+      const out = [];
+      for (const label of ${JSON.stringify(labels)}) {
+        [...document.querySelectorAll('#convList .crow')].find((b) => b.querySelector('b').textContent === label.replace(/^#/, '')).click();
+        document.getElementById('shareBtn').click();
+        out.push((await window.__save('sh-csv')).name);
+        document.getElementById('sh-close').click();
+      }
+      return out;
+    })()`);
+    const tail = '_2026-03-03_2026-03-03.csv';
+    quiet('87. the name of a saved file holds nothing that Windows refuses, whatever the conversation is called', JSON.stringify(names.slice(0, 3)) === JSON.stringify([`a_b_c_d_e_f_g_${tail}`, `CON${tail}`, `_con.notes${tail}`])
+      && names[3].startsWith('long name long name ') && names[3].endsWith(tail) && names[3].length <= 120 + tail.length, names);
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -1306,7 +1422,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, coverageBars, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, appContent, zoneNamed, () => sharedWhole(path.join(work, 'archive')), sameText, shareChoices, threadShares, printing, goneSetting, shareActions, csvFile, fileNames], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
