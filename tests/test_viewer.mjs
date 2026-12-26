@@ -342,7 +342,7 @@ const hostileData = async () => {
   check('10. the made-up archive with nothing hostile in it passes the same checks', !plain.wrong.length, plain.wrong.slice(0, 3).join('; '));
   const wrong = new Map(FIELDS.map(([name]) => [name, new Set()]));
   await few(cases, async (c, i) => {
-    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' ? 'a' : '');
+    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.f\.\d\.0$/.test(c.where) ? 'a' : '');
     for (const w of r.wrong) wrong.get(c.name).add(w);
   });
   for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
@@ -388,9 +388,15 @@ const longText = async () => {
   try {
     page = await open(pathToFileURL(path.join(work, 'long', 'viewer.html')).href);
     const took = await page.evaluate(`[...document.querySelectorAll('#convList .crow')].map((_, i) => { const t = performance.now(); document.querySelectorAll('#convList .crow')[i].click(); return Math.round(performance.now() - t); })`, 30000);
-    slow = took.length === LONG.length && took.every((ms) => ms < 1000) ? '' : `${took.join(', ')} ms`;
+    const found = await page.evaluate(`(async () => {
+      const q = document.getElementById('q'), count = document.getElementById('count'), t = performance.now();
+      q.value = 'reply'; q.dispatchEvent(new Event('input'));
+      while (!count.textContent) await new Promise((r) => setTimeout(r, 10));
+      return Math.round(performance.now() - t) - 200; // the box waits this long for more typing
+    })()`, 30000);
+    slow = took.length === LONG.length && took.every((ms) => ms < 1000) && found < 1000 ? '' : `${took.join(', ')} ms to open, ${found} ms to search`;
   } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
-  check('18. messages of 200,000 characters open in under a second each', !slow, slow);
+  check('18. messages of 200,000 characters open and are searched in under a second each', !slow, slow);
 };
 
 // ---------------------------------------------------------------- saved files that are pages
@@ -431,6 +437,36 @@ const linkEntities = async () => {
     const links = [['https://x.test/a?b=1&c=2', 'R&D <notes>'], ['https://x.test/?d=3&e=4', 'https://x.test/?d=3&e=4'], ['mailto:r&d@x.test', 'mail R&D']];
     check('21. links, labels and mentions that hold &, < or > read and open as written', JSON.stringify(r.links) === JSON.stringify(links)
       && r.text.endsWith(' #q&a @r&d May & June @U9 not & linked &lt;'), JSON.stringify(r));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- search finds what is on the screen
+const searches = async () => {
+  const archive = path.join(work, 'search'), day = (n) => `2026-09-10T0${n}:00:00Z`;
+  build([{ archive, data: only([
+    at(day(0), 'R&amp;D <@U2> in <#C1|ops-room> with <!subteam^S1|@crew>'),
+    at(day(1), 'the plan is *very* important :tada:', { f: [['Q&A plan.pdf', 'conversations/a_C1/attachments/plan.pdf', 10, 'application/pdf', '']] }),
+    at(day(2), 'base camp: <https://x.test/report?q=1&amp;z=2|here> R&amp;D'),
+    at(day(3), '&lt;draft&gt; run `_init_` first'),
+  ]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  // what is typed, how many of the four messages match, and what is marked
+  const WANTED = [['r&d', 2, ['R&D', 'R&D']], ['@bea', 1, ['@Bea']], ['ops-room', 1, ['ops-room']], ['@crew', 1, ['@crew']],
+    ['very important', 1, []], ['very', 1, ['very']], ['🎉', 1, ['🎉']], [':tada:', 1, []], ['q&a plan', 1, ['Q&A plan']], ['x.test/report?q=1&z=2', 1, []],
+    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []]];
+  try {
+    const got = await page.evaluate(`(async () => {
+      const q = document.getElementById('q'), texts = () => [...document.querySelectorAll('#transcript .body, #transcript .fcard')].map((e) => e.textContent);
+      const before = texts(), out = [];
+      for (const word of ${JSON.stringify(WANTED.map(([w]) => w))}) {
+        q.value = word; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
+        const n = document.getElementById('count').textContent.split(' ')[0];
+        out.push([word, Number(n || 4), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t))]);
+      }
+      return out;
+    })()`, 30000);
+    const wrong = got.filter(([, n, marks, same], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same);
+    check('22. search finds names, files, link addresses and text as shown, and marks it without changing it', got.length === WANTED.length && !wrong.length, JSON.stringify(wrong.slice(0, 4)));
   } finally { await page.close(); }
 };
 
@@ -498,7 +534,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

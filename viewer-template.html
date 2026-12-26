@@ -340,7 +340,7 @@ td.files a{white-space:nowrap}
     c: m.c, t: str(m.t), p: str(m.p), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
-    ms: secs(m.t) * 1000, lower: str(m.x).toLowerCase(),
+    ms: secs(m.t) * 1000, find: null,
   }));
   msgs.sort((a, b) => a.ms - b.ms);
   const byKey = new Map(msgs.map((m) => [`${m.c}:${m.t}`, m]));
@@ -364,12 +364,49 @@ td.files a{white-space:nowrap}
   const minMs = msgs.length ? msgs[0].ms : Date.now();
   const maxMs = msgs.length ? msgs[msgs.length - 1].ms : Date.now();
 
+  // Slack writes & < > as entities, in the text and inside <...>. Decode each piece after it is cut out, never before.
+  const unent = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+  // What a <...> token shows, and where it leads when it is a link. The reader and the search both go by this.
+  const token = (inner) => {
+    const p = inner.split('|').map(unent), first = p[0];
+    if (first[0] === '@') return { shown: `@${nameOf(first.slice(1))}`, cls: 'mention' };
+    if (first[0] === '#') return { shown: `#${p[1] || first.slice(1)}`, cls: 'mention' };
+    if (first[0] === '!') {
+      const kind = first.slice(1).split('^')[0];
+      return kind === 'date' ? { shown: p[1] || '' } : { shown: `@${(p[1] || kind).replace(/^@/, '')}`, cls: 'mention loud' };
+    }
+    return { shown: p[1] || first, url: first };
+  };
+
+  // What a search looks through, worked out once for each message, at the first search: the text as it reads, with
+  // and without its formatting marks, the addresses of its links and the names of its files.
+  const findText = (m) => {
+    if (m.find != null) return m.find;
+    const links = [];
+    const read = m.x.split(/<([^<>\n]+)>/).map((s, i) => {
+      if (!(i % 2)) return unent(s);
+      const t = token(s);
+      if (t.url != null) links.push(t.url);
+      return t.shown;
+    }).join('');
+    const bare = read.replace(/```/g, '').replace(/`([^`\n]+)`/g, '$1').replace(/(^|\n)> ?/g, '$1')
+      .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1$2').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2').replace(/(^|[\s(])~([^~\n]+)~/g, '$1$2')
+      .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => emojiFor(n) || all);
+    const files = m.f.flatMap(([name, local]) => (isPage(local) ? [name, local.split(/[\\/]/).pop()] : [name])); // a saved page's card shows its real name
+    return (m.find = [read, bare === read ? '' : bare, ...links, ...files].join('\n').toLowerCase());
+  };
+
+  // Text as HTML, with what was searched for marked. It cuts the text before escaping it, so no mark lands in an entity.
+  const marked = (text, q) => (q ? String(text).split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'))
+    .map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join('') : esc(text));
+
   const filtered = () => {
     const q = F.q.trim().toLowerCase();
     const lo = F.from ? new Date(`${F.from}T00:00:00`).getTime() : -Infinity;
     const [y, mo, d] = (F.to || '').split('-').map(Number);
     const end = F.to ? new Date(y, mo - 1, d + 1).getTime() : Infinity; // the next day's start: the last hour of a day can come twice
-    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || m.lower.includes(q) || nameOf(m.u).toLowerCase().includes(q)));
+    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || findText(m).includes(q) || nameOf(m.u).toLowerCase().includes(q)));
   };
 
   // ------------------------------------------------------------ tooltip
@@ -671,9 +708,6 @@ td.files a{white-space:nowrap}
     return e ? `<span class="emo" title=":${esc(n)}:">${e}</span>` : all;
   })).join('');
 
-  // Slack writes & < > as entities, in the text and inside <...>. Decode each piece after it is cut out, never before.
-  const unent = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-
   const linkify = (raw, hl) => {
     // Slack text: entities for & < >, and <...> tokens for links and mentions
     const parts = [];
@@ -689,15 +723,9 @@ td.files a{white-space:nowrap}
     };
     while ((mt = re.exec(raw))) {
       parts.push(fmt(raw.slice(last, mt.index)));
-      const inner = mt[1];
-      if (inner[0] === '@') parts.push(`<span class="mention">@${esc(nameOf(inner.slice(1).split('|')[0]))}</span>`);
-      else if (inner[0] === '#') { const p = inner.slice(1).split('|').map(unent); parts.push(`<span class="mention">#${esc(p[1] || p[0])}</span>`); }
-      else if (inner[0] === '!') {
-        const p = inner.slice(1).split('|').map(unent), kind = p[0].split('^')[0];
-        if (kind === 'date') parts.push(esc(p[1] || ''));
-        else parts.push(`<span class="mention loud">@${esc((p[1] || kind).replace(/^@/, ''))}</span>`);
-      }
-      else { const [url, label] = inner.split('|').map(unent); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
+      const t = token(mt[1]);
+      if (t.url != null && /^(https?:|mailto:)/i.test(t.url)) parts.push(`<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.shown)}</a>`);
+      else parts.push(t.cls ? `<span class="${t.cls}">${esc(t.shown)}</span>` : esc(t.shown));
       last = re.lastIndex;
     }
     parts.push(fmt(raw.slice(last)));
@@ -708,9 +736,9 @@ td.files a{white-space:nowrap}
     const balanced = (s) => ['a', 'span', 'b', 'i', 's', 'code'].every((t) => (s.match(new RegExp(`<${t}[\\s>]`, 'g')) || []).length === (s.match(new RegExp(`</${t}>`, 'g')) || []).length);
     // Bold that wraps a mention or channel name spans two pieces above; join it here (never across a link)
     html = html.replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s).,!?:;<`\u2014\u2013'"\u2019\u201d]|$)/g, (all, a, b) => balanced(b) ? `${a}<b>${b}</b>` : all);
-    if (hl) {
-      const q = hl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + b.replace(new RegExp(`(${esc(q)})`, 'gi'), '<mark>$1</mark>'));
+    if (hl) { // only the text between tags, and as it reads: the entities are undone first and written again by marked()
+      const was = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + marked(b.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => was[e]), hl));
     }
     return html;
   };
@@ -792,10 +820,10 @@ td.files a{white-space:nowrap}
     const imgs = [], cards = [];
     for (const [name, local, size, mime, link] of (m.f || [])) {
       if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
-      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${esc(local.split(/[\\/]/).pop())}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
-      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
