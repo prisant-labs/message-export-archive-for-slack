@@ -46,7 +46,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AGREE, PYTHON, ROOT, attachWorker, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, openTab, pressButton, runParts, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, openTab, pressButton, readyWorker, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -97,7 +97,7 @@ try {
   await sleep(1500);
   ({ id: extId } = await send('Extensions.loadUnpacked', { path: EXT }));
   const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
-  const swSid = await attachWorker(browser, extId, page, () => send('Extensions.loadUnpacked', { path: EXT }));
+  const swSid = await readyWorker(browser, extId, page, () => send('Extensions.loadUnpacked', { path: EXT }));
   await send('Page.enable', {}, page);
   await sleep(2000);
   // Records belong to a person in a workspace; the checks below are all about the one signed in here
@@ -273,7 +273,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       await pressButton(send, otherId, both); await sleep(1000);
     }
     const present = await evalIn(both, theirPanel);
-    const otherSid = await attachWorker(browser, otherId, both);
+    const otherSid = await readyWorker(browser, otherId, both);
     await click(both);
     await until(both, ready, 'the panel to connect beside another copy');
     await atPanel(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
@@ -586,7 +586,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
         await send('Target.closeTarget', { targetId: sw.targetId });
         const r8 = await ended();
-        const newSid = await attachWorker(browser, extId, page); s = await store(newSid);
+        const newSid = await readyWorker(browser, extId, page); s = await store(newSid);
         const fresh = await evalIn(newSid, '!self.realDownload');
         check('19h. a background worker that was stopped during a download is asked again, and the save counts', written && fresh && /Saved \d+ messages/.test(r8.said) && !!point(s, 'D0SELFDM')
           && inDir().filter((f) => !had.includes(f)).length === 1 && !loose().length, r8.said.slice(0, 120));
@@ -903,18 +903,25 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
     // 14e. "Allow access to file URLs" off (some browsers start that way). Switching it reloads the extension.
     writeFileSync(snip, readFileSync(snip, 'utf8').replace("const TOOL_VERSION = '9.9.9';", `const TOOL_VERSION = '${loaded}';`));
-    const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
-    const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
-    await sleep(1500);
-    // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
-    await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
-    await evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: false }).then(() => true)`);
-    await sleep(1500);
-    await send('Target.closeTarget', { targetId: ep });
-    await send('Page.reload', {}, page);
-    await sleep(2000);
-    await click();
-    await until(page, ready, 'the panel to connect again');
+    // Now and then the browser then says that the extension is on and never starts its background worker, so that the button
+    // does nothing. It does that to any extension, and loading it again helps, so the switch is turned once more.
+    for (let k = 1; ; k++) {
+      const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
+      const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
+      const fileAccess = (on) => evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: ${on} }).then(() => true)`);
+      await sleep(1500);
+      // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
+      await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
+      if (k > 1) { await fileAccess(true); await sleep(1500); }
+      await fileAccess(false);
+      await sleep(1500);
+      await send('Target.closeTarget', { targetId: ep });
+      await send('Page.reload', {}, page);
+      await sleep(2000);
+      await click();
+      if (await until(page, ready, 'the panel to connect again', k < 4 ? 30000 : 120000).catch((e) => { if (k === 4) throw e; })) break;
+      console.log(`note: the button does nothing after the extension was loaded again, turning the switch once more (${k})`);
+    }
     const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
     const denied = await pressViewer();
     const files2 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;

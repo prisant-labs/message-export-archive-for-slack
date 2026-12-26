@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, ROOT as OPEN, attachWorker, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, panelWorlds, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT as OPEN, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, panelWorlds, pressButton, readyWorker, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,16 +47,7 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null; // looked for only before the first panel, and right after a reload has cut the old one off
   const again = () => send('Extensions.loadUnpacked', { path: ext });
-  const findWorker = async (sid) => {
-    // A worker that has only just started has no chrome.* yet. One that does not answer at all is asked again from the start
-    for (let k = 0, silent = 0, w = await attachWorker(browser, extId, sid, again); ; k++) {
-      const r = await send('Runtime.evaluate', { expression: `typeof chrome !== 'undefined' && !!chrome.storage`, returnByValue: true }, w, 5000).catch((e) => ({ why: e.message }));
-      if (r.result && r.result.value) { worker = w; return; }
-      if (k === 100 || silent === 5) throw new Error(`the extension background worker started but never became ready${r.why ? `: ${r.why}` : ''}`);
-      if (r.why) { console.log(`note: the extension background worker did not answer, attaching again (${++silent})`); w = await attachWorker(browser, extId, sid, again); }
-      await sleep(100);
-    }
-  };
+  const findWorker = async (sid) => { worker = await readyWorker(browser, extId, sid, again); };
 
   const rig = {
     origin, profile, ext, downloads, dialogs, answers,
