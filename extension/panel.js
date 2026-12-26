@@ -1457,9 +1457,11 @@
     take: () => {
       const beat = () => localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() }));
       beat();
+      clearInterval(Lock.timer); // it can be taken again while it is held
       Lock.timer = setInterval(beat, 4000);
     },
     release: () => {
+      if (isBusy() || (batch && batch.saving)) return; // an update holds it until its file is written
       clearInterval(Lock.timer); Lock.timer = null;
       try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); if (l && l.tab === TAB_ID) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
     },
@@ -2677,7 +2679,7 @@
   const saveBatch = async () => {
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
-    b.saving = true; b.error = ''; render(true);
+    b.saving = true; b.error = ''; Lock.take(); render(true);
     try {
       const held = b.held.slice();
       const [name, zip] = await batchFile(held);
@@ -2694,6 +2696,7 @@
       return false;
     } finally {
       b.saving = false;
+      Lock.release();
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       if (!b.live) announceBatch(b);
       render(true);
@@ -2718,6 +2721,7 @@
     if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now, so nothing was updated.', 'err'); return; }
     batchStop = false;
     const b = batch = { live: true, one: settings.batchZip !== false, items, held: [], files: [], saving: false, error: '', startedAt: Date.now(), ms: 0 };
+    Lock.take();
     window.addEventListener('beforeunload', keepTabOpen);
     flashMsg = null;
     render(true);
@@ -2749,6 +2753,7 @@
       items.forEach((i) => { if (i.state === 'waiting' || i.state === 'running') i.state = 'notrun'; });
     } finally {
       b.live = false; b.ms = Date.now() - b.startedAt;
+      Lock.release();
       announceBatch(b);
       if (!b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       render(true);

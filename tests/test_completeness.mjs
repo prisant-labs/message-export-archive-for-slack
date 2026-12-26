@@ -279,6 +279,49 @@ const PARTS = {
         const who = await tab.who(), read = await tab.run(`return $('.said').textContent;`);
         return [f.first && who === 'Not connected' && /was forgotten/.test(read) && await nothingLeft(), { who, read, left: await records() }];
       });
+
+      // ---- and while another tab is writing the file of an update
+      const watched = { ...list0, [`${SAM}watch`]: [W('C0GENERAL'), W('C0RANDOM')] };
+      const batchDownloads = (then) => rig.inWorker(`(() => { self.realDownload = self.realDownload || chrome.downloads.download.bind(chrome.downloads); self.go = null;
+        chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport-batch') ? ${then} : self.realDownload(o)); return true; })()`);
+      const waits = `new Promise((res, rej) => { self.go = () => self.realDownload(o).then(res, rej); })`;
+      const realDownloads = () => rig.inWorker('(() => { chrome.downloads.download = self.realDownload || chrome.downloads.download; return true; })()');
+      const writing = async () => { for (let k = 0; k < 500 && !await rig.inWorker('!!self.go'); k++) await sleep(50); };
+      const locked = () => tab.pageSays(`localStorage.getItem('chatexport:lock')`);
+      const updating = async (then) => {
+        await tab.close(); if (tab2) await tab2.close().catch(() => {});
+        await afresh(rig, watched);
+        tab = await rig.open('/client/T0MOCK/C0SUPPORT'); tab2 = await rig.open('/client/T0MOCK/C0SUPPORT');
+        await batchDownloads(then);
+        await tab2.show('watch');
+        await tab2.run(`window.confirm = () => true; $('[data-act=update-all]').click(); return begun();`);
+      };
+      const collected = (what) => tab2.until(`(() => { const c = $('[data-est=continue]'); if (c) { c.click(); return null; } return ${what}; })()`, 'the update to get to its file');
+      const refusedWhileWriting = async () => {
+        await writing();
+        const [ok, detail] = await refusedNow(tab, /another Slack tab/);
+        await rig.inWorker('(() => { self.go(); return true; })()');
+        await tab2.until(`!window.__chatExport.isRunning() && !$('[data-act=b-again]')`, 'the file to be saved');
+        await sleep(300);
+        const lock = await locked();
+        return [ok && lock === null, { ...detail, lock }];
+      };
+      await step('30. nor while another Slack tab writes the file of an update, and afterwards nothing is held back', async () => {
+        try {
+          await updating(waits);
+          await collected(`/Saving the file/.test(text())`);
+          return await refusedWhileWriting();
+        } finally { await realDownloads(); }
+      });
+      await step('31. nor while it writes that file again after a failure', async () => {
+        try {
+          await updating(`Promise.reject(new Error('download interrupted: FILE_NO_SPACE'))`);
+          await collected(`!!$('[data-act=b-again]')`);
+          await batchDownloads(waits);
+          await tab2.run(`$('[data-act=b-again]').click(); return true;`);
+          return await refusedWhileWriting();
+        } finally { await realDownloads(); }
+      });
     } finally { await rig.stop(); }
   },
 
