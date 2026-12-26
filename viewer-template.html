@@ -1198,6 +1198,7 @@ td.files a{white-space:nowrap}
     const unwanted = (m) => (isSys(m) && !o.notices ? 'notices' : m.d && !o.gone ? 'gone' : '');
     const mine = msgs.filter((m) => m.c === c && (!thread || rootOf(m) === thread));
     const roots = new Set(mine.filter((m) => hit(m) && !unwanted(m)).map(rootOf)); // the threads with a match in them
+    if (thread) roots.add(thread); // asked for by name, so it stays also when its only match does not go out
     const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
     for (const m of mine) {
       if (!hit(m) && !roots.has(rootOf(m))) continue; // the filters leave it out, and they are named

@@ -826,7 +826,7 @@ const threadShares = async () => {
   build([{ archive: path.join(work, 'thread'), data }]);
   page = await open(pathToFileURL(path.join(work, 'thread', 'viewer.html')).href, 'UTC');
   const ask = (filters, key, ...ticks) => page.evaluate(`(async () => { document.getElementById('reset').click(); ${setTo(filters)} const out = [];
-    for (const t of ${JSON.stringify(ticks)}) { const one = await window.__share(t, true, '${key}'); one.labels = [...document.querySelectorAll('#sh-scope label, #sh-dates label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()); document.getElementById('sh-close').click(); out.push(one); } return out; })()`, 20000);
+    for (const t of ${JSON.stringify(ticks)}) { const one = await window.__share(t, true, '${key}'); one.off = document.getElementById('sh-copy').disabled; one.labels = [...document.querySelectorAll('#sh-scope label, #sh-dates label')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()); document.getElementById('sh-close').click(); out.push(one); } return out; })()`, 20000);
   const texts = (s) => cutUp(s.md).map((m) => m.text), WHOLE = '["the question","zebra one","late answer","told everyone","zebra regret"]';
   try {
     const [plain] = await ask({}, q, {});
@@ -841,6 +841,13 @@ const threadShares = async () => {
     quiet('52. with dates, only what is inside them, and no name of a starter who is outside', JSON.stringify(texts(inside)) === '["late answer","told everyone","zebra regret"]' && inside.md.includes('_(the thread started on 3 March 2026, outside these dates)_')
       && /one thread started on 3 March 2026 at 10:00, 3 messages/.test(inside.words) && /2 messages of this thread are outside the dates and were left out/.test(inside.words) && !/by Ada|the question/.test(inside.words + inside.md + inside.html)
       && inside.labels.join() === 'Include the whole thread, also outside these dates' && JSON.stringify(texts(around)) === WHOLE && /by Ada/.test(around.words) && /and the whole thread, also outside these dates\./.test(around.words), [inside.words, inside.md, inside.labels, around.words]);
+    // the one message that matches does not go out: the rest of a thread asked for by name still does, unless only matches are
+    const [rest, none] = await ask({ q: 'taken back' }, taken, { 'sh-gone': false }, { 'sh-gone': false, 'sh-only': true });
+    const whole = await page.evaluate(`window.__share({ 'sh-gone': false })`); // the conversation, through the same filter
+    quiet('67. a thread is still shared whole when the only message that matches is left out', rest.count === 1 && !rest.off && JSON.stringify(texts(rest)) === '["a zebra too"]' && rest.md.includes('_(first message possibly deleted in Slack, hidden)_')
+      && [rest.words, rest.md].every((s) => /The whole thread, not only messages that match "taken back"\. 1 message possibly deleted in Slack was left out\./.test(s)) && !/Bea/.test(rest.words + rest.md + rest.html)
+      && none.count === 0 && none.off && /1 other message of this thread does not match and was left out\. 1 message possibly deleted in Slack was left out\./.test(none.words)
+      && whole.count === 0 && /1 message possibly deleted in Slack was left out\./.test(whole.words), [rest.words, rest.off, rest.md, none.words, whole.words]);
     const [gone] = await ask({}, taken, { 'sh-gone': false });
     const [lost] = await ask({}, unsaved, {});
     await page.evaluate(`(() => { const s = document.getElementById('gone'); s.value = 'hide'; s.dispatchEvent(new Event('change')); })()`);
