@@ -315,6 +315,24 @@ const PARTS = {
       await rig.put({ [today]: used }); await toggle(); await sleep(300); await asked(); await toggle(); await sleep(1500);
       const reads = Object.values(await asked('users.conversations', 'cursor')).reduce((a, b) => a + b, 0), after = await results();
       check('11. after a Reload that failed, Find reads the list again when it is opened again', /per day limit/.test(refused) && reads === 1 && !/Could not load/.test(after) && !!await tab.run(`return !!$('[data-act=find-refresh]');`), { refused, reads, after: after.slice(0, 300) });
+
+      // A link in the box that is not one to Slack: nothing else is saved in its place
+      await tab.close(); await afresh(rig); tab = await rig.open('/client/T0MOCK/C0RANDOM');
+      const link = async (value) => { await tab.run(`const l = $('[data-in=link]'); l.value = ${JSON.stringify(value)}; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return true;`); return chosen(); };
+      const chosen = () => tab.run(`const t = $('.body:not(.hidden) .target'); return { to: t ? t.nextElementSibling.textContent.trim() : '', off: $('[data-act=start]').disabled, said: /not a link to a Slack message or conversation/.test(text()) };`);
+      const M = '/archives/C0MOCK1/p1700000000000100', refusedLinks = {};
+      for (const v of ['not a link', `https://example.com${M}`, `https://fernwood-labs.slack.com.example.com${M}`, 'https://fernwood-labs.slack.com/files/U01SELF/F0AAAAAAA']) refusedLinks[v] = await link(v);
+      check('12. a link that is not one to a Slack message or conversation is said to be wrong, and nothing can be started', Object.values(refusedLinks).every((x) => !x.to && x.off && x.said), refusedLinks);
+      const taken = {};
+      for (const v of [rig.origin + M, `https://fernwood-labs.slack.com${M}`, `https://fernwood.enterprise.slack.com${M}`, 'https://fernwood-labs.slack.com/archives/C0MOCK1']) taken[v] = await link(v);
+      check('13. links to a message or a conversation at a Slack address are taken', Object.values(taken).every((x) => x.to.startsWith('C0MOCK1') && !x.off && !x.said), taken);
+      await link('not a link'); await tab.run(`$('[data-act=clear-link]').click(); await wait(400); return true;`);
+      const cleared = await chosen(), emptied = (await link('not a link'), await link(''));
+      check('14. Clear, or an emptied box, goes back to the open conversation', [cleared, emptied].every((x) => x.to === 'C0RANDOM' && !x.off && !x.said), { cleared, emptied });
+      await link('not a link'); await tab.run(`$('[data-act=find]').click(); return true;`); await tab.until(`!!$('[data-act=find-refresh]')`, 'the list');
+      await type('general'); await tab.run(`$('[data-pick=C0GENERAL]').click(); await wait(400); return true;`);
+      const picked = await chosen();
+      check('15. and choosing with Find replaces the link', picked.to === 'C0GENERAL' && !picked.off && !picked.said && await tab.run(`return $('[data-in=link]').value === '';`), picked);
     } finally { await rig.stop(); }
   },
 

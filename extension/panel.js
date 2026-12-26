@@ -279,14 +279,18 @@
     return { teamOrEnt: m[1], channel, threadChannel: tm ? tm[1] : null, threadTs: tm ? tm[2] : null };
   };
 
+  // A link to a message or a conversation at a Slack address, or null
   const parseMessageLink = (link) => {
     try {
+      if (!isSlackAddress(link.trim())) return null;
       const u = new URL(link.trim());
       const m = u.pathname.match(/\/archives\/([A-Z0-9]+)\/p([0-9]{10})([0-9]{6})/);
       if (m) {
         const ts = `${m[2]}.${m[3]}`;
         return { channel: m[1], ts, threadTs: u.searchParams.get('thread_ts') || ts };
       }
+      const only = u.pathname.match(/^\/archives\/([CDG][A-Z0-9]{6,})\/?$/);
+      if (only) return { channel: only[1], ts: null, threadTs: null };
       const c = parseClientPath(u.pathname);
       if (c && c.threadTs) return { channel: c.threadChannel, ts: c.threadTs, threadTs: c.threadTs };
       if (c && c.channel) return { channel: c.channel, ts: null, threadTs: null };
@@ -2002,10 +2006,12 @@
   let resumeOffer = null; // checkpoint found at start
   let afterCancel = null; // st waiting for a decision
 
+  const BAD_LINK = 'That is not a link to a Slack message or conversation. In Slack, use Copy link on a message, or press Clear to use the open conversation.';
   const detectTarget = () => {
     if (saveForm.pick && !saveForm.link) return { kind: 'conversation', channel: saveForm.pick, from: 'finder' };
-    const linked = saveForm.link ? parseMessageLink(saveForm.link) : null;
-    if (linked) {
+    if (saveForm.link) { // nothing else is chosen instead of a link that is wrong
+      const linked = parseMessageLink(saveForm.link);
+      if (!linked) return null;
       if (linked.threadTs) return { kind: 'thread', channel: linked.channel, threadTs: linked.threadTs, from: 'link' };
       return { kind: 'conversation', channel: linked.channel, from: 'link' };
     }
@@ -2043,8 +2049,9 @@
     const label = t ? await Names.label(db, t.channel) : '';
     const convState = t ? await savedOf(db, t.channel) : null;
     const holes = convState && t.kind === 'conversation' ? gapsOf(convState) : [];
-    if (!saveForm.range) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
-    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs)) saveForm.range = 'dates';
+    const badLink = !t && !!saveForm.link; // the range chosen stays while the link is being put right
+    if (!saveForm.range && !badLink) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
+    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs) && !badLink) saveForm.range = 'dates';
     const watch = (await db.get('watch')) || [];
     const inWatch = t && watch.some((w) => w.channel === t.channel);
     const busy = isBusy();
@@ -2064,6 +2071,8 @@
           <label><input type="radio" name="scope" value="thread" ${saveForm.scope === 'thread' ? 'checked' : ''}> Just the open thread</label></div>`;
       }
       if (t.from === 'finder') html += `<div class="row muted">Chosen with Find. <button class="btn" data-act="unpick">Use the open conversation instead</button></div>`;
+    } else if (badLink) {
+      html += `<div class="banner err">${esc(BAD_LINK)}</div>`;
     } else {
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
@@ -2108,7 +2117,7 @@
     $$('input[name=scope]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.scope = r.value; render(true); }));
     $$('input[name=range]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.range = r.value; }));
     const li = $('[data-in=link]', pane);
-    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) saveForm.pick = null; render(true); });
+    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) { saveForm.pick = null; if (!parseMessageLink(saveForm.link)) announce(BAD_LINK); } render(true); });
     const pl = $('[data-act=paste-link]', pane); if (pl) pl.addEventListener('click', async () => {
       try {
         const text = (await navigator.clipboard.readText()).trim();

@@ -757,7 +757,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 700)); return true; })()`);
       const slow = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const l = root().querySelector('[data-in=link]'), b = root().querySelector('[data-act=find]');
         b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true })); l.value = 'x'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); const there = b.isConnected;
-        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); return [there, b.isConnected].join(); })()`);
+        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); const got = [there, b.isConnected].join();
+        const l2 = root().querySelector('[data-in=link]'); l2.value = ''; l2.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return got; })()`);
       check('25d. a button is not replaced between pressing the mouse and letting it go', slow === 'true,false', slow);
       const late = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = () => root().querySelector('[data-pane=save] .target').textContent, was = shown(), at = location.href;
         const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
