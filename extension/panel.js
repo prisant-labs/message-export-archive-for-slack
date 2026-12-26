@@ -590,16 +590,17 @@
     const seen = new Set(), over = st.givenUp || {};
     const again = new Set((st.refetch || []).map(({ f }) => f.id)), mode = (f) => (again.has(f.id) ? 'all' : st.job.attachments);
     const reread = new Set(st.messages.filter((m) => isReread(st, m)).map((m) => m.ts)); // their files were handled by an earlier save
+    const newer = new Map(); // what Slack says now about those files
     for (const m of allMessages(st)) {
-      if (reread.has(m.ts)) continue;
       for (const f of m.files || []) {
+        if (reread.has(m.ts)) { newer.set(f.id, f); continue; }
         if (!f.id || seen.has(f.id) || tsNum(m.ts) <= tsNum(over[f.id])) continue;
         seen.add(f.id);
         out.push({ f, message_ts: m.ts, mode: mode(f) });
       }
     }
     // Last, so that the size limit for one save leaves these out first: they are on a list, and new ones are not
-    for (const { f, ts } of st.refetch || []) if (!seen.has(f.id)) out.push({ f, message_ts: ts, mode: mode(f) });
+    for (const { f, ts } of st.refetch || []) if (!seen.has(f.id)) out.push({ f: newer.get(f.id) || f, message_ts: ts, mode: mode(f) });
     return out;
   };
 
@@ -760,12 +761,12 @@
   const slimFile = (f) => ({ id: f.id, name: f.name || f.title, mimetype: f.mimetype, size: f.size, user: f.user, permalink: f.permalink, url_private_download: f.url_private_download || f.url_private });
   const fetchAgain = (m, attachments) => tryAgain(m) && !notWanted(m.f, m.want ? 'all' : attachments);
   // The list as this capture leaves it. Asked for and not got counts as a try. What a limit kept from its turn is only
-  // listed, and what the person called off is not.
+  // listed, and what the person called off is not. One that is no longer in Slack leaves the list.
   const missingFiles = async (db, st, files, status) => {
     const out = (await db.get(`files-missing:${st.job.channel}`)) || {};
     const tried = new Set((st.files || []).filter((r) => /^failed/.test(r.status)).map((r) => r.file_id)), slack = new Map(fileList(st).map(({ f }) => [f.id, f]));
     for (const { file_id: id, message_ts: ts, status: why } of files) {
-      if (why === 'downloaded') delete out[id];
+      if (why === 'downloaded' || /^unavailable/.test(why)) delete out[id];
       else if (tried.has(id) || (/^failed/.test(why) && status === 'partial' && !out[id])) out[id] = { ts, why, tries: ((out[id] || {}).tries || 0) + (tried.has(id) ? 1 : 0), f: slimFile(slack.get(id)) };
     }
     return out;
@@ -1162,12 +1163,13 @@
   // only when the next update makes one: the watch list may save no such files, and there is a last try.
   const saysMissing = async (db, st, files, status) => {
     const { channel, attachments } = st.job, w = ((await db.get('watch')) || []).find((x) => x.channel === channel);
-    const threads = (await db.get(`missing:${channel}`)) || {}, lacking = await missingFiles(db, st, files, status);
+    const threads = (await db.get(`missing:${channel}`)) || {}, had = (await db.get(`files-missing:${channel}`)) || {}, lacking = await missingFiles(db, st, files, status);
     const k = Object.keys(st.failedThreads || {}).map((ts) => ((threads[ts] || {}).tries || 0) + 1 < MAX_TRIES);
-    const n = files.filter((r) => /^failed/.test(r.status)).map((r) => lacking[r.file_id]);
+    const n = files.filter((r) => /^failed/.test(r.status)).map((r) => lacking[r.file_id]), gone = files.filter((r) => /^unavailable/.test(r.status) && had[r.file_id]).length;
     const say = (all, what, again, last, next) => (!all ? '' : ` ${what}${again ? `; ${next} tries ${again === all ? '' : `${again} `}again` : last ? '' : '; the capture file says why'}.${last ? ` ${last === all ? 'That' : `For ${last} that`} was the last try.` : ''}`);
     return say(k.length, `The replies of ${k.length} thread${k.length === 1 ? '' : 's'} could not be fetched`, k.filter((x) => x).length, k.filter((x) => !x).length, 'the next update')
-      + say(n.length, `${n.length} attachment${n.length === 1 ? ' was' : 's were'} not downloaded`, n.filter((m) => m && fetchAgain(m, w ? w.attachments : attachments)).length, n.filter((m) => m && !tryAgain(m)).length, w ? 'the next update' : 'the next update with attachments');
+      + say(n.length, `${n.length} attachment${n.length === 1 ? ' was' : 's were'} not downloaded`, n.filter((m) => m && fetchAgain(m, w ? w.attachments : attachments)).length, n.filter((m) => m && !tryAgain(m)).length, w ? 'the next update' : 'the next update with attachments')
+      + (gone ? ` ${gone} attachment${gone === 1 ? ' that was missing is' : 's that were missing are'} no longer available in Slack.` : '');
   };
 
   // Every file in the capture, with what is true now: a run that was stopped, or a tab that was reloaded, may not

@@ -987,6 +987,18 @@ const PARTS = {
         const said = [await tab4.save({ range: 'all' }), await update(), await update(), await update()]; await heal();
         return [said.slice(0, 2).every((x) => /The replies of 1 thread could not be fetched; the next update tries again/.test(x)) && /The replies of 1 thread could not be fetched\. That was the last try/.test(said[2]) && !/could not be fetched/.test(said[3]), said];
       });
+      await step('22. one that Slack has deleted or hides since leaves the list, wherever its message is read again: nothing is asked for or promised, and the result says so once', async () => {
+        const parent = `${now - 4 * 86400}.000100`, out = []; await post({ ts: parent, text: 'one more question' });
+        for (const [mode, body] of [['tombstone', { ts: `${now - 200}.000100` }], ['hidden_by_limit', { ts: `${now - 4 * 86400 + 60}.000100`, thread_ts: parent }], ['tombstone', { ts: `${now - 2 * 86400}.000100` }]]) {
+          const { id } = await failOnce({}, body), had = (await lacking())[id];
+          await tab4.run(`const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!/conversations\\.(history|replies)/.test(String(u))) return r;
+            const j = await r.json(); for (const m of j.messages || []) if (m.files) m.files = m.files.map((f) => (f.id === '${id}' ? { id: f.id, mode: '${mode}' } : f)); return new Response(JSON.stringify(j), { status: r.status, headers: r.headers }); }; return true;`);
+          await requests(id);
+          const told = await update(), c = rig.captures().at(-1), asked = await requests(id), still = (await lacking())[id], shown = await card(), next = await update();
+          out.push({ right: had && !asked && !still && !shown.text && status(c, id) === `unavailable: ${mode}` && /1 attachment that was missing is no longer available in Slack/.test(told) && !/not downloaded/.test(told) && !/no longer available/.test(next), body, told, asked, still, shown, status: status(c, id), next });
+        }
+        return [out.every((x) => x.right), out];
+      });
     } finally { await rig.stop(); }
   },
 

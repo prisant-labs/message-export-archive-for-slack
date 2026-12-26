@@ -173,7 +173,7 @@ Questions that come up:
 - **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
 - **A run stopped part way (cancel, error, too many threads or calls).** The starting point does not move, so the next **Since last save** covers the same period again. When a limit stopped it, the panel also remembers what you asked for. What is missing then shows under **Not saved**.
 - **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update saves what the limit left, and asks once before it saves what lies between two periods. **Get them** saves it whenever you like.
-- **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only.
+- **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only. When Slack says that one was deleted, or that the plan hides it, it goes off the card, and the result of that update says so.
 - **Another workspace, or someone else in this browser?** Each has a watch list, history and starting points of their own.
 - **Another browser or Chrome profile?** The starting point is stored in this profile. Elsewhere, use **From / to** dates for the first save.
 
