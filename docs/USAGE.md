@@ -114,7 +114,8 @@ Then press **Save thread**. No estimate step; threads are small.
 - The **Watch list** tab shows one card per conversation: its name, type, when its newest saved message was posted, and which files updates save (Details, Images or All files). Click a card to open it. **Expand all** and **Collapse all** are at the top.
 - An open card shows the newest message saved (where the next update starts), the last run and its result, how much has been saved (number of saves, from the start or from which date), the Slack ID, and the **Files to save with updates** setting. Its buttons: **Save new messages** (this conversation only, from its newest saved message; **Save whole history** if it has never been saved here), **Open in Slack**, **New tab ↗**, and **Remove**. After Remove, the message at the top has **Undo**, which puts it back in the same place with its starting point.
 - **Update all since last save** saves each conversation in turn. The line under the button says how many conversations it will run. **What to expect** opens the details, worked out from your own list (no Slack calls):
-  - each conversation starts at its newest saved message, and the 14 days before it are read again, which catches first replies, edits and deletions on messages already saved; every file holds at least one message;
+  - each conversation starts at its newest saved message, and the 14 days before it are read again, which catches first replies, edits and deletions on messages already saved;
+  - when all it reads is the same as at the last save, no file is saved for that conversation. Its card says when it was checked, and the next update starts from the same place. A new message or reply counts as new, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file;
   - new replies are also fetched for older threads that were active in those 14 days or since (it shows how many that is now); replies, edits and deletions in anything older are not picked up, so save the whole conversation again for those, or raise the number of days in Settings for one run;
   - conversations never saved in this browser ask first, then save their whole history;
   - the least number of Slack calls it will make and roughly how long that takes at the current pace, next to the calls left today; busy conversations need more;
@@ -123,7 +124,7 @@ Then press **Save thread**. No estimate step; threads are small.
   - afterwards, merge (see Updating since last save); automatic merging does it by itself;
   - the starting points live in this browser profile; another browser or computer starts from the beginning.
 
-  **One file (v1.3.0).** The update is saved as one zip, `chatexport-batch_<date-time>_<code>.zip`, holding each conversation's capture file and attachments zip. Leave it as it is: `merge.py` opens it. A card at the top of the tab shows every conversation as waiting, working (with its step), collected, saved, partial, failed or cancelled, with its new messages and files. Nothing is marked as saved until the zip has finished downloading, so if that save fails press **Save the file again**; if the tab closes first, the next update collects everything again. Past 500 MB it saves what it has and carries on in another file. **Save new messages** on a card works the same way. To go back to separate files per conversation: Settings, **Save watch-list updates as one zip**.
+  **One file (v1.3.0).** The update is saved as one zip, `chatexport-batch_<date-time>_<code>.zip`, holding each conversation's capture file and attachments zip. Leave it as it is: `merge.py` opens it. A card at the top of the tab shows every conversation as waiting, working (with its step), collected, saved, nothing new, partial, failed or cancelled, with its new messages and files. A conversation with nothing new is not in the zip. When that is all of them, there is no zip, and the card says so. Nothing is marked as saved until the zip has finished downloading, so if that save fails press **Save the file again**; if the tab closes first, the next update collects everything again. Past 500 MB it saves what it has and carries on in another file. **Save new messages** on a card works the same way. To go back to separate files per conversation: Settings, **Save watch-list updates as one zip**.
 
   It only stops to ask when one conversation would take longer than 2 minutes or hit a limit.
 - When saved conversations are not on the list, a line at the bottom says how many, with **Show in Conversations**.
@@ -143,13 +144,13 @@ Every conversation saved or scanned from this browser, newest run first: anythin
 
 ## Updating since last save: which files to keep
 
-Never overwrite, rename or combine earlier files. Each run of **Since last save** (or **Update all since last save**) writes new files with new names, and each holds only its own part of the history. `merge.py` puts the parts together.
+Never overwrite, rename or combine earlier files. Each run of **Since last save** (or **Update all since last save**) writes new files with new names, and each holds only its own part of the history. `merge.py` puts the parts together. An update writes nothing for a conversation with nothing new, and no file is missing then.
 
 | File | Each run | What to do |
 |---|---|---|
-| Capture `chatexport_<name>_<id>_<date-time>_<code>.json` | A new one per conversation | Keep it until it is merged. It holds only this run: messages since the last save, the 14 days before it read again, their new thread replies, and older threads re-checked for new replies |
+| Capture `chatexport_<name>_<id>_<date-time>_<code>.json` | A new one per conversation, none from an update that finds nothing new | Keep it until it is merged. It holds only this run: messages since the last save, the 14 days before it read again, their new thread replies, and older threads re-checked for new replies |
 | Zip `chatexport-files_<name>_<id>_<code>.zip` | A new one, only if files were downloaded | Keep it next to its capture file (same `<code>`). It holds only this run's files |
-| Batch `chatexport-batch_<date-time>_<code>.zip` | One per watch-list update, more when the update is large | Holds the two kinds of file above for every conversation in it. Do not unzip it; `merge.py` opens it |
+| Batch `chatexport-batch_<date-time>_<code>.zip` | One per watch-list update, more when the update is large, none when nothing is new | Holds the two kinds of file above for every conversation in it. Do not unzip it; `merge.py` opens it |
 | The archive (`archive/`) | Updated by `merge.py` | This is the combined, complete copy. The viewer reads it |
 
 The routine:
@@ -167,10 +168,10 @@ With `--move`, each capture and zip is deleted from the folder once the archive 
 Questions that come up:
 
 - **Should a new capture or zip replace the older one?** No. The newer file does not contain the older one's messages or files. Replacing an older file before it is merged loses that part of the history.
-- **Can I rename a zip, or move it to another folder?** No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and `merge.py` looks for it there. If the browser adds ` (1)` to a name, the same run was saved twice: delete the copy with ` (1)`.
+- **Can I rename a zip, or move it to another folder?** No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and `merge.py` looks for it there. A name that ends in ` (1)` need not be a spare copy: the browser adds a number when a name is taken, and the capture file records the name the file got. Leave the files as they are and merge.
 - **Do I need to put the zips together?** No. Merge them all at once; each attachment ends up once in `archive/conversations/<name>_<id>/attachments/`.
 - **When can I delete files?** After `merge.py` has imported them (`--move` does it for you). The archive then holds everything.
-- **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**.
+- **A file from a run went missing before I merged it.** Merge once without it. The Watch list tab then shows **Not in your archive** with the dates, and **Save them again with the next update**. For a conversation that is not on the watch list, save the dates again with **From / to**. When nothing is shown, the file held only changes to messages that were saved before, such as an edit, or new replies to them. The next update of the watch list saves those again by itself. The panel can see what a merge had only when `merge.py` is in the same folder as `extension/`. If it is not, or if the conversation is not on the watch list, save it again from the Save tab with **Since last save**.
 - **A run stopped part way (cancel, error, too many threads or calls).** The starting point does not move, so the next **Since last save** covers the same period again. When a limit stopped it, the panel also remembers what you asked for. What is missing then shows under **Not saved**.
 - **What does "Not saved" on a card mean?** You saved two periods and not what lies between them, or a save reached the message limit. An update saves what the limit left, and asks once before it saves what lies between two periods. **Get them** saves it whenever you like.
 - **What does "Not downloaded" on a card mean?** Slack did not give the panel some attachments. The card says how many the next update tries again. **Get them** asks for all of them, also when updates save details only. When Slack says that one was deleted, or that the plan hides it, it goes off the card, and the result of that update says so.
@@ -181,7 +182,7 @@ Questions that come up:
 
 - The bar at the top shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too. Reading stops at the limit; checking who is signed in still works. Two tabs that work at the same moment can go a few requests over it.
 - Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.
-- If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped and saves a second file; `merge.py` removes the overlap.
+- If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a **partial** file and offers **Resume**. Resume continues where it stopped, also in the middle of a long thread, and saves a second file; `merge.py` removes the overlap.
 - If a run reaches the **messages per run** limit (10,000), it keeps the newest messages and says so. After a save from the Save tab, press **Get the rest** on that message: it shows the estimate, then saves the older part with the same choices. The button is not there when an earlier save already covers that part.
 - A watch-list update has no such button: the next update saves the rest, as many messages at a time. **Save this** under **Not saved yet** on the Save tab saves it too.
 
@@ -197,7 +198,7 @@ All limits are in **Settings**.
 
 - A chart of Slack calls per day for the last 14 days, with the daily cap line.
 - One card per run: status, conversation, when, range, time taken, and counts (messages, replies, threads, attachments saved, API calls, slow-downs, errors).
-- **Files saved to your computer** on each card lists the capture file and the attachments zip (or each attachment file), with **Copy path**, **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command** (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default `~/Downloads`); if a file of the same name already existed, the browser adds a number such as (1). The merge command uses the **Tool folder** set in Settings; when it is blank, run the command from the tool folder.
+- **Files saved to your computer** on each card lists the capture file and the attachments zip (or each attachment file), with **Copy path**, **Copy all paths**, **Copy merge command** and, on macOS, **Copy Finder command** (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default `~/Downloads`); the names listed are the ones the files got, so one ends in a number such as (1) when its name was taken. The merge command uses the **Tool folder** set in Settings; when it is blank, run the command from the tool folder.
 - **Your exports** lists watch-list and history exports you saved, with Copy path.
 - Web pages cannot open files on your computer, so the panel offers paths to copy. (The extension can open one: the viewer, with **Open viewer**.) After merging, the viewer's runs table links each run's capture, attachments folder, transcript and merged messages.
 - **Export history JSON** saves the list. It lives in the browser; the permanent record is inside each capture file, and `merge.py` builds the full history from them.

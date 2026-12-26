@@ -262,7 +262,7 @@ def move_up(inbox, rel):
         problem = e
     if problem:
         return {"ok": False, "error": f"That file cannot be used: {problem}."}
-    names = [src.name] + sorted({name for _, name, _ in merge.downloads_of(data, inbox) if name})
+    names = [src.name] + sorted({name for _, name, _ in merge.downloads_of(data, inbox, src.parent) if name})
     moves = [(src.parent / n, inbox / n) for n in names if (src.parent / n).exists()]
     clash = [d.name for _, d in moves if d.exists()]
     if clash:

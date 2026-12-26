@@ -1757,6 +1757,73 @@ class Safety(unittest.TestCase):
         self.assertEqual(sorted(p.read_text(encoding="utf-8") for p in self.archive.rglob("attachments/*")), ["from the zip", "on its own"])
         self.assertEqual(list(self.inbox.iterdir()), [])
 
+    def numbered(self, body=PIC, extra=(), folder=None):
+        """A capture and its zip, saved under another name because the name was taken. The panel records that name."""
+        f = zipped()
+        f.update(downloaded_as=f["downloaded_as"].replace(".zip", " (1).zip"), size=len(PIC))
+        self.put(capture(files=[f]), folder=folder)
+        return f, self.put_zip(f, body, folder=folder, extra=extra)
+
+    def test_a_zip_that_the_browser_numbered_is_merged_and_removed(self):
+        first = self.inbox / zipped()["downloaded_as"]  # whatever had the name before
+        first.write_bytes(b"something else")
+        self.numbered()
+        self.merge("--move")
+        self.assertEqual(self.held("F2_pic.png"), [PIC])
+        self.assertEqual([p.name for p in self.inbox.iterdir()], [first.name])
+
+    def test_a_numbered_zip_that_does_not_hold_what_the_capture_says_is_left_alone(self):
+        _, path = self.numbered(b"of another size, so it is not the file")
+        self.assertIn("left alone", self.merge("--move"))
+        self.assertEqual(self.held("F2_pic.png"), [])
+        self.assertTrue(path.exists() and (self.inbox / "chatexport_a_aaaaaaaa.json").exists())
+        self.assertNotIn("left alone", self.merge_again_with(path))
+
+    def merge_again_with(self, path):
+        """The right file under the same name is taken."""
+        self.put_zip({**zipped(), "downloaded_as": path.name})
+        out = self.merge("--move")
+        self.assertEqual(self.held("F2_pic.png"), [PIC])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+        return out
+
+    def test_a_numbered_zip_with_something_extra_is_kept(self):
+        _, path = self.numbered(extra=[("notes.txt", "mine")])
+        self.merge("--move")
+        self.assertEqual(self.held("F2_pic.png"), [PIC])
+        self.assertTrue(path.exists())
+
+    def test_a_numbered_zip_stopped_after_the_zip_went_loses_nothing(self):
+        self.numbered()
+        self.merge()
+        next(self.inbox.glob("*.zip")).unlink()  # a merge with --move was stopped between the zip and the capture
+        out = self.merge("--move")
+        self.assertNotIn("left alone", out)
+        self.assertEqual(self.held("F2_pic.png"), [PIC])
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    def test_only_the_number_the_browser_adds_is_taken(self):
+        for i, end in enumerate((" (1) (2).zip", "(1).zip", " (a).zip", " (1)x.zip", " - copy.zip", " (0).zip")):
+            f = zipped()
+            f["downloaded_as"] = f["downloaded_as"].replace(".zip", end)
+            path = self.put_zip(f)
+            self.put(capture(f"0000000{i}-1", files=[f]))
+            self.assertIn("left alone", self.merge("--move"), end)
+            self.assertTrue(path.exists(), end)
+        self.assertEqual(self.held("F2_pic.png"), [])
+
+    def test_the_merge_page_moves_a_numbered_zip_only_when_it_is_the_captures(self):
+        sub = self.inbox / "sub"
+        sub.mkdir()
+        f, path = self.numbered(folder=sub)
+        other = {**f, "downloaded_as": f["downloaded_as"].replace("(1)", "(2)"), "size": 3}
+        self.put(capture("bbbbbbbb-2", files=[other]), folder=sub)
+        self.put_zip(other, folder=sub)
+        r = merge_ui.move_up(self.inbox, "sub/chatexport_a_aaaaaaaa.json")
+        self.assertEqual(sorted(r["moved"]), sorted(["chatexport_a_aaaaaaaa.json", path.name]), r)
+        r = merge_ui.move_up(self.inbox, "sub/chatexport_a_bbbbbbbb.json")
+        self.assertEqual(r["moved"], ["chatexport_a_bbbbbbbb.json"], r)
+
     def test_a_name_with_a_space_is_reported(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)

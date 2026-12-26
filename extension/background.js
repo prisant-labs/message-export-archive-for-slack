@@ -71,6 +71,9 @@ const finished = (id) => new Promise((resolve) => {
   });
 });
 
+// The name a download was written under, without its folder: the browser picks another one when the name is taken.
+const nameOf = (d) => String((d && d.filename) || '').split(/[\\/]/).pop();
+
 // The copy of archive/restore-watchlist.json that merge.py keeps in this folder (read fresh each
 // time: an unpacked extension serves its files from disk). null when there is none.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -110,26 +113,32 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return true;
 });
 
+// The panel saves only files that it has just made, and their addresses begin like this. Nothing else is downloaded, or asked about.
+const madeByPanel = (url) => typeof url === 'string' && url.startsWith(`blob:${SLACK}/`);
+const NOT_MADE = 'only a file that the panel made can be saved';
+
 // How a download the panel asked for ended, for when the browser stopped this worker before it could answer.
 // The address is the panel's own and is used once, so it names one download.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'downloaded' || !fromSlack(sender)) return false;
+  if (!madeByPanel(msg.url)) { reply({ error: NOT_MADE }); return false; }
   chrome.downloads.search({}).then((all) => {
     const d = all.find((x) => x.url === msg.url);
     if (!d) reply({ error: 'the browser has no record of this download' });
     else if (d.state === 'complete' && d.exists === false) reply({ error: 'download finished, but its file is gone' });
     else if (d.state === 'interrupted') reply({ error: `download interrupted${d.error ? ': ' + d.error : ''}` });
-    else reply({ id: d.id, state: d.state });
+    else reply({ id: d.id, state: d.state, name: nameOf(d) });
   }).catch((e) => reply({ error: e.message }));
   return true;
 });
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || msg.op !== 'download' || !fromSlack(sender)) return false;
+  if (!madeByPanel(msg.url)) { reply({ error: NOT_MADE }); return false; }
   const name = String(msg.name || 'chat-export-file').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_');
   chrome.downloads.download({ url: msg.url, filename: `chat-export/${name}`, conflictAction: 'uniquify', saveAs: false })
     .then(finished)
-    .then((r) => reply(r.state === 'complete' ? r : { error: `download ${r.state}${r.error ? ': ' + r.error : ''}` }))
+    .then(async (r) => reply(r.state === 'complete' ? { ...r, name: nameOf((await chrome.downloads.search({ id: r.id }))[0]) } : { error: `download ${r.state}${r.error ? ': ' + r.error : ''}` }))
     .catch((e) => reply({ error: e.message }));
   return true;
 });
