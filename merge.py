@@ -610,15 +610,25 @@ def batch_entries(z):
     return [n for n in names_in(z) if re.fullmatch(r"(?:chatexport|slackbackup)(_[^/\\:]+\.json|-file[^/\\:]+)", n)]
 
 
+def file_users(messages):
+    """The records of the messages that have each file: {file ID: [record]}. One file can be shared in many messages."""
+    users = {}
+    for rec in messages.values():
+        for fid in {f["id"] for f in rec["msg"].get("files") or [] if f.get("id")}:
+            users.setdefault(fid, []).append(rec)
+    return users
+
+
 def holds_everything(archive, data):
-    """True when the archive has every attachment this capture downloaded, whole and shown with its message. A merge
+    """True when the archive has every attachment this capture downloaded, whole and shown with its messages. A merge
     that was stopped can leave one half written, or copied and not yet named in the message."""
     conv_dir = conv_folder(archive, data["capture"]["target"]["channel"])
     files = list(downloads_of(data, conv_dir))
     messages = (load_json(conv_dir / "messages.json", None) or {}).get("messages", {}) if files else {}
+    users = file_users(messages)
     for f, name, dest in files:
         rec = messages.get(f.get("message_ts"))
-        if not name or not dest.exists() or (f.get("size") and dest.stat().st_size != f["size"]) or (rec is not None and f["file_id"] not in rec["local_files"]):
+        if not name or not dest.exists() or (f.get("size") and dest.stat().st_size != f["size"]) or any(f["file_id"] not in r["local_files"] for r in [*([rec] if rec is not None else []), *users.get(f["file_id"], [])]):
             return False
     return True
 
@@ -1165,6 +1175,7 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
     loose download is not in `folder` yet; merging again picks it up once it arrives. One that
     could not be written (a full disk, for example) is lacking too, and its name is added to `failed`."""
     held = missing = 0
+    users = file_users(conv["messages"])
     for f, name, dest in downloads_of(data, conv_dir):
         src = Path(folder) / name if name else None
         if src is None:
@@ -1185,8 +1196,9 @@ def attach_files(data, conv, conv_dir, folder, archive, failed):
                     failed.append(name)
         if name and dest.exists():
             held += 1
-            rec = conv["messages"].get(f.get("message_ts"))
-            if rec is not None:
+            # a capture names only the first message that has the file
+            first = conv["messages"].get(f.get("message_ts"))
+            for rec in [*([first] if first is not None else []), *users.get(f["file_id"], [])]:
                 rec["local_files"][f["file_id"]] = dest.relative_to(archive).as_posix()
         else:
             missing += 1
@@ -1373,10 +1385,11 @@ def author_of(msg, directory):
 
 def md_link(name, target):
     """A link that works with spaces and brackets in file names. `target` is a path in the archive or an address
-    in Slack; only a web address becomes a link, and nothing in it can end the link early."""
+    in Slack; only a web address becomes a link, and nothing in it can end the link early. In a path, # and % are
+    part of a file name, so they are written as codes."""
     label = no_tags(re.sub(r"([\[\]\\])", r"\\\1", one_line(name)))
     web = WEB.match(target)
-    target = re.sub(r"[<>\\\[\]\s\x00-\x1f\x7f-\x9f]" if web else r"[<>\\\x00-\x1f\x7f-\x9f\u2028\u2029]", lambda m: quote(m.group()), target)
+    target = re.sub(r"[<>\\\[\]\s\x00-\x1f\x7f-\x9f]" if web else r"[<>\\%#?\x00-\x1f\x7f-\x9f\u2028\u2029]", lambda m: quote(m.group()), target)
     return f"[{label}](<{target}>)" if web or target.startswith("attachments/") else label
 
 

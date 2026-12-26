@@ -7,6 +7,8 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
 - **Easier to use without a mouse or with a screen reader.** The tabs work with the arrow keys, every button and field has a name that is read aloud, the focus is always visible, and all text on the panel has a contrast of at least 4.5 to 1. Messages and results are read aloud. The keyboard stays where it was when the panel is drawn again; before, the next key could go to Slack.
 - **Fix: a file name over 120 characters keeps its ending,** such as `.docx`. Before, it was cut off, and a double-click could not open the file. Files merged before keep the name they have.
+- **Fix: a file shared in several messages is linked from each of them.** Before, only the first one had the link, and the others showed the file as not saved.
+- Fix: a link in a transcript did not open a file with `#` or `%` in its name.
 - When a path in the archive is too long for Windows, the merge says so and what to do.
 - **Fix: an estimate could stay hidden while you typed in the panel,** and the save then waited without saying so. Now it appears, and your typing goes on.
 - Fix: with **Find** open, the panel could take the keyboard away from Slack's message box.

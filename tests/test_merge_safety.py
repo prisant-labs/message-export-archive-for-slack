@@ -15,6 +15,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -27,6 +28,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -987,6 +989,54 @@ class Safety(unittest.TestCase):
                 self.assertEqual([len(r["local_files"]) for r in merge.load_json(conv, {})["messages"].values()], [1])
                 self.assertEqual(list(self.inbox.iterdir()), [])
                 shutil.rmtree(self.archive)
+
+    def test_a_file_shared_twice_is_linked_from_each_message(self):
+        """The panel downloads it once and names only the first message that has it."""
+        def shared():
+            has = {"files": [{"id": "F2", "name": "pic.png"}]}
+            return capture(messages=[msg(0, **has), msg(1), msg(2, **has)], threads={msg(1)["ts"]: [msg(3, thread_ts=msg(1)["ts"], **has)]},
+                           files=[dict(zipped(), size=len(PIC))])
+
+        def linked():
+            return {ts: list(r["local_files"]) for ts, r in merge.load_json(next(self.archive.rglob("messages.json")), {})["messages"].items()}
+
+        want = {msg(i)["ts"]: ["F2"] if i != 1 else [] for i in range(4)}
+        self.put(shared())
+        self.put_zip(zipped())
+        self.merge("--markdown")
+        self.assertEqual(linked(), want)
+        self.assertEqual(next(self.archive.rglob("conversation.md")).read_text(encoding="utf-8").count("(<attachments/F2_pic.png>)"), 3)
+        shutil.rmtree(self.archive)
+        for p in self.inbox.iterdir():
+            p.unlink()
+
+        # an archive of an earlier version, which linked only the first: the batch file is not done until the others are linked
+        self.batch(shared())
+        self.merge()
+        conv = next(self.archive.rglob("messages.json"))
+        data = merge.load_json(conv, {})
+        for ts, r in data["messages"].items():
+            if ts != msg(0)["ts"]:
+                r["local_files"] = {}
+        conv.write_text(json.dumps(data), encoding="utf-8")
+        self.merge("--move")
+        self.assertEqual(linked(), want)
+        self.assertEqual(list(self.inbox.iterdir()), [])
+
+    def test_a_transcript_link_opens_a_file_with_any_name(self):
+        """In a link, # starts a place on the page and % a character code, so both have to be written as codes."""
+        for name in ("report#1.pdf", "a%20b.pdf", "100%.pdf", "plan (v2) [final].pdf", "\u00fcber caf\u00e9.pdf"):
+            with self.subTest(name):
+                shutil.rmtree(self.archive, ignore_errors=True)
+                f = loose(name=name)
+                self.put(capture(messages=[msg(0, files=[{"id": "F1", "name": name}])], files=[f]))
+                (self.inbox / f["downloaded_as"]).write_bytes(DOC)
+                self.merge("--move", "--markdown")
+                page = next(self.archive.rglob("conversation.md"))
+                link = re.search(r"\]\(<(attachments/[^>]+)>\)", page.read_text(encoding="utf-8"))[1]
+                parts = urlsplit(link)
+                self.assertEqual((parts.query, parts.fragment), ("", ""))
+                self.assertEqual((page.parent / unquote(parts.path)).read_bytes(), DOC)
 
     def test_a_name_cut_in_the_middle_of_an_emoji(self):
         """The panel shortened long names by half characters. The zip then holds a stand-in for the half one."""
