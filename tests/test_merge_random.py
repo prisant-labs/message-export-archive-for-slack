@@ -30,12 +30,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, os.path.abspath(os.environ.get("TOOL_DIR") or HERE.parent))
 import merge  # noqa: E402
 
-# Three things merge.py does not do yet. While one of these is False the runs leave that case out. Set it to True
+# Two things merge.py does not do yet. While one of these is False the runs leave that case out. Set it to True
 # (and in the end remove it) when merge.py does it.
 # A complete save merged before an older one that had a message it did not find: the message is not flagged.
 FLAGS_FROM_LATE_SAVES = False
-# A message that shares a file in a save that did not download it is not linked to the copy the archive has.
-LINK_SHARES_FROM_LATER_SAVES = False
 # A reply also sent to the channel, first merged from a save of its thread and then from an older save of the
 # conversation, is filed as a reply only. Only that order is left out.
 BROADCAST_STAYS_IN_CHANNEL = False
@@ -344,11 +342,7 @@ def check(world, archive, order, seen):
     same("the conversations", sorted(convs), sorted({c for c, _ in held} | {d["capture"]["target"]["channel"] for d in captures}))
     same("the messages", sorted((c, ts) for c, conv in convs.items() for ts in conv["messages"]), sorted(held))
 
-    downloads = {}  # (channel, file ID) -> the places in the merge order of the captures that downloaded it
-    for d in captures:
-        for f in d["files"]:
-            if f["downloaded_as"]:
-                downloads.setdefault((d["capture"]["target"]["channel"], f["file_id"]), []).append(place[d["capture"]["id"]])
+    downloads = {(d["capture"]["target"]["channel"], f["file_id"]) for d in captures for f in d["files"] if f["downloaded_as"]}
     for c, folder in folders(archive).items():
         on_disk = {p.name: p.read_bytes() for p in (folder / "attachments").glob("*")}
         same(f"the attachments of {c}", on_disk, {f"{fid}_{world.files[fid][0]}": world.files[fid][1] for ch, fid in downloads if ch == c})
@@ -376,7 +370,7 @@ def check(world, archive, order, seen):
         links = rec["local_files"]
         for f in msg.get("files", ()):
             fid = f["id"]
-            if (c, fid) in downloads and (LINK_SHARES_FROM_LATER_SAVES or min(place[d["capture"]["id"]] for d, _, _ in had) <= max(downloads[c, fid])):
+            if (c, fid) in downloads:
                 same(f"{where}: no link to {fid}", fid in links, True)
                 seen["linked"] += 1
         for fid, rel in links.items():
@@ -432,8 +426,8 @@ def comparable(archive):
       - when each merge ran (imported_at, exported_at) and the file name a state entry last saw;
       - a version's date, capture and other fields: they are those of the capture that brought that text first;
       - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since.
-    While a switch above is False, its flags, file links or kinds are left out too: check() looks at them in each
-    archive by itself, except in the order that the switch leaves out."""
+    While a switch above is False, its flags or kinds are left out too: check() looks at them in each archive by
+    itself, except in the order that the switch leaves out."""
     out = {}
     load = lambda name: json.loads((archive / name).read_text(encoding="utf-8"))
     for c, conv in records(archive).items():
@@ -444,8 +438,6 @@ def comparable(archive):
                 rec["thread_ts"] = None
             if not FLAGS_FROM_LATE_SAVES:
                 del rec["not_seen_in"]
-            if not LINK_SHARES_FROM_LATER_SAVES:
-                del rec["local_files"]
             if not BROADCAST_STAYS_IN_CHANNEL and is_broadcast(rec["msg"]):
                 del rec["kind"]
                 rec.pop("not_seen_in", None)
@@ -468,9 +460,6 @@ def comparable(archive):
             text = p.read_text(encoding="utf-8")
             if not FLAGS_FROM_LATE_SAVES or not BROADCAST_STAYS_IN_CHANNEL:
                 text = re.sub(r" _\(not seen in a later capture\)_|, not seen in a later capture(?=\)_)|; not seen in a later capture| \(not seen in a later capture\)", "", text)
-            if not LINK_SHARES_FROM_LATER_SAVES:
-                text = re.sub(r"\[([^\]\n]*)\]\(<attachments/[^>]*>\)", r"\1", text)
-                text = re.sub(r"\[file: [^\]\n]*\]", "[file]", text)
             out[name] = text.split("\n")
     return out
 
@@ -580,21 +569,13 @@ def run_seed(seed):
             raise AssertionError("it differs from the archive made by one merge in order of time:\n    " + first_difference(got, want))
 
         before = comparable(archive)
-        links = {(c, ts, fid) for c, conv in records(archive).items() for ts, r in conv["messages"].items() for fid in r["local_files"]}
         fill(tmp / "again", world.deliveries)
         story.append("  then everything once more")
         run_merge(tmp / "again", archive)
         after = comparable(archive)
         if before != after:
             raise AssertionError("merging everything again changed the archive:\n    " + first_difference(after, before, ("after that", "before that")))
-        check(world, archive, order, dict(seen))  # flags, links and transcripts, which the comparison above can leave out
-        lost = links - {(c, ts, fid) for c, conv in records(archive).items() for ts, r in conv["messages"].items() for fid in r["local_files"]}
-        same("merging everything again took links away", sorted(lost), [])
-        # with every capture back in the save folder, every message that shares a saved file must end up linked to it
-        saved = {(d["capture"]["target"]["channel"], f["file_id"]) for d in every(world.deliveries) for f in d["files"] if f["downloaded_as"]}
-        unlinked = [(c, ts, f["id"]) for c, conv in records(archive).items() for ts, r in conv["messages"].items() for f in r["msg"].get("files", ())
-                    if (c, f["id"]) in saved and f["id"] not in r["local_files"]]
-        same("merging everything again left messages without their file", sorted(unlinked), [])
+        check(world, archive, order, dict(seen))  # flags and transcripts, which the comparison above can leave out
         return seed, None, seen
     except Exception as e:
         why = str(e) if isinstance(e, AssertionError) else f"{type(e).__name__}: {e}"
