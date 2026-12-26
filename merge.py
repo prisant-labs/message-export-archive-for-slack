@@ -1563,7 +1563,7 @@ def attachment_parts(a, new, depth=0):
         part["by"] = as_typed(said(a.get("service_name"))) or (f"#{channel}" if channel else "")
         part["t"] = title or author
         part["l"] = link or address(a.get("from_url"))
-        part["x"] = text if len(text) <= PREVIEW_CHARS else first_of(text, PREVIEW_CHARS).rstrip() + "..."
+        part["x"] = text
         if not (part["t"] or text or fields or files):
             part["t"] = "Picture" if a.get("image_url") else ""
     else:
@@ -1580,9 +1580,12 @@ def attachment_parts(a, new, depth=0):
         picture = address(a.get("image_url"))
         if picture and not (text or fields):  # the picture is the content
             part["t"], part["l"] = title or "Picture", link or picture
+    if not shared:
         fallback = said(a.get("fallback"))
         if not (inner or any(part.get(k) for k in ("t", "x", "f", "files", "b", "n")) or text or title or a.get("pretext")) and new(fallback):
             part["x"] = fallback
+    if preview and len(part["x"]) > PREVIEW_CHARS:
+        part["x"] = first_of(part["x"], PREVIEW_CHARS).rstrip() + "..."
     for other in dict_list(a.get("attachments")) if depth < 1 else []:
         more, odd = attachment_parts(other, new, depth + 1)
         inner, unknown = inner + more, unknown or odd

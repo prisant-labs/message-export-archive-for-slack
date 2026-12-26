@@ -1561,6 +1561,15 @@ class Safety(unittest.TestCase):
         odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
         self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
 
+    def test_a_link_preview_with_only_a_fallback_is_shown(self):
+        url = "https://example.com/q"
+        shown = lambda text="", **a: merge.shown_parts(msg(0, text, attachments=[{"from_url": url, **a}]))
+        self.assertEqual(shown(service_name="Reports", fallback="Quarterly report is ready"), [{"k": "preview", "by": "Reports", "x": "Quarterly report is ready", "l": url}])
+        self.assertEqual(shown(fallback="word " * 100), [{"k": "preview", "x": ("word " * 60).rstrip() + "...", "l": url}])
+        # what the message or the rest of the preview says is not said again
+        self.assertEqual(shown(f"<{url}>", fallback=url), [])
+        self.assertEqual(shown(title="Quarterly report", fallback="Reports: Quarterly report"), [{"k": "preview", "t": "Quarterly report", "l": url}])
+
     def test_an_attachment_says_everything_once(self):
         section = lambda s: {"type": "section", "text": {"type": "mrkdwn", "text": s}}
         typed = lambda s: {"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": [{"type": "text", "text": s}]}]}
