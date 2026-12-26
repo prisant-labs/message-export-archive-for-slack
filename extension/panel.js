@@ -2532,7 +2532,7 @@
       await db.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
       resumeOffer = st;
       said = [stopText(e), 'err'];
-    } finally { running = null; }
+    } finally { running = null; Lock.release(); } // a file saved again meanwhile may have left the lock to this
     flash(...said);
   };
 

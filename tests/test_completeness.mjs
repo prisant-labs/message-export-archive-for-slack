@@ -288,9 +288,9 @@ const PARTS = {
       const realDownloads = () => rig.inWorker('(() => { chrome.downloads.download = self.realDownload || chrome.downloads.download; return true; })()');
       const writing = async () => { for (let k = 0; k < 500 && !await rig.inWorker('!!self.go'); k++) await sleep(50); };
       const locked = () => tab.pageSays(`localStorage.getItem('chatexport:lock')`);
-      const updating = async (then) => {
+      const updating = async (then, more = {}) => {
         await tab.close(); if (tab2) await tab2.close().catch(() => {});
-        await afresh(rig, watched);
+        await afresh(rig, { ...watched, ...more });
         tab = await rig.open('/client/T0MOCK/C0SUPPORT'); tab2 = await rig.open('/client/T0MOCK/C0SUPPORT');
         await batchDownloads(then);
         await tab2.show('watch');
@@ -302,7 +302,7 @@ const PARTS = {
         const [ok, detail] = await refusedNow(tab, /another Slack tab/);
         await rig.inWorker('(() => { self.go(); return true; })()');
         await tab2.until(`!window.__chatExport.isRunning() && !$('[data-act=b-again]')`, 'the file to be saved');
-        await sleep(300);
+        await sleep(4500); // longer than one heartbeat, so that a timer left running shows
         const lock = await locked();
         return [ok && lock === null, { ...detail, lock }];
       };
@@ -375,6 +375,25 @@ const PARTS = {
         await sleep(7000);
         const after = (await rig.mock('/mock/calls')).map((c) => c.method);
         return [f.first && asked.filter((c) => c.method === 'users.info').length === 1 && !after.length, { asked: asked.map((c) => c.method), after }];
+      });
+      await step('36. a file saved again while what a cancel left is being saved does not leave the tab saying it is busy', async () => {
+        try {
+          // The second conversation is cancelled at its estimate, and the file with the first one fails
+          await updating(`Promise.reject(new Error('download interrupted: FILE_NO_SPACE'))`, { settings: { delayMs: 5, jitter: 0, confirmMinutes: -1 } });
+          await tab2.until(`(() => { const second = $$('[data-bitem]')[1].dataset.state === 'running', c = $(second ? '[data-est=cancel]' : '[data-est=continue]'); if (c) { c.click(); return null; } return !!$('[data-act=b-again]'); })()`, 'the file to fail');
+          await rig.inWorker(`(() => { self.go = null; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') ? ${waits} : self.realDownload(o)); return true; })()`);
+          await tab2.show('save');
+          await tab2.run(`$('.body:not(.hidden) [data-act=save-collected]').click(); return true;`);
+          await writing();
+          await tab2.show('watch');
+          await tab2.run(`$('.body:not(.hidden) [data-act=b-again]').click(); return true;`);
+          await tab2.until(`!$('.body:not(.hidden) [data-act=b-again]')`, 'the file to be saved');
+          await rig.inWorker('(() => { self.go(); return true; })()');
+          await tab2.until('!window.__chatExport.isRunning()', 'what was collected to be saved');
+          await sleep(4500);
+          const lock = await locked();
+          return [lock === null, lock];
+        } finally { await realDownloads(); }
       });
     } finally { await rig.stop(); }
   },
