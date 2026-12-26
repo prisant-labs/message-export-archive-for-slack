@@ -1520,6 +1520,34 @@ class Safety(unittest.TestCase):
         self.assertEqual(unknown, [{"k": "app", "more": merge.NOT_SHOWN}])
         self.assertEqual(shown(blocks=[{"type": "call"}]), [], "with nothing else to show, the message says it has no content that can be shown")
 
+    def test_an_app_message_is_not_shown_twice(self):
+        """Slack writes what a bot types as text and once more as blocks, and the two differ in how they write it."""
+        text = lambda s: {"type": "text", "text": s}
+        typed = lambda *els: [{"type": "rich_text", "elements": [{"type": "rich_text_section", "elements": list(els)}]}]
+        listed = lambda *items, **more: [{"type": "rich_text", "elements": [{"type": "rich_text_list", "style": "ordered", "elements": [{"type": "rich_text_section", "elements": [text(x)]} for x in items], **more}]}]
+        shown = lambda s, blocks: merge.shown_parts(msg(0, s, blocks=blocks, bot_id="B1"))
+        date = {"type": "date", "timestamp": 1789000000, "format": "{date}", "fallback": "Sep 10"}
+        cases = {
+            "1. one\n2. two": listed("one", "two"),
+            "3. one\n4. two": listed("one", "two", offset=2),
+            "See <#C0AAAA|general> today": typed(text("See "), {"type": "channel", "channel_id": "C0AAAA"}, text(" today")),
+            "Hi <@U1|ann> now": typed(text("Hi "), {"type": "user", "user_id": "U1"}, text(" now")),
+            "Hi <!subteam^S1|@ops> now": typed(text("Hi "), {"type": "usergroup", "usergroup_id": "S1"}, text(" now")),
+            "Hi <!subteam^S01ABC> now": typed(text("Hi "), {"type": "usergroup", "usergroup_id": "S01ABC"}, text(" now")),
+            ":wave::skin-tone-2: hello": typed({"type": "emoji", "name": "wave", "skin_tone": 2}, text(" hello")),
+            "due <!date^1789000000^{date}|Sep 10> at noon": typed(text("due "), date, text(" at noon")),
+            "due <!date^1789000000^{date}^https://example.com/?a=1&amp;b=2|Sep 10>": typed(text("due "), dict(date, url="https://example.com/?a=1&b=2")),
+        }
+        for said, blocks in cases.items():
+            with self.subTest(said):
+                self.assertEqual(shown(said, blocks), [])
+        # where the message has no text, the blocks are what it says, written the same way
+        self.assertEqual([p["x"] for blocks in cases.values() for p in shown("", blocks)], ["1. one\n2. two", "3. one\n4. two", "See <#C0AAAA> today", "Hi <@U1> now", "Hi <!subteam^S1|@group> now",
+                         "Hi <!subteam^S01ABC|@group> now", ":wave::skin-tone-2: hello", "due <!date^1789000000^{date}|Sep 10> at noon", "due <!date^1789000000^{date}^https://example.com/?a=1&amp;b=2|Sep 10>"])
+        # and no value in them can end a mark early
+        odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
+        self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
+
     def test_a_code_block_never_swallows_the_next_message(self):
         lone = "\\`" * 3
         cases = {  # Slack writes the marks of a code block against its text; on a page they need lines of their own

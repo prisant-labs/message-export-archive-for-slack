@@ -1433,14 +1433,18 @@ def rich_text(el, depth=0):
     if kind == "broadcast":
         return "@" + as_typed(said(el.get("range")))
     if kind == "usergroup":
-        return "@group"
+        who = said(el.get("usergroup_id"))
+        return f"<!subteam^{who}|@group>" if ID.fullmatch(who) else "@group"
     if kind == "emoji":
-        return f":{as_typed(said(el.get('name')))}:"
-    if kind == "date":
-        return as_typed(said(el.get("fallback")))
+        tone = el.get("skin_tone")
+        return f":{as_typed(said(el.get('name')))}:" + (f":skin-tone-{tone}:" if tone in (2, 3, 4, 5, 6) else "")
+    if kind == "date":  # what reads as the date comes last, after a "|"
+        when = "^".join(as_typed(one_line(said(el.get(k)))).replace("|", " ") for k in ("timestamp", "format", "url") if el.get(k))
+        return f"<!date^{when}|{as_typed(one_line(said(el.get('fallback'))))}>"
     inner = [rich_text(x, depth + 1) for x in dict_list(el.get("elements"))]
     if kind == "rich_text_list":
-        return "\n".join("• " + x for x in inner)
+        first = el["offset"] + 1 if type(el.get("offset")) is int else 1
+        return "\n".join((f"{n}. " if el.get("style") == "ordered" else "• ") + x for n, x in enumerate(inner, first))
     if kind == "rich_text_preformatted":
         return f"```{''.join(inner)}```"
     if kind == "rich_text_quote":
@@ -1449,7 +1453,8 @@ def rich_text(el, depth=0):
 
 
 def words_of(s):
-    s = re.sub(r"<([^<>]*)>", lambda m: " ".join(m[1].split("|", 1)), s)
+    # a person, a channel or a group counts by its ID: a message's text can give its name too, and its blocks do not
+    s = re.sub(r"<([^<>]*)>", lambda m: " ".join(m[1].split("|", 1)[:1 if m[1][:1] in ("@", "#", "!") else 2]), s)
     return " " + " ".join(re.findall(r"[^\W_]+", s)) + " "
 
 
