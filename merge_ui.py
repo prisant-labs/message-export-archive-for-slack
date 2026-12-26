@@ -534,7 +534,7 @@ function table(rows, withMove){
 let ai = null;
 function takeAi(d){
   if (ai && ai.archive === d.archive && ai.changed) { ai.conversations = d.ai ? d.ai.conversations : []; return; }
-  ai = d.ai ? {...d.ai, archive: d.archive, off: new Set(d.ai.leave_out), changed: false, open: !!(ai && ai.open), said: ai && ai.archive === d.archive ? ai.said : ''} : null;
+  ai = d.ai ? {...d.ai, archive: d.archive, off: new Set(d.ai.leave_out), changed: false, open: !!(ai && ai.open), said: ai && ai.archive === d.archive && !d.ai.problem ? ai.said : ''} : null;
 }
 function drawAi(){
   const box = $('ai');
@@ -542,7 +542,7 @@ function drawAi(){
   if (box.hidden) { box.innerHTML = ''; return; }
   box.innerHTML = '<h2>Files for AI assistants</h2>'
     + '<p class="muted small">Choose what goes into all-conversations.md and recent-conversations.md. It changes these two files only: every conversation.md and the viewer still hold everything. Saving writes the two files again at once if they are there; if not, the next merge with readable transcripts writes them.</p>'
-    + (ai.problem ? `<div class="note bad">The saved choice ${esc(ai.problem)}, so these two files are not written. Check what is ticked here and press Save choice.</div>` : '')
+    + (ai.problem ? `<div class="note bad">The saved choice ${esc(ai.problem)}, so these two files are not written. What is ticked here is not what you chose before: only direct messages and group messages are left out, and the recent file covers 30 days. Untick again what must stay out, then press Save choice.</div>` : '')
     + `<div class="opts"><label><input type="checkbox" id="ai-direct"> <span><b>Leave out all direct messages and group messages</b> <span class="muted">(also new ones, and any conversation whose kind is not known)</span></span></label></div>`
     + `<p>recent-conversations.md covers the last <input type="number" id="ai-days" min="1" max="36500" value="${esc(ai.recent_days)}" aria-label="Number of days"> days before the newest save.</p>`
     + `<details id="ai-list" ${ai.open ? 'open' : ''}><summary id="ai-count"></summary><div class="opts choose">`

@@ -308,7 +308,7 @@ Press **Save choice**. It takes effect at once when the two files are already th
 
 The choice changes these two files only. Every `conversation.md`, `messages.json`, `raw/` and the viewer still hold everything, so **do not give an assistant the whole archive folder** when something must stay out: give it one of the two files. A file you already attached or copied somewhere else is not changed.
 
-If `ai-files-choice.json` is damaged, a merge does not write the two files and says so; the ones from before stay as they are. Choose again on the merge page and save (the damaged file is kept beside the new one), or delete it to put everything in again.
+If `ai-files-choice.json` is damaged, a merge does not write the two files and says so; the ones from before stay as they are. Choose again on the merge page and save (the damaged file is kept beside the new one), or delete it to put everything in again. The page cannot show your earlier choice then: it leaves out only direct messages and group messages, so untick the other conversations again first.
 
 The files hold other people's messages, **including direct messages** unless you leave them out. Use only an assistant you are allowed to share them with, and check your workspace's rules. They are only as recent as each conversation's last save, which the table shows. `messages.json` and `archive/raw/` hold the same messages with much more around them, so leave those out.
 

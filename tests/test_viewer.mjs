@@ -1580,6 +1580,17 @@ const mergePage = async () => {
     })()`, 30000);
     check('95. the merge page says once that the extension is newer than the merge scripts', /^Done\. 1 capture merged\./.test(newer[0])
       && newer.filter((t) => /^The extension is newer than the merge scripts: it is version 99\.0\.0, they are version [\d.]+\. Update the merge scripts\.$/.test(t)).length === 1, newer.join(' | ').slice(0, 200));
+    // the saved choice gets damaged: the ticks the page then shows are not what was chosen
+    const choiceFile = path.join(work, 'ui-archive', 'ai-files-choice.json');
+    writeFileSync(choiceFile, '{half');
+    const broken = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      by('refresh').click();
+      for (let k = 0; k < 100 && !document.querySelector('#ai .note'); k++) await tick();
+      return { note: document.querySelector('#ai .note')?.textContent || '', said: by('ai-said').textContent };
+    })()`, 30000);
+    check('96. the merge page says that the ticks beside a damaged choice are not the earlier choice', /What is ticked here is not what you chose before/.test(broken.note)
+      && /Untick again what must stay out/.test(broken.note) && !/Saved/.test(broken.said), JSON.stringify(broken).slice(0, 200));
   } finally { await page?.close(); server.kill(); }
 };
 
