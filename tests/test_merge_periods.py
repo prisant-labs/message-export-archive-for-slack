@@ -231,6 +231,13 @@ class Periods(unittest.TestCase):
                 self.save([1], who=who, run=11, replies=[1], threads=self.thread(5))
                 self.assertEqual(self.gone(), [])
 
+    def test_an_id_that_slack_would_not_use_is_not_copied_into_the_records(self):
+        self.save(range(1, 51), who="T" * 100_000 + "/U1", run=60)
+        self.items()
+        path = next(self.archive.rglob("messages.json"))
+        self.assertLess(path.stat().st_size, 100_000)
+        self.assertFalse([r for r in merge.load_json(path, {})["messages"].values() if "seen_by" in r])
+
     def test_a_save_merged_late_marks_only_what_that_person_had_by_then(self):
         self.save([1, 2], who="T1/U2", run=10)
         self.save([1, 2], who="T1/U1", run=30)

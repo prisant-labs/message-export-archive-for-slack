@@ -1600,9 +1600,10 @@ def write_llm_files(archive, directory, history):
 
 # ---------------------------------------------------------------- restore file
 def account_of(run):
-    """Whose capture this is, as "<workspace>/<person>", or "" when it does not say."""
+    """Whose capture this is, as "<workspace>/<person>", or "" when it does not say. Only IDs as Slack writes them
+    count: this goes into the record of every message, and a capture can hold anything."""
     ids = (run.get("workspace") or {}).get("team_id"), (run.get("captured_by") or {}).get("user_id")
-    return "/".join(ids) if all(isinstance(i, str) and i for i in ids) else ""
+    return "/".join(ids) if all(text(ID, i) for i in ids) else ""
 
 
 def write_restore(archive, history):
