@@ -66,12 +66,15 @@ const PARTS = {
       let s = await rig.store();
       check('1. old data is shown for the person to claim, and nothing is stored as theirs before they do', /Whose are these/.test(await tab.show('watch')) && !s[`${SAM}watch`], Object.keys(s).join(' '));
       await tab.show('save'); // it draws a card of its own
-      await tab.run(`$('.body:not(.hidden) [data-legacy-pick=C0EXTMAPS]').click(); return true;`);
+      await tab.run(`$('.body:not(.hidden) [data-legacy-pick=C0MOCK1]').click(); return true;`);
       await tab.show('settings'); await tab.show('watch'); // the choice made on one tab holds on the other
-      await tab.run(`$('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(500); return true;`);
+      const held = await tab.run(`return $$('.body:not(.hidden) [data-legacy-pick]').filter((x) => x.checked).map((x) => x.dataset.legacyPick).join();`);
+      // ... also when the button is pressed before the other tab is drawn again: it still shows the choice from before
+      await tab.run(`for (const c of ['C0MOCK1', 'C0EXTMAPS']) $('.body:not(.hidden) [data-legacy-pick=' + c + ']').click();
+        $('[data-tab=save]').click(); $('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(500); return true;`);
       s = await rig.store();
-      check('2. the ticked conversation is theirs, with its starting point, threads and history', channels(s[`${SAM}watch`]) === 'C0MOCK1' && same(s[`${SAM}conv:C0MOCK1`], old['conv:C0MOCK1'])
-        && same(s[`${SAM}threads:C0MOCK1`], old['threads:C0MOCK1']) && s[`${SAM}history`].map((h) => h.id).join() === 'h1' && !s[`${SAM}conv:C0EXTMAPS`], s[`${SAM}watch`]);
+      check('2. the ticked conversation is theirs, with its starting point, threads and history', held === 'C0EXTMAPS' && channels(s[`${SAM}watch`]) === 'C0MOCK1' && same(s[`${SAM}conv:C0MOCK1`], old['conv:C0MOCK1'])
+        && same(s[`${SAM}threads:C0MOCK1`], old['threads:C0MOCK1']) && s[`${SAM}history`].map((h) => h.id).join() === 'h1' && !s[`${SAM}conv:C0EXTMAPS`], { held, watch: s[`${SAM}watch`] });
       check('3. the old data is still there, unchanged, for an older version', Object.entries(old).every(([k, v]) => same(s[k], v)));
       check('4. the card is gone', !/Whose are these/.test(await tab.show('watch')));
 
@@ -926,7 +929,7 @@ const PARTS = {
       await step('2. it is then offered to the next person, and says from then on whose it is', async () => {
         tab = await rig.open('/client/T0MOCK/C0MOCK2');
         await tab.show('watch');
-        await tab.run(`for (const x of $$('[data-legacy-pick]')) x.checked = x.dataset.legacyPick === 'checkpoint'; $('[data-act=legacy-mine]').click(); await wait(600); return true;`);
+        await tab.run(`for (const x of $$('.body:not(.hidden) [data-legacy-pick]')) if (x.checked !== (x.dataset.legacyPick === 'checkpoint')) x.click(); $('.body:not(.hidden) [data-act=legacy-mine]').click(); await wait(600); return true;`);
         const cp = (await rig.store())[`${SAM}checkpoint`], text = await tab.show('save');
         await tab.close();
         return [cp && cp.who && cp.who.captured_by.user_id === 'U01SELF' && /Unfinished capture/.test(text), { who: cp && cp.who, text: text.slice(0, 200) }];

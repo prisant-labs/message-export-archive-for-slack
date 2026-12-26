@@ -18,7 +18,9 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = `${OPEN} const $ = (q) => root().querySelector(q), $$ = (q) => [...root().querySelectorAll(q)];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const said = () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); return x ? x.closest('.banner').textContent.replace(/\\s+/g, ' ') : ''; };
-  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); await wait(150); } }; // Waits for a run to begin, so that waiting for its end does not see the quiet before it
+  // Closes the last message, and waits until it has gone, so that it is not taken for the answer to what comes next
+  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); for (let k = 0; k < 300 && said(); k++) await wait(10); await wait(150); } };
+  // Waits for a run to begin, so that waiting for its end does not see the quiet before it
   const begun = async () => { for (let k = 0; k < 300 && !window.__chatExport.isRunning(); k++) await wait(10); return true; };
   const text = () => (root().querySelector('.body:not(.hidden)') || root()).textContent.replace(/\\s+/g, ' ');`;
 
@@ -123,7 +125,12 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect');
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),
-        async show(name) { await tab.run(`$('[data-tab=${name}]').click(); await wait(250); return true;`); return tab.run('return text();'); },
+        // Opens a tab and waits until it is drawn: the mark goes when what the tab showed before is replaced
+        async show(name) {
+          await tab.run(`const mark = document.createComment(''); $('[data-pane=${name}]').append(mark); $('[data-tab=${name}]').click();
+            await wait(250); for (let k = 0; k < 300 && mark.isConnected; k++) await wait(10); return true;`);
+          return tab.run('return text();');
+        },
         // Fills in the Save tab and saves. Answers every question with yes unless told otherwise.
         async save({ range = 'all', from = '', to = '', threads = true, attachments = 'none', answer = 'continue', finish = true } = {}) {
           await tab.show('save');

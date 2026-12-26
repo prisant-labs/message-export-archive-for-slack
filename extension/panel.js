@@ -1928,8 +1928,10 @@
         flash(`${got || save ? `Took over ${what} from the earlier version.` : 'Left as they are.'}${taken ? ` Left out ${taken} that someone else took over in another tab.` : ''}`, taken ? 'info' : 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
     };
-    $$('[data-legacy-pick]', pane).forEach((x) => x.addEventListener('change', () => { if (legacy) legacy.unticked[x.checked ? 'delete' : 'add'](x.dataset.legacyPick); }));
-    const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done($$('[data-legacy-pick]', pane).filter((x) => x.checked).map((x) => x.dataset.legacyPick)));
+    $$('[data-legacy-pick]', pane).forEach((x) => x.addEventListener('change', () => shown.unticked[x.checked ? 'delete' : 'add'](x.dataset.legacyPick)));
+    // What was chosen, on this tab or the other one. What this tab shows can be from before
+    const chosen = () => [...shown.channels.map((c) => c.channel), ...(shown.unfinished ? ['checkpoint'] : [])].filter((x) => !shown.unticked.has(x));
+    const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done(chosen()));
     const no = $('[data-act=legacy-none]', pane); if (no) no.addEventListener('click', () => done([]));
   };
 
