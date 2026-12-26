@@ -1074,6 +1074,7 @@ class Safety(unittest.TestCase):
         """The first capture downloaded the file, and its copy is gone or damaged as well. The second has one of its messages again."""
         has = {"files": [{"id": "F1", "name": "doc.txt"}]}
         first = by_ann(capture(messages=[msg(0, **has), msg(1, "only in the first")], files=[loose()], mode="all"))
+        first["directory"]["users"]["U9"] = {"name": "zoe"}
         second = by_ann(capture("bbbbbbbb-2", messages=[msg(0, **has), msg(5, "later")], at="2026-12-02T00:00:00.000Z", mode="dates"))
         second["capture"]["range"]["oldest"] = msg(0)["ts"]
         for name in self.RECORDS:
@@ -1099,11 +1100,15 @@ class Safety(unittest.TestCase):
                         self.assertEqual(recs[msg(0)["ts"]]["local_files"], {"F1": "conversations/a_C0AAAAA/attachments/F1_doc.txt"}, "the file is there, so it is linked")
                     else:
                         self.assertEqual(self.texts(), ["hi", "later", "only in the first"])
+                        if name != "history.json":
+                            self.assertEqual((after["saved"], after["from"]), (before["saved"], before["from"]), "its messages are all there")
+                    self.assertEqual("U9" in merge.load_directory(self.archive)["users"], name != "directory.json")
                     # the copy is put back
                     raw = self.archive / "raw" / "2026-12" / "chatexport_a_aaaaaaaa.json"
                     self.put(first, raw.name, raw.parent)
                     self.merge("--move")
                     self.assertEqual(self.texts(), ["hi", "later", "only in the first"])
+                    self.assertIn("U9", merge.load_directory(self.archive)["users"])
                     again = merge.load_json(self.archive / "restore-watchlist.json", {})["items"][0]
                     self.assertEqual((again["saved"], again["from"]), (before["saved"], before["from"]))
 
@@ -1137,9 +1142,32 @@ class Safety(unittest.TestCase):
                     history["runs"] = [{k: v for k, v in r.items() if k not in ("saved", "threads_read")} for r in history["runs"]]
                     merge.write_json(self.archive / "history.json", history)
                 out = self.merge()
-                self.assertNotIn("is missing from it", out if name != "directory.json" else "")
+                self.assertNotIn("is missing from it", out)
+                self.assertEqual(list(merge.load_directory(self.archive)["users"]), ["U1"])
                 self.assertEqual(self.texts(), ["hi", "hi"])
                 self.assertEqual([r.get("saved") for r in self.outcome(self.archive)[1]], [["0", msg(1)["ts"]]])
+
+    def test_names_that_only_the_original_still_has_stopped_anywhere(self):
+        """The list of names is damaged, and so is the archive's copy of the only capture that names somebody. The original is still in the save folder."""
+        first, second = capture(), capture("bbbbbbbb-2", messages=[msg(5)], at="2026-12-02T00:00:00.000Z")
+        first["directory"]["users"]["U9"] = {"name": "zoe"}
+        for at in range(1, 200):
+            box = self.tmp / f"box{at}"
+            (box / "in").mkdir(parents=True)
+            for data in (first, second):
+                self.put(data, folder=box / "in")
+            self.merge(inbox=box / "in", archive=box / "ar")
+            want = self.whole(box / "ar")
+            next((box / "ar" / "raw").rglob("chatexport_a_aaaaaaaa.json")).write_bytes(b"{")
+            (box / "ar" / "directory.json").write_bytes(b"{")
+            stopped = self.stop_at(at, box)
+            out = self.merge("--move", inbox=box / "in", archive=box / "ar")
+            self.assertEqual((self.whole(box / "ar"), list((box / "in").iterdir())), (want, []), f"stopped at operation {at}")
+            self.assertNotIn("is missing from it", out, f"stopped at operation {at}")
+            shutil.rmtree(box)
+            if not stopped:
+                break
+        self.assertGreater(at, 8)
 
     def test_a_damaged_copy_is_replaced_by_the_original(self):
         for how in ("loose", "batch"):

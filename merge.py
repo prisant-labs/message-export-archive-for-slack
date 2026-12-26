@@ -734,7 +734,7 @@ def load_records(archive):
         for key in ("copies", "duplicates"):
             if key in done:
                 done[key] = [c for c in done[key] or [] if inside_raw(c)]
-    rebuilding = {k: v for k, v in (state.pop("rebuilding", None) or {}).items() if (k == "history.json" or ID.fullmatch(k)) and isinstance(v, str)}
+    rebuilding = {k: v for k, v in (state.pop("rebuilding", None) or {}).items() if (k in WHOLE_ARCHIVE or ID.fullmatch(k)) and isinstance(v, str)}
     if rebuilding:
         state["rebuilding"] = rebuilding
     history = load_record(archive / "history.json") or {"runs": []}
@@ -1224,7 +1224,10 @@ def write_records(archive, state, history):
 # ---------------------------------------------------------------- records that are damaged
 # A full disk or a power cut can damage the archive's own records. The copies in raw/ prove nearly all that they said, so
 # the merge itself rebuilds them: a copy that no run names is merged again. The state says which records are being rebuilt,
-# by the ID of the conversation or as "history.json", so that a rebuilding that was stopped goes on at the next merge.
+# by the ID of the conversation or by the name of the file, so that a rebuilding that was stopped goes on at the next merge.
+WHOLE_ARCHIVE = {"history.json": "The history of merges (history.json)", "directory.json": "The list of names (directory.json)"}
+
+
 def channel_of(run):
     return (run.get("target") or {}).get("channel")
 
@@ -1259,11 +1262,10 @@ def set_records_aside(archive, state, history):
     damaged = [p for p in [*(archive / n for n in RECORDS if n != "messages.json"), *conv_files(archive)] if load_record(p) is False]
     if not damaged:
         return
+    directory, unusable = names_in_copies(archive, history) if archive / "directory.json" in damaged else (None, [])
     kept = {p: set_aside(p).relative_to(archive).as_posix() for p in damaged}
     convs = {folder_id(p.parent): p for p in damaged if p.name == "messages.json"}
-    again = {**state.get("rebuilding", {}), **{cid: kept[p] for cid, p in convs.items()}}
-    if archive / "history.json" in kept:
-        again["history.json"] = kept[archive / "history.json"]
+    again = {**state.get("rebuilding", {}), **{cid: kept[p] for cid, p in convs.items()}, **{p.name: kept[p] for p in damaged if p.name in WHOLE_ARCHIVE}}
     if again:
         state["rebuilding"] = again
     for h in history:
@@ -1272,46 +1274,45 @@ def set_records_aside(archive, state, history):
                 unname(h["raw_path"], state, history)
             for key in ("saved", "threads_read"):  # what it proved is not there until it is merged again. What it was asked for still counts
                 h.pop(key, None)
+    for copy in unusable:  # merged again, for its names, from the original or another copy, or once it is put right
+        unname(copy, state, history)
     for done in state["imported"].values():
         done.pop("duplicates", None)  # one of these can be the only good copy that is left
     name_copies(state, history)
     write_json(archive / "state.json", state)  # first of all, because it says what is to be rebuilt
     write_records(archive, state, history)
+    if directory:
+        write_json(archive / "directory.json", directory)
     for cid, path in convs.items():
         label = next((h["label"] for h in reversed(history) if channel_of(h) == cid and h.get("label")), None)
         write_json(path, {"format": "chat-export-conversation", "format_version": 1, "id": cid, **({"label": label} if label else {}), "messages": {}})
     if archive / "state.json" in kept:
         was_damaged("The list of merged captures (state.json)", "the history", kept[archive / "state.json"])
-    if archive / "directory.json" in kept:
-        directory, n, lost = names_in_copies(archive, history)
-        write_json(archive / "directory.json", directory)
-        was_damaged("The list of names (directory.json)", saved_captures(n), kept[archive / "directory.json"], lost)
 
 
 def names_in_copies(archive, history):
-    """The names in all the captures the archive holds: (directory, how many captures, those that could not be used)."""
-    found, lost = [], []
+    """The names in all the captures the archive holds: (directory, the copies that could not be used)."""
+    found, unusable = [], []
     for path in sorted({*raw_copies(archive), *(archive / h["raw_path"] for h in history if h.get("raw_path"))}):
         try:
             data = read_copy(path)
             found.append((data["capture"]["finished_at"], data.get("directory") or {}))
         except (FileNotFoundError, ValueError):
-            lost.append(path.name)
+            unusable.append(path.relative_to(archive).as_posix())
     directory = {"format": "chat-export-directory", "users": {}, "bots": {}, "conversations": {}}
     for at, names in sorted(found, key=lambda f: f[0]):
         add_names(directory, names, at)
-    return directory, len(found), lost
+    return directory, unusable
 
 
 def say_what_was_rebuilt(rebuilding, state, directory, history):
     """The result for the records that the merge itself has rebuilt."""
     for key, kept in rebuilding.items():
-        runs = [h for h in history if key in ("history.json", channel_of(h))]
-        if key == "history.json":
-            what, lost = "The history of merges (history.json)", [done.get("file") or cid for cid, done in state["imported"].items() if not done.get("copies")]
-        else:
-            what = "The record of " + label_of({**directory["conversations"].get(key, {}).get("current", {}), "id": key})
-            lost = [h.get("file") or h.get("id") or "a capture" for h in runs if not h.get("raw_path")]
+        runs = [h for h in history if key in WHOLE_ARCHIVE or key == channel_of(h)]
+        what = WHOLE_ARCHIVE.get(key) or "The record of " + label_of({**directory["conversations"].get(key, {}).get("current", {}), "id": key})
+        lost = [h.get("file") or h.get("id") or "a capture" for h in runs if not h.get("raw_path")]
+        if key in WHOLE_ARCHIVE:  # a history that was damaged no longer names them
+            lost += [done.get("file") or cid for cid, done in state["imported"].items() if not done.get("copies")]
         was_damaged(what, saved_captures(sum(bool(h.get("raw_path")) for h in runs)), kept, lost)
 
 
@@ -2083,7 +2084,7 @@ def run_in(args, archive, inbox, tmp):
             state.pop("rebuilding", None)
     unread = [(copy, e) for copy, e in [*unread, *unnamed_copies(archive, state, history)[1]] if not isinstance(e, FileNotFoundError)]
     if unread:
-        print(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} counts as not saved. "
+        print(f"  ! {len(unread)} cop{'y' if len(unread) == 1 else 'ies'} in the archive could not be used, so what only {'it holds' if len(unread) == 1 else 'they hold'} may be missing. "
               f"The next merge tries again. The first: {unread[0][0]} ({unread[0][1]})")
 
     # captures merged on an earlier run that still lack attachments: add any that have arrived since
