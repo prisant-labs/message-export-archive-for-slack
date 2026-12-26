@@ -1095,8 +1095,11 @@ class Safety(unittest.TestCase):
         raw = merge.raw_file(self.archive, capture()["capture"], path.name)
         raw.parent.mkdir(parents=True)
         raw.write_text("something else", encoding="utf-8")
-        self.assertEqual(skipped(), [f"{path.name}: it could not be merged (the archive already has another capture with this file name)"])
+        said = skipped()
+        self.assertEqual(said[0], f"{path.name}: it could not be merged (the archive already has another capture with this file name)")
+        self.assertEqual([x.split(" in the archive")[0] for x in said[1:]], ["1 copy"])  # that other copy is damaged
         path.unlink()
+        raw.unlink()
 
         # a capture that cannot be read, on its own and in a batch file
         (self.inbox / "chatexport_bad.json").write_text("{", encoding="utf-8")
@@ -1114,6 +1117,14 @@ class Safety(unittest.TestCase):
         self.put(capture("cccccccc-3", "C0CCCCC", files=[f]))
         (self.inbox / f["downloaded_as"]).write_text("no zip", encoding="utf-8")
         self.assertEqual([x.split(": ")[0] for x in skipped()], [f"could not copy {f['zip_entry']} from {f['downloaded_as']}"])
+
+    def test_the_merge_page_is_told_of_a_damaged_copy_in_the_archive(self):
+        raw = self.archive / "raw" / "2026-03" / "chatexport_lost.json"
+        raw.parent.mkdir(parents=True)
+        raw.write_text("{", encoding="utf-8")
+        r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
+        self.assertEqual(len(r["skipped"]), 1, r["log"])
+        self.assertTrue(r["skipped"][0].startswith("1 copy in the archive could not be used") and "chatexport_lost.json" in r["skipped"][0], r["skipped"])
 
     def test_two_skipped_files_with_one_name_are_both_listed(self):
         for folder in ("one", "two"):
