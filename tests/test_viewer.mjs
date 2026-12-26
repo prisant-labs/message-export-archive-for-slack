@@ -1617,6 +1617,20 @@ const mergePage = async () => {
     })()`, 30000);
     check('97. a change made while a save waits stays on the merge page, marked as not saved', pending.waiting && after.days === '9' && after.said === 'Not saved yet.' && !after.ticked
       && /"recent_days": 30/.test(ai('ai-files-choice.json')), JSON.stringify([pending, after]));
+    // save that change too, then let another tab save something else under this one
+    const press = () => page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id), button = by('ai-save'), alerts = [];
+      window.alert = (m) => alerts.push(m);
+      button.click();
+      for (let k = 0; k < 100 && by('ai-save') === button; k++) await tick();
+      return { alerts, days: by('ai-days').value, said: by('ai-said').textContent };
+    })()`, 30000);
+    const next = await press();
+    writeFileSync(choiceFile, JSON.stringify({ format_version: 1, leave_out_direct: true, leave_out: [], recent_days: 30 }));
+    await page.evaluate(`(() => { const days = document.getElementById('ai-days'); days.value = '5'; days.dispatchEvent(new Event('input')); })()`);
+    const stale = await press();
+    check('98. a choice saved in another tab is not undone, and the merge page then shows it', !next.alerts.length && next.said === 'Saved. The two files were written again.' && next.days === '9'
+      && /changed in another tab or window/.test(stale.alerts[0] || '') && stale.days === '30' && stale.said === '' && /"leave_out_direct": ?true/.test(ai('ai-files-choice.json')), JSON.stringify([next, stale]));
   } finally { await page?.close(); server.kill(); }
 };
 

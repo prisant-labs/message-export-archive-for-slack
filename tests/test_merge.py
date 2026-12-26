@@ -796,6 +796,25 @@ class AiChoice(unittest.TestCase):
             for name in (merge.ALL_FILE, merge.RECENT_FILE):
                 self.assertNotIn("D0MOCKIM", self.read(name))
 
+    def test_a_page_that_is_out_of_date_cannot_undo_a_choice(self):
+        import merge_ui
+        self.merged()
+        shown = lambda: {k: merge_ui.ai_files(self.archive)[k] for k in ("leave_out_direct", "leave_out", "recent_days")}
+        save = lambda was, **change: merge_ui.save_ai_choice({"archive": str(self.archive), **was, **change, "was": was})
+        first = shown()  # what two tabs both show
+        self.assertTrue(save(first, leave_out_direct=True)["ok"])
+        r = save(first, recent_days=7)
+        self.assertFalse(r["ok"], r)
+        self.assertIn("another tab or window", r["error"])
+        self.assertTrue(r.get("stale"))
+        self.assertFalse(merge_ui.save_ai_choice({"archive": str(self.archive), **first})["ok"], "a save that does not say what it started from")
+        self.assertEqual(shown(), dict(first, leave_out_direct=True))
+        for name in (merge.ALL_FILE, merge.RECENT_FILE):
+            self.assertNotIn("D0MOCKIM", self.rows(name))
+        self.assertTrue(save(first, leave_out_direct=True)["ok"], "saving what is saved already undoes nothing")
+        self.assertTrue(save(shown(), recent_days=7)["ok"])
+        self.assertEqual(shown(), dict(first, leave_out_direct=True, recent_days=7))
+
     def test_the_answer_to_a_save_says_what_is_on_disk(self):
         import merge_ui
         self.merged()
@@ -812,7 +831,8 @@ class AiChoice(unittest.TestCase):
                 real(path, text)
 
             merge.write_text = write_text
-            r = merge_ui.save_ai_choice({"archive": str(self.archive), "leave_out_direct": True, "leave_out": [], "recent_days": 30})
+            r = merge_ui.save_ai_choice({"archive": str(self.archive), "leave_out_direct": True, "leave_out": [], "recent_days": 30,
+                                         "was": {"leave_out_direct": False, "leave_out": [], "recent_days": 30}})
             merge.write_text = real
             saved = failing > 3
             self.assertEqual((r["ok"], r.get("written")), (saved, False if saved else None), f"write {failing}: {r}")

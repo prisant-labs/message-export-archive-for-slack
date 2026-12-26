@@ -2203,17 +2203,30 @@ def load_choice(archive):
     return None, "is damaged"
 
 
-def save_choice(archive, leave_out_direct, leave_out, recent_days):
+def page_choice(archive):
+    """The choice as the merge page shows it, and why the saved one cannot be used, or "". Without a usable one the page
+    starts from the safe side, and the person chooses again."""
+    choice, why = load_choice(archive)
+    if why:
+        choice = {"leave_out_direct": True, "leave_out": [], "recent_days": RECENT_DAYS}
+    return {"leave_out_direct": choice["leave_out_direct"], "leave_out": sorted(set(choice["leave_out"])), "recent_days": choice["recent_days"]}, why
+
+
+def save_choice(archive, leave_out_direct, leave_out, recent_days, was=None):
     """Save the choice, and make the files that are there fit it at once. They are emptied first, so that a stop at any
-    point leaves none that holds more than the saved choice. True when they were made again."""
+    point leaves none that holds more than the saved choice. True when they were made again. `was` is the choice a page
+    started from: when another one is saved by now, nothing is changed, and the answer is None."""
+    choice = {"leave_out_direct": leave_out_direct, "leave_out": sorted(set(leave_out)), "recent_days": recent_days}
     with archive_lock(archive):
+        old, why = page_choice(archive)
+        if was is not None and old not in (was, choice):
+            return None
         there = [archive / n for n in (ALL_FILE, RECENT_FILE) if (archive / n).exists()]
         for path in there:
             write_text(path, EMPTIED)
-        if load_choice(archive)[1] == "is damaged":
+        if why == "is damaged":
             set_aside(archive / CHOICE_FILE)
-        write_json(archive / CHOICE_FILE, {"format": "chat-export-ai-choice", "format_version": 1, "leave_out_direct": leave_out_direct,
-                                           "leave_out": sorted(set(leave_out)), "recent_days": recent_days})
+        write_json(archive / CHOICE_FILE, {"format": "chat-export-ai-choice", "format_version": 1, **choice})
         try:
             state, history = load_records(archive)
             if not there or to_rebuild(archive, state):  # with a damaged record, the next merge makes them, after it rebuilt it

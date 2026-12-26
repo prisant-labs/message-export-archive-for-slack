@@ -304,7 +304,7 @@ Everything you have saved goes in until you change it. On the merge page, under 
 - **Leave out single conversations:** untick them in the list.
 - **Set how many days** `recent-conversations.md` covers (30 unless you change it).
 
-Press **Save choice**. It takes effect at once when the two files are already there, and otherwise at the next merge with readable transcripts. The choice belongs to the archive and is saved in it, as `ai-files-choice.json`, so the merge page, automatic merging, a Terminal run and a renamed channel all follow it. The top of each file says how many conversations were left out, not which.
+Press **Save choice**. It takes effect at once when the two files are already there, and otherwise at the next merge with readable transcripts. The choice belongs to the archive and is saved in it, as `ai-files-choice.json`, so the merge page, automatic merging, a Terminal run and a renamed channel all follow it. If the choice was changed in another tab or window since the page showed it, **Save choice** changes nothing and the page shows the new one. The top of each file says how many conversations were left out, not which.
 
 The choice changes these two files only. Every `conversation.md`, `messages.json`, `raw/` and the viewer still hold everything, so **do not give an assistant the whole archive folder** when something must stay out: give it one of the two files. A file you already attached or copied somewhere else is not changed.
 

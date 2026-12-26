@@ -179,10 +179,8 @@ def scan(inbox, archive):
 
 def ai_files(archive):
     """What goes into the files for AI assistants, and the conversations to choose from."""
-    choice, why = merge.load_choice(archive)
-    if why:  # the page then starts from the safe side, and the person chooses again
-        choice = {"leave_out_direct": True, "leave_out": [], "recent_days": merge.RECENT_DAYS}
-    return {**{k: choice[k] for k in ("leave_out_direct", "leave_out", "recent_days")}, "problem": why, "conversations": merge.choosable(archive)}
+    choice, why = merge.page_choice(archive)
+    return {**choice, "problem": why, "conversations": merge.choosable(archive)}
 
 
 # ---------------------------------------------------------------- actions
@@ -194,7 +192,10 @@ def save_ai_choice(asked):
         return {"ok": False, "error": f"Nothing was saved. Give a number of days from 1 to {merge.MOST_DAYS}, or reload the page and try again."}
     try:
         with MERGE_LOCK:
-            return {"ok": True, "written": merge.save_choice(resolve(folder), **choice)}
+            written = merge.save_choice(resolve(folder), **choice, was=asked.get("was") or {})
+        if written is None:
+            return {"ok": False, "stale": True, "error": "This choice was changed in another tab or window. The page now shows it: make your change again and press Save choice."}
+        return {"ok": True, "written": written}
     except (OSError, ValueError, SystemExit) as e:
         return {"ok": False, "error": f"That did not work ({e}). Press Save choice again."}
 
@@ -534,7 +535,7 @@ function table(rows, withMove){
 let ai = null;
 function takeAi(d){
   if (ai && ai.archive === d.archive && ai.changed) { ai.conversations = d.ai ? d.ai.conversations : []; return; }
-  ai = d.ai ? {...d.ai, archive: d.archive, off: new Set(d.ai.leave_out), changed: false, open: !!(ai && ai.open), said: ai && ai.archive === d.archive && !d.ai.problem ? ai.said : ''} : null;
+  ai = d.ai ? {...d.ai, archive: d.archive, was: {leave_out_direct: d.ai.leave_out_direct, leave_out: d.ai.leave_out, recent_days: d.ai.recent_days}, off: new Set(d.ai.leave_out), changed: false, open: !!(ai && ai.open), said: ai && ai.archive === d.archive && !d.ai.problem ? ai.said : ''} : null;
 }
 function drawAi(){
   const box = $('ai');
@@ -572,11 +573,15 @@ function drawAi(){
     const own = ai, asked = () => ({archive: own.archive, leave_out_direct: own.leave_out_direct, leave_out: [...own.off].sort(), recent_days: own.recent_days});
     const sent = asked();
     try {
-      const r = await api('/api/ai-choice', sent);
+      const r = await api('/api/ai-choice', {...sent, was: own.was});
       if (r.ok) {
+        own.was = {leave_out_direct: sent.leave_out_direct, leave_out: sent.leave_out, recent_days: sent.recent_days};
         own.changed = JSON.stringify(asked()) !== JSON.stringify(sent);  // the ticks stay live while a save waits for a merge
         own.said = r.written ? 'Saved. The two files were written again.' : 'Saved. The next merge with readable transcripts uses it.';
-      } else alert(r.error);
+      } else {
+        if (r.stale) { own.changed = false; own.said = ''; }  // the section then shows what is saved now
+        alert(r.error);
+      }
     } catch (e) { alert(e.message); }
     refresh();
   });
