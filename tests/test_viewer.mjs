@@ -196,6 +196,23 @@ const normal = async () => {
     check('6. search finds a known message', /^1 of /.test(seen.found.count) && /load test results/i.test(seen.found.marked), seen.found.count);
     check('7. the 230-reply thread can be read in full', seen.long === 230, `${seen.long}`);
     check('8. still no error and nothing blocked', !page.log.errors.length && !page.log.exceptions.length && !(await page.evaluate('window.__csp.length')), page.log.errors.concat(page.log.exceptions)[0]);
+    const also = await page.evaluate(`(() => {
+      const open = [...document.querySelectorAll('#convList .crow')], short = [], twice = [];
+      let inChannel = 0, inThread = 0;
+      for (let i = 0; i < open.length; i++) {
+        document.querySelectorAll('#convList .crow')[i].click(); document.getElementById('openAll')?.click();
+        short.push(...[...document.querySelectorAll('.tbar b')].map((b) => b.textContent).filter((t) => t.includes(' of ')));
+        for (const tag of document.querySelectorAll('#transcript .msg .tag')) if (tag.textContent === 'Also sent to the channel') tag.closest('.thread') ? inThread++ : inChannel++;
+        const ids = [...document.querySelectorAll('#transcript [id]')].map((e) => e.id);
+        twice.push(...ids.filter((id, k) => ids.indexOf(id) !== k));
+      }
+      const all = JSON.parse(document.getElementById('data').textContent).messages;
+      const [, messages, replies] = [...document.querySelectorAll('#tiles b')].map((b) => Number(b.textContent.replace(/\\D/g, '')));
+      return { short, inChannel, inThread, twice, messages, replies, total: all.length, broadcasts: all.filter((m) => m.s === 'thread_broadcast').length,
+        answers: all.filter((m) => m.p || m.s === 'thread_broadcast').length };
+    })()`, 30000);
+    check('23. a reply also sent to the channel is in both places, and counted once, as a reply', also.broadcasts === 3 && also.inChannel === 3 && also.inThread === 3 && !also.short.length && !also.twice.length
+      && also.replies === also.answers && also.messages + also.replies === also.total, JSON.stringify(also));
   } finally { await page.close(); }
 };
 
@@ -218,7 +235,7 @@ const base = () => ({
       f: [['pic.png', 'conversations/a_C1/attachments/pic.png', 10, 'image/png', 'https://example.com/p'], ['doc.pdf', 'conversations/a_C1/attachments/doc.pdf', 10, 'application/pdf', ''], ['far.bin', null, 10, '', 'https://example.com/f']],
       re: [['tada', 2], ['custom', 1]] },
     { c: 0, t: ts(1), p: ts(0), u: 'U2', x: 'first reply' },
-    { c: 0, t: ts(2), p: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
+    { c: 0, t: ts(2), b: ts(0), u: 'U1', x: 'second reply', s: 'thread_broadcast' },
     { c: 0, t: ts(400), u: 'U2', x: '<@U2> has joined the channel', s: 'channel_join' },
     { c: 0, t: ts(500), u: 'U2', x: 'set the channel topic: things', s: 'channel_topic' },
     { c: 0, t: ts(600), u: 'B1', x: 'built', s: 'bot_message' },
@@ -241,8 +258,8 @@ const FIELDS = [
   ['conversation id', 'conversations.0.id', TEXT], ['conversation label', 'conversations.0.label', TEXT], ['conversation type', 'conversations.0.type', TEXT],
   ['a person’s name', 'names.U1', TEXT],
   ['message conversation number', 'messages.0.c', [MARK, '0', 99, -1, 'constructor']], ['message time', 'messages.0.t', TIME], ['author id', 'messages.0.u', [...TEXT, `~${MARK}`, ['~']]],
-  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```']],
-  ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME],
+  ['message text', 'messages.0.x', [MARK, `<javascript:window.__pwned=1|${MARK}>`, '<data:text/html,x|y>', '</relative|y>', `<https://example.com/"onmouseover="window.__pwned=1|y>`, `<@${MARK}> <#C|${MARK}> <!date^1|${MARK}> <!x|${MARK}>`, `\`${MARK}\` *${MARK}* :${MARK}:`, '<https://example.com/```|a> ```', 'hello <https://x.test/(*a*)|one> and <https://y.test/ style=position:fixed;inset:0 onmouseover=window.__pwned=1 z|two>']],
+  ['reply parent', 'messages.1.p', TIME], ['reply time', 'messages.1.t', TIME], ['unsaved parent', 'messages.6.p', TIME], ['parent of a reply also sent to the channel', 'messages.2.b', TIME],
   ['reply count', 'messages.0.r', NUM], ['edited mark', 'messages.0.e', TEXT], ['version count', 'messages.0.v', NUM], ['not seen date', 'messages.0.d', TIME],
   ['message type', 'messages.0.s', TEXT], ['system message type', 'messages.4.s', TEXT], ['system message text', 'messages.4.x', [MARK, '']],
   ['file name', 'messages.0.f.0.0', TEXT], ['other file name', 'messages.0.f.1.0', TEXT], ['remote file name', 'messages.0.f.2.0', TEXT],
@@ -342,7 +359,7 @@ const hostileData = async () => {
   check('10. the made-up archive with nothing hostile in it passes the same checks', !plain.wrong.length, plain.wrong.slice(0, 3).join('; '));
   const wrong = new Map(FIELDS.map(([name]) => [name, new Set()]));
   await few(cases, async (c, i) => {
-    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' ? 'a' : '');
+    const r = await judge(path.join(jobs[i + 1].archive, 'viewer.html'), 3, c.where === 'messages.0.x' || /^messages\.0\.f\.\d\.0$/.test(c.where) ? 'a' : '');
     for (const w of r.wrong) wrong.get(c.name).add(w);
   });
   for (const [name, , values] of FIELDS) check(`11. field: ${name}, ${values.length} values`, !wrong.get(name).size, [...wrong.get(name)].slice(0, 3).join('; '));
@@ -383,14 +400,25 @@ const LONG = ['<', ' ', '<a', '<@U1|', '<a|', '<#C1|', '&lt;'];
 const longText = async () => {
   const data = { ...base(), runs: [], conversations: LONG.map((_, i) => ({ id: `C${i}`, label: `#c${i}`, type: 'channel' })), messages: [] };
   LONG.forEach((bit, c) => data.messages.push({ ...at('2026-09-10T00:00:00Z', `a${bit.repeat(200000 / bit.length)}b`), c }, { ...at('2026-09-10T00:01:00Z', 'reply'), p: at('2026-09-10T00:00:00Z').t, c }));
+  // and a person with a very long name, named over and over in one message
+  const many = LONG.length;
+  data.names = { ...data.names, U2: 'n'.repeat(100000) };
+  data.conversations.push({ id: `C${many}`, label: '#names', type: 'channel' });
+  data.messages.push({ ...at('2026-09-10T00:00:00Z', '<@U2> '.repeat(10000)), c: many });
   build([{ archive: path.join(work, 'long'), data }]);
   let page, slow;
   try {
     page = await open(pathToFileURL(path.join(work, 'long', 'viewer.html')).href);
     const took = await page.evaluate(`[...document.querySelectorAll('#convList .crow')].map((_, i) => { const t = performance.now(); document.querySelectorAll('#convList .crow')[i].click(); return Math.round(performance.now() - t); })`, 30000);
-    slow = took.length === LONG.length && took.every((ms) => ms < 1000) ? '' : `${took.join(', ')} ms`;
+    const found = await page.evaluate(`(async () => {
+      const q = document.getElementById('q'), count = document.getElementById('count'), t = performance.now();
+      q.value = 'reply'; q.dispatchEvent(new Event('input'));
+      while (!count.textContent) await new Promise((r) => setTimeout(r, 10));
+      return Math.round(performance.now() - t) - 200; // the box waits this long for more typing
+    })()`, 30000);
+    slow = took.length === many + 1 && took.every((ms) => ms < 1000) && found < 1000 ? '' : `${took.join(', ')} ms to open, ${found} ms to search`;
   } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
-  check('18. messages of 200,000 characters open in under a second each', !slow, slow);
+  check('18. messages of 200,000 characters open and are searched in under a second each', !slow, slow);
 };
 
 // ---------------------------------------------------------------- saved files that are pages
@@ -417,6 +445,100 @@ const savedPages = async () => {
     check('19. a saved page is not linked, and its card shows the real file name and where it is', r.links.join() === to('G2_ok.pdf')
       && held.every((n) => r.cards.some((c) => c.includes(n) && /attachments folder/.test(c))), `links: ${r.links.join(', ')}; cards: ${r.cards.slice(0, 2).join(' / ')}`);
     check('20. a saved SVG is shown as a picture only, and other pictures still open', !r.pwned && JSON.stringify(r.big) === JSON.stringify([['F5_x.svg', 10, 0], ['G1_ok.png', 0, 1]]), JSON.stringify(r.big));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- Slack's &amp;, &lt; and &gt; inside <...>
+const linkEntities = async () => {
+  const archive = path.join(work, 'entities');
+  build([{ archive, data: only([at('2026-09-10T00:00:00Z', '<https://x.test/a?b=1&amp;c=2|R&amp;D &lt;notes&gt;> <https://x.test/?d=3&amp;e=4> <mailto:r&amp;d@x.test|mail R&amp;D> <#C9|q&amp;a> <!subteam^S1|@r&amp;d> <!date^1^{date}|May &amp; June> <@U9|x> <ftp://x.test/?a&amp;b|not &amp; linked> &amp;lt;')]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(() => { const body = document.querySelector('#transcript .body');
+      return { links: [...body.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent]), text: body.textContent }; })()`);
+    const links = [['https://x.test/a?b=1&c=2', 'R&D <notes>'], ['https://x.test/?d=3&e=4', 'https://x.test/?d=3&e=4'], ['mailto:r&d@x.test', 'mail R&D']];
+    check('21. links, labels and mentions that hold &, < or > read and open as written', JSON.stringify(r.links) === JSON.stringify(links)
+      && r.text.endsWith(' #q&a @r&d May & June @U9 not & linked &lt;'), JSON.stringify(r));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- search finds what is on the screen
+const searches = async () => {
+  const archive = path.join(work, 'search'), day = (n) => `2026-09-10T0${n}:00:00Z`;
+  build([{ archive, data: only([
+    at(day(0), 'R&amp;D <@U2> in <#C1|ops-room> with <!subteam^S1|@crew>'),
+    at(day(1), 'the plan is *very* important :tada:', { f: [['Q&A plan.pdf', 'conversations/a_C1/attachments/plan.pdf', 10, 'application/pdf', '']] }),
+    at(day(2), 'base camp: <https://x.test/report?q=1&amp;z=2|here> R&amp;D'),
+    at(day(3), '&lt;draft&gt; run `_init_` first'),
+    at(day(4), 'hello <https://x.test/(*a*)|one> then *bold* and <https://x.test/```|two> ``` tail'),
+    at(day(5), 'shipped :+1::skin-tone-2: great'),
+  ]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  // what is typed, how many of the messages match, and what is marked
+  const WANTED = [['r&d', 2, ['R&D', 'R&D']], ['@bea', 1, ['@Bea']], ['ops-room', 1, ['ops-room']], ['@crew', 1, ['@crew']],
+    ['very important', 1, []], ['very', 1, ['very']], ['🎉', 1, ['🎉']], [':tada:', 1, []], ['q&a plan', 1, ['Q&A plan']], ['x.test/report?q=1&z=2', 1, []],
+    ['<draft>', 1, ['<draft>']], ['_init_', 1, ['_init_']], ['amp', 1, ['amp']], ['lt', 0, []], ['U2', 0, []], ['hello', 1, ['hello']], ['tail', 1, ['tail']], ['👍 great', 1, []]];
+  // the links of the last message, whose addresses hold marks of formatting: each keeps its address and nothing else
+  const LINKS = [['https://x.test/(*a*)', 'href target rel'], ['https://x.test/```', 'href target rel']];
+  try {
+    const got = await page.evaluate(`(async () => {
+      const q = document.getElementById('q'), texts = () => [...document.querySelectorAll('#transcript .body, #transcript .fcard')].map((e) => e.textContent);
+      const linked = () => [...document.querySelectorAll('#transcript .body a')].filter((a) => /[(\\x60]/.test(a.getAttribute('href'))).map((a) => [a.getAttribute('href'), a.getAttributeNames().join(' ')]);
+      const before = texts(), unsearched = linked(), out = [];
+      for (const word of ${JSON.stringify(WANTED.map(([w]) => w))}) {
+        q.value = word; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
+        const n = document.getElementById('count').textContent.split(' ')[0];
+        out.push([word, Number(n || -1), [...document.querySelectorAll('#transcript mark')].map((m) => m.textContent), texts().every((t) => before.includes(t)), linked()]);
+      }
+      return { out, unsearched };
+    })()`, 30000);
+    const wrong = got.out.filter(([word, n, marks, same, links], i) => n !== WANTED[i][1] || JSON.stringify(marks) !== JSON.stringify(WANTED[i][2]) || !same
+      || ((word === 'hello' || word === 'tail') && JSON.stringify(links) !== JSON.stringify(LINKS)));
+    check('22. search finds names, files, link addresses and text as shown, and marks it without changing it', got.out.length === WANTED.length && !wrong.length
+      && JSON.stringify(got.unsearched) === JSON.stringify(LINKS), JSON.stringify([got.unsearched, ...wrong.slice(0, 4)]));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- a reply that was also sent to the channel
+const broadcasts = async () => {
+  const archive = path.join(work, 'broadcast'), top = '2026-09-10T00:00:00Z';
+  build([{ archive, data: only([at(top, 'the question', { r: 1 }),
+    at('2026-09-10T01:00:00Z', 'zebra answer', { b: at(top).t, s: 'thread_broadcast', f: [['ok.png', 'conversations/a_C1/attachments/ok.png', 10, 'image/png', '']] }),
+    // one that was read again with its thread, and so lost the type that says it went to the channel
+    at('2026-09-10T02:00:00Z', 'later answer', { b: at(top).t })]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(async () => {
+      const all = (q) => [...document.querySelectorAll(q)], texts = (q) => all(q).map((e) => e.textContent), big = () => { const c = document.getElementById('lb-cap').textContent.match(/\\d+ of \\d+/); document.getElementById('lb-close').click(); return c && c[0]; };
+      all('#openAll')[0]?.click();
+      const out = { bars: texts('.tbar b'), inThread: texts('.thread .msg .body'), shown: texts('#transcript .body'), pictures: [] };
+      // each message's own tag, not one of a reply under it
+      out.tags = all('#transcript .msg').map((e) => e.querySelector(':scope > .main > .head .tag')?.textContent || '');
+      for (const i of [0, 1]) { all('.thumb')[i]?.click(); out.pictures.push(big()); }
+      out.rows = texts('#threads td.num').concat(texts('#convTable td.num'));
+      const q = document.getElementById('q'); q.value = 'zebra'; q.dispatchEvent(new Event('input')); await new Promise((r) => setTimeout(r, 260));
+      return { ...out, count: document.getElementById('count').textContent, marks: all('#transcript mark').length };
+    })()`);
+    check('24. such a reply counts once in its thread, in the tables, in search and among the pictures', JSON.stringify(r.bars) === '["2 replies"]' && JSON.stringify(r.inThread) === '["zebra answer","later answer"]'
+      && JSON.stringify(r.shown) === '["the question","zebra answer","later answer","zebra answer","later answer"]'
+      && JSON.stringify(r.tags.map((t) => t === 'Also sent to the channel')) === '[false,true,true,true,true]' && r.pictures.every((p) => p === '1 of 1') && JSON.stringify(r.rows) === '["2","1","2"]'
+      && /^1 of 3 /.test(r.count) && r.marks === 2, JSON.stringify(r));
+  } finally { await page.close(); }
+};
+
+// ---------------------------------------------------------------- whose time zone
+const zoneNamed = async () => {
+  const archive = path.join(work, 'named');
+  build([{ archive, data: only([at('2026-01-10T12:00:00Z'), at('2026-07-10T12:00:00Z')]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'Asia/Beirut');
+  const see = `(() => ({ built: document.getElementById('sub').textContent, card: document.getElementById('heat').previousElementSibling.textContent, head: document.querySelector('#convHead .csub').textContent }))()`;
+  try {
+    const named = await page.evaluate(see);
+    check('25. the page names the time zone its times are in', Object.values(named).every((t) => t.includes('Asia/Beirut')), JSON.stringify(named));
+    // a browser that cannot name the zone: the offset of the latest date shown, here in summer
+    await page.evaluate(`Intl.DateTimeFormat.prototype.resolvedOptions = () => ({}); document.getElementById('reset').click(); true`);
+    const bare = await page.evaluate(see);
+    check('26. where the zone has no name, the offset on that date is given', [bare.card, bare.head].every((t) => t.includes('UTC+03:00')), JSON.stringify(bare));
   } finally { await page.close(); }
 };
 
@@ -484,7 +606,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

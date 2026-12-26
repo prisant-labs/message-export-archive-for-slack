@@ -256,7 +256,7 @@ td.files a{white-space:nowrap}
 
   <section class="card">
     <h2>When people post</h2>
-    <div class="muted">Messages by weekday and hour (this computer's time zone). Darker means more.</div>
+    <div class="muted" id="heatSub"></div>
     <div id="heat"></div>
   </section>
 
@@ -314,6 +314,13 @@ td.files a{white-space:nowrap}
   const fmtDT = (d) => Number.isNaN(d.getTime()) ? fmtDate(d) : `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
+  // Times show in the zone of the computer that opens the page. Without a name for it, the offset on that date says the same.
+  const zoneAt = (ms) => {
+    const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (name && name !== 'Etc/Unknown') return name;
+    const off = -new Date(ms || Date.now()).getTimezoneOffset(), a = Math.abs(off);
+    return `UTC${off < 0 ? '-' : '+'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+  };
 
   // Everything in the data came from files that other people may have made. Each field is given the type the
   // page expects here, and text is still escaped where it goes on the page.
@@ -333,19 +340,22 @@ td.files a{white-space:nowrap}
 
   const convs = arr(DATA.conversations).map(obj).map((c) => ({ id: str(c.id), label: str(c.label), type: ['channel', 'private', 'im', 'mpim'].includes(c.type) ? c.type : '' }));
   const names = Object.create(null);
-  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(v);
+  // A name is cut short: one message can say it thousands of times over, more than a page can hold
+  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(str(v).slice(0, 200));
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
-    c: m.c, t: str(m.t), p: str(m.p), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
+    c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
-    ms: secs(m.t) * 1000, lower: str(m.x).toLowerCase(),
+    ms: secs(m.t) * 1000, find: null,
   }));
   msgs.sort((a, b) => a.ms - b.ms);
   const byKey = new Map(msgs.map((m) => [`${m.c}:${m.t}`, m]));
   const repliesOf = new Map();
-  for (const m of msgs) if (m.p) { const k = `${m.c}:${m.p}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
+  // A reply also sent to the channel has b instead of p: it is shown in the channel and in its thread, and is one reply.
+  const threadOf = (m) => m.p || m.b;
+  for (const m of msgs) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
 
   // Fixed colour per conversation by total size (colour follows the entity, never the filter)
   const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
@@ -364,12 +374,49 @@ td.files a{white-space:nowrap}
   const minMs = msgs.length ? msgs[0].ms : Date.now();
   const maxMs = msgs.length ? msgs[msgs.length - 1].ms : Date.now();
 
+  // Slack writes & < > as entities, in the text and inside <...>. Decode each piece after it is cut out, never before.
+  const unent = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+  // What a <...> token shows, and where it leads when it is a link. The reader and the search both go by this.
+  const token = (inner) => {
+    const p = inner.split('|').map(unent), first = p[0];
+    if (first[0] === '@') return { shown: `@${nameOf(first.slice(1))}`, cls: 'mention' };
+    if (first[0] === '#') return { shown: `#${p[1] || first.slice(1)}`, cls: 'mention' };
+    if (first[0] === '!') {
+      const kind = first.slice(1).split('^')[0];
+      return kind === 'date' ? { shown: p[1] || '' } : { shown: `@${(p[1] || kind).replace(/^@/, '')}`, cls: 'mention loud' };
+    }
+    return { shown: p[1] || first, url: first };
+  };
+
+  // What a search looks through, worked out once for each message, at the first search: the text as it reads, with
+  // and without its formatting marks, the addresses of its links and the names of its files.
+  const findText = (m) => {
+    if (m.find != null) return m.find;
+    const links = [];
+    const read = m.x.split(/<([^<>\n]+)>/).map((s, i) => {
+      if (!(i % 2)) return unent(s);
+      const t = token(s);
+      if (t.url != null) links.push(t.url);
+      return t.shown;
+    }).join('');
+    const bare = read.replace(/```/g, '').replace(/`([^`\n]+)`/g, '$1').replace(/(^|\n)> ?/g, '$1')
+      .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1$2').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2').replace(/(^|[\s(])~([^~\n]+)~/g, '$1$2')
+      .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => (/^skin-tone-\d$/i.test(n) ? '' : emojiFor(n) || all)); // as emoText shows them
+    const files = m.f.flatMap(([name, local]) => (isPage(local) ? [name, local.split(/[\\/]/).pop()] : [name])); // a saved page's card shows its real name
+    return (m.find = [read, bare === read ? '' : bare, ...links, ...files].join('\n').toLowerCase());
+  };
+
+  // Text as HTML, with what was searched for marked. It cuts the text before escaping it, so no mark lands in an entity.
+  const marked = (text, q) => (q ? String(text).split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'))
+    .map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join('') : esc(text));
+
   const filtered = () => {
     const q = F.q.trim().toLowerCase();
     const lo = F.from ? new Date(`${F.from}T00:00:00`).getTime() : -Infinity;
     const [y, mo, d] = (F.to || '').split('-').map(Number);
     const end = F.to ? new Date(y, mo - 1, d + 1).getTime() : Infinity; // the next day's start: the last hour of a day can come twice
-    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || m.lower.includes(q) || nameOf(m.u).toLowerCase().includes(q)));
+    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || findText(m).includes(q) || nameOf(m.u).toLowerCase().includes(q)));
   };
 
   // ------------------------------------------------------------ tooltip
@@ -432,11 +479,11 @@ td.files a{white-space:nowrap}
       raw_path: inside(r.raw_path), attachments_dir: inside(r.attachments_dir), markdown: inside(r.markdown), messages_json: inside(r.messages_json),
     };
   });
-  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}`;
+  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}<span class="lbl">Times shown in</span>${esc(zoneAt(msOf(DATA.generated_at)))}`;
 
   const tiles = (list) => {
-    const tops = list.filter((m) => !m.p);
-    const threads = new Set(list.filter((m) => m.p).map((m) => `${m.c}:${m.p}`));
+    const tops = list.filter((m) => !threadOf(m));
+    const threads = new Set(list.filter(threadOf).map((m) => `${m.c}:${threadOf(m)}`));
     const ppl = new Set(list.map((m) => m.u));
     const filesSaved = list.reduce((a, m) => a + (m.f ? m.f.filter((f) => f[1]).length : 0), 0);
     const span = list.length ? `${fmtDate(new Date(list[0].ms))} to ${fmtDate(new Date(list[list.length - 1].ms))}` : '-';
@@ -521,6 +568,7 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ heatmap
   const heat = (list) => {
+    $('heatSub').textContent = `Messages by weekday and hour, in ${zoneAt(list.length && list[list.length - 1].ms)} (this computer's time zone). Darker means more.`;
     const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
     for (const m of list) { const d = new Date(m.ms); grid[(d.getDay() + 6) % 7][d.getHours()]++; }
     const max = Math.max(...grid.flat(), 1);
@@ -572,7 +620,7 @@ td.files a{white-space:nowrap}
 
   const threadsTable = (list) => {
     const keys = new Map();
-    for (const m of list) if (m.p) { const k = `${m.c}:${m.p}`; keys.set(k, (keys.get(k) || 0) + 1); }
+    for (const m of list) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; keys.set(k, (keys.get(k) || 0) + 1); }
     const top = [...keys.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     if (!top.length) { $('threads').innerHTML = '<div class="empty">No thread replies in the current filters.</div>'; return; }
     $('threads').innerHTML = `<table><tr><th>Thread</th><th>Conversation</th><th class="num">Replies</th></tr>${top.map(([k, n]) => {
@@ -585,7 +633,7 @@ td.files a{white-space:nowrap}
 
   const convTable = (list) => {
     const per = new Map();
-    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; m.p ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
+    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; threadOf(m) ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
     const rows = [...per.entries()].sort((a, b) => (b[1].n + b[1].r) - (a[1].n + a[1].r));
     $('convTable').innerHTML = rows.length ? `<table><tr><th>Conversation</th><th class="num">Messages</th><th class="num">Replies</th><th>Latest</th></tr>${rows.map(([c, x]) =>
       `<tr class="click" data-c="${c}"><td><span class="swatch" style="background:${colourOf[c]}"></span> ${esc(convs[c].label)}</td><td class="num">${fmtNum(x.n)}</td><td class="num">${fmtNum(x.r)}</td><td>${esc(fmtDate(new Date(x.last)))}</td></tr>`).join('')}</table>` : '<div class="empty">No messages match the filters.</div>';
@@ -678,7 +726,7 @@ td.files a{white-space:nowrap}
     const re = /<([^<>\n]+)>/g;
     let mt;
     const fmt = (s) => {
-      let h = esc(s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+      let h = esc(unent(s));
       h = h.replace(/```([\s\S]*?)```/g, '<pre>$1</pre>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
         .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;\u2014\u2013'"\u2019\u201d]|$)/g, '$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
         .replace(/(^|[\s(])~([^~\n]+)~(?=[\s).,!?:;]|$)/g, '$1<s>$2</s>');
@@ -686,15 +734,11 @@ td.files a{white-space:nowrap}
     };
     while ((mt = re.exec(raw))) {
       parts.push(fmt(raw.slice(last, mt.index)));
-      const inner = mt[1];
-      if (inner[0] === '@') parts.push(`<span class="mention">@${esc(nameOf(inner.slice(1).split('|')[0]))}</span>`);
-      else if (inner[0] === '#') { const p = inner.slice(1).split('|'); parts.push(`<span class="mention">#${esc(p[1] || p[0])}</span>`); }
-      else if (inner[0] === '!') {
-        const p = inner.slice(1).split('|'), kind = p[0].split('^')[0];
-        if (kind === 'date') parts.push(esc(p[1] || ''));
-        else parts.push(`<span class="mention loud">@${esc((p[1] || kind).replace(/^@/, ''))}</span>`);
-      }
-      else { const [url, label] = inner.split('|'); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
+      const t = token(mt[1]);
+      // The passes below look for * and ``` in the whole page, so an address must not hold them as they are
+      const href = t.url != null && esc(t.url).replace(/[*`]/g, (c) => `&#${c.charCodeAt(0)};`);
+      if (t.url != null && /^(https?:|mailto:)/i.test(t.url)) parts.push(`<a href="${href}" target="_blank" rel="noopener">${esc(t.shown)}</a>`);
+      else parts.push(t.cls ? `<span class="${t.cls}">${esc(t.shown)}</span>` : esc(t.shown));
       last = re.lastIndex;
     }
     parts.push(fmt(raw.slice(last)));
@@ -705,9 +749,9 @@ td.files a{white-space:nowrap}
     const balanced = (s) => ['a', 'span', 'b', 'i', 's', 'code'].every((t) => (s.match(new RegExp(`<${t}[\\s>]`, 'g')) || []).length === (s.match(new RegExp(`</${t}>`, 'g')) || []).length);
     // Bold that wraps a mention or channel name spans two pieces above; join it here (never across a link)
     html = html.replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s).,!?:;<`\u2014\u2013'"\u2019\u201d]|$)/g, (all, a, b) => balanced(b) ? `${a}<b>${b}</b>` : all);
-    if (hl) {
-      const q = hl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + b.replace(new RegExp(`(${esc(q)})`, 'gi'), '<mark>$1</mark>'));
+    if (hl) { // only the text between tags, and as it reads: the entities are undone first and written again by marked()
+      const was = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + marked(b.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => was[e]), hl));
     }
     return html;
   };
@@ -782,25 +826,26 @@ td.files a{white-space:nowrap}
     const meta = [];
     if (m.e) meta.push(`<span class="edited" title="${m.v ? `Edited; ${plural(m.v, 'earlier version')} kept in the archive` : 'Edited in Slack'}">(edited)</span>`);
     if (m.s === 'bot_message') meta.push('<span class="tag app-tag">App</span>');
-    else if (m.s === 'thread_broadcast') meta.push('<span class="tag">Also sent to the channel</span>');
+    else if (m.s === 'thread_broadcast' || m.b) meta.push('<span class="tag">Also sent to the channel</span>');
     else if (m.s === 'huddle_thread') meta.push('<span class="tag">Huddle</span>');
     else if (m.s && !SYS.has(m.s)) meta.push(`<span class="tag">${esc(m.s.replace(/_/g, ' '))}</span>`);
     if (m.d) meta.push(`<span class="tag warn" title="Not seen when this conversation was saved on ${esc(fmtDate(new Date(m.d)))}; it may have been deleted in Slack">Possibly deleted</span>`);
     const imgs = [], cards = [];
+    const id = msgId(m) + (o.reply && m.b ? '-t' : ''); // the copy in the thread needs its own
     for (const [name, local, size, mime, link] of (m.f || [])) {
-      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
-      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${esc(local.split(/[\\/]/).pop())}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
-      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
+      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
     const text = String(m.x || '').replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
     const extra = o.after || '';
-    if (o.cont) return `<div class="msg cont" id="${msgId(m)}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
-    return `<div class="msg" id="${msgId(m)}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
+    if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
+    return `<div class="msg" id="${id}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
   };
 
   // A run of messages: same person within 5 minutes shares one name and picture
@@ -905,7 +950,10 @@ td.files a{white-space:nowrap}
     // Top-level messages that match, or whose thread has a match
     const inConv = list.filter((m) => m.c === F.open);
     const topKeys = new Set();
-    for (const m of inConv) topKeys.add(m.p ? `${m.c}:${m.p}` : `${m.c}:${m.t}`);
+    for (const m of inConv) {
+      if (threadOf(m)) topKeys.add(`${m.c}:${threadOf(m)}`);
+      if (!m.p) topKeys.add(`${m.c}:${m.t}`);
+    }
     const matched = new Set(inConv.map((m) => `${m.c}:${m.t}`));
     const tops = [...topKeys].map((k) => byKey.get(k) || { orphan: k, ms: (repliesOf.get(k) || [{ ms: 0 }])[0].ms }).sort((a, b) => a.ms - b.ms);
     if (focusKey) {
@@ -928,7 +976,7 @@ td.files a{white-space:nowrap}
     const filteredNow = !!(F.q.trim() || F.person || F.from || F.to);
     const monthN = new Map(months.map(([k, , n]) => [k, n]));
     head.innerHTML = `<div class="cid"><div class="ctitle"><span class="cic" style="color:${colourOf[F.open]};font-weight:700;font-size:18px">${ICONS[c.type] ? `<span style="display:inline-block;width:16px;height:16px">${ICONS[c.type]}</span>` : '#'}</span><h3>${esc(cleanLabel(c))}</h3><span class="ctype">${esc(TYPE_LABEL[c.type] || 'Conversation')}</span>${filteredNow ? '<span class="filtered" title="Only messages that match the filters at the top, with the threads they are in">Filtered</span>' : ''}</div>
-      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''}</div></div>
+      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''} · times in ${esc(zoneAt(s.hi))}</div></div>
       <div class="tools"><select id="jumpMonth" aria-label="Jump to a month"><option value="">Jump to a month…</option>${months.map(([k, d, n]) => `<option value="${k}">${esc(fmtMonth(d))} (${fmtNum(n)})</option>`).join('')}</select>
       <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
     renderRail(c, s, inConv, tops, months, threads, people, nFiles);
@@ -1007,7 +1055,8 @@ td.files a{white-space:nowrap}
     $('lb-next').style.visibility = lbAt < lbList.length - 1 ? '' : 'hidden';
   };
   const openLightbox = (b) => {
-    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x.offsetParent !== null || x === b);
+    const key = (x) => `${x.dataset.of} ${x.dataset.img}`, had = new Set([key(b)]); // a message shown twice has its pictures once
+    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x === b || (x.offsetParent !== null && !had.has(key(x)) && had.add(key(x))));
     lbAt = Math.max(0, lbList.indexOf(b));
     $('lightbox').classList.add('on'); lbShow(); $('lb-close').focus();
   };

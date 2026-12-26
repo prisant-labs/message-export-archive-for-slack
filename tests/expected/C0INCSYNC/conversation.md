@@ -1,6 +1,6 @@
 # #inc-sync-outage
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Saturday 31 October 2026
 
@@ -55,7 +55,10 @@ Deployed. Unpausing the big trip in staging first.
 > **Eli** 23:16  
 > Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.
 
-**Cam Nguyen** 23:25  
+> **Cam Nguyen** 23:25 _(also sent to the channel)_  
+> Unpausing in production. Watching.
+
+**Cam Nguyen** 23:25 _(also sent to the channel)_  
 Unpausing in production. Watching.
 
 ## Sunday 01 November 2026

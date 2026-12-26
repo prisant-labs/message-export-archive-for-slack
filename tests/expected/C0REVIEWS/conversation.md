@@ -1,6 +1,6 @@
 # #eng-reviews
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Tuesday 20 October 2026
 
