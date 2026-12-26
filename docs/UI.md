@@ -7,7 +7,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 - **Light mode only**, plain system fonts, one accent blue. The panel uses its own shadow root, so Slack's styles do not reach it and its styles do not reach Slack.
 - **Labels above values** inside narrow cards (no left label column), so the panel works from about 320px wide.
 - **Anything pressable looks pressable**: buttons are bordered, collapsible rows show a caret and a hover background, names that open something are blue and bold.
-- **Say what will happen before it happens**: every run that calls Slack shows an estimate or a summary first, except **Save thread**, which starts at once, and the Watch list tab says that an update saves no file for a conversation with nothing new.
+- **Say what will happen before it happens**: every run that calls Slack shows an estimate or a summary first, except **Save thread**, which starts at once, and the Watch list tab says that an update saves no file for a conversation with nothing new, once the archive has its last save.
 - **Messages carry their own action**: the message strip at the top of a tab can hold one button (Undo after Remove, Open in a new tab when Slack does not switch, Get the rest after a save that the message limit stopped).
 - **No sideways scrolling**: tables became cards wherever the panel is narrow.
 

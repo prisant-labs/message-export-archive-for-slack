@@ -1299,6 +1299,9 @@
     const messages = capture.messages.filter((m) => tsNum(m.ts) >= tsNum(next.oldest));
     const again = [...Object.keys(known).filter((ts) => days && tsNum(known[ts]) >= since - days * 86400), ...messages.filter((m) => tsNum(m.ts) >= since && m.reply_count > 0 && (m.thread_ts || m.ts) === m.ts).map((m) => m.ts)];
     if (!again.every((ts) => capture.threads[ts])) return null;
+    // The merge marks what is gone only up to the start of a save. With a clock that is behind, a message can be newer than that
+    const began = new Date(capture.capture.started_at) / 1000;
+    if ([next.since, ...Object.values(known)].some((ts) => tsNum(ts) > began)) return null;
     const hash = await fingerprintOf({ ...capture, messages, threads: Object.fromEntries(again.map((ts) => [ts, capture.threads[ts]])) }, next);
     return hash && { hash, at: capture.capture.finished_at };
   };
@@ -1310,20 +1313,19 @@
     if (fingerprint) await db.set(`conv:${channel}`, rec);
     return fingerprint;
   };
-  // Did an update read just what the last save had, which left this fingerprint? In any doubt it did not: a thread or an
-  // attachment was or is missing, one was downloaded, or the last merge does not have all that was saved.
+  // Did an update read just what the last save had, which left this fingerprint, and does the archive have that save? In any
+  // doubt it did not: a thread or an attachment was or is missing, one was downloaded, or the list that the last merge left
+  // beside this file does not have that very save as the newest of this conversation. A newer one, whoever made it, can have
+  // brought back an old text or taken a mark away, and only one more file puts that right.
   const nothingNew = async (db, st, { capture }, fingerprint) => {
     const { channel } = st.job, { status, threads_missing: threads } = capture.capture;
     if (!fingerprint || status !== 'complete' || capture.files.some((f) => /^(downloaded|failed)/.test(f.status))) return false;
     const missing = [threads, await db.get(`missing:${channel}`), await db.get(`files-missing:${channel}`)];
-    if (missing.some((x) => Object.keys(x || {}).length) || (await archiveSays(db, [{ channel }])).length) return false;
-    // The last merge came after that save, and the newest it has of this person is older: the file went missing. It can have
-    // held only an edit or a reply in an old thread, and the periods do not show those
-    const r = restoreOffer.value, { lastSavedAt } = await savedOf(db, channel); // a save that found no message at all does not move that one
-    const merged = r && [lastSavedAt || 0, fingerprint.at].every((t) => new Date(r.exported_at) > new Date(t));
-    const here = merged ? r.items.filter((it) => it && it.channel === channel && whose(db, it) !== 'others') : [];
-    if (here.length && !here.some((it) => whose(db, it) === 'mine' && new Date(it.lastSavedAt) >= new Date(fingerprint.at))) return false;
-    return fingerprint.hash === await fingerprintOf(capture);
+    if (missing.some((x) => Object.keys(x || {}).length) || fingerprint.hash !== await fingerprintOf(capture)) return false;
+    const time = (t) => new Date(t || NaN).getTime(), last = time(fingerprint.at);
+    const here = ((await readRestore()) || { items: [] }).items.filter((it) => it && it.channel === channel);
+    return here.some((it) => whose(db, it) === 'mine' && time(it.lastSavedAt) === last) && here.every((it) => time(it.lastSavedAt) <= last)
+      && !(await archiveSays(db, [{ channel }])).length;
   };
 
   // ---------------- Zip of attachments ----------------
@@ -3191,10 +3193,9 @@
     unsaid ? `. ${unsaid} without a starting point, because the file does not say who saved ${unsaid === 1 ? 'it' : 'them'}: the first update saves everything` : ''}${odd ? `. Left out the starting point of ${odd}: it has a date that cannot be right` : ''}`;
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
-  const checkRestore = () => {
-    if (!EXT || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
-    restoreOffer.busy = true;
-    Promise.race([Ext.restore(), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
+  // Reads the list that the last merge left in the extension's folder, and gives it, or null
+  const readRestore = async () => (!EXT ? null
+    : Promise.race([Ext.restore(), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
       .catch((e) => ({ value: null, why: `the extension could not be asked (${e.message})` }))
       .then((r) => {
         restoreOffer.busy = false; restoreOffer.at = Date.now();
@@ -3204,7 +3205,12 @@
         restoreOffer.why = restoreOffer.value ? '' : staleExtension() ? `the browser is still running version ${staleExtension()} of the extension (see the note at the top)` : ((r && r.why) || 'nothing to restore');
         if (restoreOffer.why) console.warn('Message Archive: no restore offer:', restoreOffer.why);
         if (currentTab === 'watch' && before !== JSON.stringify([restoreOffer.value && restoreOffer.value.exported_at, restoreOffer.why])) render();
-      });
+        return restoreOffer.value;
+      }));
+  const checkRestore = () => {
+    if (!EXT || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
+    restoreOffer.busy = true;
+    readRestore();
   };
 
   const openCards = new Set(); // kept outside the pane: it is redrawn often while a run is going
@@ -3284,10 +3290,10 @@
     const restoreCard = rn ? `<div class="card"><h4>Restore from your last merge</h4>
       <div class="muted">Your last merge${restore.exported_at ? ` (${esc(fmtDateTime(new Date(restore.exported_at)))})` : ''} lists ${rn} conversation${rn === 1 ? '' : 's'} and where each one left off. Restoring adds them to this list, so <b>Update all since last save</b> carries on from there instead of saving whole histories again.</div>
       <div class="row"><button class="btn primary" data-act="w-restore">Restore ${rn} conversation${rn === 1 ? '' : 's'}</button></div></div>` : '';
-    const how = n ? `<div class="muted">Saves what is new in each of these ${n} conversation${n === 1 ? '' : 's'}, one after another${settings.batchZip !== false ? ', into one zip file' : '. Each one writes its own files'}. No file is saved for a conversation with nothing new.</div>
+    const how = n ? `<div class="muted">Saves what is new in each of these ${n} conversation${n === 1 ? '' : 's'}, one after another${settings.batchZip !== false ? ', into one zip file' : '. Each one writes its own files'}. No file is saved for a conversation with nothing new, once your archive has its last save.</div>
       <details class="how" data-how ${howOpen ? 'open' : ''}><summary>What to expect</summary><ul>
         <li><b>Where each starts:</b> at its newest saved message, shown on each card.${Number(settings.recheckDays) > 0 ? ` The ${esc(settings.recheckDays)} days before it are read again, which catches first replies, edits and deletions on messages already saved.` : ' That message is fetched again as an overlap.'}</li>
-        <li><b>Nothing new:</b> when all it reads is the same as at the last save, no file is saved for that conversation, and its card says when it was checked. A new message or reply counts, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file.</li>
+        <li><b>Nothing new:</b> when all it reads is the same as at the last save, and your last merge had that save, no file is saved for that conversation. Its card says when it was checked. A new message or reply counts, and so does an edit, a deletion, a reaction or a new name. A save from the Save tab always writes its file.</li>
         <li><b>Threads:</b> ${Number(settings.recheckDays) > 0 ? `new replies are fetched for threads active in those ${esc(settings.recheckDays)} days or since (${nf(rechecks)} thread${rechecks === 1 ? '' : 's'} now). Replies, edits and deletions in anything older` : 'replies, edits and deletions on messages already saved'} are not picked up; save the whole conversation again for those, or raise the number of days in Settings.</li>
         ${never ? `<li><b>Not saved yet (${never}):</b> asks first, then saves the whole history, which takes longer.</li>` : ''}
         <li><b>Time and API calls:</b> at least about ${nf(minCalls)} calls, ${dur} at the current pace (${pace}s between calls)${never ? ', plus the whole-history saves' : ''}; busy conversations need more. ${nf(left)} calls are left today. It asks first only when one conversation would take over ${esc(settings.confirmMinutes)} min or hit a limit.</li>
