@@ -8,7 +8,7 @@ For the browser extension Message Export & Archive for Slack, and the programs t
 
 | What | Why | Where it is kept | How long |
 |---|---|---|---|
-| Your Slack session token, from the Slack tab you are signed in to | To ask Slack for the conversations you choose | The tool's own copy in that tab's memory only. The tool never writes it to a file or to storage. Slack's page keeps its own in your browser | Until you unload the panel, or reload or close the tab |
+| Your Slack session token, from the Slack tab you are signed in to | To ask Slack for the conversations you choose | The tool's own copy in that tab's memory only. The tool never writes it to a file or to storage. Slack's page keeps its own in your browser | Until you unload the panel, reload or close the tab, or press **Forget all local data** |
 | Messages, threads, reactions and file details from conversations you choose | To save them for you | In files on your computer. While a save is unfinished, also in the extension's storage. When an update puts several conversations in one file, the finished ones wait in the tab's memory until that file is written | The files until you delete them. The unfinished save until it is saved or discarded. What waits in the tab's memory until the file is written, or the tab is closed or reloaded |
 | Pictures and files, if you ask for them | To save them for you | In files on your computer | Until you delete them |
 | Names of the people in those conversations, and whether an account is a bot or deactivated | So messages show names instead of IDs | In the saved files and in the extension's storage | Until you delete the files, and press **Forget all local data** |
@@ -36,7 +36,9 @@ A conversation holds other people's words. They are not told that you saved it. 
 ## Your choices
 
 - The first time, the panel waits for your agreement, and contacts nobody before that. From then on, opening it asks Slack who is signed in, and the name of the conversation on the screen. It reads and saves messages only after you choose a conversation and press the button.
-- **Settings > Forget all local data** clears the extension's storage. Removing the extension does too. If you used a version from before the extension, its records are still in Slack's own page storage. The panel takes them over again the next time you open it, until you clear the site data of `app.slack.com`.
+- **Settings > Forget all local data** clears the extension's storage, for every workspace. It also clears the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in the panel held in the tab, and asks the first question again. Today's count of requests to Slack stays, and so do the files you saved.
+- It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet. It cannot see such an update in another tab, so save or discard it there first.
+- **Removing the extension** clears its storage too, but not that old copy. A panel installed again takes the old copy over. Clearing the site data of `app.slack.com` removes it.
 - Delete the saved files like any other file.
 
 ## Changes and questions
