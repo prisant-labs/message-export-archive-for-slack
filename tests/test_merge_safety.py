@@ -532,6 +532,33 @@ class Safety(unittest.TestCase):
         self.assertTrue((sub / "notes.txt").exists() and (self.tmp / "secret.txt").exists())
 
     # ------------------------------------------------------------ stopped between two steps, then merged again
+    def test_an_older_capture_stopped_anywhere_is_still_compared_with_the_newer_ones(self):
+        """The newer ones were merged first, so only this merge can see that a message in the older one was gone by then."""
+        reply = msg(6, "a reply deleted later", thread_ts=msg(0)["ts"])
+        base = self.tmp / "base"
+        (base / "in").mkdir(parents=True)
+        for n in (7, 8):
+            self.put(by_ann(capture(f"{n * 11111111}-{n}", messages=[msg(0)], threads={msg(0)["ts"]: []}, at=f"2026-12-0{n}T00:00:00.000Z")), folder=base / "in")
+        self.merge("--move", inbox=base / "in", archive=base / "ar")
+        for n in (2, 3):
+            self.put(by_ann(capture(f"{n * 11111111}-{n}", messages=[msg(0), msg(n, "deleted later")], threads={msg(0)["ts"]: [reply]}, at=f"2026-12-0{n}T00:00:00.000Z")), folder=base / "in")
+        ref = self.tmp / "ref"
+        shutil.copytree(base, ref)
+        self.merge("--move", inbox=ref / "in", archive=ref / "ar")
+        want = self.outcome(ref / "ar")
+        recs = merge.load_json(ref / "ar" / self.RECORDS[3], {})["messages"]
+        self.assertEqual([[n["capture"][-1] for n in recs[m["ts"]]["not_seen_in"]] for m in (msg(0), msg(2), msg(3), reply)], [[], ["3", "7", "8"], ["7", "8"], ["7", "8"]])
+        for at in range(1, 200):
+            box = self.tmp / f"late{at}"
+            shutil.copytree(base, box)
+            stopped = self.stop_at(at, box, "--move")
+            self.merge("--move", inbox=box / "in", archive=box / "ar")
+            self.assertEqual((self.outcome(box / "ar"), list((box / "in").iterdir())), (want, []), f"stopped at operation {at}")
+            shutil.rmtree(box)
+            if not stopped:
+                break
+        self.assertGreater(at, 15)
+
     def texts(self):
         return sorted(r["msg"]["text"] for p in self.archive.rglob("messages.json") for r in merge.load_json(p, {})["messages"].values())
 
@@ -902,6 +929,14 @@ class Safety(unittest.TestCase):
                 self.assertEqual({i["channel"] for i in merge.load_json(self.archive / "restore-watchlist.json", {})["items"]}, {"C0AAAAA", "C0BBBBB"})
                 name = "conversations/a_C0AAAAA/messages.json"
                 self.assertEqual(self.contents(self.archive)[name], saved[name], "the message stays in the archive")
+
+    def test_a_thread_that_1_5_2_let_through_stops_no_older_save(self):
+        self.put(by_ann(capture(messages=[msg(0, thread_ts=[])], at="2026-12-05T00:00:00.000Z")))
+        self.merge("--move", tool=EARLIER["1_5_2"])
+        self.put(by_ann(capture("bbbbbbbb-2", messages=[msg(0), msg(1, "only here")], at="2026-12-02T00:00:00.000Z")))
+        self.assertIn("  + chatexport_a_bbbbbbbb.json", self.merge("--move"))
+        self.assertEqual(list(self.inbox.iterdir()), [])
+        self.assertEqual(self.texts(), ["hi", "only here"])
 
     # ------------------------------------------------------------ records that are damaged
     RECORDS = ("state.json", "history.json", "directory.json", "conversations/a_C0AAAAA/messages.json")
@@ -1369,7 +1404,7 @@ class Safety(unittest.TestCase):
                 end()
                 self.assertEqual(self.automatic()[0], 0)
                 self.assertEqual((self.texts(), auto_merge.work_waiting(self.inbox, self.archive)), (texts, ([], [])))
-                self.assertEqual(self.outcome(self.archive)[1:], self.outcome(base)[1:], "all that was saved counts again")
+                self.assertEqual(self.whole(self.archive), self.whole(base), "all that was saved counts again, and what was not seen since")
         # without a rebuilding, such a copy is nothing to wait for
         (self.archive / "raw" / "2026-12" / "chatexport_a_more.json").write_text("{", encoding="utf-8")
         self.cannot_read("chatexport_a_more.json")
@@ -1767,6 +1802,16 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual(len(r["skipped"]), 1, r["log"])
         self.assertTrue(r["skipped"][0].startswith("1 copy in the archive could not be used") and "chatexport_lost.json" in r["skipped"][0], r["skipped"])
+
+    def test_the_merge_page_is_told_which_save_did_not_find_a_message(self):
+        def row(cid, day, *messages):
+            self.put(by_ann(capture(cid, messages=list(messages), at=f"2026-12-0{day}T00:00:00.000Z")))
+            r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, True)
+            return [(x["new"], x["not_seen"], x["newer"]) for x in r["rows"]]
+        self.assertEqual(row("aaaaaaaa-1", 1, msg(0), msg(1)), [(2, None, None)])
+        self.assertEqual(row("eeeeeeee-5", 5, msg(0)), [(0, 1, None)])
+        self.assertEqual(row("cccccccc-3", 3, msg(0), msg(2), msg(3)), [(2, 3, 2)], "one that this save lacks, and two that the newer one lacks")
+        self.assertEqual(row("dddddddd-4", 4, msg(0), msg(2), msg(3)), [(0, 1, None)], "what was flagged before is not counted again")
 
     def test_two_skipped_files_with_one_name_are_both_listed(self):
         for folder in ("one", "two"):

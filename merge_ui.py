@@ -48,7 +48,7 @@ MERGE_LOCK = threading.Lock()
 SETTINGS_LOCK = threading.Lock()
 LAST_SEEN = [time.time()]
 LINE_RE = re.compile(r"^\s+\+ (?P<file>.+?)  \[(?P<status>[^\]]+)\]\s+new (?P<new>\d+), edited (?P<edited>\d+), unchanged (?P<same>\d+)"
-                     r"(?:, flagged not seen (?P<not_seen>\d+))?(?:, files (?P<files>\d+))?(?:, files not here yet (?P<missing>\d+))?")
+                     r"(?:, flagged not seen (?P<not_seen>\d+)(?: \((?P<newer>\d+) by newer captures\))?)?(?:, files (?P<files>\d+))?(?:, files not here yet (?P<missing>\d+))?")
 
 
 # ---------------------------------------------------------------- settings
@@ -549,7 +549,8 @@ $('merge').addEventListener('click', async () => {
   try {
     const r = await api('/api/merge', onScreen());
     const conv = {}; (last ? last.captures : []).forEach((c) => { conv[c.file] = c.conversation; });
-    const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div>${x.not_seen || x.missing ? `<div class="small">${[x.not_seen ? `${nf(x.not_seen)} earlier message${x.not_seen === 1 ? '' : 's'} not seen in this save` : '', x.missing ? `${nf(x.missing)} file${x.missing === 1 ? '' : 's'} not here yet` : ''].filter(Boolean).join(', ')}</div>` : ''}</td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
+    const here = (x) => x.not_seen - x.newer;  // the others are in this save, and a newer one that was merged before it no longer found them
+    const rows = r.rows.map((x) => `<tr><td><div class="conv">${esc(conv[x.file] || '')}</div><div class="file">${esc(x.file)}</div>${x.not_seen || x.missing ? `<div class="small">${[here(x) ? `${nf(here(x))} earlier message${here(x) === 1 ? '' : 's'} not seen in this save` : '', x.newer ? `${nf(x.newer)} message${x.newer === 1 ? '' : 's'} not seen in a newer save` : '', x.missing ? `${nf(x.missing)} file${x.missing === 1 ? '' : 's'} not here yet` : ''].filter(Boolean).join(', ')}</div>` : ''}</td><td class="num">${nf(x.new)}</td><td class="num">${nf(x.edited)}</td><td class="num">${nf(x.same)}</td><td class="num">${nf(x.files)}</td></tr>`).join('');
     const nothingNew = r.rows.filter((x) => !x.new && !x.edited).length;
     const skipped = r.skipped || [], late = r.late || [], rebuilt = r.rebuilt || [];
     const merged = r.rows.length ? `Done. ${nf(r.rows.length)} capture${r.rows.length === 1 ? '' : 's'} merged.` : late.length ? 'Done. Attachments that arrived late were added.' : skipped.length ? 'Nothing was merged. The viewer was rebuilt.' : 'Done. Nothing new to merge; the viewer was rebuilt.';
