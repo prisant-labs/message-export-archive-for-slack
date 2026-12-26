@@ -256,7 +256,7 @@ td.files a{white-space:nowrap}
 
   <section class="card">
     <h2>When people post</h2>
-    <div class="muted">Messages by weekday and hour (this computer's time zone). Darker means more.</div>
+    <div class="muted" id="heatSub"></div>
     <div id="heat"></div>
   </section>
 
@@ -314,6 +314,13 @@ td.files a{white-space:nowrap}
   const fmtDT = (d) => Number.isNaN(d.getTime()) ? fmtDate(d) : `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
+  // Times show in the zone of the computer that opens the page. Without a name for it, the offset on that date says the same.
+  const zoneAt = (ms) => {
+    const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (name && name !== 'Etc/Unknown') return name;
+    const off = -new Date(ms || Date.now()).getTimezoneOffset(), a = Math.abs(off);
+    return `UTC${off < 0 ? '-' : '+'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+  };
 
   // Everything in the data came from files that other people may have made. Each field is given the type the
   // page expects here, and text is still escaped where it goes on the page.
@@ -471,7 +478,7 @@ td.files a{white-space:nowrap}
       raw_path: inside(r.raw_path), attachments_dir: inside(r.attachments_dir), markdown: inside(r.markdown), messages_json: inside(r.messages_json),
     };
   });
-  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}`;
+  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}<span class="lbl">Times shown in</span>${esc(zoneAt(msOf(DATA.generated_at)))}`;
 
   const tiles = (list) => {
     const tops = list.filter((m) => !threadOf(m));
@@ -560,6 +567,7 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ heatmap
   const heat = (list) => {
+    $('heatSub').textContent = `Messages by weekday and hour, in ${zoneAt(list.length && list[list.length - 1].ms)} (this computer's time zone). Darker means more.`;
     const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
     for (const m of list) { const d = new Date(m.ms); grid[(d.getDay() + 6) % 7][d.getHours()]++; }
     const max = Math.max(...grid.flat(), 1);
@@ -965,7 +973,7 @@ td.files a{white-space:nowrap}
     const filteredNow = !!(F.q.trim() || F.person || F.from || F.to);
     const monthN = new Map(months.map(([k, , n]) => [k, n]));
     head.innerHTML = `<div class="cid"><div class="ctitle"><span class="cic" style="color:${colourOf[F.open]};font-weight:700;font-size:18px">${ICONS[c.type] ? `<span style="display:inline-block;width:16px;height:16px">${ICONS[c.type]}</span>` : '#'}</span><h3>${esc(cleanLabel(c))}</h3><span class="ctype">${esc(TYPE_LABEL[c.type] || 'Conversation')}</span>${filteredNow ? '<span class="filtered" title="Only messages that match the filters at the top, with the threads they are in">Filtered</span>' : ''}</div>
-      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''}</div></div>
+      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''} · times in ${esc(zoneAt(s.hi))}</div></div>
       <div class="tools"><select id="jumpMonth" aria-label="Jump to a month"><option value="">Jump to a month…</option>${months.map(([k, d, n]) => `<option value="${k}">${esc(fmtMonth(d))} (${fmtNum(n)})</option>`).join('')}</select>
       <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
     renderRail(c, s, inConv, tops, months, threads, people, nFiles);

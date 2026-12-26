@@ -1410,8 +1410,10 @@ def write_markdown(archive, directory, existing_only=False):
         for r in recs.values():
             if r["kind"] == "reply" or also_sent(r):
                 replies.setdefault(r.get("thread_ts"), []).append(r)
+        # both names where the clock changes between summer and winter, and the offset for a date that has no name
+        zones = " and ".join(dict.fromkeys(t.tzname() or t.strftime("UTC%z") for t in (local_time(ts) for ts in sorted(recs, key=ts_float))))
         lines = [f"# {md_safe(label_of(conv))}", "",
-                 f"Rendered from the archive by merge.py {TOOL_VERSION}. Times are local to this computer.", ""]
+                 f"Rendered from the archive by merge.py {TOOL_VERSION}. Times are in {zones}, the time zone of the computer that merged them.", ""]
         day = None
 
         def fmt(rec, indent):

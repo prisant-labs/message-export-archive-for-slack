@@ -509,6 +509,22 @@ const broadcasts = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- whose time zone
+const zoneNamed = async () => {
+  const archive = path.join(work, 'named');
+  build([{ archive, data: only([at('2026-01-10T12:00:00Z'), at('2026-07-10T12:00:00Z')]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href, 'Asia/Beirut');
+  const see = `(() => ({ built: document.getElementById('sub').textContent, card: document.getElementById('heat').previousElementSibling.textContent, head: document.querySelector('#convHead .csub').textContent }))()`;
+  try {
+    const named = await page.evaluate(see);
+    check('25. the page names the time zone its times are in', Object.values(named).every((t) => t.includes('Asia/Beirut')), JSON.stringify(named));
+    // a browser that cannot name the zone: the offset of the latest date shown, here in summer
+    await page.evaluate(`Intl.DateTimeFormat.prototype.resolvedOptions = () => ({}); document.getElementById('reset').click(); true`);
+    const bare = await page.evaluate(see);
+    check('26. where the zone has no name, the offset on that date is given', [bare.card, bare.head].every((t) => t.includes('UTC+03:00')), JSON.stringify(bare));
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -573,7 +589,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities, searches, broadcasts, zoneNamed], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {

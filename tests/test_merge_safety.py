@@ -27,8 +27,9 @@ import warnings
 import zipfile
 import zlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
+from unittest import mock
 from urllib.parse import unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
@@ -1291,6 +1292,28 @@ class Safety(unittest.TestCase):
             self.assertEqual(text.count("for everyone"), 1)
         item = [m for m in merge.viewer_data(self.archive, {"users": {}, "bots": {}}, [])["messages"] if m["x"] == "for everyone"][0]
         self.assertEqual((item.get("b"), item.get("p")), (msg(0)["ts"], None))
+
+    def test_a_transcript_names_each_zone_its_times_are_in(self):
+        class Summer(tzinfo):
+            names = ("XST", "XDT")
+
+            def utcoffset(self, t):
+                return timedelta(hours=2 if 3 < t.month < 10 else 1)
+
+            def dst(self, t):
+                return timedelta(0)
+
+            def tzname(self, t):
+                return self.names[3 < t.month < 10]
+
+        self.transcripts(capture(messages=[msg(0), msg(20000000)]))  # months apart
+        directory = merge.load_json(self.archive / "directory.json", {})
+        page = lambda: next(self.archive.rglob("conversation.md")).read_text(encoding="utf-8")
+        for names, shown in ((("XST", "XDT"), "XST and XDT"), ((None, None), "UTC+0100 and UTC+0200")):
+            Summer.names = names
+            with mock.patch.object(merge, "ZONE", Summer()):
+                merge.write_markdown(self.archive, directory)
+            self.assertIn(f"Times are in {shown}, the time zone of the computer that merged them.", page())
 
     def test_transcripts_hold_no_picture_and_no_html(self):
         cases = {

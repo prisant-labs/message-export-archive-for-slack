@@ -202,6 +202,7 @@ class MergeFernwood(unittest.TestCase):
         md = (merge.conv_folder(self.archive, "C0MOCK1") / "conversation.md").read_text(encoding="utf-8")
         self.assertIn("@Kai", md)
         self.assertNotRegex(md, r"<@U[A-Z0-9]+>")
+        self.assertIn("Times are in UTC, the time zone of the computer that merged them.", md)
 
     # ------------------------------------------------------------ against tests/expected/
     def compare(self, rel, actual):
