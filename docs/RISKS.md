@@ -87,7 +87,7 @@ The extension's own storage holds your settings, watch list, run history, names 
 
 - **Nothing is encrypted**: not the downloads, the archive, the viewer or the files for AI assistants. Turn on your computer's disk encryption, and lock the screen.
 - **Watch for syncing.** If your Downloads or archive folder is copied to a cloud drive or a backup, your messages go there too.
-- **Files for AI assistants gather everything in one place**, direct messages included. Giving one to an assistant shares it with whoever runs that assistant.
+- **Files for AI assistants gather everything in one place**, direct messages included, until you leave something out on the merge page. That choice changes only those two files: the rest of the archive folder still holds everything. Giving one to an assistant shares it with whoever runs that assistant.
 - **Removing the extension leaves the files.** Delete the folder yourself when you no longer need it.
 
 ### Slack's rules

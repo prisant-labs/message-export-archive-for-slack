@@ -44,7 +44,7 @@ Slack tab in Chrome           Your computer
 1. **Capture.** A panel on app.slack.com saves a channel, DM, group DM or single thread: a date range, since the last save, or everything, with thread replies and, if you want, attachments as one zip. A watch list brings a set of conversations up to date in one click.
 2. **Merge.** `merge.py` folds every capture into one archive. A local merge page (`merge_ui.py`) does it without a terminal, and on macOS a background job (`auto_merge.py`) can do it by itself whenever a capture lands.
 3. **Read.** `archive/viewer.html` is one offline page: a chat-style reader with threads, emoji, file cards and picture previews, plus charts of activity over time, when people post, the most active people, the biggest threads, and which date ranges you have captured. **Open viewer** in the panel opens it. Each conversation also has its own folder, named after it, with a markdown transcript.
-4. **Ask.** With `--markdown`, every merge also writes two files made for AI assistants: `archive/all-conversations.md` (every message, one per line) and `archive/recent-conversations.md` (the last 30 days). See [Pointing an AI assistant at the archive](docs/USAGE.md#pointing-an-ai-assistant-at-the-archive).
+4. **Ask.** With `--markdown`, every merge also writes two files made for AI assistants: `archive/all-conversations.md` (every message, one per line) and `archive/recent-conversations.md` (the last 30 days, or the number you choose). You can leave out direct messages or single conversations. See [Pointing an AI assistant at the archive](docs/USAGE.md#pointing-an-ai-assistant-at-the-archive).
 
 ## Try it in two minutes, on fake data
 
@@ -101,7 +101,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 - The panel reads the Slack session from where Slack's page keeps it in the browser, and holds its own copy in memory only. It never writes it to browser storage, a file, a zip or an error message.
 - The panel sends the session token, and all its requests, to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
 - The archive is plain JSON, markdown and attachments in a folder you choose. It is not encrypted; protect it as you would the conversations themselves.
-- The files for AI assistants hold everything you saved, direct messages included. Giving one to an assistant shares it with whoever runs that assistant.
+- The files for AI assistants hold everything you saved, direct messages included, unless you leave something out on the merge page. Giving one to an assistant shares it with whoever runs that assistant.
 
 [docs/RISKS.md](docs/RISKS.md) explains all of this in detail. [SECURITY.md](SECURITY.md) says how to report a problem privately.
 

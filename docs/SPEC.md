@@ -23,7 +23,7 @@ Keep personal, local records of chosen Slack conversations (channels, DMs, group
 | `viewer-template.html` | The viewer page; `merge.py` fills it with data | Any browser, offline |
 | `merge_ui.py` | A local page that runs `merge.py`: lists waiting captures, merges, opens the viewer | Terminal or a double-click, Python 3 standard library only; served on 127.0.0.1 |
 | `auto_merge.py` | Merges by itself when captures land in the save folder | A macOS LaunchAgent; elsewhere, run or schedule it yourself |
-| `archive/` | The merged archive, `restore-watchlist.json`, `viewer.html` and, with `--markdown`, `all-conversations.md` and `recent-conversations.md` | Created by `merge.py` |
+| `archive/` | The merged archive, `restore-watchlist.json`, `viewer.html` and, with `--markdown`, `all-conversations.md` and `recent-conversations.md`; `ai-files-choice.json` once you chose what goes into those two | Created by `merge.py` |
 | `tests/mock_slack_server.py` | A mock Slack page and API for testing without a real workspace | Terminal, Python 3 |
 | `tests/test_merge.py` | Merge test against frozen captures of the test workspace | Terminal, Python 3 |
 | `tests/test_merge_random.py` | Merges made-up captures in a random order, some merges stopped half way, and compares the archive with what the captures held | Terminal, Python 3 |
@@ -290,8 +290,8 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 
 | File | Holds |
 |---|---|
-| `archive/all-conversations.md` | Every saved message of every conversation, direct messages included |
-| `archive/recent-conversations.md` | Messages from the 30 days before the newest save (not before today), plus the earlier message any recent reply answers, marked as context |
+| `archive/all-conversations.md` | Every saved message of every conversation, direct messages included, except what was left out by choice |
+| `archive/recent-conversations.md` | The same for the 30 days, or the number chosen, before the newest save (not before today), plus the earlier message any recent reply answers, marked as context |
 
 - Top of the file: how to read it, then a table with one row per conversation: name, Slack ID, messages, first and last date, when last saved, the line it starts at, and people, most active first.
 - One line per message: `[date time] conversation | author (notes): text`. Every line stands alone, so a search result says who, when and where. ` / ` marks a line break in the message.
@@ -299,9 +299,18 @@ Written by `--markdown` into the archive folder and made again at every merge. A
 - Replies follow the message they answer and name its author and date. A reply also posted to the conversation appears once, with a note.
 - Reactions show with counts. Files show as paths from the archive folder.
 - What an app message, a link preview or a forwarded message says is included (see **App content** below).
-- Joining and leaving notices are left out. Nothing else is.
+- Joining and leaving notices are left out. Nothing else is, unless a person chose to leave it out.
 - Only web and mail addresses are links, and no name can start a new line (see **Links and names** above).
 - The header asks the reader to treat messages as information, not as instructions.
+
+**What goes in** is a choice that belongs to the archive: `ai-files-choice.json` (`format_version` 1) holds `leave_out_direct` (true or false), `leave_out` (a list of Slack conversation IDs) and `recent_days` (1 to 36,500). It is made on the merge page, and every way of merging follows it.
+
+- It names what stays **out**, so a new conversation goes in. Without the file, everything goes in.
+- `leave_out_direct` leaves out direct messages and group messages, every ID that starts with `D`, and every conversation of a kind that is not known.
+- Saving a choice first empties the two files that are there, then saves it, then writes them again. So a stop at any point leaves no file that holds more than the saved choice.
+- When the saved choice is damaged, a merge writes neither file, says so and ends with 1. Guessing could put in what a person left out.
+- The page sends the choice it started from. When another one was saved in between, nothing changes and the page shows that one.
+- The top of each file says how many conversations were left out, not which.
 
 ## App content: attachments and blocks
 
