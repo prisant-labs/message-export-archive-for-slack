@@ -1546,7 +1546,7 @@ def attachment_parts(a, new, depth=0):
     preview = not shared and bool(a.get("from_url") or a.get("original_url") or a.get("is_msg_unfurl"))
     text, title, link = said(a.get("text")), said(a.get("title")), address(a.get("title_link"))
     fields = [f for f in ([one_line(said(x.get("title"))), said(x.get("value"))] for x in dict_list(a.get("fields"))) if any(f)]
-    files = [as_typed(said(f.get("name") or f.get("title")) or "a file") for f in dict_list(a.get("files"))]
+    files = [as_typed(file_name(f)) for f in dict_list(a.get("files"))]
     author = as_typed(said(a.get("author_name")))
     channel = as_typed(said(a.get("channel_name")))
     part = {"k": "forward" if shared else "preview" if preview else "app", "t": title, "l": link, "f": fields, "files": files}
@@ -1688,7 +1688,7 @@ NO_FILE = {"tombstone": "File deleted in Slack", "hidden_by_limit": "File hidden
 
 
 def file_name(f):
-    return f.get("name") or f.get("title") or NO_FILE.get(said(f.get("mode")), "File with no name")
+    return said(f.get("name")) or said(f.get("title")) or NO_FILE.get(said(f.get("mode")), "File with no name")
 
 
 def load_shown(conv_path, directory, history):

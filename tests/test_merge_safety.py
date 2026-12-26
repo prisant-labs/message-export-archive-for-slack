@@ -1561,6 +1561,11 @@ class Safety(unittest.TestCase):
         odd = typed(dict(date, timestamp="1>", format="|x> <https://example.com|y>", fallback="<b> | c"), {"type": "usergroup", "usergroup_id": "S1|x>"}, {"type": "emoji", "name": "a", "skin_tone": ["2"]})
         self.assertEqual(merge.mrkdwn_to_md(shown("", odd)[0]["x"], {}), "<b> | c@group:a:")
 
+    def test_a_forwarded_file_with_no_name_says_what_it_is(self):
+        files = [{"id": "F1", "mode": "hidden_by_limit"}, {"id": "F2", "mode": "tombstone"}, {"id": "F3", "mode": ["tombstone"]}, {"id": "F4"}, {"id": "F5", "mode": "hidden_by_limit", "title": "Report.pdf"}]
+        shown = merge.shown_parts(msg(0, "", attachments=[{"is_share": True, "text": "see", "files": files}]))
+        self.assertEqual(shown[0]["files"], ["File hidden by the storage limit of the Slack plan", "File deleted in Slack", "File with no name", "File with no name", "Report.pdf"])
+
     def test_another_number_is_not_taken_for_a_repeat(self):
         shown = lambda text, more: merge.shown_parts(msg(0, text, blocks=[{"type": "section", "text": {"type": "mrkdwn", "text": more}}], bot_id="B1"))
         for text, more in (("Change +5%", "Change -5%"), ("ACME 3.2%", "ACME -3.2%"), ("ACME 3.2%", "ACME \u22123.2%"), ("Error rate 4.8%", "8%"), ("Load 5", "Load 5%"), ("Total 1,250", "Total 1"), ("Balance $40", "Balance -$40")):
