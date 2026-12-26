@@ -215,15 +215,18 @@ def name_folders(archive):
                     moved = True
         # A file shared again is downloaded once, or not at all by a save without files, and an earlier version linked it
         # from one message only. So a message takes the link from any other that has it, if the file is really there. After
-        # a damaged record none may have it: a file's name starts with its ID.
+        # a damaged record none may have it: then only the name that a merge gives the file will do. 1.5.2 can have left half a
+        # file there, under that name and ".part".
         recs = {ts: r for ts, r in conv.get("messages", {}).items() if isinstance(r, dict) and isinstance(r.get("msg"), dict) and usable(r["msg"]) and isinstance(r.get("local_files"), dict)}
-        linked = {p.name.partition("_")[0]: prefix + p.name for p in sorted((folder / "attachments").glob("*_*"))}
-        linked.update((fid, rel) for r in recs.values() for fid, rel in r["local_files"].items() if isinstance(rel, str))
+        linked = {fid: rel for r in recs.values() for fid, rel in r["local_files"].items() if isinstance(rel, str)}
+        there = {p.name for p in (folder / "attachments").glob("*_*")}
         for fid, users in file_users(recs).items():
             lacking = [r for r in users if fid not in r["local_files"]]
-            if lacking and fid in linked and (archive / linked[fid]).is_file():
+            names = (f"{fid}_{make(f.get('name') or f.get('title') or fid)}" for r in lacking for f in r["msg"]["files"] if f.get("id") == fid for make in (safe_name, short_name))
+            place = linked.get(fid) or next((prefix + n for n in names if n in there), None)
+            if lacking and place and (archive / place).is_file():
                 for rec in lacking:
-                    rec["local_files"][fid] = linked[fid]
+                    rec["local_files"][fid] = place
                 moved = True
         if moved:
             write_json(folder / "messages.json", conv)

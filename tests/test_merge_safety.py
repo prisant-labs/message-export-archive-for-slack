@@ -1606,6 +1606,26 @@ class Safety(unittest.TestCase):
         self.merge()
         self.assertIsNone(linked()[msg(2)["ts"]], "no link to a file that is not there")
 
+    def test_half_a_download_of_an_earlier_version_is_never_linked(self):
+        """No message says where a file is, as after a rebuild without its capture. It is found by the name that a merge gives it, and
+        no other: 1.5.2 wrote F2_pic.png.part first, and could leave it there."""
+        long = "x" * 150 + ".docx"
+        shared = {"F2": {"name": "pic.png"}, "F3": {"title": "plan.pdf"}, "F4": {}, "F5": {"name": "real.part"}, "F6": {"name": long}, "F7": {"name": long}}
+        self.put(capture(messages=[msg(i, files=[{"id": fid, **f}]) for i, (fid, f) in enumerate(shared.items())]))
+        self.merge("--move")
+        conv = next(self.archive.rglob("messages.json"))
+        folder = conv.parent / "attachments"
+        folder.mkdir()
+        linked = lambda: {fid: rel.rpartition("/")[2] for r in merge.load_json(conv, {})["messages"].values() for fid, rel in r["local_files"].items()}
+        whole = {"F3": "F3_plan.pdf", "F4": "F4_F4", "F5": "F5_real.part", "F6": f"F6_{merge.short_name(long)}", "F7": f"F7_{merge.safe_name(long)}"}
+        for name in ("F2_pic.png.part", *whole.values()):
+            (folder / name).write_bytes(DOC)
+        self.merge()
+        self.assertEqual(linked(), whole)
+        (folder / "F2_pic.png").write_bytes(PIC)
+        self.merge()
+        self.assertEqual(linked(), {**whole, "F2": "F2_pic.png"})
+
     def test_a_record_in_an_odd_form_does_not_stop_the_linking(self):
         has = {"files": [{"id": "F2", "name": "pic.png"}]}
         self.put(capture(messages=[msg(0, **has), msg(1, **has), msg(2)], files=[zipped()]))
