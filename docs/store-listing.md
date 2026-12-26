@@ -2,7 +2,7 @@
 
 Draft words for a Chrome Web Store page, so the method and risk are as plain there as in the README. Nothing has been submitted. The name is chosen, but not yet cleared with Slack (P0.1).
 
-**Not ready to submit.** It waits on an answer about Slack's rules (P0.4) and a public address for the privacy policy (P0.9).
+**Not ready to submit.** It waits on an answer about Slack's rules (P0.4).
 
 ## Name
 
@@ -68,7 +68,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 | Authentication information | Yes. The Slack session token is used in memory to ask Slack for messages. It is not stored |
 | Personal communications | Yes. The messages the person chooses to save |
 | Names and other personal details | Yes. Names of people in those messages |
-| Privacy policy | [Drafted](PRIVACY.md). Required, even though everything stays on the computer. It needs a public address before submitting |
+| Privacy policy | [In force](PRIVACY.md) since 1.7.0. Required, even though everything stays on the computer. Its public address is `https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/PRIVACY.md` |
 
 | Permission | Why |
 |---|---|

@@ -375,6 +375,8 @@ python3 merge.py --inbox ~/slack-conversations --markdown --open
 | Clicking a name in Conversations does not switch Slack | The panel offers **Open in a new tab**; or use **↗**. Slack may not follow address changes made from outside. |
 | Typing or pasting into the panel ends up in Slack's message box | Press **Paste** next to the link box, or use **Find a conversation**, and report it as an issue. |
 | The panel does not show the open group DM | Slack's DMs list does not put the conversation in the address. Use **Find a conversation**, or **Copy link** on a message and paste it. |
+| **Find a conversation** shows an ID, such as **DM with U0123ABCD**, and not a name | Slack did not give the name. You can still pick it. **Reload** in Find asks once more. |
+| **Find a conversation** says that the list may be incomplete | Slack sent the same part of the list twice, so Find stopped reading. Press **Reload**. If your conversation is still missing, open it in Slack, or paste a message link. |
 | **No Slack session found on this page** | Open the panel on an `app.slack.com` tab where you are signed in. |
 | **Not connected** / **Could not reach Slack with this session** | Reload Slack, open a conversation, wait for it to load, open the panel again (the panel first tries the API addresses the Slack page itself has already used). If it still fails, the message ends with a check without cookies that says whether the connection is blocked or only the cookie request was refused. To find the address Slack uses: DevTools > Network, filter `api/`, look at any request's address up to `/api/`, put it in Settings > API address override, press Test connection. Only `slack.com` addresses are accepted. |
 | **Slack says the session is not valid** | Sign out of Slack and back in, then Test connection. |
@@ -408,7 +410,7 @@ A mock Slack page loads the real panel against Fernwood Labs, a fictional compan
 python3 tests/mock_slack_server.py
 ```
 
-Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge them into a test archive with:
+Then open `http://localhost:8765/client/T0MOCK/C0MOCK1` in Chrome. The mock loads the panel itself, in page storage, and captures land in `tests/out/` instead of Downloads. The extension itself works on Slack only. To try it on the mock, run `node tests/extension_for_mock.mjs`, load the folder it names in a separate browser profile, open `http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1` and click the toolbar button. Captures then land in `Downloads/chat-export`. Merge what is in `tests/out` into a test archive with the command below. For captures from the extension, put that folder after `--inbox` instead:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
@@ -438,7 +440,7 @@ It makes 86 checks: the toolbar button opens a connected panel, page storage mov
 
 **Run on a real archive (version 1.5.0):** the two files for AI assistants, with every message present exactly once.
 
-**Not yet tried on a real workspace:** **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1). Both pass their tests on the mock.
+**Not yet tried on a real workspace:** version 1.7.0 itself, and most of what is new since 1.4.1. That covers the question before the first use, the panel out of reach of the page's code, and the named gaps. **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1) have not been tried either. All of it passes its tests on the mock. The table in the [README](../README.md#status) has the detail.
 
 Reports from real use are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 

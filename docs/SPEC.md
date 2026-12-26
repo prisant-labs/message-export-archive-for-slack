@@ -134,6 +134,8 @@ A partial run still saves what it has, marked `partial` with the reason, and kee
 
 - Lists the conversations you are a member of (`users.conversations`, 999 per page, all types), kept for the page load; **Reload** refreshes it.
 - Matches channel names, and for group DMs the member names parsed from the conversation's name (no extra calls). DMs show the other person, looked up for at most 8 shown results at a time.
+- Asks Slack for each person once until the list is read again. The results are drawn again after every look-up, so asking again for somebody Slack cannot name would never end. Such a DM keeps its ID.
+- Stops when Slack gives the same place to carry on from twice, keeps what it has, and says that the list may be incomplete. A **Reload** that failed is tried again when Find is opened again.
 - Covers group DMs and DMs opened from Slack's DMs list, whose address holds no conversation ID.
 
 ### Watch list

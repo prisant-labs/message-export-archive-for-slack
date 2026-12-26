@@ -31,7 +31,7 @@ Nothing here is code-heavy, but each one can stop a release.
 | P0.6 | **CI that runs `python3 tests/test_merge.py`** on every push (Python only, no browser needed). | Keeps the merge and viewer from regressing once others contribute. | S |
 | P0.7 | **Last scan for anything private** before the first push: names, employer, real workspace IDs, real paths. Repeat on `tests/fixtures/` and `tests/expected/`. | The fixtures are generated; a scan once is not a guarantee for later changes. | S |
 | P0.8 | **Issue templates:** "Report from a real workspace" (what worked, what did not, Slack plan, Enterprise Grid or not) and "Bug". | Most open questions can only be answered by other people's workspaces. | S |
-| P0.9 | **Give the privacy policy a public address.** Done: the panel explains itself and asks before it reads anything, and [docs/PRIVACY.md](docs/PRIVACY.md) is written. Left: take the words "Draft, not in force yet" off the policy on the day of the first public release, and check then that the panel's two links open. | People should know the method and the risk before they use it, and a store page needs the address. | S |
+| P0.9 | **Give the privacy policy a public address.** Done with 1.7.0: the panel explains itself and asks before it reads anything, [docs/PRIVACY.md](docs/PRIVACY.md) is in force, and both links in the panel open. | People should know the method and the risk before they use it, and a store page needs the address. | S |
 
 ## P1 - Trustworthy on real workspaces
 

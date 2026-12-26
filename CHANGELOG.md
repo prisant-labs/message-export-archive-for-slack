@@ -2,7 +2,9 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
-## v1.7.0 - it asks first, and Slack's page cannot reach it (not released yet)
+## v1.7.0 - it asks first, and Slack's page cannot reach it
+
+The first public release, marked as a pre-release.
 
 - **The panel asks before it does anything.** The first time you open it, it says that it uses your Slack sign-in, that files are not encrypted, and that your workspace may have rules. Until you agree it does not read your sign-in, contact Slack or store anything. **Not now** removes it. It asks again only if what the tool collects changes.
 - **Easier to use without a mouse or with a screen reader.** The tabs work with the arrow keys, every button and field has a name that is read aloud, the focus is always visible, and all text on the panel has a contrast of at least 4.5 to 1. Messages and results are read aloud. The keyboard stays where it was when the panel is drawn again; before, the next key could go to Slack.
@@ -30,8 +32,8 @@ Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0
 - What remains: Slack's own page code can still reach your session, and can change what Slack's answers look like.
 - **Reloading or updating the extension during a save loses nothing.** The panel in the tab stops and says so. The next panel offers to resume. What the old panel still holds can be saved as an ordinary download, which does not count as saved.
 - **When you update, finish running saves first, then reload the extension and the Slack tab.** A panel of version 1.5.4 that is still working stays open, but it can no longer save. The message says to finish or reload the tab. Its unfinished save is offered again.
-- Tested with a fake Slack only, not yet on a real one.
-- New: `docs/PRIVACY.md`, a draft privacy policy. It takes effect with the first public release.
+- **Tested with a fake Slack only, not yet on a real one.**
+- New: `docs/PRIVACY.md`, the privacy policy. It takes effect with this release.
 - New: forms for reporting how the tool does on a real workspace, and for reporting a fault. Both ask people to leave out names and message text.
 
 ## v1.5.4 - nothing skipped quietly
