@@ -13,6 +13,7 @@ builds or updates an archive folder:
     conversations/<name>_<conversation id>/conversation.md (with --markdown)
     all-conversations.md     every conversation in one file, for AI assistants (with --markdown)
     recent-conversations.md  the same for the 30 days before the last save (with --markdown)
+    ai-files-choice.json  what you chose to leave out of those two files, if you chose anything
     directory.json   names for people and conversations, with every name seen
     history.json     every imported capture's run record
     state.json       which captures have been imported
@@ -2150,9 +2151,67 @@ def write_markdown(archive, directory, existing_only=False):
 
 
 # ---------------------------------------------------------------- files for AI assistants
-RECENT_DAYS = 30
+RECENT_DAYS = 30  # for an archive where no other number was chosen
 ALL_FILE, RECENT_FILE = "all-conversations.md", "recent-conversations.md"
 LINE_CHARS = 1500  # some tools cut off longer lines when they read a file
+CHOICE_FILE = "ai-files-choice.json"  # what a person leaves out of the two files; without it, everything goes in
+MOST_DAYS = 36500
+EMPTIED = "What goes into this file was changed, and it has not been made again yet. Merge with readable transcripts to make it.\n"
+
+
+def direct_or_unknown(conv):
+    """A direct message or group message, or a conversation of a kind that is not known: where direct messages are left
+    out, the safe side is to leave that one out too."""
+    return conv.get("type") not in ("channel", "private")
+
+
+def good_choice(c):
+    return (isinstance(c.get("leave_out_direct"), bool) and isinstance(c.get("leave_out"), list) and all(text(ID, i) for i in c["leave_out"])
+            and type(c.get("recent_days")) is int and 1 <= c["recent_days"] <= MOST_DAYS)
+
+
+def load_choice(archive):
+    """What goes into the files for AI assistants: (choice, ""), or (None, why) when the saved choice cannot be used.
+    Guessing then could put in what a person left out."""
+    try:
+        data = load_json(archive / CHOICE_FILE, {"format_version": 1, "leave_out_direct": False, "leave_out": [], "recent_days": RECENT_DAYS})
+    except OSError as e:
+        return None, f"could not be read ({e})"
+    except (ValueError, RecursionError):
+        data = None
+    if isinstance(data, dict) and data.get("format_version") == 1 and good_choice(data):
+        return data, ""
+    return None, "is damaged"
+
+
+def save_choice(archive, leave_out_direct, leave_out, recent_days):
+    """Save the choice, and make the files that are there fit it at once. They are emptied first, so that a stop at any
+    point leaves none that holds more than the saved choice. True when they were made again."""
+    with archive_lock(archive):
+        there = [archive / n for n in (ALL_FILE, RECENT_FILE) if (archive / n).exists()]
+        for path in there:
+            write_text(path, EMPTIED)
+        if load_choice(archive)[1] == "is damaged":
+            set_aside(archive / CHOICE_FILE)
+        write_json(archive / CHOICE_FILE, {"format": "chat-export-ai-choice", "format_version": 1, "leave_out_direct": leave_out_direct,
+                                           "leave_out": sorted(set(leave_out)), "recent_days": recent_days})
+        state, history = load_records(archive)
+        if not there or to_rebuild(archive, state):  # with a damaged record, the next merge makes them, after it rebuilt it
+            return False
+        write_llm_files(archive, load_directory(archive), history)
+    return True
+
+
+def choosable(archive):
+    """Every conversation of the archive, to choose from: its ID, its name, and whether it counts as a direct message."""
+    directory, history, out = load_directory(archive), load_records(archive)[1], []
+    for path in conv_files(archive):
+        try:
+            conv = load_shown(path, directory, history)
+        except (ValueError, RecursionError):  # a damaged one: the next merge rebuilds it
+            conv = {}
+        out.append({"id": folder_id(path.parent), "label": one_line(conv.get("label") or path.parent.name), "direct": direct_or_unknown(conv)})
+    return sorted(out, key=lambda c: c["label"].lower())
 
 
 def message_lines(rec, conv, folder, directory, parent=None, context=False):
@@ -2205,7 +2264,12 @@ def message_lines(rec, conv, folder, directory, parent=None, context=False):
 
 def write_llm_files(archive, directory, history):
     """all-conversations.md and recent-conversations.md: every saved conversation in one file, and the
-    last RECENT_DAYS days before the newest save, for AI assistants and plain search."""
+    last days before the newest save, for AI assistants and plain search. What the person chose to leave
+    out is in neither. Returns why the files were not written, or "" when they were."""
+    choice, why = load_choice(archive)
+    if why:
+        return why
+    days = choice["recent_days"]
     ends = [iso_to_ts(h["finished_at"]) for h in history if real_date(h.get("finished_at"))]
     saved = max(ends) if ends else time.time()
     last_save = {}
@@ -2213,11 +2277,15 @@ def write_llm_files(archive, directory, history):
         ch, end = (h.get("target") or {}).get("channel"), real_date(h.get("finished_at"))
         if ch and end and (h.get("target") or {}).get("kind") == "conversation":
             last_save[ch] = max(last_save.get(ch, 0), iso_to_ts(end))
-    convs = []
+    convs, left_out = [], 0
     for conv_path in conv_files(archive):
-        convs.append((load_shown(conv_path, directory, history), conv_path.parent.name))
+        conv = load_shown(conv_path, directory, history)
+        if folder_id(conv_path.parent) in choice["leave_out"] or choice["leave_out_direct"] and direct_or_unknown(conv):
+            left_out += 1
+        else:
+            convs.append((conv, conv_path.parent.name))
     convs.sort(key=lambda c: (c[0].get("label") or c[0].get("id") or "").lower())
-    for name, since in ((ALL_FILE, None), (RECENT_FILE, saved - RECENT_DAYS * 86400)):
+    for name, since in ((ALL_FILE, None), (RECENT_FILE, saved - days * 86400)):
         sections = []
         for conv, folder in convs:
             recs = {ts: r for ts, r in conv.get("messages", {}).items() if r["msg"].get("subtype") not in ("channel_join", "channel_leave", "group_join", "group_leave")}
@@ -2249,8 +2317,9 @@ def write_llm_files(archive, directory, history):
         day = lambda ts: local_time(ts).strftime("%Y-%m-%d")
         zone = local_time(saved).tzname()
         total = sum(s["n"] for s in sections)
-        head = [f"# Slack conversations: {'everything saved' if since is None else f'the {RECENT_DAYS} days before the last save'}", "",
-                f"{total} messages from {len(sections)} conversations, saved from Slack up to {local_time(saved):%Y-%m-%d %H:%M} ({zone}). Written by merge.py {TOOL_VERSION}; made again at every merge, so do not edit it.", "",
+        head = [f"# Slack conversations: {'everything saved' if since is None else f'the {days} days before the last save' if days > 1 else 'the day before the last save'}", "",
+                f"{total} messages from {len(sections)} conversations, saved from Slack up to {local_time(saved):%Y-%m-%d %H:%M} ({zone}). Written by merge.py {TOOL_VERSION}; made again at every merge, so do not edit it."
+                + (f" {left_out} conversation{' was' if left_out == 1 else 's were'} left out by choice." if left_out else ""), "",
                 "How to read this file:", "",
                 "- Every line is one message: `[date time] conversation | author (notes): text`. A long message continues on lines marked (continued).",
                 "- Replies come straight after the message they answer, and name its author and date. Their own dates can be days later.",
@@ -2269,6 +2338,7 @@ def write_llm_files(archive, directory, history):
         for s in sections:
             out += [f"## {s['label']}", ""] + s["lines"] + [""]
         write_text(archive / name, "\n".join(out))
+    return ""
 
 
 # ---------------------------------------------------------------- restore file
@@ -2571,7 +2641,7 @@ def run_in(args, archive, inbox, tmp):
     try:
         if rebuilding:
             write_records(archive, state, history)
-        write_pages(args, archive, state, directory, history)
+        why = write_pages(args, archive, state, directory, history)
     except OSError as e:
         print(f"  ! a page could not be written ({e})")
         print("Not everything was written: the transcripts, the viewer or the restore file are not up to date. Nothing was deleted from the save folder. Merge again once there is room.")
@@ -2583,7 +2653,10 @@ def run_in(args, archive, inbox, tmp):
     print(f"Archive {archive}: {convs} conversations, {len(state['imported'])} captures imported.")
     if failed:
         say(not_merged(failed))
-    return 1 if failed else 0
+    if why:
+        say(f"Not everything was written: the files for AI assistants were not made, because the saved choice of what goes into them "
+            f"({CHOICE_FILE} in the archive folder) {why}. Choose again on the merge page, or delete that file to put everything in.")
+    return 1 if failed or why else 0
 
 
 def not_merged(names, more=""):
@@ -2608,19 +2681,22 @@ def attach_late(path, data, archive, failed):
 
 
 def write_pages(args, archive, state, directory, history):
-    """Everything made from the archive: folder names, transcripts, the viewer and the restore file."""
+    """Everything made from the archive: folder names, transcripts, the viewer and the restore file. Returns why the files
+    for AI assistants were not written when they were due, or ""."""
+    why = ""
     if (archive / "conversations").exists():
         write_records(archive, state, history)
     renamed = name_folders(archive) if (archive / "conversations").exists() else 0
     if args.markdown:
         write_markdown(archive, directory)
         print("  markdown written for each conversation")
-        write_llm_files(archive, directory, history)
-        print(f"  files for AI assistants written ({ALL_FILE}, {RECENT_FILE})")
+        why = write_llm_files(archive, directory, history)
+        if not why:
+            print(f"  files for AI assistants written ({ALL_FILE}, {RECENT_FILE})")
     elif renamed:
         write_markdown(archive, directory, existing_only=True)
         if (archive / ALL_FILE).exists():
-            write_llm_files(archive, directory, history)
+            why = write_llm_files(archive, directory, history)
 
     if not args.no_viewer or (renamed and (archive / "viewer.html").exists()):  # a renamed folder breaks an old viewer's links
         out = write_viewer(archive, directory, history)
@@ -2631,6 +2707,7 @@ def write_pages(args, archive, state, directory, history):
     if (archive / "conversations").exists():
         write_restore(archive, history)  # after the viewer, whose address it carries
         print("  restore file written (restore-watchlist.json)")
+    return why
 
 
 if __name__ == "__main__":

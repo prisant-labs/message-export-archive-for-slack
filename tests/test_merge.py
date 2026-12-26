@@ -625,6 +625,164 @@ class MergeEitherName(unittest.TestCase):
         self.assertEqual(found["old"], found["new"])
 
 
+class AiChoice(unittest.TestCase):
+    """What a person leaves out of the files for AI assistants stays out, however the files come to be written."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="sb-ai-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.archive, self.empty = self.tmp / "archive", self.tmp / "empty"
+        self.empty.mkdir()
+
+    def merged(self):
+        self.assertEqual(run_merge(CAPTURES / "round1", self.archive)[0], 0)
+
+    def choose(self, direct=False, leave_out=(), days=30):
+        merge.write_json(self.archive / "ai-files-choice.json", {"format": "chat-export-ai-choice", "format_version": 1,
+                                                                 "leave_out_direct": direct, "leave_out": list(leave_out), "recent_days": days})
+
+    def read(self, name):
+        return (self.archive / name).read_text(encoding="utf-8")
+
+    def rows(self, name):
+        """The IDs in the table of a file, after checking that each row points at its conversation."""
+        lines = self.read(name).split("\n")
+        rows = [[c.strip() for c in ln.strip("|").split(" | ")] for ln in lines if re.match(r"\| .* \| [CDG][0-9A-Z]+ \|", ln)]
+        for r in rows:
+            self.assertEqual(lines[int(r[6]) - 1], "## " + r[0])
+        return [r[1] for r in rows]
+
+    def assert_no_trace(self, cid, label):
+        for name in (merge.ALL_FILE, merge.RECENT_FILE):
+            self.assertNotIn(cid, self.rows(name))
+            self.assertNotIn(label, self.read(name))
+
+    def test_a_left_out_conversation_and_the_chosen_days(self):
+        self.merged()
+        self.assertIn("D0MOCKIM", self.rows(merge.ALL_FILE))
+        self.choose(leave_out=["D0MOCKIM"], days=7)
+        history = merge.load_json(self.archive / "history.json", {})["runs"]
+        merge.write_llm_files(self.archive, merge.load_json(self.archive / "directory.json", {}), history)
+        self.assert_no_trace("D0MOCKIM", "DM with Bea")
+        self.assertEqual(len(self.rows(merge.ALL_FILE)), 16)
+        self.assertIn(" 1 conversation was left out by choice.", self.read(merge.ALL_FILE))
+        saved = max(merge.iso_to_ts(h["finished_at"]) for h in history)
+        edge = time.strftime("%Y-%m-%d %H:%M", time.gmtime(saved - 7 * 86400))
+        recent = [ln for ln in self.read(merge.RECENT_FILE).split("\n") if ln.startswith("[") and "shown for context" not in ln]
+        self.assertTrue(recent and all(ln[1:17] >= edge for ln in recent))
+        self.assertTrue(self.read(merge.RECENT_FILE).startswith("# Slack conversations: the 7 days before the last save\n"))
+
+    def test_the_transcripts_and_the_viewer_keep_what_was_left_out(self):
+        self.choose(direct=True)  # before anything is merged
+        self.merged()
+        self.assertEqual(sorted(self.rows(merge.ALL_FILE)), ["C0DEPLOYS", "C0ENGBE", "C0EXTMAPS", "C0GENERAL", "C0INCSYNC", "C0MOCK1", "C0MOCK2",
+                                                             "C0OLD1X", "C0RANDOM", "C0REVIEWS", "C0SUPPORT"])
+        self.assertIn(" 6 conversations were left out by choice.", self.read(merge.ALL_FILE))
+        page = next((self.archive / "conversations").glob("*_D0MOCKIM/conversation.md")).read_text(encoding="utf-8")
+        self.assertIn("**Bea", page)
+        data = merge.viewer_data(self.archive, merge.load_json(self.archive / "directory.json", {}), merge.load_json(self.archive / "history.json", {})["runs"])
+        self.assertIn("D0MOCKIM", [c["id"] for c in data["conversations"]])
+
+    def test_direct_messages_and_kinds_that_are_not_known(self):
+        def conv(cid, kind):
+            ts = "1790000000.000100"
+            merge.write_json(self.archive / "conversations" / f"x_{cid}" / "messages.json", {"id": cid, "label": f"name-{cid}", **({"type": kind} if kind else {}),
+                             "messages": {ts: {"msg": {"ts": ts, "user": "U1", "text": f"said in {cid}"}, "kind": "top", "local_files": {}, "not_seen_in": []}}})
+        for cid, kind in (("C1", "channel"), ("G1", "private"), ("D1", "im"), ("G2", "mpim"), ("C2", None), ("C3", "something new")):
+            conv(cid, kind)
+        self.choose(direct=True)
+        merge.write_llm_files(self.archive, {"users": {}, "bots": {}}, [])
+        self.assertEqual(sorted(self.rows(merge.ALL_FILE)), ["C1", "G1"])
+        self.assertIn(" 4 conversations were left out by choice.", self.read(merge.ALL_FILE))
+        for cid in ("D1", "G2", "C2", "C3"):
+            self.assert_no_trace(cid, f"name-{cid}")
+        conv("D2", "im")  # saved after the choice was made
+        conv("C4", "channel")
+        merge.write_llm_files(self.archive, {"users": {}, "bots": {}}, [])
+        self.assertEqual(sorted(self.rows(merge.ALL_FILE)), ["C1", "C4", "G1"])
+
+    def automatic(self, inbox):
+        """One run of automatic merging: (exit code, what its notice said)."""
+        import auto_merge
+        said, local = [], self.tmp / "auto"
+        local.mkdir(exist_ok=True)
+        for name, fake in (("notify", lambda t, x: said.append(x)), ("log", lambda line: None), ("LOCAL", local), ("LAST", local / "last.json"),
+                           ("settings", lambda: (inbox, self.archive)), ("wait_until_settled", lambda i, a: True)):
+            self.addCleanup(setattr, auto_merge, name, getattr(auto_merge, name))
+            setattr(auto_merge, name, fake)
+        with contextlib.redirect_stdout(io.StringIO()):
+            return auto_merge.run_once(), said
+
+    def test_an_automatic_merge_and_a_renamed_folder_keep_the_choice(self):
+        self.merged()
+        self.choose(leave_out=["C0MOCK1"])
+        inbox = self.tmp / "inbox"
+        shutil.copytree(CAPTURES / "round2", inbox)
+        self.assertEqual(self.automatic(inbox)[0], 0)
+        self.assert_no_trace("C0MOCK1", "## #product-launch")
+        path = merge.conv_folder(self.archive, "C0MOCK1") / "messages.json"
+        merge.write_json(path, dict(merge.load_json(path, {}), label="#launch-2027"))
+        before = self.read(merge.ALL_FILE)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(merge.main(["--inbox", str(self.empty), "--archive", str(self.archive)]), 0)  # no --markdown
+        self.assertTrue((self.archive / "conversations" / "launch-2027_C0MOCK1").is_dir())
+        self.assertNotEqual(self.read(merge.ALL_FILE), "")
+        self.assert_no_trace("C0MOCK1", "## #launch-2027")
+        self.assertEqual(len(before), len(self.read(merge.ALL_FILE)))
+
+    def test_a_damaged_choice_writes_nothing_and_says_so(self):
+        import merge_ui
+        self.merged()
+        self.choose(direct=True)
+        self.assertEqual(run_merge(self.empty, self.archive)[0], 0)
+        kept = self.read(merge.ALL_FILE), self.read(merge.RECENT_FILE)
+        for damaged in ('{"format_version": 1', '{"format_version": 1, "leave_out_direct": false, "leave_out": [], "recent_days": true}', "[]"):
+            (self.archive / "ai-files-choice.json").write_text(damaged, encoding="utf-8")
+            code, out = run_merge(self.empty, self.archive)
+            self.assertEqual(code, 1, out)
+            self.assertIn("\nNot everything was written: the files for AI assistants", out)
+            self.assertIn("ai-files-choice.json", out)
+            self.assertNotIn("files for AI assistants written", out)
+            self.assertEqual((self.read(merge.ALL_FILE), self.read(merge.RECENT_FILE)), kept)
+        r = merge_ui.run_merge(str(self.empty), str(self.archive), True, False)
+        self.assertIn("the files for AI assistants", r["problem"])
+        inbox = self.tmp / "inbox"
+        shutil.copytree(CAPTURES / "round2", inbox)
+        code, said = self.automatic(inbox)
+        self.assertEqual(code, 1)
+        self.assertIn("the files for AI assistants", said[0])
+        self.assertEqual((self.read(merge.ALL_FILE), self.read(merge.RECENT_FILE)), kept)
+        self.assertFalse(list(inbox.glob("*.json")), "what was merged still leaves the save folder")
+
+    def test_saving_a_choice_takes_effect_at_once(self):
+        self.merged()
+        self.assertTrue(merge.save_choice(self.archive, True, [], 30))
+        self.assertNotIn("D0MOCKIM", self.rows(merge.ALL_FILE))
+        # stopped before the files were written again: none may be left that holds more than the choice
+        self.assertTrue(merge.save_choice(self.archive, False, [], 30))
+        real = merge.write_llm_files
+        self.addCleanup(setattr, merge, "write_llm_files", real)
+        merge.write_llm_files = lambda *a: (_ for _ in ()).throw(OSError("no room"))
+        with self.assertRaises(OSError):
+            merge.save_choice(self.archive, True, [], 30)
+        merge.write_llm_files = real
+        for name in (merge.ALL_FILE, merge.RECENT_FILE):
+            self.assertNotIn("DM with", self.read(name))
+        self.assertEqual(run_merge(self.empty, self.archive)[0], 0)
+        self.assertNotIn("D0MOCKIM", self.rows(merge.ALL_FILE))
+        # a damaged choice that is chosen again is kept beside the new one
+        (self.archive / "ai-files-choice.json").write_text("{half", encoding="utf-8")
+        self.assertTrue(merge.save_choice(self.archive, False, ["C0MOCK1"], 5))
+        self.assertEqual((self.archive / "ai-files-choice.json.damaged-1").read_text(encoding="utf-8"), "{half")
+        self.assertNotIn("C0MOCK1", self.rows(merge.ALL_FILE))
+
+    def test_without_files_nothing_is_written_until_a_merge(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            merge.main(["--inbox", str(CAPTURES / "round1"), "--archive", str(self.archive)])
+        self.assertFalse(merge.save_choice(self.archive, True, [], 30))
+        self.assertFalse((self.archive / merge.ALL_FILE).exists())
+
+
 class MergeFolderNames(unittest.TestCase):
     """Conversation folders read <name>_<id>; the ID alone decides which conversation a folder is."""
 

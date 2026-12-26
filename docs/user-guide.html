@@ -446,17 +446,27 @@ aside.ok{background:var(--ok-soft)}
   <table>
     <thead><tr><th>Give it</th><th>When</th></tr></thead>
     <tbody>
-      <tr><td><code>recent-conversations.md</code></td><td>Questions about the last 30 days. Small enough to attach to a chat in most cases.</td></tr>
-      <tr><td><code>all-conversations.md</code></td><td>Anything across the whole history. Every saved message, one per line.</td></tr>
+      <tr><td><code>recent-conversations.md</code></td><td>Questions about the last 30 days, or the number you chose. Small enough to attach to a chat in most cases.</td></tr>
+      <tr><td><code>all-conversations.md</code></td><td>Anything across the whole history. Every saved message you did not leave out, one per line.</td></tr>
       <tr><td>One folder's <code>conversation.md</code></td><td>One conversation only, or to keep the rest out.</td></tr>
     </tbody>
   </table>
-  <p>Both files start with how to read them and a table of every conversation with the line it starts at. Each line carries its date, conversation and author, so one search result makes sense by itself.</p>
-  <div class="code msg" data-cmd="aiPromptRecent" data-label="Instructions to paste: the last 30 days"></div>
+  <p>Both files start with how to read them and a table of their conversations with the line each starts at. Each line carries its date, conversation and author, so one search result makes sense by itself.</p>
+  <div class="code msg" data-cmd="aiPromptRecent" data-label="Instructions to paste: the recent days"></div>
   <div class="code msg" data-cmd="aiPrompt" data-label="Instructions to paste: everything"></div>
   <div class="code" data-cmd="aiSize" data-rel="archive" data-label="Check the size of both files"></div>
   <p>A file's size in bytes divided by 4 is roughly its number of tokens: 400 KB is about 100,000. If the full file is more than your assistant can read at once, use an assistant that can search files on your computer, or give it the recent file.</p>
-  <aside class="warn">The files hold other people's messages, <b>including direct messages</b>. Use only an assistant you are allowed to share them with, and check your workspace's rules. They are only as recent as each conversation's last save, which the table shows.</aside>
+  <h3>Choosing what goes into these two files</h3>
+  <p>Everything you have saved goes in until you change it. On the merge page, under <b>Files for AI assistants</b>, you can:</p>
+  <ul>
+    <li><b>Leave out all direct messages and group messages.</b> This covers new ones too. A conversation whose kind the archive does not know is left out with them, to be on the safe side.</li>
+    <li><b>Leave out single conversations:</b> untick them in the list.</li>
+    <li><b>Set how many days</b> <code>recent-conversations.md</code> covers (30 unless you change it).</li>
+  </ul>
+  <p>Press <b>Save choice</b>. It takes effect at once when the two files are already there, and otherwise at the next merge with readable transcripts. The choice belongs to the archive and is saved in it, as <code>ai-files-choice.json</code>, so the merge page, automatic merging, a Terminal run and a renamed channel all follow it. The top of each file says how many conversations were left out, not which.</p>
+  <p>The choice changes these two files only. Every <code>conversation.md</code>, <code>messages.json</code>, <code>raw/</code> and the viewer still hold everything, so <b>do not give an assistant the whole archive folder</b> when something must stay out: give it one of the two files. A file you already attached or copied somewhere else is not changed.</p>
+  <p>If <code>ai-files-choice.json</code> is damaged, a merge does not write the two files and says so; the ones from before stay as they are. Choose again on the merge page and save (the damaged file is kept beside the new one), or delete it to put everything in again.</p>
+  <aside class="warn">Unless you leave them out, the files hold other people's messages, <b>including direct messages</b>. Use only an assistant you are allowed to share them with, and check your workspace's rules. They are only as recent as each conversation's last save, which the table shows.</aside>
 </section>
 
 <!-- ============ WHERE ============ -->
@@ -635,7 +645,7 @@ aside.ok{background:var(--ok-soft)}
     mergeBasic: () => mergeCmd('--open'),
     mergeTidy: () => mergeCmd('--move --markdown --open'),
     aiPrompt: () => aiText('all-conversations.md', 'My Slack conversations'),
-    aiPromptRecent: () => aiText('recent-conversations.md', 'My Slack conversations from the last 30 days'),
+    aiPromptRecent: () => aiText('recent-conversations.md', 'My recent Slack conversations'),
     aiSize: () => (WIN ? 'dir ' : 'ls -lh ') + archivePath('*-conversations.md'),
     openViewer: () => show(archivePath('viewer.html')),
     mockServer: () => PY + 'tests/mock_slack_server.py',

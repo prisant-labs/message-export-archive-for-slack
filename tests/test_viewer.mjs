@@ -1474,7 +1474,8 @@ const mergePage = async () => {
       server.stdout.on('data', (d) => { said += d; const m = said.match(/http:\/\/127\.0\.0\.1:\d+\/\?key=[\w-]+/); if (m) done(m[0]); });
       setTimeout(() => no(new Error('merge_ui.py printed no address')), 15000);
     });
-    const csp = (await fetch(url)).headers.get('content-security-policy') || '';
+    const got = await fetch(url), csp = got.headers.get('content-security-policy') || '';
+    await got.text(); // left unread, a long page can stop Node when the server closes the connection
     check('14. the merge page sends a policy and refuses to be framed', /default-src 'none'/.test(csp) && /script-src 'sha256-/.test(csp) && /frame-ancestors 'none'/.test(csp) && /base-uri 'none'/.test(csp), csp.slice(0, 80) || 'no policy');
     page = await open(url);
     const r = await page.evaluate(`(async () => {
@@ -1550,6 +1551,24 @@ const mergePage = async () => {
       return [...document.querySelectorAll('#result table tr')].map((e) => e.textContent).find((t) => t.includes('chatexport_cap-0_C1.json')) || '';
     })()`, 30000);
     check('32. a row says how many messages of an older save a newer one no longer found', /json1 message not seen in a newer save1/.test(older), older.slice(0, 160));
+    // leave a conversation out of the files for AI assistants, on the page
+    const ai = (name) => readFileSync(path.join(work, 'ui-archive', name), 'utf8');
+    const had = /\| C1 \|/.test(ai('all-conversations.md'));
+    const chosen = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id);
+      for (let k = 0; k < 80 && !by('ai-save'); k++) await tick();
+      const one = document.querySelector('[data-ai="C1"]'), before = one.checked;
+      one.click();
+      const days = by('ai-days'); days.value = '7'; days.dispatchEvent(new Event('input'));
+      const unsaved = by('ai-said').textContent;
+      by('ai-save').click();
+      for (let k = 0; k < 100 && !/^Saved/.test(by('ai-said')?.textContent || ''); k++) await tick();
+      return { before, unsaved, said: by('ai-said').textContent, count: by('ai-count').textContent, after: document.querySelector('[data-ai="C1"]').checked,
+        page: by('ai').textContent, csp: window.__csp };
+    })()`, 30000);
+    check('94. what the merge page leaves out of the files for AI assistants is out of them at once', had && chosen.before && !chosen.after && chosen.unsaved === 'Not saved yet.'
+      && chosen.said === 'Saved. The two files were written again.' && chosen.count === 'Conversations (0 of 1 go in)' && /every conversation\.md and the viewer still hold everything/.test(chosen.page)
+      && !/\| C1 \|/.test(ai('all-conversations.md')) && /1 conversation was left out by choice/.test(ai('all-conversations.md')) && /the 7 days before/.test(ai('recent-conversations.md')) && !chosen.csp.length, JSON.stringify(chosen).slice(0, 200));
   } finally { await page?.close(); server.kill(); }
 };
 
