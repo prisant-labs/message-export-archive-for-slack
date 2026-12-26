@@ -1440,8 +1440,12 @@ td.files a{white-space:nowrap}
 
   // JSON for other programs. A time is given as text with the offset of its own date, and message stamps stay as Slack wrote them.
   const isoAt = (ms) => { const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${offsetAt(ms)}`; };
-  const jsonPart = (p) => ({ kind: p.k, from: asRead(p.by), channel: p.k === 'forward' ? asRead(p.n) : '', sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
-    fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files.map((n) => asRead(n)), buttons: p.b.map((n) => asRead(n)), footer: p.k === 'forward' ? '' : asRead(p.n), left_out: p.more });
+  // Where a forward came from is a channel's name, or the line that Slack wrote about it, such as "Posted in #team"
+  const jsonPart = (p) => {
+    const foot = asRead(p.n), channel = p.k === 'forward' && /^#\S+$/.test(foot) ? foot : '';
+    return { kind: p.k, from: asRead(p.by), channel, sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
+      fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files.map((n) => asRead(n)), buttons: p.b.map((n) => asRead(n)), footer: channel ? '' : foot, left_out: p.more };
+  };
   // merge.py knows the file by how it starts and refuses it, so that a filtered copy never enters an archive as a save
   const shareJson = (sel) => {
     const { about: a, leftOut: l } = sel, messages = [];
