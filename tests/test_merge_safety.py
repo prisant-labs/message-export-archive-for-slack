@@ -1168,6 +1168,15 @@ class Safety(unittest.TestCase):
         r = merge_ui.run_merge(str(self.inbox), str(self.archive), False, False)
         self.assertEqual(r["late"], ["chatexport_a_aaaaaaaa.json: attachments added late, archive now holds 1"], r["log"])
 
+    def test_two_requests_of_the_merge_page_can_save_the_settings_at_once(self):
+        """The page asks what is waiting while the next merge starts. Each request has a thread of its own."""
+        self.addCleanup(setattr, merge_ui, "SETTINGS", merge_ui.SETTINGS)
+        merge_ui.SETTINGS = self.tmp / "merge-ui.json"
+        chosen = {"inbox": str(self.inbox), "archive": str(self.archive), "markdown": False, "move": False}
+        with ThreadPoolExecutor(4) as pool:
+            done = [pool.submit(merge_ui.save_settings, chosen) for _ in range(400)]
+        self.assertEqual([repr(d.exception()) for d in done if d.exception()][:1], [])
+
     def test_the_automatic_merge_names_a_conversation_from_a_second_download(self):
         self.put(capture(), "chatexport_a b_C0AAAAA_20261201-000000_aaaaaaaa (1).json")
         said = []

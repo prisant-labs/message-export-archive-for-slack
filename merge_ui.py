@@ -45,6 +45,7 @@ import merge  # noqa: E402  (merge.py next to this file)
 SETTINGS = HERE / "_local" / "merge-ui.json"
 IDLE_STOP_S = 30 * 60
 MERGE_LOCK = threading.Lock()
+SETTINGS_LOCK = threading.Lock()
 LAST_SEEN = [time.time()]
 LINE_RE = re.compile(r"^\s+\+ (?P<file>.+?)  \[(?P<status>[^\]]+)\]\s+new (?P<new>\d+), edited (?P<edited>\d+), unchanged (?P<same>\d+)"
                      r"(?:, flagged not seen (?P<not_seen>\d+))?(?:, files (?P<files>\d+))?(?:, files not here yet (?P<missing>\d+))?")
@@ -69,7 +70,8 @@ def load_settings():
 
 def save_settings(s):
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    merge.write_json(SETTINGS, {k: v for k, v in s.items() if k != "problem"})
+    with SETTINGS_LOCK:  # two requests at once would write the same temporary file, and one would get no answer
+        merge.write_json(SETTINGS, {k: v for k, v in s.items() if k != "problem"})
 
 
 def resolve(p):
