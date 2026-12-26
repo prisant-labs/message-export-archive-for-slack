@@ -671,6 +671,9 @@ td.files a{white-space:nowrap}
     return e ? `<span class="emo" title=":${esc(n)}:">${e}</span>` : all;
   })).join('');
 
+  // Slack writes & < > as entities, in the text and inside <...>. Decode each piece after it is cut out, never before.
+  const unent = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
   const linkify = (raw, hl) => {
     // Slack text: entities for & < >, and <...> tokens for links and mentions
     const parts = [];
@@ -678,7 +681,7 @@ td.files a{white-space:nowrap}
     const re = /<([^<>\n]+)>/g;
     let mt;
     const fmt = (s) => {
-      let h = esc(s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+      let h = esc(unent(s));
       h = h.replace(/```([\s\S]*?)```/g, '<pre>$1</pre>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
         .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;\u2014\u2013'"\u2019\u201d]|$)/g, '$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
         .replace(/(^|[\s(])~([^~\n]+)~(?=[\s).,!?:;]|$)/g, '$1<s>$2</s>');
@@ -688,13 +691,13 @@ td.files a{white-space:nowrap}
       parts.push(fmt(raw.slice(last, mt.index)));
       const inner = mt[1];
       if (inner[0] === '@') parts.push(`<span class="mention">@${esc(nameOf(inner.slice(1).split('|')[0]))}</span>`);
-      else if (inner[0] === '#') { const p = inner.slice(1).split('|'); parts.push(`<span class="mention">#${esc(p[1] || p[0])}</span>`); }
+      else if (inner[0] === '#') { const p = inner.slice(1).split('|').map(unent); parts.push(`<span class="mention">#${esc(p[1] || p[0])}</span>`); }
       else if (inner[0] === '!') {
-        const p = inner.slice(1).split('|'), kind = p[0].split('^')[0];
+        const p = inner.slice(1).split('|').map(unent), kind = p[0].split('^')[0];
         if (kind === 'date') parts.push(esc(p[1] || ''));
         else parts.push(`<span class="mention loud">@${esc((p[1] || kind).replace(/^@/, ''))}</span>`);
       }
-      else { const [url, label] = inner.split('|'); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
+      else { const [url, label] = inner.split('|').map(unent); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
       last = re.lastIndex;
     }
     parts.push(fmt(raw.slice(last)));

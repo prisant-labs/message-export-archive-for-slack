@@ -420,6 +420,20 @@ const savedPages = async () => {
   } finally { await page.close(); }
 };
 
+// ---------------------------------------------------------------- Slack's &amp;, &lt; and &gt; inside <...>
+const linkEntities = async () => {
+  const archive = path.join(work, 'entities');
+  build([{ archive, data: only([at('2026-09-10T00:00:00Z', '<https://x.test/a?b=1&amp;c=2|R&amp;D &lt;notes&gt;> <https://x.test/?d=3&amp;e=4> <mailto:r&amp;d@x.test|mail R&amp;D> <#C9|q&amp;a> <!subteam^S1|@r&amp;d> <!date^1^{date}|May &amp; June> <@U9|x> <ftp://x.test/?a&amp;b|not &amp; linked> &amp;lt;')]) }]);
+  const page = await open(pathToFileURL(path.join(archive, 'viewer.html')).href);
+  try {
+    const r = await page.evaluate(`(() => { const body = document.querySelector('#transcript .body');
+      return { links: [...body.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent]), text: body.textContent }; })()`);
+    const links = [['https://x.test/a?b=1&c=2', 'R&D <notes>'], ['https://x.test/?d=3&e=4', 'https://x.test/?d=3&e=4'], ['mailto:r&d@x.test', 'mail R&D']];
+    check('21. links, labels and mentions that hold &, < or > read and open as written', JSON.stringify(r.links) === JSON.stringify(links)
+      && r.text.endsWith(' #q&a @r&d May & June @U9 not & linked &lt;'), JSON.stringify(r));
+  } finally { await page.close(); }
+};
+
 // ---------------------------------------------------------------- the policy
 const policy = async () => {
   const hits = [];
@@ -484,7 +498,7 @@ const mergePage = async () => {
 };
 
 try {
-  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
+  for (const part of { pages: [normal, policy, mergePage, clockChanges, longText, savedPages, linkEntities], captures: [hostileCaptures], data: [hostileData] }[process.env.PART]) {
     try { await part(); } catch (e) { console.log('FAILED:', e.message); results.push(false); }
   }
 } finally {
