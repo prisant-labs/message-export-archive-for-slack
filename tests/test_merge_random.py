@@ -30,13 +30,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, os.path.abspath(os.environ.get("TOOL_DIR") or HERE.parent))
 import merge  # noqa: E402
 
-# Two things merge.py does not do yet. While one of these is False the runs leave that case out. Set it to True
-# (and in the end remove it) when merge.py does it.
+# Something merge.py does not do yet. While this is False the runs leave that case out. Set it to True (and in the
+# end remove it) when merge.py does it.
 # A complete save merged before an older one that had a message it did not find: the message is not flagged.
 FLAGS_FROM_LATE_SAVES = False
-# A reply also sent to the channel, first merged from a save of its thread and then from an older save of the
-# conversation, is filed as a reply only. Only that order is left out.
-BROADCAST_STAYS_IN_CHANNEL = False
 
 FIXED = 200  # the seeds 1 to FIXED run every time, and FRESH new ones beside them
 FRESH = 6
@@ -266,22 +263,15 @@ def is_broadcast(m):
     return m.get("subtype") == "thread_broadcast"
 
 
-def is_top(had):
-    """Whether a message belongs in the conversation itself, not only in a thread."""
+def shown_in_channel(had):
+    """Whether a message is one of the conversation itself, not only of a thread."""
     m = had[-1][1]
-    return m.get("thread_ts") in (None, m["ts"]) or is_broadcast(m) and any(top for _, _, top in had)
+    return m.get("thread_ts") in (None, m["ts"]) or is_broadcast(m)
 
 
-def in_channel(had, place, before=float("inf")):
-    """Whether the merges before `before` must have filed a message in the conversation itself: a save of the conversation
-    held it, and no newer save that held it was merged earlier than that one."""
-    at = [(place[d["capture"]["id"]], d["capture"]["finished_at"], top) for d, _, top in had]
-    return any(top and i < before and not any(j < i and newer > when for j, newer, _ in at) for i, when, top in at)
-
-
-def late_broadcast(had, place, before=float("inf")):
-    """The case BROADCAST_STAYS_IN_CHANNEL leaves out: it belongs in the channel, and the order of the merges hid that."""
-    return not BROADCAST_STAYS_IN_CHANNEL and is_broadcast(had[-1][1]) and is_top(had) and not in_channel(had, place, before)
+def is_top(had):
+    """The same, and a save of the conversation held it there."""
+    return shown_in_channel(had) and (not is_broadcast(had[-1][1]) or any(top for _, _, top in had))
 
 
 def not_found(d, c, ts, had):
@@ -290,7 +280,7 @@ def not_found(d, c, ts, had):
     if cap["status"] != "complete" or cap["target"]["channel"] != c:
         return False, False
     started = datetime.fromisoformat(cap["started_at"].replace("Z", "+00:00")).timestamp()
-    by_conversation = (cap["target"]["kind"] == "conversation" and is_top(had) and ts not in {m["ts"] for m in d["messages"]}
+    by_conversation = (cap["target"]["kind"] == "conversation" and shown_in_channel(had) and ts not in {m["ts"] for m in d["messages"]}
                        and float(span["oldest"] or 0) <= float(ts) <= float(span["latest"] or started))
     parent = had[-1][1].get("thread_ts")
     by_thread = parent not in (None, ts) and parent in d["threads"] and ts not in {r["ts"] for r in d["threads"][parent]} and float(ts) <= started
@@ -312,8 +302,7 @@ def flags(captures, held, order):
             by_conversation, by_thread = not_found(d, c, ts, had)
             if by_conversation or by_thread:
                 may.add(cap["id"])
-            if (by_conversation if is_top(had) else by_thread) and not late_broadcast(had, place, place[cap["id"]]) \
-                    and (FLAGS_FROM_LATE_SAVES or min(place[i] for i in earlier) < place[cap["id"]]):
+            if (by_conversation or by_thread) and (FLAGS_FROM_LATE_SAVES or min(place[i] for i in earlier) < place[cap["id"]]):
                 must.add(cap["id"])
         out[c, ts] = must, may
     return out
@@ -337,7 +326,6 @@ def check(world, archive, order, seen):
     captures = every(world.deliveries)
     held, convs = holders(captures), records(archive)
     want_flags = flags(captures, held, order)
-    place = {cid: i for i, cid in enumerate(order)}
     ended = {d["capture"]["id"]: d["capture"]["finished_at"] for d in captures}
     same("the conversations", sorted(convs), sorted({c for c, _ in held} | {d["capture"]["target"]["channel"] for d in captures}))
     same("the messages", sorted((c, ts) for c, conv in convs.items() for ts in conv["messages"]), sorted(held))
@@ -358,8 +346,7 @@ def check(world, archive, order, seen):
             same(f"{where}: a version no capture held", v["msg"] in [m for _, m, _ in had], True)
         same(f"{where}: first and last capture", [rec["first_seen"], rec["first_seen_at"], rec["last_seen"], rec["last_seen_at"]],
              [first["capture"]["id"], first["capture"]["finished_at"], last["capture"]["id"], last["capture"]["finished_at"]])
-        if not late_broadcast(had, place):
-            same(f"{where}: its kind", rec["kind"], "top" if is_top(had) else "reply")
+        same(f"{where}: its kind", rec["kind"], "top" if is_top(had) else "reply")
         if msg.get("thread_ts") not in (None, ts):
             same(f"{where}: its thread", rec["thread_ts"], msg["thread_ts"])
         noted = [n["capture"] for n in rec["not_seen_in"]]
@@ -426,8 +413,8 @@ def comparable(archive):
       - when each merge ran (imported_at, exported_at) and the file name a state entry last saw;
       - a version's date, capture and other fields: they are those of the capture that brought that text first;
       - thread_ts of a message that starts a thread: an older capture can show replies that were deleted since.
-    While a switch above is False, its flags or kinds are left out too: check() looks at them in each archive by
-    itself, except in the order that the switch leaves out."""
+    While the switch above is False, the flags are left out too: check() looks at them in each archive by itself, except
+    in the order that the switch leaves out."""
     out = {}
     load = lambda name: json.loads((archive / name).read_text(encoding="utf-8"))
     for c, conv in records(archive).items():
@@ -438,9 +425,6 @@ def comparable(archive):
                 rec["thread_ts"] = None
             if not FLAGS_FROM_LATE_SAVES:
                 del rec["not_seen_in"]
-            if not BROADCAST_STAYS_IN_CHANNEL and is_broadcast(rec["msg"]):
-                del rec["kind"]
-                rec.pop("not_seen_in", None)
         out[f"conversations/{c}"] = conv
     directory = load("directory.json")
     for group in ("users", "bots", "conversations"):
@@ -458,7 +442,7 @@ def comparable(archive):
             out[name] = p.read_bytes()
         elif name.endswith(".md"):
             text = p.read_text(encoding="utf-8")
-            if not FLAGS_FROM_LATE_SAVES or not BROADCAST_STAYS_IN_CHANNEL:
+            if not FLAGS_FROM_LATE_SAVES:
                 text = re.sub(r" _\(not seen in a later capture\)_|, not seen in a later capture(?=\)_)|; not seen in a later capture| \(not seen in a later capture\)", "", text)
             out[name] = text.split("\n")
     return out
@@ -476,12 +460,6 @@ def first_difference(got, want, names=("made at random", "made in order"), at=""
             if a != b:
                 return first_difference(a, b, names, f"{at} line {i + 1}")
     return f"{at}\n    {names[0]}: {str(got)[:300]}\n    {names[1]}: {str(want)[:300]}"
-
-
-def kinds_differ(archive, reference):
-    """A reply also sent to the channel can be filed differently; the transcripts and files for AI assistants follow."""
-    kinds = lambda a: {(c, ts): r["kind"] for c, conv in records(a).items() for ts, r in conv["messages"].items()}
-    return kinds(archive) != kinds(reference)
 
 
 # ---------------------------------------------------------------- one run
@@ -563,8 +541,6 @@ def run_seed(seed):
         run_merge(tmp / "ref-in", tmp / "ref")
         check(world, tmp / "ref", [d["capture"]["id"] for d in every(world.deliveries)], dict(seen))
         got, want = comparable(archive), comparable(tmp / "ref")
-        if not BROADCAST_STAYS_IN_CHANNEL and kinds_differ(archive, tmp / "ref"):
-            got, want = ({k: v for k, v in x.items() if not k.endswith(".md")} for x in (got, want))
         if got != want:
             raise AssertionError("it differs from the archive made by one merge in order of time:\n    " + first_difference(got, want))
 

@@ -56,6 +56,7 @@ class Periods(unittest.TestCase):
     def items(self):
         with contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(merge.main(["--inbox", str(self.inbox), "--archive", str(self.archive), "--no-viewer"]), 0, out.getvalue())
+        self.said = out.getvalue()
         return merge.load_json(self.archive / "restore-watchlist.json", {})["items"]
 
     def item(self):
@@ -553,6 +554,34 @@ class Periods(unittest.TestCase):
         self.assertEqual(rec["first_seen_at"][:10], iso(5)[:10])
         self.assertEqual(rec["last_seen_at"][:10], iso(30)[:10])
         self.assertEqual(merge.load_json(self.archive / "directory.json", {})["users"]["U1"]["current"]["name"], "new name")
+
+    SENT = {"type": "message", "subtype": "thread_broadcast", "ts": at(1, 5), "thread_ts": at(1), "user": "U1", "text": "for everyone"}  # a reply also sent to the channel
+
+    def test_a_reply_also_sent_to_the_channel_is_filed_there_in_any_order(self):
+        whole, thread = dict(extra=[self.SENT]), dict(kind="thread", mode="thread", threads={at(1): [self.SENT]})
+        for first, then in ((whole, thread), (thread, whole)):
+            for runs in ((10, 20), (20, 10)):  # the second to be merged is the newer one, or the older one
+                with self.subTest(first=first.get("kind", "conversation"), runs=runs):
+                    shutil.rmtree(self.archive, True)
+                    self.empty_inbox()
+                    self.save([1], run=runs[0], **first)
+                    self.items()
+                    self.save([1], run=runs[1], **then)
+                    self.items()
+                    rec = self.conversation()[at(1, 5)]
+                    self.assertEqual((rec["kind"], rec["thread_ts"]), ("top", at(1)))
+
+    def test_a_reply_also_sent_to_the_channel_is_missed_in_either_place(self):
+        whole, thread = dict(extra=[self.SENT]), dict(kind="thread", mode="thread", threads={at(1): [self.SENT]})
+        for had, lacks in ((thread, dict()), (whole, dict(kind="thread", mode="thread", threads={at(1): []})), (whole, dict(threads={at(1): []}))):
+            with self.subTest(had=had.get("kind", "conversation"), lacks=lacks):
+                shutil.rmtree(self.archive, True)
+                self.empty_inbox()
+                self.save([1], run=10, **had)
+                self.save([1], run=20, **lacks)
+                self.assertEqual(self.gone(), ["for everyone"])
+                self.assertEqual(len(self.conversation()[at(1, 5)]["not_seen_in"]), 1)
+                self.assertIn("flagged not seen 1", self.said)
 
     def test_replies_without_their_first_message_are_in_the_transcript(self):
         reply = {"type": "message", "ts": at(3), "thread_ts": at(2), "user": "U1", "text": "an answer to something missing"}

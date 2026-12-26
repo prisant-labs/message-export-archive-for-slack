@@ -914,6 +914,8 @@ def upsert(conv, msg, kind, cap, who):
     seen = seen_by(rec, who, (person, at))  # before this capture takes the place of one that the record names
     if seen:
         rec["seen_by"] = seen
+    if kind == "top":  # a reply also sent to the channel belongs there, whichever capture shows it
+        rec["kind"] = kind
     if real_date(rec.get("last_seen_at")) > at:  # an older capture imported late: keep the newer copy, and this one as an earlier version
         if at < (real_date(rec.get("first_seen_at")) or at):
             rec["first_seen"], rec["first_seen_at"] = cid, at
@@ -926,8 +928,6 @@ def upsert(conv, msg, kind, cap, who):
         rec["versions"].append({"captured_at": rec["last_seen_at"], "capture": rec["last_seen"], "msg": rec["msg"]})
         result = "edited"
     rec["msg"] = msg
-    if kind == "top" or rec["kind"] != "top":
-        rec["kind"] = kind
     rec["thread_ts"] = msg.get("thread_ts") or rec.get("thread_ts")
     rec["last_seen"], rec["last_seen_at"] = cid, at
     return result
@@ -935,7 +935,8 @@ def upsert(conv, msg, kind, cap, who):
 
 def mark_not_seen(conv, data, who):
     """Flag archived messages a complete capture should have returned but did not. Only a message that the same person had
-    in an earlier save counts: another may never have been able to see it."""
+    in an earlier save counts: another may never have been able to see it. A reply also sent to the channel is looked for there
+    and in its thread, whichever of the two the archive has it from."""
     cap = data["capture"]
     person = account_of(cap)
     if cap.get("status") != "complete" or not person:
@@ -943,7 +944,7 @@ def mark_not_seen(conv, data, who):
     def had(rec):
         since = seen_by(rec, who).get(person)
         return since is not None and real_date(since) < cap["finished_at"]
-    flagged = 0
+    flagged = set()
     note = {"capture": cap["id"], "at": cap["finished_at"]}
     if cap["target"]["kind"] == "conversation":
         rng = cap.get("range") or {}
@@ -953,20 +954,20 @@ def mark_not_seen(conv, data, who):
             lo = float("-inf")
         seen = {m["ts"] for m in data["messages"]}
         for ts, rec in conv["messages"].items():
-            if rec["kind"] != "top" or ts in seen:
+            if rec["kind"] != "top" and not also_sent(rec) or ts in seen:
                 continue
             if lo <= ts_float(ts) <= hi and had(rec):
                 rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []  # a merge that was stopped comes by twice
-                flagged += 1
+                flagged.add(ts)
     for parent, replies in (data.get("threads") or {}).items():
         seen = {r["ts"] for r in replies} | {parent}
         hi = iso_to_ts(cap["started_at"])
         for ts, rec in conv["messages"].items():
-            if rec["kind"] == "reply" and rec.get("thread_ts") == parent and ts not in seen and ts_float(ts) <= hi:
+            if rec.get("thread_ts") == parent and (rec["kind"] == "reply" or also_sent(rec)) and ts not in seen and ts_float(ts) <= hi:
                 if had(rec):
                     rec["not_seen_in"] += [note] if note not in rec["not_seen_in"] else []
-                    flagged += 1
-    return flagged
+                    flagged.add(ts)
+    return len(flagged)
 
 
 def gone(rec):
