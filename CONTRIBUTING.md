@@ -10,6 +10,8 @@ Say which version (the panel title), browser, and whether the workspace uses sin
 
 Test every change against the mock before real Slack, and run the merge test before any change to `merge.py` or the viewer.
 
+GitHub runs the tests on Linux, Windows and macOS for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows or macOS.
+
 ### The test workspace
 
 The mock serves **Fernwood Labs**, a fictional company that spends about 90 days shipping a trip-planning feature. Everything in it is invented. Emails use `example.com`, and links use `example.com` or `example.org`. It has 18 people, including a guest, a deactivated account and two people from a partner company, plus Slackbot, 5 apps and bots, and 17 conversations:

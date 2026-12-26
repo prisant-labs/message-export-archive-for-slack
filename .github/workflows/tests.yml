@@ -1,5 +1,7 @@
 name: Tests
 
+# A pull request is tested on all three systems. After the merge, main is tested again on Linux only, because the
+# same files have just passed on the others, and Windows and macOS machines cost more.
 on:
   pull_request:
   push:
@@ -17,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -42,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         suite: [test_extension, test_isolation, test_completeness, test_viewer, test_attachments]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
