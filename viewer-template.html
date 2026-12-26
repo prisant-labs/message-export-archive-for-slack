@@ -138,11 +138,11 @@
   .tag { font-size: 11px; color: #555; border: 1px solid #ddd; border-radius: 9px; padding: 0 7px; background: #fafafa; }
   .tag.app-tag { color: #46309e; border-color: #d9d0fa; background: #f4f1fe; }
   .tag.warn { color: #8a5a00; border-color: #f2d27a; background: #fff8e3; }
-  .msg .body { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px; font-size: 14.5px; line-height: 1.55; color: #1f2328; }
-  .msg code { background: #f3f4f6; border: 1px solid #e6e7ea; border-radius: 4px; padding: 0 4px; font-size: 12.5px; color: #b3261e; }
-  .msg pre { background: #f6f7f9; border: 1px solid #e6e7ea; border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; margin: 4px 0; }
-  .msg a { color: var(--accent-dark); }
-  .msg mark { background: #fff1a8; padding: 0 1px; border-radius: 2px; }
+  .msg .body, .att .body { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px; font-size: 14.5px; line-height: 1.55; color: #1f2328; }
+  .msg code, .att code { background: #f3f4f6; border: 1px solid #e6e7ea; border-radius: 4px; padding: 0 4px; font-size: 12.5px; color: #b3261e; }
+  .msg pre, .att pre { background: #f6f7f9; border: 1px solid #e6e7ea; border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; margin: 4px 0; }
+  .msg a, .att a { color: var(--accent-dark); }
+  .msg mark, .att mark { background: #fff1a8; padding: 0 1px; border-radius: 2px; }
   .quote { display: inline-block; width: 100%; border-left: 3px solid #d5d8dd; padding-left: 10px; color: #444; }
   .mention { color: #1b64be; background: #e8f1fd; border-radius: 4px; padding: 0 3px; font-weight: 600; }
   .mention.loud { color: #8a5a00; background: #fff3cf; }
@@ -183,6 +183,7 @@
   .sys .sys-text { min-width: 0; }
   .sys .sys-text .mention { font-weight: 500; }
   .sys time { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sys-parts { padding: 0 0 4px 46px; }
   .orphan { margin: 10px 0; }
   .rail { width: 300px; border-left: 1px solid var(--line); overflow: auto; background: #fbfbfc; padding: 16px 16px 28px; min-height: 0; }
   .rail[hidden] { display: none; }
@@ -931,7 +932,8 @@ td.files a{white-space:nowrap}
     if (m.s === 'tombstone') text = 'A message here was deleted in Slack before it was saved.';
     else if (m.s === 'channel_leave' || m.s === 'group_leave') text = `<b>${esc(nameOf(m.u))}</b> left`;
     else text = m.x ? linkify(m.x, hl) : `${esc(nameOf(m.u))}: ${esc(m.s.replace(/_/g, ' '))}`;
-    return `<div class="sys" id="${msgId(m)}"><span class="sys-ic">${SYS_ICON[m.s] || '•'}</span><span class="sys-text">${text}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>`;
+    const parts = m.a.map((p) => partHtml(p, hl)).join('');
+    return `<div class="sys" id="${msgId(m)}"><span class="sys-ic">${SYS_ICON[m.s] || '•'}</span><span class="sys-text">${text}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>${parts && `<div class="sys-parts">${parts}</div>`}`;
   };
   const joinsHtml = (arr) => {
     const who = [...new Set(arr.map((m) => nameOf(m.u)))];
@@ -1139,7 +1141,7 @@ td.files a{white-space:nowrap}
         month = mk;
       }
       if (isSys(p)) {
-        if (JOINS.has(p.s)) { joins.push(p); continue; }
+        if (JOINS.has(p.s) && !p.a.length) { joins.push(p); continue; }
         flushJoins(); html += sysHtml(p, hl); prev = null; continue;
       }
       flushJoins();

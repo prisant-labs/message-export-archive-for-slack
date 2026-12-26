@@ -645,6 +645,9 @@ const appContent = async () => {
       app(3, { blocks: [{ type: 'header', text: { type: 'plain_text', text: 'Review <wanted>' } }, { type: 'section', text: { type: 'mrkdwn', text: '```\nquokka = 1\n```' } },
         { type: 'context', elements: [{ type: 'mrkdwn', text: '&gt; a quoted context' }] }, { type: 'actions', elements: [{ type: 'static_select', placeholder: { type: 'plain_text', text: 'Choose one' } }] }, { type: 'call' }] }),
       app(4, {}),
+      said(5, { subtype: 'pinned_item', text: '<@U1> pinned a message to this channel.', attachments: [{ author_name: 'Robin', text: 'the okapi words\non two lines' }] }),
+      said(6, { subtype: 'channel_join', text: '<@U1> has joined the channel', attachments: [{ title: 'Invited by tapir' }] }),
+      said(7, { user: 'U2', subtype: 'channel_join', text: '<@U2> has joined the channel' }),
     ];
     c.threads = { [ts(0)]: [app(10, { thread_ts: ts(0), attachments: [{ title: 'Disk fine again' }] })] };
   }));
@@ -653,17 +656,19 @@ const appContent = async () => {
   try {
     const r = await page.evaluate(`(async () => {
       const tick = () => new Promise((r) => setTimeout(r, 260)), q = document.getElementById('q'), text = () => document.getElementById('transcript').innerText;
+      document.querySelector('.navitem[data-page=messages]').click(); await tick(); // so that the text is as it is laid out
       document.getElementById('openAll')?.click();
+      const notices =[...document.querySelectorAll('#transcript .sys')].map((s) => [s.innerText, s.nextElementSibling?.className === 'sys-parts' ? s.nextElementSibling.innerText : '']);
       const shown = text(), buttons = document.querySelectorAll('#transcript .att button').length, links = [...document.querySelectorAll('#transcript .att a')].map((a) => a.getAttribute('href'));
       const sent = await window.__share(${JSON.stringify(ALL)}, true), printed = (await window.__print()) && document.getElementById('print').innerText;
       window.dispatchEvent(new Event('afterprint')); document.getElementById('sh-close').click();
       const bare = await window.__share({ 'sh-files': false }), found = [];
-      for (const word of ['walrus', 'severity', 'acknowledge', 'narwhal', 'tusk.pdf', 'puffin', 'quokka', 'choose one']) {
+      for (const word of ['walrus', 'severity', 'acknowledge', 'narwhal', 'tusk.pdf', 'puffin', 'quokka', 'choose one', 'okapi', 'tapir']) {
         q.value = word; q.dispatchEvent(new Event('input')); await tick();
         found.push([word, document.getElementById('count').textContent.split(' ')[0], !!document.querySelector('#transcript mark')]);
       }
       document.getElementById('reset').click();
-      return { shown, buttons, links, sent, printed, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
+      return { shown, notices, buttons, links, sent, printed, bare, found, lists: document.getElementById('threads').textContent + document.getElementById('rail').textContent };
     })()`, 30000);
     const wanted = ['Disk almost full', 'walrus at 91%', 'second line, @Ada', 'Severity', 'P1', 'Acknowledge', 'not usable here', 'from the monitor', 'Forwarded message: Bea <B>, Posted in #secret', 'the narwhal plan', 'tusk.pdf',
       'Link preview: x.test', 'Puffin | News', 'Review <wanted>', 'quokka = 1', 'a quoted context', 'Choose one', 'cannot show', 'Disk fine again'];
@@ -674,12 +679,15 @@ const appContent = async () => {
     const mine = cutUp(r.sent.md), theirs = cutUp(readFileSync(path.join(archive, 'conversations', readdirSync(path.join(archive, 'conversations'))[0], 'conversation.md'), 'utf8'));
     const differ = mine.map((m, i) => (m.text.replace(/^\(app message.*\)$/, '') === theirs[i]?.text ? '' : JSON.stringify([m.text, theirs[i]?.text]))).filter(Boolean); // only the share says why a message is empty
     // the Markdown escapes what a page shows plainly, so only words without marks are looked for
-    quiet('75. a share holds it too, as the transcript of merge.py does, and only the message with nothing to show says so', mine.length === 6 && theirs.length === 6 && !differ.length && !unsent.length
+    quiet('75. a share holds it too, as the transcript of merge.py does, and only the message with nothing to show says so', mine.length === 9 && theirs.length === 9 && !differ.length && !unsent.length
       && ['Disk almost full', 'Severity: P1', 'Buttons (not usable here): Acknowledge', 'Forwarded message: ', '📎 tusk.pdf', 'Disk fine again'].every((w) => r.sent.md.includes(w))
-      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 6 && ['Disk almost full', 'Forwarded message: ', 'tusk.pdf', 'Disk fine again'].every((w) => String(r.printed).includes(w))
+      && (r.sent.md.match(/app message: its content is not shown/g) || []).length === 1 && inHtml(r.sent.html) === 9 && ['Disk almost full', 'Forwarded message: ', 'tusk.pdf', 'Disk fine again'].every((w) => String(r.printed).includes(w))
       && !r.bare.md.includes('tusk.pdf') && !r.bare.html.includes('tusk.pdf') && /1 file name was left out/.test(r.bare.words),
       [differ.slice(0, 2), unsent, r.sent.md.slice(0, 400), r.bare.words]);
     quiet('76. search finds it and marks it, and the lists use it for a message with no text of its own', r.found.every(([, n, marked]) => n === '1' && marked) && r.lists.includes('Disk almost full'), [r.found, r.lists.slice(0, 200)]);
+    const [pinned, came, plain] = r.notices;
+    quiet('82. a notice from Slack stays one quiet line, with what is attached to it below', r.notices.length === 3 && /pinned a message/.test(pinned[0]) && /App content: Robin\s+the okapi words\non two lines/.test(pinned[1])
+      && /joined/.test(came[0]) && /Invited by tapir/.test(came[1]) && /joined/.test(plain[0]) && plain[1] === '', r.notices);
   } finally { await page.close(); }
   const changed = path.join(work, 'versions');
   build([{ archive: changed, data: only([at('2026-09-10T00:00:00Z', '', { v: 2, a: [{ k: 'app', t: 'status' }] })]) }]);
