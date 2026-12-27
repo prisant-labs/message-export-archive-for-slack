@@ -621,9 +621,12 @@ function render(d){
   $('merge').textContent = waiting.length ? `Merge ${nf(waiting.length)} capture${waiting.length === 1 ? '' : 's'}` : 'Merge (rebuild the viewer)';
 }
 
+// Only the answer to the newest question is shown. An earlier one can come later, and hold what was true before a save
+let looks = 0;
 async function refresh(){
-  try { render(await api('/api/status', onScreen())); }
-  catch (e) { $('waiting').innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+  const mine = ++looks;
+  try { const d = await api('/api/status', onScreen()); if (mine === looks) render(d); }
+  catch (e) { if (mine === looks) $('waiting').innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
 }
 async function openIt(what){
   const r = await api('/api/open', {what});

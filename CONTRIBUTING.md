@@ -109,7 +109,7 @@ When it fails, it names the run and lists its merges in order.
 node tests/test_viewer.mjs
 ```
 
-It merges the test workspace, uses every part of the viewer, compares what **Share** hands out with the archive in every format, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page, days on which the clock changes at midnight, very long messages, and saved web pages (221 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
+It merges the test workspace, uses every part of the viewer, compares what **Share** hands out with the archive in every format, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page, days on which the clock changes at midnight, very long messages, and saved web pages (222 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
 
 ### The extension test
 

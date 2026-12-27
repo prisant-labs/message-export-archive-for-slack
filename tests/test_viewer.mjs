@@ -558,7 +558,8 @@ const longText = async () => {
       return Math.round(performance.now() - t) - 200; // the box waits this long for more typing
     })()`, 30000);
     const shared = await page.evaluate(`(async () => { document.getElementById('reset').click(); const out = []; for (let i = 0; i <= ${many}; i++) { document.querySelectorAll('#convList .crow')[i].click(); const t = performance.now(), { md } = await window.__share(); out.push(md.length > 9999 ? Math.round(performance.now() - t) : Infinity); } return out; })()`, 30000);
-    slow = took.length === many + 1 && [...took, found].every((ms) => ms < 1000) && shared.length === many + 1 && shared.every((ms) => ms < 1500) ? '' : `${took.join(', ')} ms to open, ${found} ms to search, ${shared.join(', ')} ms to share`;
+    // The slowest takes 0.4 s on a fast computer and 2.4 s on a slow one. Text that is gone over again for each of its characters takes far longer
+    slow = took.length === many + 1 && [...took, found].every((ms) => ms < 3000) && shared.length === many + 1 && shared.every((ms) => ms < 6000) ? '' : `${took.join(', ')} ms to open, ${found} ms to search, ${shared.join(', ')} ms to share`;
   } catch (e) { slow = e.message.slice(0, 100); } finally { await page?.close(); }
   check('18. messages of 200,000 characters open, are searched and are copied without a wait', !slow, slow);
 };
@@ -1569,6 +1570,23 @@ const mergePage = async () => {
     check('94. what the merge page leaves out of the files for AI assistants is out of them at once', had && chosen.before && !chosen.after && chosen.unsaved === 'Not saved yet.'
       && chosen.said === 'Saved. The two files were written again.' && chosen.count === 'Conversations (0 of 1 go in)' && /every conversation\.md and the viewer still hold everything/.test(chosen.page)
       && !/\| C1 \|/.test(ai('all-conversations.md')) && /1 conversation was left out by choice/.test(ai('all-conversations.md')) && /the 7 days before/.test(ai('recent-conversations.md')) && !chosen.csp.length, JSON.stringify(chosen).slice(0, 200));
+    // the answer to an earlier look at the archive comes after a choice was saved: it still holds the choice from before
+    const crossed = await page.evaluate(`(async () => {
+      const tick = () => new Promise((r) => setTimeout(r, 100)), by = (id) => document.getElementById(id), real = window.fetch;
+      let free, answered = false, first = true;
+      const held = new Promise((r) => { free = r; });
+      window.fetch = async (url, o) => { const mine = first && /status/.test(url); if (mine) first = false; const r = await real(url, o); if (mine) { answered = true; await held; } return r; };
+      by('refresh').click();
+      for (let k = 0; k < 100 && !answered; k++) await tick();
+      document.querySelector('[data-ai="C1"]').click(); by('ai-save').click();
+      for (let k = 0; k < 100 && !/^Saved/.test(by('ai-said').textContent); k++) await tick();
+      for (let k = 0; k < 5; k++) await tick();
+      const saved = by('ai-count').textContent;
+      free(); for (let k = 0; k < 5; k++) await tick();
+      window.fetch = real;
+      return { answered, saved, then: by('ai-count').textContent, ticked: document.querySelector('[data-ai="C1"]').checked };
+    })()`, 30000);
+    check('105. an answer from before a saved choice does not bring the old choice back onto the merge page', crossed.answered && crossed.saved === 'Conversations (1 of 1 go in)' && crossed.then === crossed.saved && crossed.ticked, JSON.stringify(crossed));
     // a save made by a newer extension than the scripts
     save('cap-4', 13, (c) => { c.capture.tool_version = '99.0.0'; });
     const newer = await page.evaluate(`(async () => {
