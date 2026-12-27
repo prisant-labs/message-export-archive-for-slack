@@ -79,6 +79,9 @@ Found by the reviews of 1.8.0. Most are older than that version.
 - **Save what was collected** after a file that a limit cut short counts a second try for each missing thread and attachment.
 - When the file of an update could not be saved, saving it again does not wait for a save in another Slack tab. Waiting could lose it.
 
+**Tests**
+- `tests/test_extension.mjs` still gives the panel a fixed time in about thirty places, between 0.3 and 2.5 seconds. On a computer that is fully busy with other work, a check can fail for that reason alone. Run the part again by itself before you look for a fault.
+
 ## P2 - Easier to install and use
 
 | # | Item | Why | Size |

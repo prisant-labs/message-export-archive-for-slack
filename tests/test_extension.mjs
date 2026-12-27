@@ -825,7 +825,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     writeFileSync(path.join(EXT, 'restore-watchlist.json'), JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: '2026-12-09T20:57:26+00:00', items: [
       { channel: 'C0MOCK1', label: '#first', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
       { channel: 'C0MOCK2', label: '#second', attachments: 'none', lastLatestTs: '1700000500.000100' }] }));
-    const offered = await watchText();
+    let offered = ''; for (const end = Date.now() + 30000; !/Restore \d+ conversation/.test(offered) && Date.now() < end;) offered = await watchText(); // read again after five seconds at most
     const restoredMsg = await atPanel(page, `(async () => { ${ROOT} const b = root().querySelector('[data-act=w-restore]'); if (!b) return '';
       b.click(); await new Promise((r) => setTimeout(r, 1500)); return (root().textContent.match(/Restored[^.]*\./) || [''])[0]; })()`);
     s = await store();
