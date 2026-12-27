@@ -2,9 +2,11 @@
 
 Changes to Message Export & Archive for Slack (called Slack backup before v1.5.0) and its docs. The panel's version is in the second line of `extension/panel.js`, in `extension/manifest.json` and in the panel title; capture files record it as `tool_version`. The capture file format is `format_version` 1.
 
-## v1.8.0 - share a conversation, see everything in it (not released)
+## v1.8.0 - share a conversation, see everything in it
 
-You can hand one conversation to someone else, the viewer shows what it left out before, and saves and merges look after more of what can go wrong. Tested with a fake Slack only, not yet on a real one.
+A pre-release, like 1.7.0.
+
+You can hand one conversation to someone else, the viewer shows what it left out before, and saves and merges look after more of what can go wrong. **Tested with a fake Slack only, not yet on a real one.**
 
 **After updating:** merge once, with readable transcripts on if you use them. That adds the content of app messages, link previews and forwards to the archive you already have. Nothing needs to be saved again.
 
