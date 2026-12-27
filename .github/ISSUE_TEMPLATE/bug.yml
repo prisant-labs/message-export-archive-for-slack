@@ -13,7 +13,7 @@ body:
     attributes:
       label: Version
       description: The panel's title shows it. For a merge, it is in the second line of merge.py.
-      placeholder: "1.5.3"
+      placeholder: "1.8.0"
     validations:
       required: true
   - type: dropdown

@@ -53,7 +53,7 @@ A rewrite of the part that collects messages, not of the tool.
 
 | Piece | If the reading method changed |
 |---|---|
-| Session, request pacing, capture engine (about 560 of the panel's 2,700 lines) | Replaced |
+| Session, request pacing, capture engine (about a quarter of the panel's code) | Replaced |
 | Panel screens, progress, estimates, watch list | Partly changed: several depend on knowing counts and dates in advance |
 | Saved file format, merge, archive, viewer, files for AI assistants | Kept, if the new method can supply the same message details |
 

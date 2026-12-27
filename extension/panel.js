@@ -1,5 +1,5 @@
 /*
- * Message Export & Archive for Slack - capture panel (v1.7.0)
+ * Message Export & Archive for Slack - capture panel (v1.8.0)
  * MIT License, Copyright (c) 2026 prisant-labs. See LICENSE.
  *
  * Loaded by the Message Archive extension (extension/ folder, Load unpacked) into a signed-in
@@ -22,7 +22,7 @@
 (() => {
   'use strict';
 
-  const TOOL_VERSION = '1.7.0';
+  const TOOL_VERSION = '1.8.0';
   const FORMAT_VERSION = 1;
 
   // Running the panel again: same version brings the panel back; a different version replaces the
@@ -142,7 +142,7 @@
       wipe: () => call('wipe', async () => chrome.storage.local.remove(await allKeys())).then(() => seen.clear()),
       restore: () => call('restore', async () => (await chrome.runtime.sendMessage({ op: 'restore' })) || { value: null, why: 'no answer from the extension' }),
       viewer: (settings) => call('viewer', async () => (await chrome.runtime.sendMessage({ op: 'viewer', settings: !!settings })) || { why: 'no answer from the extension' }),
-      // Ends well only once the browser has written the file
+      // Ends well only once the browser has written the file, and gives the name it has there
       download: (name, blob) => call('download', async () => {
         const url = URL.createObjectURL(blob);
         try {
@@ -156,6 +156,7 @@
             lost = r ? 0 : lost + 1;
           }
           if (r.state !== 'complete') throw new Error(r.error || 'no answer from the extension');
+          return r.name || name; // a worker from before an update names none
         } finally { setTimeout(() => URL.revokeObjectURL(url), 60000); }
       }, 600000),
       // The extension has gone: everything still waiting for it fails now
@@ -196,10 +197,8 @@
       setMany: (items) => run('readwrite', (s) => { for (const [k, v] of items) s.put(v, k); return null; }),
       del: (k) => run('readwrite', (s) => { s.delete(k); return null; }),
       keys: () => run('readonly', (s) => s.getAllKeys()),
-      wipe: async () => {
-        if (dbp) { (await dbp).close(); dbp = null; }
-        await new Promise((res) => { const r = indexedDB.deleteDatabase('chat-export'); r.onsuccess = r.onerror = r.onblocked = () => res(); });
-      },
+      // Emptied, not deleted: a deletion would wait for every other tab that has it open
+      wipe: () => run('readwrite', (s) => { s.clear(); return null; }),
     };
   })();
 
@@ -212,12 +211,15 @@
   // `sure` is true once Slack itself has said who is signed in (auth.test). Until then the panel shows the
   // last person known for this workspace, and stores nothing.
   const SHARED = /^(settings|agreed|exports|owners|assigned|calls:.*)$/;
-  const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
+  const OWNED = /^(watch|history|checkpoint|(conv|threads|missing|files-missing|user|conv-name):.*)$/; // also what versions before 1.5.4 stored without an owner
   // ids: how an archive can name this person (an organisation has its own ID beside the one of the workspace).
   const Owner = { id: null, sure: false, ids: [] };
+  let forgotten = 0; // how often the local data was forgotten. What began before that writes no records and calls no more
   const storeOf = ({ id, sure, ids }) => {
+    const made = forgotten;
     const key = (k) => {
       if (SHARED.test(k)) return k;
+      if (made !== forgotten) throw new Error('The local data was forgotten meanwhile, so nothing was stored.');
       if (!sure) throw new Error('Not connected to Slack yet, so nothing was stored. Press Test connection and try again.');
       return `o:${id}:${k}`;
     };
@@ -261,7 +263,14 @@
     apiBase: '', sendCookies: true,
   };
   let settings = { ...DEFAULTS };
-  const loadSettings = async () => { settings = { ...DEFAULTS, ...((await DB.get('settings')) || {}) }; };
+  // One save and one file: a zip is put together in memory, and the format ends at 4 GB
+  const MAX_SIZE_MB = 1000;
+  // Sizes as they may be used, whoever wrote them: the Settings tab, an earlier version or an imported file
+  const capSizes = (s) => {
+    for (const k of ['maxFileMB', 'maxRunMB']) if (k in s) s[k] = Number(s[k]) >= 0 ? Math.min(MAX_SIZE_MB, Number(s[k])) : DEFAULTS[k];
+    return s;
+  };
+  const loadSettings = async () => { settings = capSizes({ ...DEFAULTS, ...((await DB.get('settings')) || {}) }); };
   const saveSettings = async () => DB.set('settings', settings);
 
   // ------------------------------------------------------------------
@@ -279,17 +288,21 @@
     return { teamOrEnt: m[1], channel, threadChannel: tm ? tm[1] : null, threadTs: tm ? tm[2] : null };
   };
 
+  // A link to a message or a conversation at a Slack address, or null
   const parseMessageLink = (link) => {
     try {
+      if (!isSlackAddress(link.trim())) return null;
       const u = new URL(link.trim());
       const m = u.pathname.match(/\/archives\/([A-Z0-9]+)\/p([0-9]{10})([0-9]{6})/);
       if (m) {
         const ts = `${m[2]}.${m[3]}`;
         return { channel: m[1], ts, threadTs: u.searchParams.get('thread_ts') || ts };
       }
+      const only = u.pathname.match(/^\/archives\/([CDG][A-Z0-9]{6,})\/?$/);
+      if (only) return { channel: only[1], ts: null, threadTs: null };
       const c = parseClientPath(u.pathname);
       if (c && c.threadTs) return { channel: c.threadChannel, ts: c.threadTs, threadTs: c.threadTs };
-      if (c && c.channel) return { channel: c.channel, ts: null, threadTs: null };
+      if (c && c.channel && !/\/thread(\/|$)/.test(u.pathname)) return { channel: c.channel, ts: null, threadTs: null }; // half a thread link is no link
     } catch (e) { /* not a URL */ }
     return null;
   };
@@ -355,6 +368,7 @@
     };
     return {
       get: () => s,
+      drop: () => { s = null; },
       // The workspace this tab is for, read from the page without asking Slack, or null
       here: () => { try { return read().teamId; } catch (e) { return null; } },
       // True when the tab has moved to another workspace, or someone else signed in, since the panel connected
@@ -363,8 +377,9 @@
       // Try each API base with auth.test until one answers ok.
       connect: async () => {
         const base = read();
-        const tried = [];
+        const tried = [], made = forgotten;
         for (const apiBase of candidates(base.team)) {
+          if (made !== forgotten) throw new CancelError();
           try {
             const fd = new FormData();
             fd.append('token', base.token);
@@ -372,7 +387,7 @@
             await Budget.add(1);
             const res = await fetch(...call);
             const j = await res.json();
-            if (j.ok) {
+            if (j.ok && made === forgotten) { // an answer that comes after the local data was forgotten signs nobody in
               const owner = `${j.team_id}/${j.user_id}`;
               // What is running, or collected and not saved yet, still has to be recorded as the first person's
               if (Owner.sure && owner !== Owner.id && (isBusy() || (batch && batch.held.length))) throw new Error('this tab is signed in to another workspace or account now, and a capture or update from the first one is not finished. Save or discard it first');
@@ -383,6 +398,7 @@
             tried.push(`${apiBase}: ${j.error}`);
           } catch (e) { tried.push(`${apiBase}: ${scrub(e.message)}`); }
         }
+        if (made !== forgotten) throw new CancelError();
         // Every address failed before answering. One call without cookies or token tells a blocked
         // connection (this fails too) apart from a cookie or cross-site rule (this answers).
         let probe = '';
@@ -426,7 +442,7 @@
   // API caller with pacing, limits, retries, cancel
   // ------------------------------------------------------------------
   // db and sess: whose records it writes, and whose sign-in it uses. Both stay those of the person it began with.
-  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get() });
+  const makeCtx = (db = myStore()) => ({ cancelled: false, calls: 0, waits: 0, lastCall: 0, onTick: () => {}, db, sess: Session.get(), made: forgotten });
 
   const pace = async (ctx) => {
     const base = Math.max(200, Number(settings.delayMs) || DEFAULTS.delayMs);
@@ -446,13 +462,14 @@
 
   const api = async (method, params, ctx) => {
     const now = Session.get();
-    const sess = ctx.sess && now.owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
+    const sess = ctx.sess && (now || {}).owner !== ctx.sess.owner ? ctx.sess : now; // a newer sign-in of the same person will do
     if (!sess) throw new Error('Not connected. Press Test connection first.');
     for (let attempt = 0; attempt < 6; attempt++) {
-      if (ctx.cancelled) throw new CancelError();
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError();
       if (ctx.calls >= settings.maxCallsRun) throw new LimitError(`API calls per run limit (${settings.maxCallsRun}) reached`);
       await Budget.check();
       await pace(ctx);
+      if (ctx.cancelled || ctx.made !== forgotten) throw new CancelError(); // either can come while it waits
       const fd = new FormData();
       fd.append('token', sess.token);
       for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') fd.append(k, String(v));
@@ -571,16 +588,20 @@
 
   const fileList = (st) => {
     const out = [];
-    const seen = new Set();
+    const seen = new Set(), over = st.givenUp || {};
+    const again = new Set((st.refetch || []).map(({ f }) => f.id)), mode = (f) => (again.has(f.id) ? 'all' : st.job.attachments);
     const reread = new Set(st.messages.filter((m) => isReread(st, m)).map((m) => m.ts)); // their files were handled by an earlier save
+    const newer = new Map(); // what Slack says now about those files
     for (const m of allMessages(st)) {
-      if (reread.has(m.ts)) continue;
       for (const f of m.files || []) {
-        if (!f.id || seen.has(f.id)) continue;
+        if (reread.has(m.ts)) { newer.set(f.id, f); continue; }
+        if (!f.id || seen.has(f.id) || tsNum(m.ts) <= tsNum(over[f.id])) continue;
         seen.add(f.id);
-        out.push({ f, message_ts: m.ts });
+        out.push({ f, message_ts: m.ts, mode: mode(f) });
       }
     }
+    // Last, so that the size limit for one save leaves these out first: they are on a list, and new ones are not
+    for (const { f, ts } of st.refetch || []) if (!seen.has(f.id)) out.push({ f: newer.get(f.id) || f, message_ts: ts, mode: mode(f) });
     return out;
   };
 
@@ -716,14 +737,15 @@
   const MAX_TRIES = 3;
   const PARTLY = 'partly saved'; // some of its replies, because the save stopped half way
   const tryAgain = (m) => !!m && (m.want || (/^(failed|partly)/.test(m.why) && m.tries < MAX_TRIES));
-  // Only a thread that was read to its end counts as saved. A conversation's save keeps no half threads.
-  const readToEnd = (st, ts) => st.job.kind !== 'thread' || st.doneThreads.includes(ts);
+  // Only a thread that was read to its end counts as saved
+  const readToEnd = (st, ts) => st.doneThreads.includes(ts);
   const missingThreads = async (db, st) => {
     const failed = st.failedThreads || {};
     const out = Object.fromEntries(Object.entries(failed).map(([ts, code]) => [ts, `failed: ${code}`]));
+    for (const ts of Object.keys(st.threads)) if (!readToEnd(st, ts)) out[ts] = PARTLY;
     if (st.job.kind !== 'conversation') {
       const ts = st.job.threadTs;
-      if (!readToEnd(st, ts) && (st.messages.length || st.threads[ts])) out[ts] = PARTLY;
+      if (!readToEnd(st, ts) && st.messages.length) out[ts] = PARTLY;
       return out;
     }
     const known = (await db.get(`threads:${st.job.channel}`)) || {};
@@ -732,6 +754,22 @@
       if (!(m.reply_count > 0) || (m.thread_ts && m.thread_ts !== m.ts) || st.threads[m.ts] || out[m.ts]) continue;
       if (before[m.ts]) out[m.ts] = before[m.ts].why;
       else if (!isReread(st, m) || !known[m.ts] || tsNum(m.latest_reply) > tsNum(known[m.ts])) out[m.ts] = 'left out';
+    }
+    return out;
+  };
+
+  // Attachments that somebody asked for and that are not saved. files-missing:<id> keeps them as { <file ID>: { ts, why,
+  // tries, want, f } }: the message they are on, and what Slack said about the file that a later save needs to get it.
+  const slimFile = (f) => ({ id: f.id, name: f.name || f.title, mimetype: f.mimetype, size: f.size, user: f.user, permalink: f.permalink, url_private_download: f.url_private_download || f.url_private });
+  const fetchAgain = (m, attachments) => tryAgain(m) && !notWanted(m.f, m.want ? 'all' : attachments);
+  // The list as this capture leaves it. Asked for and not got counts as a try. What a limit kept from its turn is only
+  // listed, and what the person called off is not. One that is no longer in Slack leaves the list.
+  const missingFiles = async (db, st, files, status) => {
+    const out = (await db.get(`files-missing:${st.job.channel}`)) || {};
+    const tried = new Set((st.files || []).filter((r) => /^failed/.test(r.status)).map((r) => r.file_id)), slack = new Map(fileList(st).map(({ f }) => [f.id, f]));
+    for (const { file_id: id, message_ts: ts, status: why } of files) {
+      if (why === 'downloaded' || /^unavailable/.test(why)) delete out[id];
+      else if (tried.has(id) || (/^failed/.test(why) && status === 'partial' && !out[id])) out[id] = { ts, why, tries: ((out[id] || {}).tries || 0) + (tried.has(id) ? 1 : 0), f: slimFile(slack.get(id)) };
     }
     return out;
   };
@@ -751,6 +789,7 @@
 
   const newState = (job, range) => ({
     captureId: uuid(),
+    tab: TAB_ID, // the tab that worked on it last. Version 1.7.0 and before stored none
     job,
     range,
     startedAt: nowIso(),
@@ -764,6 +803,7 @@
     parents: [],
     rechecks: [],
     doneThreads: [],
+    half: null, // the thread that is being read, once there is more of it: { ts, cursor }, the place to carry on from
     conversation: null,
     members: null,
     users: {},
@@ -774,10 +814,22 @@
     skipThreads: false,
   });
 
+  // The stored copy of the unfinished save. Every write puts a new mark on it, so a tab can tell whether it is still the
+  // copy that the tab read. One that version 1.7.0 or before stored has none, and goes by its ID.
+  const readUnfinished = async (db) => { const cp = await db.get('checkpoint'); return cp ? { ...cp, mark: cp.mark || cp.captureId } : null; };
+  const putUnfinished = async (db, st) => {
+    const mine = { tab: TAB_ID, mark: uuid() };
+    await db.set('checkpoint', { ...st, ...mine });
+    Object.assign(st, mine); // only now: a run without a mark was never stored
+  };
+  // Is what this tab offers still right, when cp is what is stored? This tab's own copy will do: when a later write
+  // failed, the tab has more than the storage.
+  const upToDate = (st, cp) => (cp ? cp.tab === TAB_ID || cp.mark === st.mark : !st.mark);
+
   const checkpoint = async (st, ctx) => {
     st.counts.api_calls = (st.counts.api_calls_base || 0) + ctx.calls;
     st.counts.rate_limit_waits = (st.counts.waits_base || 0) + ctx.waits;
-    await ctx.db.set('checkpoint', st);
+    await putUnfinished(ctx.db, st);
   };
 
   // Where the next page starts, or null after the last one. used: the cursors this list has had so far
@@ -788,14 +840,25 @@
     used.add(next);
     return next;
   };
-  const fetchReplies = async (channel, ts, ctx) => {
-    const out = [];
-    const used = new Set();
-    let cursor = null;
+
+  const dropHalf = (st, ts) => { st.half = null; delete st.threads[ts]; };
+  // All the replies of one thread. After every page but the last, st holds what is there so far, and where the rest
+  // starts: a run that stops in between goes on from there after Resume.
+  const fetchReplies = async (st, ts, ctx) => {
+    const half = st.half && st.half.ts === ts && st.threads[ts] ? st.half : null;
+    const out = half ? st.threads[ts] : [], seen = new Set(out.map((m) => m.ts)); // pages can overlap
+    let cursor = half ? half.cursor : null;
+    const used = new Set(cursor ? [cursor] : []);
     do {
-      const j = await api('conversations.replies', { channel, ts, limit: settings.pageSize, cursor }, ctx);
-      for (const m of j.messages || []) if (m.ts !== ts) out.push(m);
+      let j;
+      try { j = await api('conversations.replies', { channel: st.job.channel, ts, limit: settings.pageSize, cursor }, ctx); } catch (e) {
+        if (e.code !== 'invalid_cursor' || !half || cursor !== half.cursor) throw e;
+        dropHalf(st, ts); // a place from before the stop, and Slack no longer knows it: read the thread from its start
+        return fetchReplies(st, ts, ctx);
+      }
+      for (const m of j.messages || []) if (m.ts !== ts && !seen.has(m.ts)) { seen.add(m.ts); out.push(m); }
       cursor = nextPage(j, used);
+      if (cursor) { st.threads[ts] = out; st.half = { ts, cursor }; await checkpoint(st, ctx); }
     } while (cursor);
     return out;
   };
@@ -807,12 +870,12 @@
     file_id: f.id, message_ts, name: f.name || f.title || f.id, mimetype: f.mimetype || '', size: f.size || 0,
     user: f.user || null, permalink: f.permalink || null, status: 'details_only', downloaded_as: null,
   });
-  // The status of a file that is listed without being requested, or '' for one to download
-  const notWanted = (f, job) => {
+  // The status of a file that is listed without being requested, or '' for one to download. mode: none, images or all
+  const notWanted = (f, mode) => {
     if (f.mode === 'tombstone' || f.mode === 'hidden_by_limit') return `unavailable: ${f.mode}`;
-    if (!wantFile(f, job.attachments)) return job.attachments === 'images' ? 'skipped_type' : 'details_only';
+    if (!wantFile(f, mode)) return mode === 'images' ? 'skipped_type' : 'details_only';
     if (isLinkedOnly(f)) return 'linked_only';
-    return (f.size || 0) > settings.maxFileMB * 1048576 ? 'skipped_size' : '';
+    return (f.size || 0) > Math.min(settings.maxFileMB, settings.maxRunMB) * 1048576 ? 'skipped_size' : '';
   };
   // Is an attachment recorded as downloaded really there? One saved on its own is recorded only once it is on
   // disk. One for a zip is there while this tab holds its bytes, or once that zip was saved. A reload loses the bytes.
@@ -919,6 +982,12 @@
           ? Object.entries(known).filter(([ts, last]) => !parentSet.has(ts) && tsNum(last) >= cutoff).map(([ts]) => ts)
           : [];
         if (st.range.mode !== 'dates') for (const [ts, m] of Object.entries(missing)) if (tryAgain(m) && !parentSet.has(ts) && !st.rechecks.includes(ts)) st.rechecks.push(ts);
+        // Attachments that failed before are tried again in the same way. An update leaves one that was given up on alone,
+        // also when it is in a thread that is read again, or on the message that the update starts from. Only when somebody
+        // shares it again later is it asked for.
+        const lacking = st.range.mode === 'dates' ? {} : (await db.get(`files-missing:${job.channel}`)) || {};
+        st.refetch = Object.values(lacking).filter((m) => fetchAgain(m, job.attachments)).map(({ f, ts }) => ({ f, ts }));
+        st.givenUp = st.range.mode === 'since_last' ? Object.fromEntries(Object.entries(lacking).filter(([, m]) => !tryAgain(m)).map(([id, m]) => [id, m.ts])) : {};
         st.phase = 'estimate';
       }
       await checkpoint(st, ctx);
@@ -927,7 +996,7 @@
     // 3. Estimate
     if (st.phase === 'estimate') {
       const files = fileList(st);
-      const wanted = files.filter(({ f }) => wantFile(f, job.attachments) && !isLinkedOnly(f));
+      const wanted = files.filter(({ f, mode }) => wantFile(f, mode) && !isLinkedOnly(f));
       const cachedUsers = new Set();
       for (const id of collectUserIds(allMessages(st), st.conversation)) {
         const u = await Names.user(db, id);
@@ -970,11 +1039,12 @@
           if ((ctx.threads || 0) >= limitThreads) throw new LimitError(`Threads per run limit (${limitThreads}) reached`);
           ctx.threads = (ctx.threads || 0) + 1;
           try {
-            const replies = await fetchReplies(job.channel, ts, ctx);
-            st.threads[ts] = replies;
+            st.threads[ts] = await fetchReplies(st, ts, ctx);
+            st.half = null;
             if (st.rechecks.includes(ts)) st.counts.rechecked_threads++;
           } catch (e) {
             if (e.kind !== 'api') throw e;
+            dropHalf(st, ts);
             st.errors.push(`replies ${ts}: ${e.code}`);
             st.failedThreads = { ...st.failedThreads, [ts]: e.code };
           }
@@ -992,7 +1062,7 @@
     if (st.phase === 'names') {
       hooks.phase('Looking up names');
       const ids = [...collectUserIds(allMessages(st), st.conversation)];
-      (st.members || []).forEach((m) => { if (!ids.includes(m)) ids.push(m); });
+      [...(st.members || []), ...(st.refetch || []).map(({ f }) => f.user)].forEach((m) => { if (m && !ids.includes(m)) ids.push(m); });
       let i = 0;
       for (const id of ids) {
         i++;
@@ -1014,6 +1084,7 @@
         hooks.progress(i, ids.length, 'names');
       }
       const label = await convLabel(db, st.conversation, st.members);
+      st.label = st.named = label; // one answer names the zip and the capture, whatever is stored about names meanwhile
       await Names.putConv(db, job.channel, { label, name: st.conversation.name || '', type: convType(st.conversation), looked_up_at: nowIso() });
       st.phase = 'files';
       await checkpoint(st, ctx);
@@ -1026,20 +1097,20 @@
       st.files = st.files || [];
       const curZip = zipNameFor(st);
       const lost = new Set(st.files.filter((r) => r.status === 'downloaded' && !isThere(st, r)).map((r) => r.file_id));
-      if (lost.size) {
-        log(`${lost.size} attachment${lost.size === 1 ? ' was' : 's were'} lost before being saved (the tab was reloaded); downloading again`);
-        st.files = st.files.filter((r) => !lost.has(r.file_id));
-        st.filesDone = st.filesDone.filter((id) => !lost.has(id));
-      }
+      if (lost.size) log(`${lost.size} attachment${lost.size === 1 ? ' was' : 's were'} lost before being saved (the tab was reloaded); downloading again`);
+      // One that failed before the run was stopped is asked for again too: every save on record stands for one try
+      const undone = new Set(st.files.filter((r) => lost.has(r.file_id) || /^failed/.test(r.status)).map((r) => r.file_id));
+      st.files = st.files.filter((r) => !undone.has(r.file_id));
+      st.filesDone = st.filesDone.filter((id) => !undone.has(id));
       const doneIds = new Set(st.filesDone);
       let runBytes = st.files.filter((x) => x.status === 'downloaded').reduce((a, x) => a + (x.size || 0), 0);
       if (files.length) hooks.phase('Attachments');
       let i = 0;
-      for (const { f, message_ts } of files) {
+      for (const { f, message_ts, mode } of files) {
         i++;
         if (doneIds.has(f.id)) continue;
         const rec = fileRecord(f, message_ts);
-        const why = notWanted(f, job);
+        const why = notWanted(f, mode);
         if (why) rec.status = why;
         else if (runBytes + (f.size || 0) > settings.maxRunMB * 1048576) rec.status = 'skipped_size';
         else {
@@ -1064,9 +1135,8 @@
               rec.zip_entry = entry;
             } else {
               const name = `chatexport-file_${st.captureId.slice(0, 8)}_${f.id}_${safeFile(rec.name)}`;
-              await saveDownload(name, blob);
+              rec.downloaded_as = await saveDownload(name, blob);
               rec.status = 'downloaded';
-              rec.downloaded_as = name;
             }
             runBytes += blob.size;
           } catch (e) {
@@ -1103,22 +1173,28 @@
     return [...m.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
   };
 
-  // What the panel says about attachments that were wanted and are not in a capture
-  const filesMissing = (built) => {
-    const n = built.capture.files.filter((r) => /^failed/.test(r.status)).length;
-    const k = Object.values(built.capture.capture.threads_missing).filter((why) => /^failed/.test(why)).length;
-    return (k ? ` The replies of ${k} thread${k === 1 ? '' : 's'} could not be fetched; the next update tries again.` : '') + (n ? ` ${n} attachment${n === 1 ? ' was' : 's were'} not downloaded; the capture file says why.` : '');
+  // What the panel says about replies and attachments that were wanted and are not in a capture. Another try is promised
+  // only when the next update makes one: the watch list may save no such files, and there is a last try.
+  const saysMissing = async (db, st, files, status) => {
+    const { channel, attachments } = st.job, w = ((await db.get('watch')) || []).find((x) => x.channel === channel);
+    const threads = (await db.get(`missing:${channel}`)) || {}, had = (await db.get(`files-missing:${channel}`)) || {}, lacking = await missingFiles(db, st, files, status);
+    const k = Object.keys(st.failedThreads || {}).map((ts) => ((threads[ts] || {}).tries || 0) + 1 < MAX_TRIES);
+    const n = files.filter((r) => /^failed/.test(r.status)).map((r) => lacking[r.file_id]), gone = files.filter((r) => /^unavailable/.test(r.status) && had[r.file_id]).length;
+    const say = (all, what, again, last, next) => (!all ? '' : ` ${what}${again ? `; ${next} tries ${again === all ? '' : `${again} `}again` : last ? '' : '; the capture file says why'}.${last ? ` ${last === all ? 'That' : `For ${last} that`} was the last try.` : ''}`);
+    return say(k.length, `The replies of ${k.length} thread${k.length === 1 ? '' : 's'} could not be fetched`, k.filter((x) => x).length, k.filter((x) => !x).length, 'the next update')
+      + say(n.length, `${n.length} attachment${n.length === 1 ? ' was' : 's were'} not downloaded`, n.filter((m) => m && fetchAgain(m, w ? w.attachments : attachments)).length, n.filter((m) => m && !tryAgain(m)).length, w ? 'the next update' : 'the next update with attachments')
+      + (gone ? ` ${gone} attachment${gone === 1 ? ' that was missing is' : 's that were missing are'} no longer available in Slack.` : '');
   };
 
   // Every file in the capture, with what is true now: a run that was stopped, or a tab that was reloaded, may not
   // have what was asked for, and then the capture says so instead of naming a zip that does not have it.
   const filesNow = (st) => {
     const recs = new Map((st.files || []).map((r) => [r.file_id, r]));
-    return fileList(st).map(({ f, message_ts }) => {
+    return fileList(st).map(({ f, message_ts, mode }) => {
       const r = recs.get(f.id);
       if (r && (r.status !== 'downloaded' || isThere(st, r))) return r;
       const why = r ? 'failed: downloaded, but lost before it was saved (the tab was reloaded)'
-        : notWanted(f, st.job) || 'failed: not downloaded, the capture was saved before its turn';
+        : notWanted(f, mode) || 'failed: not downloaded, the capture was saved before its turn';
       return { ...fileRecord(f, message_ts), status: why };
     });
   };
@@ -1144,7 +1220,7 @@
       rate_limit_waits: ctx.calls ? (st.counts.waits_base || 0) + ctx.waits : (st.counts.rate_limit_waits || 0),
     };
     const conv = st.conversation || { id: st.job.channel };
-    const label = (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
+    const label = st.named || (await Names.conv(db, st.job.channel) || {}).label || conv.name || st.job.channel;
     const directory = {
       users: st.users,
       bots: collectBots(allMessages(st)),
@@ -1189,7 +1265,7 @@
       files,
     };
     const name = `chatexport_${slug(label.replace(/^#/, ''))}_${st.job.channel}_${stamp(finished)}_${st.captureId.slice(0, 8)}.json`;
-    return { capture, name, label, counts };
+    return { capture, name, label, counts, missing: await saysMissing(db, st, files, status) }; // said before the save is on record
   };
 
   // ---------------- Zip of attachments ----------------
@@ -1240,6 +1316,8 @@
       offset += 30 + nb.length + e.size;
     }
     const cdSize = central.reduce((a, b) => a + (b.byteLength !== undefined ? b.byteLength : b.length), 0);
+    // Without ZIP64 the format holds no more. Past it the numbers above are cut short, and nothing could open the file
+    if (entries.length >= 0xffff || offset + cdSize >= 0xffffffff) throw new Error('This is too much for one zip file, so it was not written and nothing is recorded as saved. Discard it, then save a shorter date range or fewer conversations at a time.');
     const end = new DataView(new ArrayBuffer(22));
     end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
     end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
@@ -1247,20 +1325,22 @@
   };
   // manifest.json and README.txt at the top of the zip, so it explains itself without the capture file:
   // which conversation or thread, which range, who captured it, and for each file who posted it and when.
-  const zipMeta = (zipName, built) => {
+  // An earlier zip of a resumed run can have had the same name, so what is in this one goes by its entries.
+  const zipMeta = (zipName, built, entries) => {
+    const here = new Set(entries.map(([entry]) => entry)), isIn = (f) => f.downloaded_as === zipName && here.has(f.zip_entry);
     const cap = built.capture;
     const c = cap.capture;
     const users = (cap.directory && cap.directory.users) || {};
     const uname = (u) => (u && users[u] ? (users[u].display_name || users[u].real_name || users[u].name || u) : (u || ''));
     const conv = cap.conversation || {};
     const dconv = ((cap.directory && cap.directory.conversations) || {})[c.target.channel] || {};
-    const inZip = cap.files.filter((f) => f.zip_entry && f.downloaded_as === zipName);
-    const notInZip = cap.files.filter((f) => !(f.zip_entry && f.downloaded_as === zipName));
+    const inZip = cap.files.filter(isIn);
+    const notInZip = cap.files.filter((f) => !isIn(f));
     const fileOut = (f) => ({
       entry: f.zip_entry || null, file_id: f.file_id, name: f.name, mimetype: f.mimetype, size: f.size,
       posted_by: f.user || null, posted_by_name: uname(f.user), message_ts: f.message_ts,
       posted_at: f.message_ts ? tsDate(f.message_ts).toISOString() : null, permalink: f.permalink || null,
-      ...(f.zip_entry && f.downloaded_as === zipName ? {} : { status: f.status, downloaded_as: f.downloaded_as || null }),
+      ...(isIn(f) ? {} : { status: f.status, downloaded_as: f.downloaded_as || null }),
     });
     const manifest = {
       format: 'chat-export-files', format_version: 1,
@@ -1284,7 +1364,7 @@
       `Range: ${rangeText(c.range)}`,
       `Captured: ${fmtDateTime(new Date(c.finished_at))} (${c.timezone}) by ${(c.captured_by && c.captured_by.name) || ''}, ${c.status}${c.partial_reason ? ` (${c.partial_reason})` : ''}`,
       `Capture file (messages and threads): ${built.name}`,
-      `Files in this zip: ${inZip.length}${notInZip.length ? `; ${notInZip.length} more listed in manifest.json under not_in_zip with the reason` : ''}`,
+      `Files in this zip: ${inZip.length}${notInZip.length ? `; ${notInZip.length} more listed in manifest.json under not_in_zip with the reason or the zip that has them` : ''}`,
       '',
       'Posted            By                    File',
       ...inZip.map((f) => `${when(f.message_ts).padEnd(17)} ${uname(f.user).slice(0, 20).padEnd(21)} ${f.zip_entry}`),
@@ -1296,24 +1376,29 @@
     return [entry('README.txt', lines.join('\n') + '\n'), entry('manifest.json', JSON.stringify(manifest, null, 1))];
   };
   // The files one capture saves: its attachments zip (if any), then the capture file itself.
+  const captureFile = (built) => [built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })];
   const captureFiles = (st, built) => {
     const zipName = zipNameFor(st);
     const claimed = new Set(built.capture.files.filter((f) => f.downloaded_as === zipName).map((f) => f.zip_entry));
     const entries = [...(zipStore.get(zipName) || [])].filter(([entry]) => claimed.has(entry));
     const out = [];
-    if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built), ...entries])]);
-    out.push([built.name, new Blob([JSON.stringify(built.capture, null, 1)], { type: 'application/json' })]);
+    if (entries.length) out.push([zipName, buildZip([...zipMeta(zipName, built, entries), ...entries])]);
+    out.push(captureFile(built));
     return out;
   };
   // Once the zip is on disk the run remembers what it holds, so it still counts if the capture file then fails.
   // checkpointed: write that into the unfinished run too, for after a reload.
   const saveCaptureDownloads = async (db, st, built, checkpointed) => {
     for (const [name, blob] of captureFiles(st, built)) {
-      await saveDownload(name, blob);
-      if (name === built.name) continue;
-      st.savedZips = { ...st.savedZips, [name]: built.capture.files.filter((f) => f.downloaded_as === name).map((f) => f.zip_entry) };
+      // The capture is written out only now, so that it names the zip as it is on disk
+      if (name === built.name) { built.name = await saveDownload(...captureFile(built)); continue; }
+      const saved = await saveDownload(name, blob);
+      // Only what this zip holds: an earlier one of this run can have had the same name, and its files are still in it
+      const held = built.capture.files.filter((f) => f.downloaded_as === name && zipStore.get(name).has(f.zip_entry));
+      held.forEach((f) => { f.downloaded_as = saved; });
+      st.savedZips = { ...st.savedZips, [saved]: [...((st.savedZips || {})[saved] || []), ...held.map((f) => f.zip_entry)] };
       zipStore.delete(name);
-      if (checkpointed) await db.set('checkpoint', st);
+      if (checkpointed) await putUnfinished(db, st);
     }
   };
 
@@ -1323,8 +1408,7 @@
       // written. Anything else stops the save here, so nothing is recorded for messages that may not be on disk.
       try {
         await RAW.get('settings'); // a quick question first: a silent extension shows in seconds, not after the long wait for a download
-        await Ext.download(name, blob);
-        return;
+        return await Ext.download(name, blob);
       } catch (e) {
         const why = scrub(e.message).replace(/^download /, '');
         if (/^download /.test(e.message)) throw new SaveError(`${name} was not saved (${why}). Nothing was recorded; save again.`, why, false);
@@ -1332,6 +1416,7 @@
       }
     }
     pageDownload(name, blob); // outside the extension: the mock page, development
+    return name;
   };
   // An ordinary download from the page, with no way to know how it ended
   const pageDownload = (name, blob) => {
@@ -1347,8 +1432,7 @@
   // An export (watch list or history): listed only once it is saved
   const saveExport = async (kind, name, data) => {
     try {
-      await saveDownload(name, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-      await recordExport(kind, name);
+      await recordExport(kind, await saveDownload(name, new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })));
       render(true);
     } catch (e) { flash(scrub(e.message), 'err'); }
   };
@@ -1357,9 +1441,11 @@
   // that can still grow is saved, its unfinished copy gets a new ID, for when the tab closes during that save.
   const setAside = async (db, st) => {
     const next = { ...st, captureId: uuid(), zipName: null };
-    await db.set('checkpoint', next);
+    await putUnfinished(db, next);
     return next;
   };
+  // Once a save is done its unfinished copy goes, if it is still the one of this tab
+  const dropUnfinished = async (db) => { if (((await db.get('checkpoint')) || {}).tab === TAB_ID) await db.del('checkpoint'); };
   // The same for the run in this tab when its save was not confirmed: the file may exist after all.
   const renewId = (st) => {
     const was = zipNameFor(st);
@@ -1372,7 +1458,7 @@
   };
 
   // After a save: history, per-conversation state, known threads, watch list. All in one write: a starting point that
-  // moved without the threads still missing before it would leave them behind for good.
+  // moved without the threads and attachments still missing before it would leave them behind for good.
   const recordSaved = async (db, st, built, status, reason, batchName = null) => {
     const { capture, name, label, counts } = built;
     const { channel } = st.job, proven = capture.capture.saved;
@@ -1382,14 +1468,17 @@
     const missing = (await db.get(`missing:${channel}`)) || {};
     const known = (await db.get(`threads:${channel}`)) || {};
     const watch = (await db.get('watch')) || [];
+    const lacking = await missingFiles(db, st, capture.files, status), failed = capture.files.filter((f) => /^failed/.test(f.status)).map((f) => lacking[f.file_id]);
     hist.unshift({
       id: capture.capture.id, at: capture.capture.finished_at, status, reason: reason || null,
       channel, label, kind: st.job.kind, range: capture.capture.range,
       counts, duration_ms: capture.capture.duration_ms, file: name, errors: capture.capture.errors.length,
       attachments: [...new Set(capture.files.filter((f) => f.downloaded_as).map((f) => f.downloaded_as))],
+      ...(failed.length ? { files_failed: failed.length, files_given_up: failed.filter((m) => m && !tryAgain(m)).length } : {}),
       ...(batchName ? { batch: batchName } : {}),
     });
     const items = [['history', hist.slice(0, 500)]];
+    if (Object.keys(lacking).length || await db.get(`files-missing:${channel}`)) items.push([`files-missing:${channel}`, lacking]);
     // A save that a limit stopped can prove nothing, and was still asked for. Without that on record, a later save of
     // other dates would leave no gap before it. One that the person cancelled has the status cancelled: they called it off.
     const stopped = status === 'partial' && st.job.kind === 'conversation';
@@ -1427,24 +1516,54 @@
   // ------------------------------------------------------------------
   // Cross-tab lock
   // ------------------------------------------------------------------
+  // There is one unfinished save for each person, so one tab at a time works for them. It holds a Web Lock, which the
+  // browser takes back the moment that tab is closed, reloaded or crashes, and not before: also a tab in the background,
+  // whose timers hardly run, keeps it. The heartbeat in the page's storage stands in for it where a browser has no such
+  // locks, and in a tab that still runs version 1.7.0 or before.
+  // Code in the page can reach both. It can make this panel wait, and nothing more: when it takes the lock away, the tab
+  // asks for it again, and it still holds what it has collected.
   const TAB_ID = uuid();
-  const LOCK_KEY = 'chatexport:lock';
+  const LOCK_KEY = 'chatexport:lock', SAVING = 'chatexport:saving:';
+  const BEAT_LASTS = 75000; // the browser can slow a tab in the background down to one beat a minute
+  // Gives a function that lets go of the lock, or null when another tab has it
+  const holdLock = (name) => new Promise((res) => {
+    let drop;
+    const until = new Promise((r) => { drop = r; });
+    if (!navigator.locks) { res(drop); return; }
+    const ask = (how) => navigator.locks.request(name, how, (got) => { res(got ? drop : null); return got && until; })
+      .catch((e) => { if (e.name === 'AbortError') ask({}); else res(drop); }); // taken away: wait in line for it
+    ask({ ifAvailable: true });
+  });
   const Lock = {
-    other: () => {
-      try {
-        const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
-        return l && l.tab !== TAB_ID && Date.now() - l.t < 12000 ? l : null;
-      } catch (e) { return null; }
-    },
+    held: new Map(), // for whom this tab works: { n: how many parts of it do, got: what holdLock() gave }
     timer: null,
-    take: () => {
-      const beat = () => localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() }));
-      beat();
-      Lock.timer = setInterval(beat, 4000);
+    // The last heartbeat of another tab, or null
+    beat: () => {
+      try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); return l && l.tab !== TAB_ID ? l : null; } catch (e) { return null; }
     },
-    release: () => {
+    // A tab that has only its heartbeat to show that it is at work
+    byBeat: () => { const l = Lock.beat(); return !!l && !l.locks && Math.abs(Date.now() - l.t) < BEAT_LASTS; },
+    // For whom other tabs work now. '' is a tab that does not say
+    others: async () => {
+      const all = navigator.locks ? (await navigator.locks.query()).held.map((l) => l.name).filter((n) => n.startsWith(SAVING)) : [];
+      return [...(Lock.byBeat() ? [''] : []), ...all.map((n) => n.slice(SAVING.length)).filter((id) => !Lock.held.has(id))];
+    },
+    take: async (owner) => {
+      const l = Lock.held.get(owner) || { n: 0, got: Lock.byBeat() ? Promise.resolve(null) : holdLock(SAVING + owner) };
+      l.n++; Lock.held.set(owner, l);
+      if (!await l.got) { Lock.release(owner); return false; }
+      const beat = () => { try { localStorage.setItem(LOCK_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now(), locks: !!navigator.locks })); } catch (e) { /* the lock itself holds */ } };
+      if (!Lock.timer) { beat(); Lock.timer = setInterval(beat, 4000); }
+      return true;
+    },
+    release: (owner) => {
+      const l = Lock.held.get(owner);
+      if (--l.n) return;
+      Lock.held.delete(owner);
+      l.got.then((drop) => drop && drop());
+      if (Lock.held.size) return;
       clearInterval(Lock.timer); Lock.timer = null;
-      try { const l = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null'); if (l && l.tab === TAB_ID) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
+      try { if (localStorage.getItem(LOCK_KEY) && !Lock.beat()) localStorage.removeItem(LOCK_KEY); } catch (e) { /* ignore */ }
     },
   };
 
@@ -1795,14 +1914,16 @@
     const who = $('[data-id=who]');
     who.textContent = 'Connecting...';
     try {
-      const j = await Session.connect();
+      const made = forgotten, j = await Session.connect();
       const moved = !me || me.user_id !== j.user_id || me.team_id !== j.team_id;
       me = { user_id: j.user_id, user: j.user, team: j.team, team_id: j.team_id, url: j.url };
       if (moved) { await ownerChanged(); await render(true); }
+      if (made !== forgotten) return false; // the same: forgotten while their data was being shown
       who.innerHTML = `Signed in as <b>${esc(j.user)}</b> on ${esc(j.team || '')}`; // once what the panel shows is theirs
       await refreshBudget();
       return true;
     } catch (e) {
+      if (e.kind === 'cancel') return false; // the local data was forgotten meanwhile, and the first question is up
       who.innerHTML = `<span style="color:#b42828">Not connected</span>`;
       flash(scrub(e.message), 'err');
       return false;
@@ -1811,22 +1932,52 @@
 
   // Show this person's own data, and nothing left on screen from someone else's
   const ownerChanged = async () => {
-    const db = myStore(), here = Session.info().teamId;
+    const db = myStore(), here = Session.info().teamId, made = forgotten;
     // Before anything that waits, so that no button on the screen can still use what is the last person's
     finder.list = null; finder.q = ''; finder.error = ''; finder.loading = false; finder.asked = new Set(); lookedUp.clear();
     saveForm.pick = null; saveForm.range = null; saveForm.link = '';
     openCards.clear();
     restoreOffer.value = null; restoreOffer.at = 0;
-    if (!isBusy()) { afterCancel = null; resumeOffer = null; if (!(batch && batch.held.length)) batch = null; }
+    if (!isBusy()) { afterCancel = null; resumeOffer = null; elsewhere = null; if (!(batch && batch.held.length)) batch = null; }
     legacy = null;
     if (flashMsg && flashMsg.act) flashMsg = null; // an Undo, for example
     const owners = (await DB.get('owners')) || {};
+    if (made !== forgotten) return;
     if (owners[here] !== db.owner) await DB.set('owners', { ...owners, [here]: db.owner });
-    const old = await findLegacy(db), cp = (await db.get('checkpoint')) || null;
+    const old = await findLegacy(db);
     if (db.owner !== Owner.id) return; // it changed again meanwhile, and that change does the rest
     legacy = old;
     if (legacy) legacy.unticked = new Set(); // kept here, because the Save and the Watch list tab each draw this card
-    if (!isBusy()) resumeOffer = cp;
+    await lookElsewhere();
+  };
+
+  // What other tabs do: 'mine' is a save for this person, 'theirs' one for another account, '' none. null: not looked yet.
+  // An unfinished save is offered only while no other tab is at work on it, and then as far as that tab got. What this tab
+  // offers stays meanwhile, out of sight: it can be all there is.
+  let elsewhere = null;
+  const lookElsewhere = async () => {
+    if (!Owner.sure || isBusy()) return;
+    const db = myStore(), who = await Lock.others(), was = elsewhere;
+    const now = !who.length ? '' : who.includes(db.owner) || who.includes('') ? 'mine' : 'theirs';
+    if (now === was || isBusy() || db.owner !== Owner.id) return;
+    if (now !== 'mine' && (was === 'mine' || was === null)) { // before anything changes, so that the next second tries again when this fails
+      const cp = await readUnfinished(db), st = resumeOffer || afterCancel;
+      if (elsewhere !== was || isBusy() || Lock.held.has(db.owner) || db.owner !== Owner.id) return;
+      // Not as this tab's own work, even if it once was: it can come from an import, and a file with its ID was saved since
+      if (!st || !upToDate(st, cp)) { afterCancel = null; resumeOffer = cp && { ...cp, tab: null }; }
+    }
+    elsewhere = now;
+    render();
+  };
+  // Does something while no other tab works for this person, or says why not
+  const alone = async (db, work) => {
+    if (!await Lock.take(db.owner)) {
+      elsewhere = null; await lookElsewhere();
+      const cp = await db.get('checkpoint').catch(() => null), l = Lock.beat();
+      flash(`Another Slack tab is saving ${cp && cp.label && l && cp.tab === l.tab ? `${cp.label} ` : ''}now. Wait until it is done.`);
+      return false;
+    }
+    try { return await work(); } finally { Lock.release(db.owner); }
   };
 
   // ---------------- Data from before v1.5.4 ----------------
@@ -1877,7 +2028,7 @@
     const ids = new Set(hist.map((h) => h.id));
     for (const h of oldHist || []) if (wanted.has(h.channel) && !ids.has(h.id)) hist.push(h);
     hist.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    const save = wanted.has('checkpoint') && oldSave ? { ...oldSave, who } : null; // from now on it says whose it is
+    const save = wanted.has('checkpoint') && oldSave ? { ...oldSave, who, mark: uuid() } : null; // from now on it says whose it is
     await db.setMany([...old.filter(([k]) => mayTake(k) && !have.has(db.key(k))), ['watch', watch], ['history', hist.slice(0, 500)], ['assigned', assigned], ...(save ? [['checkpoint', save]] : [])]);
     if (db.owner === Owner.id) { legacy = null; if (save && !isBusy()) resumeOffer = save; }
     return { got: [...wanted].filter((x) => x !== 'checkpoint').length, save: !!save, taken: taken.length };
@@ -1899,13 +2050,18 @@
     const done = async (mine) => {
       if (db.owner !== Owner.id || !shown) { render(true); return; } // the question was put to someone else
       try {
-        const { got, save, taken } = await claimLegacy(db, shown, mine);
+        const claim = () => { notWhileSaving(); return claimLegacy(db, shown, mine); };
+        const r = await (mine.includes('checkpoint') ? alone(db, claim) : claimLegacy(db, shown, mine)); // the unfinished one takes the place where a save that runs keeps its own
+        if (!r) return;
+        const { got, save, taken } = r;
         const what = [got || !save ? `${got} conversation${got === 1 ? '' : 's'}` : '', save ? 'the unfinished save' : ''].filter(Boolean).join(' and ');
         flash(`${got || save ? `Took over ${what} from the earlier version.` : 'Left as they are.'}${taken ? ` Left out ${taken} that someone else took over in another tab.` : ''}`, taken ? 'info' : 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
     };
-    $$('[data-legacy-pick]', pane).forEach((x) => x.addEventListener('change', () => { if (legacy) legacy.unticked[x.checked ? 'delete' : 'add'](x.dataset.legacyPick); }));
-    const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done($$('[data-legacy-pick]', pane).filter((x) => x.checked).map((x) => x.dataset.legacyPick)));
+    $$('[data-legacy-pick]', pane).forEach((x) => x.addEventListener('change', () => shown.unticked[x.checked ? 'delete' : 'add'](x.dataset.legacyPick)));
+    // What was chosen, on this tab or the other one. What this tab shows can be from before
+    const chosen = () => [...shown.channels.map((c) => c.channel), ...(shown.unfinished ? ['checkpoint'] : [])].filter((x) => !shown.unticked.has(x));
+    const y = $('[data-act=legacy-mine]', pane); if (y) y.addEventListener('click', () => done(chosen()));
     const no = $('[data-act=legacy-none]', pane); if (no) no.addEventListener('click', () => done([]));
   };
 
@@ -1927,7 +2083,8 @@
   const flash = (text, kind = 'info', act = null) => { flashMsg = { text, kind, act }; announce(text); render(true); };
 
   // ---------------- Save tab ----------------
-  const saveForm = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const SAVE_FORM = { scope: 'conversation', range: null, from: '', to: '', threads: true, attachments: 'none', link: '', pick: null };
+  const saveForm = { ...SAVE_FORM };
   // Conversation finder: the conversations you are in, from users.conversations, kept for this page load.
   // asked: the people it has looked up since the list was read. naming: the `asked` that a look-up is going on for.
   // cut: Slack gave no way to read the rest of the list.
@@ -2002,10 +2159,12 @@
   let resumeOffer = null; // checkpoint found at start
   let afterCancel = null; // st waiting for a decision
 
+  const BAD_LINK = 'That is not a link to a Slack message or conversation. In Slack, use Copy link on a message, or press Clear to use the open conversation.';
   const detectTarget = () => {
     if (saveForm.pick && !saveForm.link) return { kind: 'conversation', channel: saveForm.pick, from: 'finder' };
-    const linked = saveForm.link ? parseMessageLink(saveForm.link) : null;
-    if (linked) {
+    if (saveForm.link) { // nothing else is chosen instead of a link that is wrong
+      const linked = parseMessageLink(saveForm.link);
+      if (!linked) return null;
       if (linked.threadTs) return { kind: 'thread', channel: linked.channel, threadTs: linked.threadTs, from: 'link' };
       return { kind: 'conversation', channel: linked.channel, from: 'link' };
     }
@@ -2043,8 +2202,9 @@
     const label = t ? await Names.label(db, t.channel) : '';
     const convState = t ? await savedOf(db, t.channel) : null;
     const holes = convState && t.kind === 'conversation' ? gapsOf(convState) : [];
-    if (!saveForm.range) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
-    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs)) saveForm.range = 'dates';
+    const badLink = !t && !!saveForm.link; // the range chosen stays while the link is being put right
+    if (!saveForm.range && !badLink) saveForm.range = convState && convState.lastLatestTs ? 'since_last' : 'dates';
+    if (saveForm.range === 'since_last' && !(convState && convState.lastLatestTs) && !badLink) saveForm.range = 'dates';
     const watch = (await db.get('watch')) || [];
     const inWatch = t && watch.some((w) => w.channel === t.channel);
     const busy = isBusy();
@@ -2064,6 +2224,8 @@
           <label><input type="radio" name="scope" value="thread" ${saveForm.scope === 'thread' ? 'checked' : ''}> Just the open thread</label></div>`;
       }
       if (t.from === 'finder') html += `<div class="row muted">Chosen with Find. <button class="btn" data-act="unpick">Use the open conversation instead</button></div>`;
+    } else if (badLink) {
+      html += `<div class="banner err">${esc(BAD_LINK)}</div>`;
     } else {
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
@@ -2108,7 +2270,7 @@
     $$('input[name=scope]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.scope = r.value; render(true); }));
     $$('input[name=range]', pane).forEach((r) => r.addEventListener('change', () => { saveForm.range = r.value; }));
     const li = $('[data-in=link]', pane);
-    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) saveForm.pick = null; render(true); });
+    li.addEventListener('change', () => { saveForm.link = li.value.trim(); if (saveForm.link) { saveForm.pick = null; if (!parseMessageLink(saveForm.link)) announce(BAD_LINK); } render(true); });
     const pl = $('[data-act=paste-link]', pane); if (pl) pl.addEventListener('click', async () => {
       try {
         const text = (await navigator.clipboard.readText()).trim();
@@ -2168,14 +2330,14 @@
   const bannersHtml = () => {
     let h = '';
     if (flashMsg) h += `<div class="banner ${flashMsg.kind === 'err' ? 'err' : flashMsg.kind === 'ok' ? 'ok' : ''}"><div>${esc(flashMsg.text)}</div><div class="row">${flashMsg.act ? `<button class="btn primary" data-act="flash-act">${esc(flashMsg.act.label)}</button>` : ''}<button class="btn" data-act="flash-x">OK</button></div></div>`;
-    const other = Lock.other();
-    if (other && !running) h += `<div class="banner">A capture is running in another Slack tab. Wait for it to finish, or run here anyway (both share the same Slack limits).</div>`;
-    if (resumeOffer && !running) {
+    if (elsewhere && !running) h += `<div class="banner">${elsewhere === 'mine' ? 'A capture is running in another Slack tab. You can save here again when it is done.' : 'A capture is running for another account in another Slack tab. Wait for it to finish, or run here anyway (both share the same Slack limits).'}</div>`;
+    const offers = !running && elsewhere !== 'mine';
+    if (resumeOffer && offers) {
       const c = resumeOffer;
       h += `<div class="banner"><div><b>Unfinished capture:</b> ${esc(c.label || c.job.channel)}, stopped at "${esc(c.phase)}" with ${c.messages.length} messages${Object.keys(c.threads).length ? ` and ${Object.keys(c.threads).length} threads` : ''}.</div>
         <div class="row"><button class="btn primary" data-act="resume">Resume</button><button class="btn" data-act="save-collected">Save what was collected</button><button class="btn danger" data-act="discard">Discard</button></div></div>`;
     }
-    if (afterCancel && !running) {
+    if (afterCancel && offers) {
       h += `<div class="banner"><div><b>Cancelled.</b> ${afterCancel.messages.length} messages collected so far.</div>
         <div class="row"><button class="btn" data-act="save-collected">Save what was collected</button><button class="btn" data-act="keep">Keep to resume later</button><button class="btn danger" data-act="discard">Discard</button></div></div>`;
     }
@@ -2185,15 +2347,42 @@
   const bindBanners = (pane) => {
     const x = $('[data-act=flash-x]', pane); if (x) x.addEventListener('click', () => { flashMsg = null; render(); });
     const fa = $('[data-act=flash-act]', pane); if (fa) fa.addEventListener('click', () => { const a = flashMsg && flashMsg.act; flashMsg = null; render(); if (a) a.fn(); });
-    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => { const st = resumeOffer; resumeOffer = null; flashMsg = null; if (st) execute(st, { resumed: true }); });
-    $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', async () => {
-      await saveCollected(resumeOffer || afterCancel, 'cancelled', 'Saved after cancel or interruption');
-    }));
+    const r = $('[data-act=resume]', pane); if (r) r.addEventListener('click', () => takeUp(async (db, st) => { await makeOurs(db, st); return execute(st, { resumed: true, db }); }));
+    $$('[data-act=save-collected]', pane).forEach((b) => b.addEventListener('click', () => takeUp(async (db, st) => {
+      await makeOurs(db, st);
+      await saveCollected(db, st, 'cancelled', 'Saved after cancel or interruption');
+    })));
     const k = $('[data-act=keep]', pane); if (k) k.addEventListener('click', async () => { resumeOffer = afterCancel; afterCancel = null; flash('Kept. Resume it from this panel any time.', 'ok'); });
-    $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Discard the collected messages from this unfinished capture?')) return;
-      resumeOffer = null; afterCancel = null; await myStore().del('checkpoint'); render();
-    }));
+    $$('[data-act=discard]', pane).forEach((b) => b.addEventListener('click', () => takeUp(async (db) => {
+      if (!confirm('Discard the collected messages from this unfinished capture?')) return false;
+      await db.del('checkpoint');
+      return true;
+    })));
+  };
+  // Goes on with the unfinished save that this tab offers. Another tab can have worked on it since, or on a new one: then
+  // that is offered instead, or nothing. work gives false when nothing was done, and the offer stays, also when another
+  // tab has the lock.
+  const takeUp = async (work) => {
+    const st = resumeOffer || afterCancel, offer = [resumeOffer, afterCancel], db = myStore();
+    if (!st || running) return;
+    resumeOffer = null; afterCancel = null; flashMsg = null; // a second click finds nothing to do
+    const back = () => { if (db.owner === Owner.id) [resumeOffer, afterCancel] = offer; };
+    try {
+      const done = await alone(db, async () => {
+        const now = await readUnfinished(db);
+        if (upToDate(st, now)) return work(db, st);
+        resumeOffer = now;
+        flash(now ? 'Another Slack tab has worked on this since. Now you see what it left unfinished.' : 'Another Slack tab has finished or discarded this since, so there is nothing left to do here.');
+      });
+      if (done === false) back();
+    } catch (e) { back(); flash(stopText(e), 'err'); }
+    render();
+  };
+  // The stored copy is this tab's from here on. One that another tab worked on gets a new ID: that tab may have saved a
+  // file under the old one, and merge.py reads each ID once.
+  const makeOurs = async (db, st) => {
+    if (st.tab !== TAB_ID) renewId(st);
+    await putUnfinished(db, st);
   };
 
   // While a save runs, redraw its numbers only, not the whole Save tab: Cancel stays clickable and keeps the keyboard.
@@ -2300,23 +2489,22 @@
     if (running) return false;
     if (batch && batch.live && opts.batch !== batch) { flash('A watch-list update is running. Wait for it to finish first.', 'info'); return false; }
     if (Session.changed() && !(await connect())) return false;
-    if (Lock.other() && !opts.lockOk) {
-      if (!confirm('A capture seems to be running in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
-    }
     const db = myStore(); // from here on this save is this person's
-    const existing = await db.get('checkpoint');
-    if (existing && !opts.replaceCheckpoint) {
-      if (!confirm('There is an unfinished capture. Starting a new one discards it. Continue?')) return false;
-    }
-    resumeOffer = null; afterCancel = null; flashMsg = null;
-    const range = await resolveRange(db, job);
-    const st = newState(job, range);
-    st.label = await Names.label(db, job.channel);
-    return execute(st, { ...opts, db });
+    return alone(db, async () => {
+      if (!opts.batch && (await Lock.others()).length && !confirm('A capture is running for another account in another Slack tab. Run here anyway? Both share the same Slack limits.')) return false;
+      const existing = await db.get('checkpoint');
+      if (existing && !confirm('There is an unfinished capture. Starting a new one discards it. Continue?')) return false;
+      resumeOffer = null; afterCancel = null; flashMsg = null;
+      const range = await resolveRange(db, job);
+      const st = newState(job, range);
+      st.label = await Names.label(db, job.channel);
+      if (existing) await db.del('checkpoint');
+      return execute(st, { ...opts, db });
+    });
   };
 
-  const execute = async (st, opts = {}) => {
-    const db = opts.db || myStore();
+  const execute = async (st, opts) => {
+    const { db } = opts;
     // After the tab moved on: the save is the person's it began with, so stay with them or stop
     if ((Session.changed() && !(await connect())) || Owner.id !== db.owner) {
       flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err');
@@ -2328,9 +2516,9 @@
       st.counts.waits_base = st.counts.rate_limit_waits || 0;
     }
     running = { st, ctx }; lookAgain = true;
+    if (elsewhere === 'mine') elsewhere = ''; // that tab has just finished, and what is unfinished from here on is this tab's
     progress = { phase: 'Starting', done: 0, total: null, unit: '', log: [] };
     log(`${opts.resumed ? 'Resuming' : 'Starting'}: ${st.label || st.job.channel} (${st.job.kind}, ${st.range.mode})`);
-    Lock.take();
     let lastRender = 0;
     const item = opts.item || null; // this conversation's row in a watch-list update
     const tick = (msg) => {
@@ -2344,7 +2532,7 @@
         item.fresh = (item.fresh || 0) + await countNew(db, st, built.capture); // an update can take more than one save, to fill gaps
         item.files = (item.files || 0) + built.counts.files_downloaded;
         item.ms = (item.ms || 0) + built.capture.capture.duration_ms;
-        item.note = [reason, filesMissing(built).trim()].filter(Boolean).join('. ');
+        item.note = [item.note, reason, built.missing.trim().replace(/\.$/, '')].filter(Boolean).join('. ');
       }
       if (opts.batch && opts.batch.one) {
         const files = captureFiles(st, built);
@@ -2379,10 +2567,13 @@
       outcome = status;
       const built = await buildCapture(st, ctx, status, st.partialReason || null);
       await keep(built, status, st.partialReason || null);
-      await db.del('checkpoint');
+      await dropUnfinished(db);
       log(`${item && opts.batch.one ? 'Collected' : 'Saved'} ${built.name}`);
       progress.phase = 'Done';
-      if (!item) flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${filesMissing(built)}`, st.partialReason || filesMissing(built) ? 'info' : 'ok');
+      if (!item) {
+        const rest = await restAction(db, st).catch(() => null); // the save is done, with or without the button
+        flash(`Saved ${built.counts.messages - built.counts.reread_messages} messages and ${built.counts.replies} replies to ${built.name} in ${EXT ? 'Downloads/chat-export' : 'Downloads'}.${st.partialReason ? ' Note: ' + st.partialReason + '.' : ''}${built.missing}`, st.partialReason || built.missing ? 'info' : 'ok', rest);
+      }
     } catch (stop) {
       let e = stop;
       if (e.kind === 'limit') {
@@ -2394,13 +2585,13 @@
           const cp = st.phase === 'lookup' ? null : await setAside(db, st);
           const built = await buildCapture(st, ctx, 'partial', e.reason);
           await keep(built, 'partial', e.reason);
-          if (cp) { cp.resumedFrom = st.captureId; await db.set('checkpoint', cp); }
+          if (cp) { cp.resumedFrom = st.captureId; await putUnfinished(db, cp); }
           resumeOffer = cp;
-          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}).${filesMissing(built)} Resume later from this panel; merge.py removes the overlap.`, 'info');
+          if (!item) flash(`${e.reason}. Saved a partial file (${built.name}).${built.missing} Resume later from this panel; merge.py removes the overlap.`, 'info');
         } catch (e2) { // the partial file was not saved, or not confirmed: keep the run, to resume or save again
           e = e2;
           renewId(st);
-          await db.set('checkpoint', st).catch(() => {});
+          await putUnfinished(db, st).catch(() => {});
         }
       }
       if (e.kind === 'cancel') {
@@ -2418,7 +2609,7 @@
         // Offer what this tab holds. The stored copy can be older, when the extension's storage is what failed.
         resumeOffer = st.messages.length || Object.keys(st.threads).length ? st : null;
         try {
-          if (resumeOffer) await db.set('checkpoint', st); else await db.del('checkpoint');
+          if (resumeOffer) await putUnfinished(db, st); else await dropUnfinished(db);
           const hist = (await db.get('history')) || [];
           hist.unshift({ id: st.captureId, at: nowIso(), status: 'failed', reason: msg, channel: st.job.channel, label: st.label, kind: st.job.kind, range: st.range, counts: { messages: st.messages.length }, duration_ms: Date.now() - new Date(st.startedAt).getTime(), file: null, errors: 1 });
           await db.set('history', hist.slice(0, 500));
@@ -2428,11 +2619,27 @@
     } finally {
       running = null;
       estimateResolver = null; lastEstimate = null;
-      Lock.release();
       await refreshBudget().catch(() => {});
       render(true);
     }
     return outcome;
+  };
+
+  // For a save that the message limit stopped: a button that saves what it left, with the same choices. The message
+  // stays while Slack moves on, so the button carries the conversation and the person with it.
+  const restAction = async (db, st) => {
+    if (!String(st.partialReason).startsWith('Messages per run limit')) return null;
+    // Between what this save asked for and the oldest message it got. Other periods that are missing are not its own
+    const from = askedFrom(st.range), upTo = st.messages[0].ts;
+    const left = gapsOf(await savedOf(db, st.job.channel)).filter(([a, b]) => tsNum(b) > tsNum(from) && tsNum(a) < tsNum(upTo));
+    if (!left.length) return null;
+    const end = left[left.length - 1][1];
+    const gap = [tsNum(left[0][0]) > tsNum(from) ? left[0][0] : from, tsNum(end) < tsNum(upTo) ? end : upTo];
+    return { label: 'Get the rest', fn: async () => {
+      if (Session.changed() && !(await connect())) return;
+      if (db.owner !== Owner.id) { flash('This tab is signed in to another workspace or account now. Open the first one again to carry on.', 'err'); return; }
+      await startJob(gapJob(st.job.channel, st.job.attachments, gap, st.job.threads !== false && !st.skipThreads), { confirmAlways: true });
+    } };
   };
 
   const stopText = (e) => (/^the extension did not answer/.test(e.message)
@@ -2460,10 +2667,8 @@
     render();
   };
 
-  const saveCollected = async (st, status, reason) => {
-    if (!st || running) return;
-    resumeOffer = null; afterCancel = null; flashMsg = null;
-    const ctx = makeCtx(), { db } = ctx;
+  const saveCollected = async (db, st, status, reason) => {
+    const ctx = makeCtx(db);
     running = { st, ctx }; lookAgain = true; // no other run may start and take the place of the unfinished one
     progress = { phase: 'Saving what was collected', done: 0, total: null, unit: '', log: [] };
     render(true);
@@ -2473,13 +2678,13 @@
       const built = await buildCapture(st, ctx, status, reason);
       await saveCaptureDownloads(db, st, built);
       await recordSaved(db, st, built, status, reason);
-      await db.del('checkpoint');
+      await dropUnfinished(db);
       progress.phase = 'Done';
-      said = [`Saved what was collected to ${built.name}.${filesMissing(built)}`, filesMissing(built) ? 'info' : 'ok'];
+      said = [`Saved what was collected to ${built.name}.${built.missing}`, built.missing ? 'info' : 'ok'];
     } catch (e) {
       progress.phase = 'Failed';
       renewId(st); // it can still be resumed and grow
-      await db.set('checkpoint', st).catch(() => {}); // this tab still has it if the extension does not answer
+      await putUnfinished(db, st).catch(() => {}); // this tab still has it if the extension does not answer
       resumeOffer = st;
       said = [stopText(e), 'err'];
     } finally { running = null; }
@@ -2524,12 +2729,12 @@
     await putSaved(db, w.channel, rec);
     return (yes ? open : without(open, fresh)).reverse();
   };
-  // Get what was left out: the periods and the threads
+  // Get what was left out: the periods, the threads and the attachments
   const wantAll = async (db, channel) => {
     const rec = await savedOf(db, channel);
-    const missing = (await db.get(`missing:${channel}`)) || {};
-    for (const m of Object.values(missing)) m.want = true;
-    await db.setMany([[`conv:${channel}`, settled({ ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] })], [`missing:${channel}`, missing]]);
+    const missing = (await db.get(`missing:${channel}`)) || {}, lacking = await db.get(`files-missing:${channel}`);
+    for (const m of [...Object.values(missing), ...Object.values(lacking || {})]) m.want = true;
+    await db.setMany([[`conv:${channel}`, settled({ ...rec, asked: joinPeriods([...rec.asked, ...gapsOf(rec)]), leftOut: [] })], [`missing:${channel}`, missing], ...(lacking ? [[`files-missing:${channel}`, lacking]] : [])]);
   };
 
   // ---------------- Does the archive agree? ----------------
@@ -2607,6 +2812,7 @@
   let batchStop = false;
   const isBusy = () => !!running || !!(batch && batch.live);
   const notWhileSaving = () => { if (isBusy()) throw new Error('A capture is running. Wait for it to finish'); };
+  const notWhileAnyTabSaves = async () => { notWhileSaving(); if ((await Lock.others()).length) throw new Error('A capture is running in another Slack tab. Wait for it to finish'); };
   const keepTabOpen = (e) => { e.preventDefault(); e.returnValue = ''; };
 
   // Messages and replies this capture has that were not saved before
@@ -2634,22 +2840,25 @@
     const b = batch;
     if (!b || !b.held.length || b.saving) return false;
     b.saving = true; b.error = ''; render(true);
+    // What was collected may be written at any time, so this goes on also when another tab has the lock
+    const { owner } = b.held[0].db, locked = await Lock.take(owner);
     try {
       const held = b.held.slice();
       const [name, zip] = await batchFile(held);
-      await saveDownload(name, zip);
+      const saved = await saveDownload(name, zip);
       for (const h of held) {
-        await recordSaved(h.db, h.st, h.built, h.status, h.reason, name);
+        await recordSaved(h.db, h.st, h.built, h.status, h.reason, saved);
         if (h.item && h.item.state === 'held') h.item.state = 'saved';
         b.held.splice(b.held.indexOf(h), 1);
       }
-      b.files.push(name);
+      b.files.push(saved);
       return true;
     } catch (e) {
       b.error = scrub(e.message);
       return false;
     } finally {
       b.saving = false;
+      if (locked) Lock.release(owner);
       if (!b.live && !b.held.length) window.removeEventListener('beforeunload', keepTabOpen);
       if (!b.live) announceBatch(b);
       render(true);
@@ -2660,6 +2869,9 @@
   const runWatch = async (db, list) => {
     if (isBusy()) { flash('A capture is running. Wait for it to finish first.', 'info'); return; }
     if (batch && batch.held.length) { flash('The last update is collected but not saved. Press Save the file again, or Discard, first.', 'err'); return; }
+    await alone(db, () => updateThese(db, list));
+  };
+  const updateThese = async (db, list) => {
     const items = [];
     for (const w of list) {
       const cs = await savedOf(db, w.channel);
@@ -2683,14 +2895,20 @@
         if (batchStop) break;
         item.state = 'running';
         let out = 'complete';
-        for (const job of [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))]) {
+        const jobs = [sinceLastJob(item.channel, item.attachments, item.cs), ...item.gaps.map((gap) => gapJob(item.channel, item.attachments, gap))];
+        for (const job of jobs) {
           item.state = 'running';
-          out = await startJob(job, { replaceCheckpoint: false, lockOk: true, batch: b, item });
+          out = await startJob(job, { batch: b, item });
           if (out !== 'complete') break;
+          // After every save, not only every conversation: one with gaps takes several, and together they may not fit a zip
+          if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) {
+            // Saving the file again records what it holds. That is not all of this conversation if more of it was to come
+            if (job !== jobs[jobs.length - 1]) Object.assign(item, { state: 'partial', note: [item.note, 'Stopped before all its missing periods were fetched. The next update gets them'].filter(Boolean).join('. ') });
+            break;
+          }
         }
         if (out === false) { item.state = 'notrun'; item.note = 'Could not start.'; break; }
-        if (out !== 'complete') break;
-        if (b.held.reduce((n, h) => n + h.files.reduce((m, [, f]) => m + f.size, 0), 0) > BATCH_MAX_MB * 1048576 && !(await saveBatch())) break;
+        if (out !== 'complete' || b.error) break; // b.error: the file so far could not be saved
       }
       items.forEach((i) => { if (i.state === 'waiting') i.state = 'notrun'; });
       if (b.held.length && !b.error) await saveBatch();
@@ -2931,6 +3149,8 @@
       const holes = gapsOf(cs);
       const noReplies = Object.values((await db.get(`missing:${w.channel}`)) || {});
       const retried = noReplies.filter(tryAgain).length;
+      const noFiles = Object.values((await db.get(`files-missing:${w.channel}`)) || {}).filter((m) => !notWanted(m.f, 'all')); // not one that is over a limit now
+      const refetched = noFiles.filter((m) => fetchAgain(m, w.attachments)).length;
       const newest = cs && cs.lastLatestTs ? tsDate(cs.lastLatestTs) : null;
       if (!newest) never++;
       else if (Number(settings.recheckDays) > 0) {
@@ -2959,7 +3179,8 @@
           ${holes.length ? `<div data-gaps="${ch}"><b>Not saved:</b> ${holes.map((g) => `${esc(periodText(g))}${without([g], cs.leftOut).length ? '' : ' <span class="muted">(left out)</span>'}`).join('; ')}</div>` : ''}
           ${cs.unsure ? `<div class="muted" data-unsure="${ch}">What was saved before the last update is not known here: it was saved by an earlier version. Your next merge settles it.</div>` : ''}
           ${noReplies.length ? `<div data-noreplies="${ch}"><b>Without their replies:</b> ${nf(noReplies.length)} thread${noReplies.length === 1 ? '' : 's'}${retried ? ` (the next update tries ${nf(retried)} again)` : ''}</div>` : ''}
-          ${holes.length || noReplies.length > retried ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
+          ${noFiles.length ? `<div data-nofiles="${ch}"><b>Not downloaded:</b> ${nf(noFiles.length)} attachment${noFiles.length === 1 ? '' : 's'}${refetched ? ` (the next update tries ${nf(refetched)} again)` : ''}</div>` : ''}
+          ${holes.length || noReplies.length > retried || noFiles.length > refetched ? `<div class="row"><button class="btn sm" data-wget="${ch}" ${isBusy() ? 'disabled' : ''}>Get them</button></div>` : ''}
           <label style="display:grid;gap:2px;justify-content:start"><span class="muted">Files to save with updates</span>
             <select data-watt="${ch}" aria-label="Attachments">
               <option value="none" ${w.attachments === 'none' ? 'selected' : ''}>Details only</option>
@@ -3015,7 +3236,7 @@
     bindOpen(pane);
     $$('[data-wget]', pane).forEach((b) => b.addEventListener('click', async () => {
       const w = watch.find((x) => x.channel === b.dataset.wget); if (!w || isBusy()) return;
-      await wantAll(db, w.channel); await runWatch(db, [w]);
+      await alone(db, async () => { await wantAll(db, w.channel); await runWatch(db, [w]); });
     }));
     $$('[data-wtoggle]', pane).forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.wtoggle; const card = b.closest('.wcard');
@@ -3223,7 +3444,7 @@
       const c = h.counts || {};
       const chips = [
         [(c.messages || 0) - (c.reread_messages || 0), 'messages'], [c.reread_messages, 'read again'], [c.replies, 'replies'], [c.thread_parents, 'threads'],
-        [c.files_downloaded, 'attachments saved'], [c.api_calls, 'API calls'], [c.rate_limit_waits, 'slow-downs'], [h.errors, 'errors'],
+        [c.files_downloaded, 'attachments saved'], [h.files_failed, 'attachments not downloaded'], [h.files_given_up, 'not tried again'], [c.api_calls, 'API calls'], [c.rate_limit_waits, 'slow-downs'], [h.errors, 'errors'],
       ].filter(([n]) => n).map(([n, l]) => `<span class="chip"><b>${nf(n)}</b> ${l}</span>`).join('');
       const att = Array.isArray(h.attachments) ? h.attachments : null;
       const nAtt = att ? att.length : (c.files_downloaded || 0);
@@ -3263,7 +3484,7 @@
         ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
         ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
         <div class="row"><button class="btn" data-act="h-export" ${hist.length ? '' : 'disabled'}>Export history JSON</button></div>
-        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). If a file of the same name already existed, Chrome adds a number such as (1). A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
+        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). The names are the ones the files have: one can end in a number such as (1), when the name was taken. A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
         <div class="muted">This list lives in this browser. The permanent record is inside each capture file; merge.py builds the full history.</div></div>
       ${exportsHtml}`;
     bindTips(pane);
@@ -3318,8 +3539,8 @@
     ['maxThreads', 'Threads per run', ''],
     ['maxCallsRun', 'API calls per run', ''],
     ['maxCallsDay', 'Requests to Slack per day', 'API calls, attachments and sign-in checks, in all tabs.'],
-    ['maxFileMB', 'Max size per file (MB)', ''],
-    ['maxRunMB', 'Max files per run (MB)', ''],
+    ['maxFileMB', 'Max size per file (MB)', 'At most 1,000.'],
+    ['maxRunMB', 'Max files per run (MB)', 'All the files of one save together. At most 1,000.'],
     ['recheckDays', 'Re-check the N days before the last save', 'Each update reads them again for new threads, replies, edits and deletions. 0 turns this off.'],
     ['confirmMinutes', 'Ask before runs longer than (min)', 'Watch-list updates only. Manual saves always show the estimate.'],
   ];
@@ -3343,7 +3564,11 @@
   const soundRecord = (k, v) => {
     const maybe = (t) => t == null || goodTime(t);
     if (/^conv:/.test(k)) return v && maybe(v.lastLatestTs) && ['saved', 'asked', 'leftOut'].every((x) => v[x] == null || goodPeriods(v[x])) ? v : undefined;
+    if (k === 'settings') return v && capSizes({ ...v });
     if (/^threads:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([ts]) => goodTime(ts)).map(([ts, last]) => [ts, goodTime(last) ? last : ts])); // no reply is known then
+    // Only what a capture may list: one odd ID or name would keep the merge from using the whole file
+    if (/^files-missing:/.test(k)) return v && Object.fromEntries(Object.entries(v).filter(([id, m]) => /^[A-Z0-9]{2,40}$/.test(id) && m && goodTime(m.ts) && m.f && m.f.id === id
+      && ['name', 'title', 'mimetype', 'user', 'permalink', 'url_private_download'].every((x) => m.f[x] == null || typeof m.f[x] === 'string') && Number(m.f.size || 0) === (m.f.size || 0)));
     if (k === 'history') return Array.isArray(v) ? v.filter((h) => h && new Date(h.at) <= Date.now() + 3600000 && maybe((h.range || {}).since) && maybe((h.range || {}).oldest)) : undefined;
     if (k === 'checkpoint') return v && v.job && v.range && maybe(v.range.since) && maybe(v.range.oldest) && Array.isArray(v.messages) && v.messages.every((m) => goodTime(m.ts)) ? v : undefined;
     return v;
@@ -3382,6 +3607,8 @@
       $$('[data-set]', pane).forEach((i) => { const v = Number(i.value); if (!Number.isNaN(v) && v >= 0) settings[i.dataset.set] = v; });
       settings.jitter = Math.min(0.9, Math.max(0, settings.jitter));
       settings.delayMs = Math.max(200, settings.delayMs);
+      const tooBig = Math.max(settings.maxFileMB, settings.maxRunMB) > MAX_SIZE_MB;
+      capSizes(settings);
       const override = $('[data-set-text=apiBase]', pane).value.trim();
       const refused = !!override && !isSlackAddress(override);
       if (!refused) settings.apiBase = override;
@@ -3395,7 +3622,7 @@
       await saveSettings();
       await refreshBudget();
       if (refused) flash('Settings saved, except the API address override: that is not a Slack address, and your session token is only sent to Slack.', 'warn');
-      else flash('Settings saved.', 'ok');
+      else flash(tooBig ? 'Settings saved. One save and one file can be 1,000 MB at most, so that is what was set.' : 'Settings saved.', 'ok');
     });
     $('[data-act=s-reset]', pane).addEventListener('click', async () => {
       taken(pane);
@@ -3408,15 +3635,11 @@
       if (v !== 'float') settings.dockPush = v === 'room';
       await setPanelMode(v === 'float' ? 'float' : 'dock');
     });
-    $('[data-act=s-wipe]', pane).addEventListener('click', async () => {
-      if (!confirm('Forget settings, history, watch list, names cache and any unfinished capture in this browser, for every workspace and account? Saved files are not touched.')) return;
-      await RAW.wipe(); settings = { ...DEFAULTS }; resumeOffer = null; legacy = null; applyLayout(); await refreshBudget(); flash('Local data cleared.', 'ok');
-    });
+    $('[data-act=s-wipe]', pane).addEventListener('click', forgetAll);
     $('[data-act=s-backup]', pane).addEventListener('click', async () => {
       try {
         const items = (await everything()).filter(([k]) => k !== 'agreed');
-        const name = `chatexport-everything_${stamp()}.json`;
-        await saveDownload(name, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
+        const name = await saveDownload(`chatexport-everything_${stamp()}.json`, new Blob([JSON.stringify({ format: 'chat-export-everything', format_version: 1, exported_at: nowIso(), tool_version: TOOL_VERSION, items }, null, 1)], { type: 'application/json' }));
         await recordExport('Everything', name);
         flash(`Saved ${items.length} records to ${name}.`, 'ok');
       } catch (e) { flash(scrub(e.message), 'err'); }
@@ -3424,13 +3647,13 @@
     $('[data-act=s-restore]', pane).addEventListener('change', async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
-        notWhileSaving();
+        await notWhileAnyTabSaves();
         const j = JSON.parse(await f.text());
         const all = j && j.format === 'chat-export-everything' && j.format_version === 1 && Array.isArray(j.items) ? j.items : null;
         if (!all || !all.every((x) => Array.isArray(x) && x.length === 2 && typeof x[0] === 'string' && (SHARED.test(x[0]) || OWNED.test(x[0].replace(/^o:[A-Z0-9]+\/[A-Z0-9]+:/, ''))))) throw new Error('it was not made by Export everything');
         const items = all.map(([k, v]) => [k, soundRecord(k.replace(/^o:[^:]+:/, ''), v)]).filter(([, v]) => v !== undefined), odd = all.length - items.length;
         if (!confirm(`Put back ${items.length} records from ${fmtDateTime(new Date(j.exported_at))}? They replace what this browser has under the same names. Export everything first if you may want it back.`)) return;
-        notWhileSaving(); // one can have started while the file was read
+        await notWhileAnyTabSaves(); // one can have started while the file was read
         await RAW.setMany(items.filter(([k]) => k !== 'agreed')); // each browser asks for itself
         await loadSettings(); applyLayout(); await refreshBudget();
         if (Owner.sure) await ownerChanged();
@@ -3438,6 +3661,58 @@
       } catch (err) { flash(`Could not import that file: ${scrub(err.message)}.`, 'err'); }
     });
   };
+
+  // ---------------- Forget all local data ----------------
+  // Today's count of requests stays: the daily limit protects the account, not the data.
+  let forgetting = false; // this tab is doing it, and says itself when it is done
+  const forgetAll = async () => {
+    try {
+      await notWhileAnyTabSaves();
+      if (batch && batch.held.length) throw new Error('The last update is collected but not saved. On the Watch list tab, save the file or discard it first');
+      if (!confirm('Forget everything this tool keeps in this browser, for every workspace and account? That is the settings, history, watch list, starting points for updates, names of people and conversations, any unfinished capture and your answer to the first question.\n\nFiles you have saved stay, and so does today\'s count of requests to Slack. If another Slack tab has a save that is not finished, finish or close it first: it can write some of this back.')) return;
+      await notWhileAnyTabSaves(); // one can have started while the question was open
+      forgetting = true;
+      forgotten++; // already now: nothing that began before may write while the storage is being emptied
+      const day = Budget.key(), used = await DB.get(day);
+      // First the copy that an early version left in the page's own storage, or it would be moved back
+      let left = '';
+      if (EXT) await PAGE_DB.wipe().catch((e) => { left = ` An old copy in the page's own storage could not be cleared (${scrub((e && e.message) || String(e))}).`; });
+      await RAW.wipe();
+      if (used) await DB.set(day, used).catch(() => {});
+      forget(`Your local data was forgotten. Files you have saved stay.${left}`);
+    } catch (e) { flash(`Could not forget: ${scrub(e.message)}.`, 'err'); }
+    finally { forgetting = false; }
+  };
+  // Drops all this panel holds of what was forgotten, and asks the first question again
+  const forget = (note) => {
+    forgotten++;
+    agreed = false;
+    settings = { ...DEFAULTS };
+    Object.assign(Owner, { id: null, sure: false, ids: [] });
+    Session.drop();
+    me = null; legacy = null; resumeOffer = null; afterCancel = null; elsewhere = null; batch = null; flashMsg = null; lastEstimate = null;
+    progress = { phase: '', done: 0, total: null, unit: '', log: [] };
+    Object.assign(saveForm, { ...SAVE_FORM });
+    Object.assign(finder, { open: false, q: '', list: null, loading: false, error: '', at: null, asked: new Set(), naming: null, cut: false });
+    Object.assign(restoreOffer, { value: null, why: '', at: 0 });
+    Object.assign(convFilter, { q: '', type: 'all' });
+    lookedUp.clear(); openCards.clear(); zipStore.clear();
+    $$('[data-pane]').forEach((p) => { p.innerHTML = ''; });
+    $('[data-id=who]').textContent = 'Not connected';
+    panel.classList.add('asking');
+    setTab('save');
+    applyLayout();
+    askFirst(note).then(start);
+    announce(note);
+  };
+  // Forgotten in another tab: this one asks again too, so that it writes nothing back. Not while it still holds
+  // something it has not saved.
+  const forgottenElsewhere = (changes, area) => {
+    const gone = changes['kv:agreed'];
+    if (area !== 'local' || !gone || gone.newValue !== undefined || forgetting || !agreed || lost) return;
+    if (!isBusy() && !(batch && batch.held.length)) forget('The local data was forgotten in another tab. Files you have saved stay.');
+  };
+  if (EXT) chrome.storage.onChanged.addListener(forgottenElsewhere);
 
   // ---------------- Losing the extension ----------------
   // When the extension is loaded again, updated or removed, this panel stays in the tab without it: it can store nothing
@@ -3595,10 +3870,11 @@
       saveForm.pick = null; // opening another conversation in Slack replaces a Find choice
     }
     // While a save runs, or waits to be written, the panel stays with the person it belongs to
-    if (lookAgain && !isBusy() && !(batch && batch.held.length)) {
+    if (lookAgain && agreed && !isBusy() && !(batch && batch.held.length)) {
       lookAgain = false;
       if (Session.get() && Session.changed()) { connect().then(() => render()); return; } // another workspace in the same tab
     }
+    if (agreed) lookElsewhere().catch(() => {}); // the next second looks again
     if (moved && !running && currentTab === 'save') { saveForm.range = null; render(); }
   }, 1000);
 
@@ -3607,7 +3883,7 @@
   // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
   const AGREEMENT = 1;
   const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
-  const askFirst = () => new Promise((resolve) => {
+  const askFirst = (note = 'Nothing has been read yet.') => new Promise((resolve) => {
     const save = $('[data-pane=save]'), pane = document.createElement('div');
     pane.className = 'body';
     pane.innerHTML = `<div class="card" style="gap:10px"><h4 tabindex="-1" style="outline:none">Before you start</h4>
@@ -3617,7 +3893,7 @@
       <div><a href="${DOCS}RISKS.md" target="_blank" rel="noopener noreferrer">How it works and the risks</a> &#183; <a href="${DOCS}PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a></div>
       <button class="btn primary" data-act="agree">I understand, and I am allowed to save these conversations</button>
       <button class="btn" data-act="not-now">Not now</button>
-      <div class="muted">Nothing has been read yet.</div></div>`;
+      <div class="muted">${esc(note)}</div></div>`;
     save.classList.add('hidden'); panel.appendChild(pane);
     $('[data-act=not-now]', pane).addEventListener('click', () => window.__chatExport.stop());
     $('[data-act=agree]', pane).addEventListener('click', async () => {
@@ -3652,17 +3928,15 @@
     clearInterval(pathTimer);
     GUARD_EVENTS.forEach((t) => window.removeEventListener(t, fieldGuard, true));
     window.removeEventListener('resize', onResize);
+    if (EXT && !extensionGone()) chrome.storage.onChanged.removeListener(forgottenElsewhere);
     window.removeEventListener('beforeunload', keepTabOpen);
     if (!lost) setRoom(0); // give Slack its full width back. A panel that lost its extension did so then; the room may be the next one's now
     host.remove();
     delete window.__chatExport;
   };
 
-  (async () => {
-    await loadSettings();
-    applyLayout();
-    const said = await DB.get('agreed').catch(() => null);
-    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+  // What happens once the first question is answered, at the start and again after the local data was forgotten
+  const start = async () => {
     let moved = 0;
     try { moved = await moveIntoExtension(); } catch (e) { console.warn('Message Archive: could not move page storage into the extension:', e.message); }
     await loadSettings();
@@ -3673,5 +3947,13 @@
     await connect();
     render();
     if (moved) flash(`Moved ${moved} saved items (watch list, history, since-last-save points) into the extension's storage.`, 'ok');
+  };
+
+  (async () => {
+    await loadSettings();
+    applyLayout();
+    const said = await DB.get('agreed').catch(() => null);
+    if (said && said.text === AGREEMENT) begin(); else await askFirst();
+    await start();
   })();
 })();

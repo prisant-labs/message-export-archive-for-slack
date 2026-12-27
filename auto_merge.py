@@ -127,9 +127,13 @@ def wait_until_settled(inbox, archive):
 
 # ---------------------------------------------------------------- one run
 def work_waiting(inbox, archive):
-    """Captures not merged yet, and merged captures still in the save folder."""
-    records = archive, *merge.load_records(archive)
-    new, left = [], []
+    """Captures not merged yet; and what else there is to do: merged captures still in the save folder, and damaged records
+    of the archive. When a record cannot be read, the merge says why."""
+    try:
+        records = archive, *merge.load_records(archive)
+        new, left = [], merge.to_rebuild(archive, records[1])
+    except OSError:
+        return [], [archive]
     for p, d in merge.find_captures(inbox, skip=archive):
         (new if merge.is_new(p, d, *records) else left).append(p)
     for p, inside, _ in merge.find_batches(inbox, skip=archive):
@@ -150,7 +154,12 @@ def run_once(quiet_when_idle=True):
     if not inbox.is_dir():
         log(f"save folder not found: {inbox}")
         return 1
-    new, left = work_waiting(inbox, archive)
+
+    def look():
+        # the job says nothing here about a file that is skipped: the log says it when there is something to merge
+        with contextlib.redirect_stdout(io.StringIO() if quiet_when_idle else sys.stdout):
+            return work_waiting(inbox, archive)
+    new, left = look()
     if not new and not left:
         if not quiet_when_idle:
             print("Nothing waiting: every capture in the save folder is already merged and tidied.")
@@ -158,7 +167,7 @@ def run_once(quiet_when_idle=True):
     if not wait_until_settled(inbox, archive):
         log("downloads still in progress after 10 minutes; will try again on the next run")
         return 0
-    new, left = work_waiting(inbox, archive)
+    new, left = look()
     if not new and not left:
         return 0
 
@@ -171,37 +180,47 @@ def run_once(quiet_when_idle=True):
         except Exception as e:  # report, never crash silently
             print(f"Error: {e!r}")
             code = 1
-    out = buf.getvalue()
+    out = buf.getvalue().encode("utf-8", "replace").decode("utf-8")  # neither the log nor the notice can hold half an emoji
     ok = code in (0, None)
 
-    merged = [ln for ln in out.splitlines() if ln.startswith("  + ")]
+    lines = out.split("\n")  # not splitlines: a file name can hold other characters that it takes for a line break
+    merged = [ln for ln in lines if ln.startswith("  + ")]
     new_msgs = sum(int(m.group(1)) for ln in merged for m in [re.search(r"new (\d+)", ln)] if m)
-    kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in out.splitlines() if ln.strip().startswith("kept ")]
-    late = [ln for ln in out.splitlines() if ln.startswith("  ~ ")]
-    convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
+    kept = [ln.split("kept ", 1)[1].split(":", 1)[0] for ln in lines if ln.strip().startswith("kept ")]
+    late = [ln for ln in lines if ln.startswith("  ~ ")]
+    rebuilt = [ln[4:] for ln in lines if ln.startswith("  * ")]  # damaged records and copies in the archive
+    skipped = [ln for ln in lines if ln.startswith("  skip ") and not ln.endswith(merge.SHARED_COPY)]  # a shared copy is there to stay
+    convs = sorted({re.sub(r"^(?:chatexport|slackbackup)_(.+?)_[A-Z0-9]+_\d{8}-\d{6}_[0-9a-f]+(?: \(\d+\))?\.json$", r"\1", ln[4:].partition("  [")[0]) for ln in merged})
 
     if not ok:
-        problem = next((ln for ln in out.splitlines() if ln.startswith("Not everything was ")), "The merge stopped with an error.")
+        problem = " ".join(ln for ln in lines if ln.startswith("Not everything was ")) or "The merge stopped with an error."
         summary = f"{problem} See _local/auto-merge.log."
     elif merged:
         summary = (f"{len(merged)} capture{'s' if len(merged) != 1 else ''} merged, {new_msgs:,} new message{'s' if new_msgs != 1 else ''}"
                    + (f" ({', '.join(convs[:3])}{'...' if len(convs) > 3 else ''})" if convs else "") + ".")
     elif late:
         summary = f"Attachments that arrived late were added for {len(late)} capture{'s' if len(late) != 1 else ''}."
-    elif kept or "  skip " in out:
+    elif kept or skipped:
         summary = "Nothing new was merged."
+    elif rebuilt:
+        summary = ""
     else:
         summary = "Tidied the save folder: merged files removed."
     if kept:
         summary += f" {len(kept)} file{'s' if len(kept) != 1 else ''} stayed in the save folder; the log says why."
+    if rebuilt:
+        more = f"{len(rebuilt) - 1} more damaged file{'s' if len(rebuilt) != 2 else ''} in the archive: the log says more." if rebuilt[1:] else ""
+        summary = " ".join(filter(None, (rebuilt[0], more, summary)))
+    newer = [ln.strip() for ln in lines if ln.startswith("  " + merge.NEWER_EXTENSION)]
+    summary = " ".join(filter(None, (summary, *newer)))
 
     log(summary)
-    for ln in out.strip().splitlines():
+    for ln in out.strip().split("\n"):
         log("    " + ln)
     LOCAL.mkdir(exist_ok=True)
     merge.write_json(LAST, {"at": datetime.now().isoformat(timespec="seconds"), "ok": ok, "summary": summary,
                             "merged": len(merged), "new_messages": new_msgs, "kept": kept})
-    if not ok or merged or kept or late:
+    if not ok or merged or kept or late or rebuilt or newer:
         notify("Message Archive", summary)
     if not quiet_when_idle:
         print(summary)
@@ -278,6 +297,7 @@ def main(argv=None):
     g.add_argument("--toggle", action="store_true", help="turn it on if off, off if on")
     g.add_argument("--from-job", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    merge.print_any_name()
     if a.install or a.status or (a.toggle and not PLIST.exists()):
         try:
             settings()

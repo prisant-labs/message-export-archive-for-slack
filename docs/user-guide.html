@@ -92,7 +92,7 @@ aside.ok{background:var(--ok-soft)}
 <header class="top">
   <div>
     <h1>Message Export &amp; Archive for Slack - user guide</h1>
-    <p class="lede">Save chosen Slack conversations from Chrome (or another Chromium browser), through a small unpacked extension, as JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. Every command and message on this page has a Copy button; every section can be copied as markdown.</p>
+    <p class="lede">Save chosen Slack conversations from Chrome (or another Chromium browser), through a small unpacked extension, as JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. It is for one person who wants to keep chosen conversations, not a whole workspace. Get the tool from <a href="https://github.com/prisant-labs/message-export-archive-for-slack">its GitHub page</a>: <b>Code</b>, then <b>Download ZIP</b>. Every command and message on this page has a Copy button; every section can be copied as markdown.</p>
     <p style="margin-top:8px"><span class="pill ok-pill">✅ Capture, threads, attachments and Find confirmed on a real workspace</span> <span class="pill ok-pill">✅ Extension and one file per update confirmed</span> <span class="pill">🧪 Open viewer and re-reading earlier days tested on the mock only</span></p>
   </div>
   <div class="toolbar">
@@ -159,7 +159,7 @@ aside.ok{background:var(--ok-soft)}
   <aside class="warn"><b>Read <a href="RISKS.md">how it reads Slack, and the risks</a> first.</b> This is not an official Slack app. It uses the sign-in your Slack tab already has, so from when you open the panel until you unload it or reload the tab, its code could do anything your account can do. It is written only to read. Slack's rules or your workspace's may not allow it, and the saved files are not encrypted.</aside>
   <ul class="checks">
     <li><label><input type="checkbox" data-t="before-chrome"><span><b>Use Slack in the browser</b> at <code>https://app.slack.com</code>, not the Slack desktop app. Sign in the way you usually do (single sign-on works; the tool only runs in a page where you are already signed in).</span></label></li>
-    <li><label><input type="checkbox" data-t="before-ext-policy"><span><b>Check that unpacked extensions are allowed.</b> Open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code> or an extension install blocklist (<code>ExtensionInstallBlocklist</code>). If one blocks developer mode or extensions, this tool cannot be loaded in this browser.</span></label></li>
+    <li><label><input type="checkbox" data-t="before-ext-policy"><span><b>Check that unpacked extensions are allowed.</b> Open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code>, <code>ExtensionInstallBlocklist</code> or <code>DeveloperToolsAvailability</code>. If one blocks developer mode or extensions, this tool cannot be loaded in this browser.</span></label></li>
     <li><label><input type="checkbox" data-t="before-clear"><span><b>Keep Slack signed in.</b> If your browser clears cookies and site data when it closes, exempt <code>[*.]slack.com</code> or turn that off; otherwise Slack signs you out on every restart. The extension keeps its own data either way.</span></label></li>
     <li><label><input type="checkbox" data-t="before-archive"><span><b>Decide where the archive lives</b> and set it in Your folders above. By default it is <code>archive/</code> next to <code>merge.py</code>. If the tool folder is inside a cloud-synced folder, the copies land there too. If that is not where Slack content should go, use an archive folder that does not sync, and clear the capture folder with <code>--move</code>.</span></label></li>
     <li><label><input type="checkbox" data-t="before-rules"><span><b>Follow your workspace's rules.</b> If you use Slack for work, check your organisation's policies on keeping copies of Slack content, and tell your workspace admins or security team if they expect to hear about tools like this. The tool runs only when you click, stays under its own daily limit, sends its requests only to Slack, and stores the copies only where you choose. An optional message is below; it fills in your archive folder.</span></label></li>
@@ -184,9 +184,16 @@ aside.ok{background:var(--ok-soft)}
   <div class="code" data-cmd="extUrl" data-lang="text" data-label="Paste into the browser's address bar"></div>
   <div class="code" data-cmd="openExt" data-rel="1" data-label="macOS: show the extension folder in Finder, to pick it in Load unpacked" data-label-win="Windows: show the extension folder, to pick it in Load unpacked"></div>
   <p>Elsewhere, browse to the <code>extension</code> folder inside the tool folder in the file picker.</p>
-  <aside class="warn">If <b>Load unpacked</b> is missing, developer mode may be blocked by policy: open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code> or an extension install blocklist.</aside>
-  <aside class="note">The panel keeps its watch list, history, since-last-save points and settings in the extension's own storage, which survives the browser clearing site data on close. A new extension starts with an empty watch list; data kept on the Slack page by versions before 1.1.0 is not carried over.</aside>
-  <aside class="note">After the tool's files change (an update), press <b>Reload</b> on the extension in <code>chrome://extensions</code>, then reload the Slack tab.</aside>
+  <aside class="warn">If <b>Load unpacked</b> is missing, developer mode may be blocked by policy: open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code>, <code>ExtensionInstallBlocklist</code> or <code>DeveloperToolsAvailability</code>.</aside>
+  <aside class="note">The panel keeps its watch list, history, since-last-save points and settings in the extension's own storage, which survives the browser clearing site data on close. A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty.</aside>
+  <h3>Updating to a newer version</h3>
+  <ol>
+    <li>Let running saves finish, or save or discard them.</li>
+    <li>Download the new version from its <a href="https://github.com/prisant-labs/message-export-archive-for-slack/releases">release page</a> (<b>Source code (zip)</b>) and extract it.</li>
+    <li>Copy everything from inside the new folder into your old tool folder, and replace the files there. Keep the old folder where it is: the browser takes an extension from another folder for a new one, with an empty watch list. Your <code>archive/</code> and <code>_local/</code> are not in the download, so they stay. On a Mac, <b>Replace</b> swaps whole folders, which is fine here.</li>
+    <li>Open <code>chrome://extensions</code> and press the reload arrow on <b>Message Export &amp; Archive for Slack</b>. Then reload the Slack tab. The title of the panel shows the new version.</li>
+    <li>Merge once yourself, with readable transcripts on if you use them, also when nothing is waiting. The button on the merge page then reads <b>Merge (rebuild the viewer)</b>. Automatic merging needs no change. It uses the new scripts, but it does nothing until a new file arrives. The changelog says what else a version needs. From 1.7.0 to 1.8.0 it is only this merge.</li>
+  </ol>
 </section>
 
 <!-- ============ RUN ============ -->
@@ -233,15 +240,15 @@ aside.ok{background:var(--ok-soft)}
 <section class="card" id="save" data-group="Saving">
   <div class="head"><h2>Save a conversation</h2></div>
   <ol>
-    <li>Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's <b>DMs</b> list, for example, does not put the conversation in the address), press <b>Find a conversation</b>, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Opening another conversation in Slack replaces a Find choice.</li>
-    <li>On the <b>Save</b> tab, the panel shows the conversation's name. To save from a message link instead, click in the link box and paste, or press <b>Paste</b> (the browser may ask once to allow clipboard access).</li>
+    <li>Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's <b>DMs</b> list, for example, does not put the conversation in the address), press <b>Find a conversation</b>, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Find does not list archived channels, and it finds a DM by a name only when the panel has seen that name before. Open those in Slack instead. Opening another conversation in Slack replaces a Find choice.</li>
+    <li>On the <b>Save</b> tab, the panel shows the conversation's name. To save from a link instead, click in the link box and paste, or press <b>Paste</b> (the browser may ask once to allow clipboard access). A link to a whole conversation saves that conversation, and a link to a message saves its thread. Anything else is refused, also half a link to a thread: the panel says so, and the save button is off until you put the link right or press <b>Clear</b>.</li>
     <li>Choose the date range: <b>Since last save</b> (available once the conversation has been saved), <b>From / to</b> dates or a quick range (7, 30, 90 days, 1 year), or <b>Everything</b>.</li>
     <li>Choose options: thread replies (on by default) and attachments (<b>Details only</b>, <b>Images</b>, or <b>All files</b>).</li>
     <li>Press <b>Scan and estimate</b>. The panel reads the history, then shows messages, threads, threads to re-check, files to download, a chart of messages per day (hover a bar for its count), and how many more Slack calls and roughly how many minutes.</li>
     <li>Press <b>Continue</b>, <b>Save without threads</b>, or <b>Cancel</b>.</li>
-    <li>When it finishes, the capture file is in <code>chat-export</code> inside the downloads folder as <code>chatexport_&lt;name&gt;_&lt;id&gt;_&lt;date&gt;_&lt;code&gt;.json</code>.</li>
+    <li>When it finishes, the capture file is in <code>chat-export</code> inside the downloads folder as <code>chatexport_&lt;name&gt;_&lt;id&gt;_&lt;date-time&gt;_&lt;code&gt;.json</code>.</li>
   </ol>
-  <aside class="note">Downloaded attachments are saved as <b>one zip per capture</b> (<code>chatexport-files_&lt;name&gt;_&lt;id&gt;_&lt;code&gt;.zip</code>, named like the capture file, for example <code>chatexport-files_design-crit_C0MOCK2_3190d2a8.zip</code>) next to the capture file, so there is one file to save instead of one per attachment. <code>merge.py</code> unzips it into the archive. The zip also holds <code>README.txt</code> (the conversation or thread, workspace, date range, who captured it, the capture file it belongs to, and each file with when it was posted and by whom) and <code>manifest.json</code> (the same details for programs, with Slack IDs, topic, purpose, members, each file's message time and link, and any files left out with the reason), so the zip makes sense on its own. Turn zips off in Settings to get one download per file.</aside>
+  <aside class="note">Downloaded attachments are saved as <b>one zip per capture</b> (<code>chatexport-files_&lt;name&gt;_&lt;id&gt;_&lt;code&gt;.zip</code>, named like the capture file, for example <code>chatexport-files_design-crit_C0MOCK2_3190d2a8.zip</code>) next to the capture file, so there is one file to save instead of one per attachment. After a rename, both carry the new name. <code>merge.py</code> unzips it into the archive. The zip also holds <code>README.txt</code> (the conversation or thread, workspace, date range, who captured it, the capture file it belongs to, and each file with when it was posted and by whom) and <code>manifest.json</code> (the same details for programs, with Slack IDs, topic, purpose, members, each file's message time and link, and any files left out with the reason), so the zip makes sense on its own. Turn zips off in Settings to get one download per file.</aside>
   <aside class="note">Files are saved with no Save dialog unless the browser is set to ask where to save each file. If it is, the dialog appears for each file; check it shows the <code>chat-export</code> folder, or turn that setting off (recommended). If a dialog is cancelled, the panel says <b>... was not saved</b> and does not record a since-last-save point, so save again.</aside>
 </section>
 
@@ -262,7 +269,7 @@ aside.ok{background:var(--ok-soft)}
     <li><b>Add to watch list</b> on the Save tab saves the current conversation to the list. Saved conversations can also be added from the <b>Conversations</b> tab.</li>
     <li>The <b>Watch list</b> tab shows one card per conversation: its name, type, when its newest saved message was posted, and which files updates save (Details, Images or All files). Click a card to open it. <b>Expand all</b> and <b>Collapse all</b> are at the top.</li>
     <li>An open card shows the newest message saved (where the next update starts), the last run and its result, how much has been saved (number of saves, from the start or from which date), the Slack ID, and the <b>Files to save with updates</b> setting. Its buttons: <b>Save new messages</b> (this conversation only, from its newest saved message; <b>Save whole history</b> if it has never been saved here), <b>Open in Slack</b>, <b>New tab ↗</b>, and <b>Remove</b>. After Remove, the message at the top has <b>Undo</b>, which puts it back in the same place with its starting point.</li>
-    <li><b>Update all since last save</b> saves each conversation in turn, saved as one zip, <code>chatexport-batch_&lt;date-time&gt;_&lt;code&gt;.zip</code>, which <code>merge.py</code> opens (do not unzip it). A card at the top shows each conversation waiting, working, collected or saved, with its new messages and files. Nothing is marked as saved until the zip has downloaded; if that fails, press <b>Save the file again</b>. <b>What to expect</b> opens the details, worked out from your own list (no Slack calls): each conversation starts at its newest saved message, and the 14 days before it are read again, which catches first replies, edits and deletions on messages already saved; new replies are also fetched for older threads active in those days or since (anything older is not picked up, so save the whole conversation again for that); conversations never saved in this browser ask first, then save their whole history; the least number of Slack calls it will make and roughly how long that takes, next to the calls left today; it stops at the first conversation that ends partial, cancelled or failed, and <b>Stop after this one</b> ends the round cleanly; keep the Slack tab open (progress shows on the Save tab); afterwards, run <code>merge.py</code> (or let automatic merging do it); the starting points live in the extension's storage in this browser profile, so another browser or computer starts from the beginning unless you import <code>archive/restore-watchlist.json</code>. It only stops to ask when one conversation would take longer than 2 minutes or hit a limit.</li>
+    <li><b>Update all since last save</b> saves each conversation in turn, saved as one zip, <code>chatexport-batch_&lt;date-time&gt;_&lt;code&gt;.zip</code>, which <code>merge.py</code> opens (do not unzip it). A card at the top shows each conversation waiting, working, collected or saved, with its new messages and files. Nothing is marked as saved until the zip has downloaded; if that fails, press <b>Save the file again</b>. Past 500 MB it saves what it has and carries on in another file. <b>What to expect</b> opens the details, worked out from your own list (no Slack calls): each conversation starts at its newest saved message, and the 14 days before it are read again, which catches first replies, edits and deletions on messages already saved; new replies are also fetched for older threads active in those days or since (anything older is not picked up, so save the whole conversation again for that); conversations never saved in this browser ask first, then save their whole history; the least number of Slack calls it will make and roughly how long that takes, next to the calls left today; it stops at the first conversation that ends partial, cancelled or failed, and <b>Stop after this one</b> ends the round cleanly; keep the Slack tab open (progress shows on the Save tab); afterwards, run <code>merge.py</code> (or let automatic merging do it); the starting points live in the extension's storage in this browser profile, so another browser or computer starts from the beginning unless you import <code>archive/restore-watchlist.json</code>. It only stops to ask when one conversation would take longer than 2 minutes or hit a limit.</li>
     <li>When saved conversations are not on the list, a line at the bottom says how many, with <b>Show in Conversations</b>.</li>
     <li><b>Export JSON</b> backs up the list; <b>Import JSON</b> restores it, for example in another browser profile. <code>merge.py</code> writes <code>archive/restore-watchlist.json</code> after every merge; importing that file brings back the watch list and where each conversation left off (it only moves starting points forward).</li>
   </ul>
@@ -292,7 +299,7 @@ aside.ok{background:var(--ok-soft)}
     <tbody>
       <tr><td>Capture <code>chatexport_&lt;name&gt;_&lt;id&gt;_&lt;date-time&gt;_&lt;code&gt;.json</code></td><td>A new one per conversation</td><td>Keep it until it is merged. It holds only this run: messages since the last save, the 14 days before it read again, their new thread replies, and older threads re-checked for new replies.</td></tr>
       <tr><td>Zip <code>chatexport-files_&lt;name&gt;_&lt;id&gt;_&lt;code&gt;.zip</code></td><td>A new one, only if files were downloaded</td><td>Keep it next to its capture file (same <code>&lt;code&gt;</code>). It holds only this run's files.</td></tr>
-      <tr><td>Batch <code>chatexport-batch_&lt;date-time&gt;_&lt;code&gt;.zip</code></td><td>One per watch-list update</td><td>Holds the two kinds of file above for every conversation in it. Do not unzip it; <code>merge.py</code> opens it.</td></tr>
+      <tr><td>Batch <code>chatexport-batch_&lt;date-time&gt;_&lt;code&gt;.zip</code></td><td>One per watch-list update, more when the update is large</td><td>Holds the two kinds of file above for every conversation in it. Do not unzip it; <code>merge.py</code> opens it.</td></tr>
       <tr><td>The archive (<code>archive/</code>)</td><td>Updated by <code>merge.py</code></td><td>This is the combined, complete copy. The viewer reads it.</td></tr>
     </tbody>
   </table>
@@ -306,12 +313,14 @@ aside.ok{background:var(--ok-soft)}
   <h3>Questions that come up</h3>
   <ul>
     <li><b>Should a new capture or zip replace the older one?</b> No. The newer file does not contain the older one's messages or files. Replacing an older file before it is merged loses that part of the history.</li>
-    <li><b>Can I rename a zip, or move it to another folder?</b> No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and <code>merge.py</code> looks for it there. If the browser adds <code> (1)</code> to a name, the same run was saved twice: delete the copy with <code> (1)</code>.</li>
+    <li><b>Can I rename a zip, or move it to another folder?</b> No: keep the name and keep it in the same folder as its capture file. The capture file records the zip's exact name and <code>merge.py</code> looks for it there. A name that ends in <code> (1)</code> need not be a spare copy: the browser adds a number when a name is taken, and the capture file records the name the file got. Leave the files as they are and merge.</li>
     <li><b>Do I need to put the zips together?</b> No. Merge them all at once; each attachment ends up once in <code>archive/conversations/&lt;name&gt;_&lt;id&gt;/attachments/</code>.</li>
     <li><b>When can I delete files?</b> After <code>merge.py</code> has imported them (<code>--move</code> does it for you). The archive then holds everything.</li>
-    <li><b>A file from a run went missing before I merged it.</b> <b>Since last save</b> starts from the last run the panel recorded, not from the files on your computer, so it will not fetch that period again. Save that period again with <b>From / to</b> dates covering it, then merge.</li>
-    <li><b>A run stopped part way (limit, cancel, error).</b> The starting point does not move, so the next <b>Since last save</b> covers the same period again.</li>
-    <li><b>Another browser or profile?</b> The starting point is stored in the extension's storage in this profile. Elsewhere, import <code>archive/restore-watchlist.json</code> on the Watch list tab, or use <b>From / to</b> dates for the first save.</li>
+    <li><b>A file from a run went missing before I merged it.</b> Merge once without it. The Watch list tab then shows <b>Not in your archive</b> with the dates, and <b>Save them again with the next update</b>. For a conversation that is not on the watch list, save the dates again with <b>From / to</b>.</li>
+    <li><b>A run stopped part way (cancel, error, too many threads or calls).</b> The starting point does not move, so the next <b>Since last save</b> covers the same period again. When a limit stopped it, the panel also remembers what you asked for. What is missing then shows under <b>Not saved</b>.</li>
+    <li><b>What does "Not saved" on a card mean?</b> You saved two periods and not what lies between them, or a save reached the message limit. An update saves what the limit left, and asks once before it saves what lies between two periods. <b>Get them</b> saves it whenever you like.</li>
+    <li><b>What does "Not downloaded" on a card mean?</b> Slack did not give the panel some attachments. The card says how many the next update tries again. <b>Get them</b> asks for all of them, also when updates save details only. When Slack says that one was deleted, or that the plan hides it, it goes off the card, and the result of that update says so.</li>
+    <li><b>Another browser or profile?</b> The starting point is stored in the extension's storage in this profile. Elsewhere, import <code>archive/restore-watchlist.json</code> on the Watch list tab, or use <b>From / to</b> dates for the first save. To take everything the panel keeps, use <b>Export everything</b> and <b>Import everything</b> in <b>Settings</b>.</li>
   </ul>
 </section>
 
@@ -321,8 +330,9 @@ aside.ok{background:var(--ok-soft)}
   <ul>
     <li>The bar at the top of the panel shows the requests sent to Slack today against the daily limit (2,000 by default), in all tabs. Attachments and sign-in checks count too.</li>
     <li>Calls are paced about 1.3 seconds apart, varied randomly by up to 40%. When Slack asks the tool to slow down, it waits as long as Slack says.</li>
-    <li>If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a <b>partial</b> file and offers <b>Resume</b>. Resume continues where it stopped and saves a second file; <code>merge.py</code> removes the overlap.</li>
-    <li>If a run reaches the <b>messages per run</b> limit (10,000), it keeps the newest messages and says so. Save the older part with a date range that ends where it stopped.</li>
+    <li>If a run reaches a limit (calls per run, threads per run, the daily cap), it saves what it has as a <b>partial</b> file and offers <b>Resume</b>. Resume continues where it stopped, also in the middle of a long thread, and saves a second file; <code>merge.py</code> removes the overlap.</li>
+    <li>If a run reaches the <b>messages per run</b> limit (10,000), it keeps the newest messages and says so. After a save from the Save tab, press <b>Get the rest</b> on that message: it shows the estimate, then saves the older part with the same choices. The button is not there when an earlier save already covers that part.</li>
+    <li>A watch-list update has no such button: the next update saves the rest, as many messages at a time. <b>Save this</b> under <b>Not saved yet</b> on the Save tab saves it too.</li>
   </ul>
   <table>
     <thead><tr><th>Limit</th><th>Default</th><th>When hit</th></tr></thead>
@@ -344,6 +354,7 @@ aside.ok{background:var(--ok-soft)}
   <ul>
     <li><b>Cancel</b> stops after the current call. Then choose <b>Save what was collected</b>, <b>Keep to resume later</b>, or <b>Discard</b>.</li>
     <li>If the tab reloads or the browser closes mid-run, click the toolbar button again. The panel shows <b>Unfinished capture</b> with <b>Resume</b>, <b>Save what was collected</b>, or <b>Discard</b>.</li>
+    <li>One Slack tab at a time saves for you. While it does, the panel in another tab says so and leaves that save alone. If you close the first tab before it is done, the other one offers the unfinished capture.</li>
   </ul>
 </section>
 
@@ -353,8 +364,8 @@ aside.ok{background:var(--ok-soft)}
   <ul>
     <li>A chart of Slack calls per day for the last 14 days, with the daily cap line.</li>
     <li>One card per run: status, conversation, when, range, time taken, and counts (messages, replies, threads, attachments saved, API calls, slow-downs, errors).</li>
-    <li><b>Files saved to your computer</b> on each card lists the capture file and the attachments zip (or each attachment file), with <b>Copy path</b>, <b>Copy all paths</b>, <b>Copy merge command</b> and, on macOS, <b>Copy Finder command</b> (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default <code>~/Downloads</code>), in its <code>chat-export</code> subfolder; if a file of the same name already existed, the browser adds a number such as (1). The merge command uses the <b>Tool folder</b> set in Settings; when it is blank, run the command from the tool folder.</li>
-    <li><b>Your exports</b> lists watch-list and history exports you saved, with Copy path.</li>
+    <li><b>Files saved to your computer</b> on each card lists the capture file and the attachments zip (or each attachment file), with <b>Copy path</b>, <b>Copy all paths</b>, <b>Copy merge command</b> and, on macOS, <b>Copy Finder command</b> (paste into Terminal to show the capture in Finder). Paths assume your browser saves to the downloads folder set in Settings (default <code>~/Downloads</code>), in its <code>chat-export</code> subfolder; the names listed are the ones the files got, so one ends in a number such as (1) when its name was taken. The merge command uses the <b>Tool folder</b> set in Settings; when it is blank, run the command from the tool folder.</li>
+    <li><b>Your exports</b> lists the watch-list, history and <b>Export everything</b> files you saved, with Copy path.</li>
     <li>Web pages cannot open files on your computer, so the panel offers paths to copy. (The extension can open one: the viewer, with <b>Open viewer</b>.) After merging, the viewer's runs table links each run's capture, attachments folder, transcript and merged messages.</li>
     <li><b>Export history JSON</b> saves the list. It lives in the browser; the permanent record is inside each capture file, and <code>merge.py</code> builds the full history from them.</li>
   </ul>
@@ -368,7 +379,7 @@ aside.ok{background:var(--ok-soft)}
   <ul class="checks"><li><label><input type="checkbox" data-t="merge-page"><span>The merge page opened, listed my captures and merged them.</span></label></li></ul>
   <div class="code" data-cmd="mergePage" data-rel="1" data-label="Open the merge page"></div>
   <h3>Automatically (macOS)</h3>
-  <p>Double-click <b>Automatic merging on or off.command</b> in the tool folder (macOS; elsewhere schedule <code>python3 auto_merge.py</code>, which merges once and exits). A background job then watches the save folder: when a capture lands there (and every 30 minutes), it waits for downloads to finish, merges with <code>--move --markdown</code> and shows a notification with what it added. After <b>Update all since last save</b>, the archive and viewer are up to date a minute later. A capture whose zip has not arrived stays until the zip lands. Results are also in <code>_local/auto-merge.log</code>. Double-click the same file to turn it off; after changing folders on the merge page, turn it off and on again.</p>
+  <p>Double-click <b>Automatic merging on or off.command</b> in the tool folder (macOS; elsewhere schedule <code>python3 auto_merge.py</code>, which merges once and exits). A background job then watches the save folder: when a capture lands there (and every 30 minutes), it waits for downloads to finish, merges with <code>--move --markdown</code> and shows a notification with what it added. After <b>Update all since last save</b>, the archive and viewer are up to date a minute later. For this, set the save folder on the merge page to <code>chat-export</code> in your downloads folder. With the whole downloads folder it can take up to 30 minutes. A capture whose zip has not arrived stays until the zip lands. Results are also in <code>_local/auto-merge.log</code>. Double-click the same file to turn it off; after changing folders on the merge page, turn it off and on again.</p>
   <ul class="checks"><li><label><input type="checkbox" data-t="auto-merge"><span>Automatic merging is on and a capture was merged without my opening anything.</span></label></li></ul>
   <h3>In a terminal</h3>
   <p>Run after one or more captures. It reads <code>chatexport_*.json</code> (and <code>slackbackup_*.json</code>, the name before v1.5.0) from your downloads folder (including the <code>chat-export</code> subfolder the extension saves into) and writes the archive (by default <code>archive/</code> next to <code>merge.py</code>).</p>
@@ -404,16 +415,36 @@ aside.ok{background:var(--ok-soft)}
   <ul class="checks"><li><label><input type="checkbox" data-t="open-viewer"><span><b>Open viewer</b> opened my viewer from the panel on real Slack.</span></label></li></ul>
   <ul>
     <li><b>Filters</b> at the top apply to everything: conversations, dates (with presets), person, and text search.</li>
+    <li><b>Possibly deleted messages</b>, beside the filters: <b>Show and mark</b> (the default) or <b>Hide</b>. Hiding leaves them out of the transcript, the counts and everything you share, and the page says how many are hidden. Nothing is removed from the archive. The viewer remembers your choice in that browser.</li>
+    <li><b>App messages, link previews and forwarded messages</b> show what they say under the message: an alert's title, text and fields, the site, title and start of the description of a link preview, and the author, place, time, text and file names of a forwarded message. The names of buttons and menus are shown, but they cannot be used here. Pictures from the internet are never loaded; where a picture is the content, its address is a link. Very long content is cut and says how much was left out; the description of a link preview only ends in <code>...</code>. Search finds this text, and the transcripts, the files for AI assistants and everything you share hold it too. For an archive you already have, merge once, with readable transcripts switched on if you use them. An app message that was changed says how many earlier versions are kept.</li>
+    <li><b>Files that Slack no longer hands over</b> have no name. The viewer and the transcripts say what they are instead: <b>File deleted in Slack</b>, <b>File hidden by the storage limit of the Slack plan</b>, or <b>File with no name</b>. Such a file is a link only where the archive holds an address for it.</li>
+    <li><b>People from another company</b> in a channel shared through Slack Connect are marked <b>From another company</b>, in the viewer, the transcripts, the files for AI assistants and everything you share. They are marked only where the saved messages prove it. In an Enterprise Grid nobody is marked, and nobody is in a conversation that was saved from both companies, so a missing mark does not show that someone is from your company.</li>
+    <li><b>Your direct message with yourself</b> is shown as <b>Notes to yourself</b>, with your name. Its folder keeps its name.</li>
     <li><b>Totals</b> for the current filters.</li>
     <li><b>Activity over time</b>: messages per week (per month for long spans), stacked by conversation. Hover for counts, click a bar to zoom to that period, click a legend item to hide or show a conversation. <b>Show as a table</b> gives the numbers.</li>
     <li><b>When people post</b>: weekday by hour.</li>
     <li><b>Most active people</b>: click a name to filter to that person.</li>
     <li><b>Biggest threads</b>: click to read the thread in Messages.</li>
     <li><b>Conversations</b>: click to read it in Messages.</li>
-    <li><b>Coverage and captures</b>: for each conversation, which date ranges have been captured (gaps are visible) and each capture run; the full run list is in the table below it.</li>
-    <li><b>Messages</b> (pick it in the left nav; <b>Insights</b> holds the charts): conversations grouped into Channels and Direct messages on the left; in the middle a header with <b>Jump to a month</b>, <b>Newest ↓</b>, <b>Open all threads</b> and <b>Details</b>, and a transcript that opens at the newest messages and is laid out month, day, then person, with initials per person, mentions as tags, emoji, file cards, reaction chips, thread bars and Slack notices as one quiet line; on the right, Details: facts, messages by month (click to jump), people (click to filter), biggest threads and latest files (click to go there).</li>
+    <li><b>Coverage and captures</b>: for each conversation, which periods are saved in full (the bars) and each capture run (the dots); the full run list is in the table below it. Where there is no bar, the archive cannot say that every message of that time was saved, also when a run covered it but stopped early, was cancelled or saved one thread only. A save that ran up to its own time has its bar end at the newest message it found, so the bar stops before the dot. A bar is about the messages in the conversation itself, so a save without thread replies has its bar too.</li>
+    <li><b>Messages</b> (pick it in the left nav; <b>Insights</b> holds the charts): conversations grouped into Channels and Direct messages on the left; in the middle a header with <b>Jump to a month</b>, <b>Newest ↓</b>, <b>Open all threads</b>, <b>Share</b> and <b>Details</b>, and a transcript that opens at the newest messages and is laid out month, day, then person, with initials per person, mentions as tags, emoji, file cards, reaction chips, thread bars and Slack notices as one quiet line, with what is attached to them below; on the right, Details: facts, messages by month (click to jump), people (click to filter), biggest threads and latest files (click to go there).</li>
     <li><b>Pictures</b>: saved images show as previews in the transcript. Click one to enlarge it; arrow keys or the side buttons step through the pictures shown; Esc or a click outside closes it; <b>Open full size</b> opens the file.</li>
   </ul>
+  <h3>Sharing a conversation</h3>
+  <p>Open the conversation in Messages and press <b>Share</b>. A window shows what will go out before anything does: the number of messages, the dates, the people, the filters that are on, and what is left out. <b>Copy</b> puts the conversation on the clipboard, to paste into a document, a mail or a chat. <b>Save as Markdown</b> saves it as a text file named after the conversation and its dates. <b>Print or save as PDF</b> opens the browser's print window with just what is being shared, threads open and saved pictures shown; choose Save as PDF there for a file. Above 2,000 messages it asks first. The person who receives it needs no tool.</p>
+  <p><b>Save as CSV</b> makes a table for Excel or Google Sheets, to sort and count: one row for each message or reply, with its time and that time's offset from UTC, the author, the text, file names, reactions and marks. A CSV holds only the messages, so the notes about filters and what was left out are not in it. So that a message cannot run as a formula, an apostrophe goes in front of <code>=</code>, <code>+</code>, <code>-</code> and <code>@</code> wherever a spreadsheet could take them for the start of a cell, which also shows on a line such as <code>- first point</code>.</p>
+  <p><b>Save as web page</b> makes one <code>.html</code> file to send to someone who wants to read it: it opens in any browser, holds its own layout, the same as in print, and loads nothing from the internet. It says what Copy says. Pictures and files are given by name.</p>
+  <p><b>Save as JSON</b> is for another program to read: the messages with names filled in, times as text with their offset from UTC and each message's own time stamp, with no paths, email addresses or addresses of files in Slack. It is a copy of a part of the archive, so <code>merge.py</code> does not take it back: when such a file is in the save folder, it says so, adds nothing and leaves the file where it is.</p>
+  <p>To share one thread, press <b>Share thread</b> beside it, folded or not. It goes out whole, first message and replies, and the filters work as below: you can choose only the matching messages, and dates are a limit unless you ask for the whole thread.</p>
+  <ul>
+    <li><b>It follows the filters at the top</b>, and holds every message that fits them, also the ones the page has not loaded yet.</li>
+    <li><b>With a person or a text filter on</b>, matching messages go out with their whole threads. Choose <b>Only the matching messages</b> to leave out the rest of each thread.</li>
+    <li><b>With dates set</b>, nothing from outside them goes out. When a thread began earlier, a line says on which day. Tick <b>Include whole threads, also outside these dates</b> to add the rest of those threads.</li>
+    <li><b>You choose what goes with it</b>: file names, reactions, Slack's notices (joins, renames), and messages possibly deleted in Slack. Those are marked, and leaving them out here does not change the setting beside the filters.</li>
+    <li><b>Files go out by name only</b> (printing also shows saved pictures; untick <b>File names</b> to leave both out), never the files themselves, their place on your computer or their address in Slack. A picture that an app showed from Slack goes out by its title. Links written in the text of a message stay. Times are in your computer's time zone, which the copy names.</li>
+    <li>For direct messages, group messages and private channels, the window reminds you to check that the people in them are happy for you to share.</li>
+  </ul>
+  <p>If the browser does not allow copying, the window shows all of the text, selected, for you to copy by hand.</p>
   <p>To browse captures without clearing the folder they are in, merge without <code>--move</code>. The originals stay put, and merging again later skips what is already in.</p>
   <div class="code" data-cmd="mergeBrowse" data-rel="1" data-label="Build or refresh the archive from your captures folder and open the viewer (keeps the originals)"></div>
 </section>
@@ -426,17 +457,27 @@ aside.ok{background:var(--ok-soft)}
   <table>
     <thead><tr><th>Give it</th><th>When</th></tr></thead>
     <tbody>
-      <tr><td><code>recent-conversations.md</code></td><td>Questions about the last 30 days. Small enough to attach to a chat in most cases.</td></tr>
-      <tr><td><code>all-conversations.md</code></td><td>Anything across the whole history. Every saved message, one per line.</td></tr>
+      <tr><td><code>recent-conversations.md</code></td><td>Questions about the last 30 days, or the number you chose. Small enough to attach to a chat in most cases.</td></tr>
+      <tr><td><code>all-conversations.md</code></td><td>Anything across the whole history. Every saved message you did not leave out, one per line.</td></tr>
       <tr><td>One folder's <code>conversation.md</code></td><td>One conversation only, or to keep the rest out.</td></tr>
     </tbody>
   </table>
-  <p>Both files start with how to read them and a table of every conversation with the line it starts at. Each line carries its date, conversation and author, so one search result makes sense by itself.</p>
-  <div class="code msg" data-cmd="aiPromptRecent" data-label="Instructions to paste: the last 30 days"></div>
+  <p>Both files start with how to read them and a table of their conversations with the line each starts at. Each line carries its date, conversation and author, so one search result makes sense by itself.</p>
+  <div class="code msg" data-cmd="aiPromptRecent" data-label="Instructions to paste: the recent days"></div>
   <div class="code msg" data-cmd="aiPrompt" data-label="Instructions to paste: everything"></div>
   <div class="code" data-cmd="aiSize" data-rel="archive" data-label="Check the size of both files"></div>
   <p>A file's size in bytes divided by 4 is roughly its number of tokens: 400 KB is about 100,000. If the full file is more than your assistant can read at once, use an assistant that can search files on your computer, or give it the recent file.</p>
-  <aside class="warn">The files hold other people's messages, <b>including direct messages</b>. Use only an assistant you are allowed to share them with, and check your workspace's rules. They are only as recent as each conversation's last save, which the table shows.</aside>
+  <h3>Choosing what goes into these two files</h3>
+  <p>Everything you have saved goes in until you change it. On the merge page, under <b>Files for AI assistants</b>, you can:</p>
+  <ul>
+    <li><b>Leave out all direct messages and group messages.</b> This covers new ones too. A conversation whose kind the archive does not know is left out with them, to be on the safe side.</li>
+    <li><b>Leave out single conversations:</b> untick them in the list.</li>
+    <li><b>Set how many days</b> <code>recent-conversations.md</code> covers (30 unless you change it).</li>
+  </ul>
+  <p>Press <b>Save choice</b>. It takes effect at once when the two files are already there, and otherwise at the next merge with readable transcripts. The choice belongs to the archive and is saved in it, as <code>ai-files-choice.json</code>, so the merge page, automatic merging, a Terminal run and a renamed channel all follow it. If the choice was changed in another tab or window since the page showed it, <b>Save choice</b> changes nothing and the page shows the new one. The top of each file says how many conversations were left out, not which.</p>
+  <p>The choice changes these two files only. Every <code>conversation.md</code>, <code>messages.json</code>, <code>raw/</code> and the viewer still hold everything, so <b>do not give an assistant the whole archive folder</b> when something must stay out: give it one of the two files. A file you already attached or copied somewhere else is not changed.</p>
+  <p>If <code>ai-files-choice.json</code> is damaged, a merge does not write the two files and says so; the ones from before stay as they are. Choose again on the merge page and save (the damaged file is kept beside the new one), or delete it to put everything in again. The page cannot show your earlier choice then: it leaves out only direct messages and group messages, so untick the other conversations again first.</p>
+  <aside class="warn">Unless you leave them out, the files hold other people's messages, <b>including direct messages</b>. Use only an assistant you are allowed to share them with, and check your workspace's rules. They are only as recent as each conversation's last save, which the table shows.</aside>
 </section>
 
 <!-- ============ WHERE ============ -->
@@ -447,11 +488,27 @@ aside.ok{background:var(--ok-soft)}
     <tbody>
       <tr><td>Capture files and the attachments zip (or attachment files)</td><td><code>chat-export</code> inside your browser's downloads folder until merged (and removed with <code>--move</code> once the archive has every file)</td></tr>
       <tr><td>The archive</td><td><code>archive/</code> next to <code>merge.py</code>, or the <code>--archive</code> folder; original captures kept unchanged in <code>archive/raw/</code></td></tr>
-      <tr><td>Panel settings, history, watch list, names cache, unfinished run</td><td>The extension's own storage, which survives the browser clearing site data on close (Settings &gt; <b>Forget all local data</b> clears it)</td></tr>
+      <tr><td>Panel settings, history, watch list, since-last-save points, names cache, unfinished run</td><td>The extension's own storage, which survives the browser clearing site data on close (Settings &gt; <b>Forget all local data</b> clears it)</td></tr>
       <tr><td>Watch list backup with where each conversation left off</td><td><code>archive/restore-watchlist.json</code>, written by every merge; restore it with <b>Import JSON</b> on the Watch list tab</td></tr>
-      <tr><td>The Slack session token</td><td>Only in the Slack tab's memory, until you unload the panel or reload the tab. Never saved anywhere.</td></tr>
+      <tr><td>The Slack session token</td><td>Only in the Slack tab's memory, until you unload the panel, reload the tab or press <b>Forget all local data</b>. Never saved anywhere.</td></tr>
     </tbody>
   </table>
+  <h3>Forgetting everything</h3>
+  <p><b>Settings</b> &gt; <b>Forget all local data</b> clears what the tool keeps in the browser, for every workspace and account: settings, history, watch list, starting points, names, any unfinished capture and your answer to the first question. It also clears the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in held in the tab. Then it asks the first question again.</p>
+  <ul>
+    <li>Today's count of requests to Slack stays, and so do the files you saved.</li>
+    <li>It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet.</li>
+    <li>It cannot see an unsaved update in another tab. Save or discard it there first, or it can write some of this back.</li>
+  </ul>
+  <h3>Removing the tool and everything it made</h3>
+  <ol>
+    <li>On macOS, turn automatic merging off with the same <code>.command</code> file that turned it on. Remove a schedule that you made yourself.</li>
+    <li>Press <b>Forget all local data</b>. Then remove the extension on <code>chrome://extensions</code>.</li>
+    <li>Delete the archive and the <code>chat-export</code> folder in your downloads folder.</li>
+    <li>Delete the tool folder. Its <code>_local/</code> holds the folders that the merge page remembers and the log of automatic merging. Its <code>extension/</code> holds a copy of your watch list.</li>
+    <li>Delete what you shared from the viewer or saved with <b>Export everything</b>, <b>Export JSON</b> or <b>Export history JSON</b>, wherever you put it. Copies in a backup or a cloud folder stay until you delete them there. Copies that you gave to others stay with them.</li>
+  </ol>
+  <p>The viewer remembers in the browser only whether it hides possibly deleted messages. This page remembers its ticks and paths there. Neither holds messages.</p>
 </section>
 
 <!-- ============ SETTINGS ============ -->
@@ -466,8 +523,8 @@ aside.ok{background:var(--ok-soft)}
       <tr><td>Threads per run</td><td>400</td><td></td></tr>
       <tr><td>API calls per run</td><td>800</td><td></td></tr>
       <tr><td>Requests to Slack per day</td><td>2,000</td><td>API calls, attachments and sign-in checks, in all tabs</td></tr>
-      <tr><td>Max size per file</td><td>25 MB</td><td></td></tr>
-      <tr><td>Max files per run</td><td>250 MB</td><td></td></tr>
+      <tr><td>Max size per file</td><td>25 MB</td><td>At most 1,000 MB</td></tr>
+      <tr><td>Max files per run</td><td>250 MB</td><td>All the files of one save together. At most 1,000 MB</td></tr>
       <tr><td>Re-check the N days before the last save</td><td>14</td><td>Each update reads them again for new threads, replies, edits and deletions; 0 turns it off</td></tr>
       <tr><td>Ask before runs longer than</td><td>2 min</td><td>Watch-list updates only</td></tr>
       <tr><td>API address override</td><td>blank</td><td>Only if Test connection fails (see Troubleshooting)</td></tr>
@@ -487,6 +544,10 @@ aside.ok{background:var(--ok-soft)}
     <thead><tr><th>What you see</th><th>What to do</th></tr></thead>
     <tbody>
       <tr><td>Slack looks wrong with the panel docked</td><td>Settings &gt; Panel &gt; Position: <b>Docked on the right, on top of Slack</b>, or float it with <b>⇱</b>. Reloading the Slack tab undoes the docking completely.</td></tr>
+      <tr><td><b>That is not a link to a Slack message or conversation</b></td><td>In Slack, use <b>Copy link</b> on a message, or press <b>Clear</b> to use the open conversation.</td></tr>
+      <tr><td><b>This is too much for one zip file</b></td><td>Nothing was recorded as saved. Discard it, then save a shorter date range, or fewer conversations at a time.</td></tr>
+      <tr><td><b>Could not forget</b></td><td>A save or an update is running, or is not saved yet. Wait for it, or save or discard it, then press <b>Forget all local data</b> again.</td></tr>
+      <tr><td><b>The replies of ... threads could not be fetched</b></td><td>Slack refused them this time. The next two updates try again. After that, press <b>Get them</b> on the watch-list card.</td></tr>
       <tr><td>Clicking a name in Conversations does not switch Slack</td><td>The panel offers <b>Open in a new tab</b>; or use <b>↗</b>. Slack may not follow address changes made from outside.</td></tr>
       <tr><td>Typing or pasting into the panel ends up in Slack's message box</td><td>Press <b>Paste</b> next to the link box, or use <b>Find a conversation</b>, and report it as an issue.</td></tr>
       <tr><td>The panel does not show the open group DM</td><td>Slack's DMs list does not put the conversation in the address. Use <b>Find a conversation</b>, or <b>Copy link</b> on a message and paste it.</td></tr>
@@ -498,8 +559,8 @@ aside.ok{background:var(--ok-soft)}
       <tr><td><b>Your Slack organisation restricts this kind of access</b></td><td>Stop. This needs an admin; do not work around it.</td></tr>
       <tr><td><b>You are not a member of that channel</b></td><td>Join the channel or skip it.</td></tr>
       <tr><td>Attachments show <b>linked_only</b> in the capture</td><td>Slack doesn't hold these files, only a link to them (Google Drive, for example). The panel lists them and never requests them. Open the message in Slack to follow the link.</td></tr>
-      <tr><td>Attachments show <b>failed</b> in the capture</td><td>Slack's file server refused the download from the Slack tab. It may also have sent the panel to another address, which it does not follow. The message after a save says how many. The capture still lists every file with its Slack link; use Details only for that conversation.</td></tr>
-      <tr><td><b>A capture is running in another Slack tab</b></td><td>Wait for it, or run anyway (both share the same limits).</td></tr>
+      <tr><td>Attachments show <b>failed</b> in the capture</td><td>Slack's file server refused the download from the Slack tab. It may also have sent the panel to another address, which it does not follow. The message after a save says how many. The next two updates that save such files try again, and the merge then adds the file to its message. After that, press <b>Get them</b> on the watch-list card. The capture still lists every file with its Slack link. If it goes on, use Details only for that conversation.</td></tr>
+      <tr><td><b>A capture is running in another Slack tab</b>, or <b>Another Slack tab is saving ... now</b></td><td>Wait until that tab is done, or press <b>Cancel</b> there. If you close it, this tab offers what it had collected. When the other tab saves for another account, you can also run here anyway (both share the same limits).</td></tr>
       <tr><td>Panel gone after reload</td><td>Click the toolbar button again. Unfinished work is offered for resume.</td></tr>
       <tr><td><b>The browser does not let this extension open files on your computer yet</b></td><td>Press <b>Open its settings</b>, turn on <b>Allow access to file URLs</b>, go back to Slack, click the toolbar button and try again.</td></tr>
       <tr><td><b>There is no viewer to open yet</b></td><td>Merge once with <code>merge.py</code> 1.4.0 or later. If the archive has moved, merge again.</td></tr>
@@ -508,6 +569,18 @@ aside.ok{background:var(--ok-soft)}
       <tr><td><b>... was not saved</b> after a capture</td><td>A Save dialog was cancelled or the disk refused the file. Nothing was recorded; save again. To stop the dialogs, turn off <b>Ask where to save each file</b> in the browser's download settings.</td></tr>
       <tr><td><b>The extension was reloaded or updated</b></td><td>The panel in this tab stopped, because it can no longer store anything. Press the toolbar button for a new panel, which offers the unfinished save. To keep what the old panel still holds, press <b>Save to the downloads folder</b> in it and move that file into <code>chat-export</code>. It does not count as saved.</td></tr>
       <tr><td><b>The extension did not confirm that ... was saved</b></td><td>The extension answered with an error, or not at all, often because it was just updated or reloaded. Nothing was recorded. Press the extension's toolbar button, then <b>Resume</b> or <b>Save what was collected</b>.</td></tr>
+      <tr><td>The merge says <b>skip ...</b> and a reason</td><td>That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with <b>From / to</b> dates.</td></tr>
+      <tr><td>The merge says <b>kept ...</b> and a reason</td><td>The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished.</td></tr>
+      <tr><td>The merge says that a record or a copy in the archive <b>was damaged</b></td><td>Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in <code>archive/raw/</code>. The damaged file is kept beside it, with <code>.damaged-1</code> after its name. If the line names captures it could not use, what only they held is missing: save that period again with <b>From / to</b> dates, or put those files back into <code>archive/raw/</code> from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too.</td></tr>
+      <tr><td>The merge says that <b>the extension is newer than the merge scripts</b></td><td>The browser extension was updated and <code>merge.py</code> was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension (<b>Updating to a newer version</b>).</td></tr>
+      <tr><td>The merge says that <b>the files for AI assistants were not made</b></td><td>The saved choice of what goes into them is damaged. Everything else was merged. Choose again on the merge page and press <b>Save choice</b> (see <a href="#ai">Folders, and files for AI assistants</a>).</td></tr>
+      <tr><td>Automatic merging says <b>Nothing was merged</b> and mentions settings</td><td>Its settings file could not be read. Open the merge page, check both folders, and merge once.</td></tr>
+      <tr><td><b>The extension stopped answering</b></td><td>The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then <b>Resume</b>.</td></tr>
+      <tr><td><b>Whose are these?</b></td><td>Data stored by a version before 1.5.4 does not say which workspace it belongs to. Tick the conversations of the workspace on the screen, and the unfinished save if it is yours. The rest are offered when you open the panel in another one. Nothing is deleted.</td></tr>
+      <tr><td><b>This browser is not signed in to the workspace in the address</b></td><td>You signed out of it, perhaps in another tab. Sign in again in Slack, then press <b>Test connection</b> at the top of the panel.</td></tr>
+      <tr><td><b>... without a starting point, because the file does not say who saved them</b></td><td>Several people saved into that archive, and some captures do not name anyone. Their starting points could be someone else's, so they are not used. The first update asks, then saves everything.</td></tr>
+      <tr><td><b>Left out the starting point of ...: it has a date that cannot be right</b></td><td>The file has a date in the future. With it, updates would skip messages, so it is not used.</td></tr>
+      <tr><td>The watch list is empty after loading the extension</td><td>A new extension, or one loaded from a different folder, starts empty. Press <b>Restore from your last merge</b> on the Watch list tab, or import <code>archive/restore-watchlist.json</code>.</td></tr>
       <tr><td>The panel never appears, or appears unstyled</td><td>Slack's page security rules may be blocking it. Check the DevTools Console for a <b>TrustedHTML</b> or <b>Content Security Policy</b> message and include it in an issue (template below).</td></tr>
     </tbody>
   </table>
@@ -529,7 +602,7 @@ aside.ok{background:var(--ok-soft)}
   <p>The extension itself works on Slack only. To try it by hand on the mock, run <code>node tests/extension_for_mock.mjs</code>, load the folder it names, open <code>http://127.0.0.1:8765/client/T0MOCK/C0MOCK1?noload=1</code> and click the toolbar button; captures then go to <code>chat-export</code> in your downloads folder, like real ones. Use a separate browser profile, so the two copies do not get mixed up.</p>
   <p>To test the extension end to end, run this from the tool folder (Node 18+ and Google Chrome; it starts the mock itself, in a throwaway headless Chrome profile). It runs 86 checks against the mock. With <code>PROMPT=1</code> it simulates a browser that asks where to save each file, and runs 44 checks:</p>
   <div class="code" data-cmd="extTest" data-lang="bash" data-label="Run from the tool folder"></div>
-  <div class="code" data-cmd="extTestPrompt" data-lang="bash" data-label="Run from the tool folder: browser that asks where to save"></div>
+  <div class="code" data-cmd="extTestPrompt" data-lang="bash" data-label="Run from the tool folder: browser that asks where to save" data-label-win="Run in PowerShell, from the tool folder: browser that asks where to save"></div>
   <p><a href="../CONTRIBUTING.md">CONTRIBUTING.md</a> lists the mock's options for testing specific behaviour.</p>
 </section>
 
@@ -538,7 +611,7 @@ aside.ok{background:var(--ok-soft)}
   <div class="head"><h2>Not proven yet 🧪</h2></div>
   <aside class="ok">✅ Confirmed on a real workspace, with versions before 1.1.0 that ran as a DevTools Snippet: Slack's page security rules allowed the panel, the panel found the session and connected, and a full capture ran, with thread replies and attachments. Attachments saved as one zip per capture, with <code>README.txt</code> and <code>manifest.json</code> inside, on several conversations. A group DM opened from Slack's DMs list was found with <b>Find a conversation</b> and saved in full.</aside>
   <aside class="ok">✅ Confirmed on a real workspace with the extension (version 1.2.4, in Edge): a watch list brought up to date since the last save, with thread replies and images, and merged, some of it by automatic merging.</aside>
-  <aside class="note">One file per update is confirmed on a real workspace, docking with Slack made narrower was seen working (1.2.3), and the files for AI assistants were made from a real archive (1.5.0). Tested on the mock only: version 1.7.0 itself, most of what is new since 1.4.1, <b>Open viewer</b> (1.4.0) and reading the days before the last save again (1.4.1).</aside>
+  <aside class="note">One file per update is confirmed on a real workspace, docking with Slack made narrower was seen working (1.2.3), and the files for AI assistants were made from a real archive (1.5.0). Tested on the mock only: versions 1.7.0 and 1.8.0 themselves, most of what is new since 1.4.1, such as sharing from the viewer, <b>Open viewer</b> (1.4.0) and reading the days before the last save again (1.4.1).</aside>
   <p>Tested on the mock only: docking on top of Slack, opening a conversation in Slack from the panel, and the items below. Docking and opening a conversation have their own ticks in Open the panel and Conversations tab. Tick each item once your own real runs confirm it. Reports from real use are welcome (see <a href="../CONTRIBUTING.md">CONTRIBUTING.md</a>).</p>
   <h3>Tested on the mock only</h3>
   <ul class="checks">
@@ -615,14 +688,14 @@ aside.ok{background:var(--ok-soft)}
     mergeBasic: () => mergeCmd('--open'),
     mergeTidy: () => mergeCmd('--move --markdown --open'),
     aiPrompt: () => aiText('all-conversations.md', 'My Slack conversations'),
-    aiPromptRecent: () => aiText('recent-conversations.md', 'My Slack conversations from the last 30 days'),
+    aiPromptRecent: () => aiText('recent-conversations.md', 'My recent Slack conversations'),
     aiSize: () => (WIN ? 'dir ' : 'ls -lh ') + archivePath('*-conversations.md'),
     openViewer: () => show(archivePath('viewer.html')),
     mockServer: () => PY + 'tests/mock_slack_server.py',
     mockUrl: () => 'http://localhost:8765/client/T0MOCK/C0MOCK1',
     mockMerge: () => PY + 'merge.py --inbox tests/out --archive tests/archive --open',
     extTest: () => 'node tests/test_extension.mjs',
-    extTestPrompt: () => 'PROMPT=1 node tests/test_extension.mjs',
+    extTestPrompt: () => WIN ? "$env:PROMPT='1'; node tests/test_extension.mjs; $env:PROMPT=''" : 'PROMPT=1 node tests/test_extension.mjs',
     mergeBrowse: () => mergeCmd('--markdown --open', saves() || DEFAULT_SAVES),
     mergeFolder: () => mergeCmd('--move --markdown --open', saves() || DEFAULT_SAVES),
     adminMsg: () =>

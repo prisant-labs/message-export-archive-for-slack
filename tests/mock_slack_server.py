@@ -21,9 +21,11 @@ Extra endpoints:
   POST /mock/late      a first reply, an edit and a deletion on messages already saved, nothing new otherwise
                        to the newest thread in #product-launch (for since-last-save and merge tests)
   POST /mock/ratelimit next API call answers 429 once
-  POST /mock/fault     makes chosen API calls go wrong; see fault_for()
-  POST /mock/post      adds a message or reply at a chosen time; see post()
-  GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking
+  POST /mock/fault     makes chosen API calls and file requests go wrong; see fault_for()
+  POST /mock/post      adds a message or reply at a chosen time, with a new file or one that is there already; see post()
+  POST /mock/rename    gives a channel another name: {"channel": "C0MOCK2", "name": "new-name"}
+  GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking.
+                       A file that was asked for is in it too, with the method "files" and its id
   GET  /mock/truth     what a conversation really holds: {messages: [ts], replies: {parent: [ts]}}
 
 Accounts: the page opens as Sam in Fernwood Labs. ?as=bea opens it as Bea. /client/T0TIDE/C0TIDEHQ opens Tidewater
@@ -103,6 +105,8 @@ def fault_for(method, p):
     kind: error (answers ok: false with `code`), no_cursor (says there is more, without saying how to get it),
     same_cursor (gives the same place to carry on from every time) or endless (always another page, and a new place to
     carry on from). times: how often (default 1, -1 for always).
+    A file: {"method": "files", "match": {"id": "F..."}, "kind": "error", "code": 404} answers with that HTTP status (default
+    500), and the kind web_page with a page to sign in, as Slack does when it does not give the file.
     An empty body removes every fault."""
     for f in STATE["faults"]:
         if f["method"] == method and f.get("times", 1) and all(p.get(k) == v for k, v in f.get("match", {}).items()):
@@ -111,8 +115,9 @@ def fault_for(method, p):
     return None
 
 
-def post(channel, ts, text, thread_ts=None, user="gus", file=None):
-    """Add a message, or a reply when thread_ts is given, at any time in the past."""
+def post(channel, ts, text, thread_ts=None, user="gus", file=None, same_file=None):
+    """Add a message, or a reply when thread_ts is given, at any time in the past. file: what a new file on it holds.
+    same_file: the ID of a file from another message of the conversation, shared again. Answers with the file's ID."""
     c = WS.history[channel]
     m = {"type": "message", "ts": ts, "user": ctx().users[user], "team": "T0MOCK", "text": text}
     if file:
@@ -120,6 +125,8 @@ def post(channel, ts, text, thread_ts=None, user="gus", file=None):
         WS.files[fid] = ("text/plain", file.encode())
         m["files"] = [{"id": fid, "name": f"{fid.lower()}.txt", "title": "note", "mimetype": "text/plain", "size": len(file.encode()), "user": m["user"], "mode": "hosted",
                        "is_external": False, "permalink": f"https://fernwood-labs.example.com/files/{fid}", "url_private": f"/files/{fid}/note.txt", "url_private_download": f"/files/{fid}/note.txt"}]
+    if same_file:
+        m["files"] = [next(f for x in [*c.values(), *(r for reps in WS.replies.get(channel, {}).values() for r in reps)] for f in x.get("files", []) if f["id"] == same_file)]
     if thread_ts:
         reps = WS.replies.setdefault(channel, {}).setdefault(thread_ts, [])
         reps.append(dict(m, thread_ts=thread_ts))
@@ -127,7 +134,7 @@ def post(channel, ts, text, thread_ts=None, user="gus", file=None):
         c[thread_ts].update(thread_ts=thread_ts, reply_count=len(reps), latest_reply=reps[-1]["ts"], reply_users=sorted({r["user"] for r in reps}))
     else:
         c[ts] = m
-    return {"ok": True, "ts": ts}
+    return {"ok": True, "ts": ts, "file": m["files"][0]["id"] if m.get("files") else None}
 
 
 def ctx():
@@ -404,6 +411,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, (ROOT / "extension" / "panel.js").read_bytes(), "text/javascript")
         if path.startswith("/files/"):
             fid = path.split("/")[2]
+            with LOCK:
+                STATE["log"].append({"method": "files", "id": fid})
+                fault = fault_for("files", {"id": fid})
+            if fault and fault["kind"] == "web_page":
+                return self.send(200, "<!DOCTYPE html><html><body>Sign in to Slack</body></html>", "text/html; charset=utf-8")
+            if fault:
+                return self.send(fault.get("code", 500), {"error": "file fault"})
             if fid in WS.files:
                 ctype, data = WS.files[fid]
                 return self.send(200, data, ctype)
@@ -439,6 +453,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/mock/post":
             with LOCK:
                 return self.send(200, post(**json.loads(body)))
+        if path == "/mock/rename":
+            with LOCK:
+                want = json.loads(body)
+                WS.conversations[want["channel"]]["name"] = want["name"]
+                return self.send(200, {"ok": True})
         if path == "/mock/ratelimit":
             STATE["ratelimit"] = True
             return self.send(200, {"ok": True})

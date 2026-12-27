@@ -1,11 +1,16 @@
 # #inc-sync-outage
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Saturday 31 October 2026
 
 **Pager Alerts** 20:24  
-[FIRING] Sync error rate above 2% for 5 minutes
+[FIRING] Sync error rate above 2% for 5 minutes  
+> App content  
+> Sync error rate high  
+> sync-worker error rate 4.8% (threshold 2%)  
+> Service: sync-worker  
+> Severity: P1
 
 **Ivan** 20:25  
 Ack. Looking. @oncall
@@ -44,7 +49,12 @@ Support has 6 tickets about "my trip won't save". Can I say anything yet?
 > Thanks, sending that.
 
 **Pager Alerts** 22:26  
-[RESOLVED] Sync error rate above 2% for 5 minutes
+[RESOLVED] Sync error rate above 2% for 5 minutes  
+> App content  
+> Sync error rate normal  
+> sync-worker error rate 0.3%  
+> Service: sync-worker  
+> Severity: P1
 
 **Cam Nguyen** 22:31  
 Deploying the retry helper to the worker now. It was only on the API until today.
@@ -55,7 +65,10 @@ Deployed. Unpausing the big trip in staging first.
 > **Eli** 23:16  
 > Ran the 40-member scenario on staging three times. No storm, changes arrive within two seconds.
 
-**Cam Nguyen** 23:25  
+> **Cam Nguyen** 23:25 _(also sent to the channel)_  
+> Unpausing in production. Watching.
+
+**Cam Nguyen** 23:25 _(also sent to the channel)_  
 Unpausing in production. Watching.
 
 ## Sunday 01 November 2026

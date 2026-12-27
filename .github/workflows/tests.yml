@@ -1,5 +1,7 @@
 name: Tests
 
+# A pull request is tested on all three systems. After the merge, main is tested again on Linux only, because the
+# same files have just passed on the others, and Windows and macOS machines cost more.
 on:
   pull_request:
   push:
@@ -17,9 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +37,8 @@ jobs:
         run: python tests/test_merge_periods.py
       - name: Launcher test
         run: python tests/test_launcher.py
+      - name: Random merges test
+        run: python tests/test_merge_random.py
 
   # Google Chrome and Node are part of these machines. The tests load the extension into a throwaway profile
   # and talk to a fake Slack on the machine itself, so nothing leaves it.
@@ -42,8 +46,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        suite: [test_extension, test_isolation, test_completeness, test_viewer, test_attachments]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        suite: [test_extension, test_isolation, test_completeness, test_viewer, test_attachments, test_folder_checks]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
@@ -57,3 +61,8 @@ jobs:
           python-version: "3.12"
       - name: Browser test
         run: node tests/${{ matrix.suite }}.mjs
+      - name: Extension test, in a browser that asks where to save each file
+        if: ${{ !cancelled() && matrix.suite == 'test_extension' }}
+        env:
+          PROMPT: "1"
+        run: node tests/test_extension.mjs

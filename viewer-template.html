@@ -49,6 +49,7 @@
   .filters input, .filters select, .filters button { font: inherit; padding: 5px 8px; border: 1px solid #c8c8c8; border-radius: 6px; background: #fff; color: var(--text); }
   .filters button { cursor: pointer; }
   .filters button:hover { background: #f0f0f0; }
+  .filters button.link { border: 0; padding: 0; background: none; color: var(--accent-dark); text-decoration: underline; }
   .filters .on { background: #eef4fc; border-color: var(--accent); }
   .filters input[type=search] { width: 220px; }
   .dd { position: relative; }
@@ -137,15 +138,23 @@
   .tag { font-size: 11px; color: #555; border: 1px solid #ddd; border-radius: 9px; padding: 0 7px; background: #fafafa; }
   .tag.app-tag { color: #46309e; border-color: #d9d0fa; background: #f4f1fe; }
   .tag.warn { color: #8a5a00; border-color: #f2d27a; background: #fff8e3; }
-  .msg .body { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px; font-size: 14.5px; line-height: 1.55; color: #1f2328; }
-  .msg code { background: #f3f4f6; border: 1px solid #e6e7ea; border-radius: 4px; padding: 0 4px; font-size: 12.5px; color: #b3261e; }
-  .msg pre { background: #f6f7f9; border: 1px solid #e6e7ea; border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; margin: 4px 0; }
-  .msg a { color: var(--accent-dark); }
-  .msg mark { background: #fff1a8; padding: 0 1px; border-radius: 2px; }
+  .msg .body, .att .body { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; margin-top: 2px; font-size: 14.5px; line-height: 1.55; color: #1f2328; }
+  .msg code, .att code { background: #f3f4f6; border: 1px solid #e6e7ea; border-radius: 4px; padding: 0 4px; font-size: 12.5px; color: #b3261e; }
+  .msg pre, .att pre { background: #f6f7f9; border: 1px solid #e6e7ea; border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre-wrap; font-size: 12.5px; margin: 4px 0; }
+  .msg a, .att a { color: var(--accent-dark); }
+  .msg mark, .att mark { background: #fff1a8; padding: 0 1px; border-radius: 2px; }
   .quote { display: inline-block; width: 100%; border-left: 3px solid #d5d8dd; padding-left: 10px; color: #444; }
   .mention { color: #1b64be; background: #e8f1fd; border-radius: 4px; padding: 0 3px; font-weight: 600; }
   .mention.loud { color: #8a5a00; background: #fff3cf; }
   .emo { font-size: 1.15em; line-height: 1; vertical-align: -1px; }
+  .att { max-width: 680px; margin-top: 6px; padding: 1px 0 1px 10px; border-left: 3px solid #d5d8dd; overflow-wrap: anywhere; font-size: 14px; }
+  .att .body { font-size: 14px; }
+  .att-by, .att-foot { font-size: 12px; color: var(--text-2); }
+  .att-title { font-weight: 700; }
+  .att-field { margin-top: 3px; }
+  .att-btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .att-btns span { font-size: 12px; color: var(--text-2); border: 1px dashed #c8c8c8; border-radius: 6px; padding: 1px 9px; }
+  .att-btns small { font-size: 11px; color: var(--text-2); }
   .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .fcards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .fcard { display: inline-flex; align-items: center; gap: 9px; max-width: 360px; border: 1px solid #dfe1e5; border-radius: 8px; padding: 6px 10px 6px 8px; background: #fff; color: var(--text); text-decoration: none; }
@@ -168,11 +177,13 @@
   .thread { margin: 8px 0 4px; padding: 4px 12px 6px; border: 1px solid #e6e8ec; border-left: 3px solid #b9d3f3; border-radius: 8px; background: #fbfcfe; }
   .thread .msg { grid-template-columns: 28px minmax(0, 1fr); }
   .thread .note { font-size: 12px; color: var(--text-2); padding: 6px 0 2px; }
+  .tshare { margin: 6px 0 0 8px; padding: 2px 4px; font: inherit; font-size: 12px; color: var(--accent-dark); background: none; border: 0; text-decoration: underline; cursor: pointer; }
   .sys { display: flex; align-items: center; gap: 8px; padding: 3px 0 3px 46px; font-size: 12.5px; color: var(--text-2); }
   .sys .sys-ic { width: 18px; text-align: center; }
   .sys .sys-text { min-width: 0; }
   .sys .sys-text .mention { font-weight: 500; }
   .sys time { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sys-parts { padding: 0 0 4px 46px; }
   .orphan { margin: 10px 0; }
   .rail { width: 300px; border-left: 1px solid var(--line); overflow: auto; background: #fbfbfc; padding: 16px 16px 28px; min-height: 0; }
   .rail[hidden] { display: none; }
@@ -213,6 +224,48 @@ td.files a{white-space:nowrap}
 #lightbox button{position:absolute;font:inherit;font-size:22px;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:8px;width:44px;height:44px;cursor:pointer}
 #lightbox button:hover{background:rgba(255,255,255,.25)}
 #lb-close{top:16px;right:16px} #lb-prev{left:16px;top:50%} #lb-next{right:16px;top:50%}
+#share{width:min(680px,calc(100vw - 24px));max-width:none;max-height:calc(100vh - 24px);border:1px solid var(--line);border-radius:10px;padding:0;color:var(--text);box-shadow:0 10px 40px rgba(0,0,0,.25)}
+#share[open]{display:flex;flex-direction:column}
+#share::backdrop{background:rgba(20,20,20,.45)}
+#share [hidden]{display:none}
+.sh-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sh-body{padding:12px 16px;overflow:auto;min-height:0}
+.sh-body p{margin:0 0 10px;overflow-wrap:anywhere}
+.sh-body fieldset{border:0;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:2px 18px}
+.sh-body legend,.sh-body h3{padding:0;margin:0 0 2px;font-size:12px;font-weight:600;color:var(--text-2)}
+.sh-body label{display:inline-flex;gap:6px;align-items:baseline;cursor:pointer}
+#share button{font:inherit;padding:5px 12px;border:1px solid #c8c8c8;border-radius:6px;background:#fff;color:var(--text);cursor:pointer}
+#share button:hover:enabled{background:#f3f6fa;border-color:#9fb9da}
+#share button:disabled{color:#999;cursor:default}
+#share #sh-copy:enabled{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}
+#share #sh-close{border:0;font-size:20px;line-height:1;padding:2px 8px}
+.sh-body #sh-caution{color:#6b4b00;background:#fff6dc;border:1px solid #f2d27a;border-radius:8px;padding:6px 10px}
+#sh-preview{max-height:240px;min-height:80px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fbfbfc;font-size:13px}
+#sh-preview h2,#sh-preview h3{font-size:14px;color:var(--text);margin:0 0 8px}
+#sh-preview p,#sh-preview div{margin:0 0 8px;overflow-wrap:anywhere}
+#sh-preview pre{margin:4px 0;white-space:pre-wrap;font-size:12px}
+#sh-preview blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #d5d8dd}
+.sh-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+#sh-said{flex:1 1 200px;font-size:12.5px;color:#444;overflow-wrap:anywhere}
+/* What is printed: a share laid out in #print. Only then is the page changed for paper, so the browser's own Print is as before. */
+#print{display:none}
+@media print{
+  html.printing,html.printing body{height:auto;overflow:visible;background:#fff}
+  html.printing body>:not(#print){display:none !important}
+  html.printing #print{display:block}
+}
+</style>
+<!-- How a share is laid out: what is printed, and a saved web page, which takes these rules with it -->
+<style id="paper">
+/* The margins are inside each page: with none around it, the browser has no room to print where this file is */
+.paper{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:14mm 16mm;font-size:10.5pt;line-height:1.45;color:#000;overflow-wrap:anywhere;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paper h2{font-size:15pt;margin:0 0 6px}
+.paper h3{font-size:10.5pt;margin:14px 0 8px;padding-bottom:2px;border-bottom:1px solid #ccc;break-after:avoid}
+.paper p,.paper div{margin:0 0 8px;break-inside:avoid}
+.paper blockquote{margin:0 0 8px 6px;padding-left:10px;border-left:2px solid #ccc}
+.paper pre{margin:4px 0;white-space:pre-wrap;font-size:9pt}
+.paper .pic{display:block;break-inside:avoid}
+.paper img{display:block;max-width:100%;max-height:80mm;margin:4px 0 2px}
 </style>
 </head>
 <body>
@@ -223,6 +276,27 @@ td.files a{white-space:nowrap}
   <div class="cap" id="lb-cap"></div>
   <button type="button" id="lb-next" aria-label="Next picture">&#8250;</button>
 </div>
+<dialog id="share" aria-labelledby="sh-title">
+  <div class="sh-head"><h2 id="sh-title">Share this conversation</h2><button type="button" id="sh-close" aria-label="Close">&times;</button></div>
+  <div class="sh-body">
+    <p id="sh-about" aria-live="polite"></p>
+    <fieldset id="sh-scope"><legend>Which messages</legend>
+      <label><input type="radio" name="sh-which" id="sh-threads"><span id="sh-threads-say"></span></label>
+      <label><input type="radio" name="sh-which" id="sh-only">Only the matching messages</label></fieldset>
+    <fieldset id="sh-dates"><legend>Dates</legend>
+      <label><input type="checkbox" id="sh-whole"><span id="sh-whole-say"></span></label></fieldset>
+    <fieldset><legend>Include</legend>
+      <label><input type="checkbox" id="sh-files">File names, and saved pictures in print</label>
+      <label><input type="checkbox" id="sh-reacts">Reactions</label>
+      <label><input type="checkbox" id="sh-notices">Join, rename and other notices from Slack</label>
+      <label><input type="checkbox" id="sh-gone">Messages possibly deleted in Slack</label></fieldset>
+    <p id="sh-caution"></p>
+    <p class="muted" id="sh-formats">A CSV is for a spreadsheet: one row for each message, without the notes above. So that nothing in it runs as a formula, an apostrophe goes in front of =, +, - or @ at the start of a cell or a line, and after a semicolon. A web page is one file to send, that opens in any browser. JSON is for other programs, and is not taken back into the archive.</p>
+    <h3>Preview of the first messages</h3>
+    <div id="sh-preview" tabindex="0" role="region" aria-label="Preview"></div>
+  </div>
+  <div class="sh-foot"><button type="button" id="sh-copy">Copy</button><button type="button" id="sh-save">Save as Markdown</button><button type="button" id="sh-print">Print or save as PDF</button><button type="button" id="sh-csv">Save as CSV</button><button type="button" id="sh-web">Save as web page</button><button type="button" id="sh-json">Save as JSON</button><span id="sh-said" role="status"></span></div>
+</dialog>
 <div class="app">
 <aside class="sidenav" aria-label="Pages">
   <div class="brand"><b>Message Archive</b><span>for Slack</span></div>
@@ -239,7 +313,8 @@ td.files a{white-space:nowrap}
   <select id="person"><option value="">Everyone</option></select>
   <input type="search" id="q" placeholder="Search text">
   <button id="reset">Reset</button>
-  <span class="muted" id="count"></span>
+  <label class="muted">Possibly deleted messages <select id="gone"><option value="show">Show and mark</option><option value="hide">Hide</option></select></label>
+  <span class="muted" id="count"></span><span class="muted" id="goneNote"></span>
 </div>
 <div class="page" id="page-insights">
 <div class="phead"><h1>Insights</h1><div class="sub">Everything on this page follows the filters above.</div></div>
@@ -256,7 +331,7 @@ td.files a{white-space:nowrap}
 
   <section class="card">
     <h2>When people post</h2>
-    <div class="muted">Messages by weekday and hour (this computer's time zone). Darker means more.</div>
+    <div class="muted" id="heatSub"></div>
     <div id="heat"></div>
   </section>
 
@@ -280,7 +355,7 @@ td.files a{white-space:nowrap}
 
   <section class="card wide">
     <h2>Coverage and captures</h2>
-    <div class="muted">For each conversation, the date ranges captured (bars) and each capture run (dots: filled = complete, ring = partial, cross = cancelled). Empty track is a gap that has not been captured. Hover for details.</div>
+    <div class="muted">For each conversation, the periods saved in full (bars) and each capture run (dots: filled = complete, ring = partial, cross = cancelled). No bar means that the archive cannot say that every message of that time was saved: it may be a gap, or a run that stopped early, was cancelled or saved one thread only. A save that ran up to its own time has its bar end at the newest message it found. A bar is about the messages in the conversation itself, so a save without thread replies has its bar too. Hover for details.</div>
     <div id="coverage"></div>
     <details><summary>All capture runs as a table, with links to their files</summary><div id="runsTable"></div></details>
   </section>
@@ -297,6 +372,7 @@ td.files a{white-space:nowrap}
 </div>
 </div>
 <div class="tip" id="tip"></div>
+<div id="print" class="paper"></div>
 
 <script type="application/json" id="data">/*__CHAT_EXPORT_DATA__*/null</script>
 <script>
@@ -314,6 +390,13 @@ td.files a{white-space:nowrap}
   const fmtDT = (d) => Number.isNaN(d.getTime()) ? fmtDate(d) : `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const fmtNum = (n) => Number(n || 0).toLocaleString();
   const DAY = 86400000;
+  // The clock's offset from UTC on that date, such as -08:00
+  const offsetAt = (ms) => { const off = -new Date(ms).getTimezoneOffset(), a = Math.abs(off); return `${off < 0 ? '-' : '+'}${pad(Math.floor(a / 60))}:${pad(a % 60)}`; };
+  // Times show in the zone of the computer that opens the page. Without a name for it, the offset on that date says the same.
+  const zoneAt = (ms) => {
+    const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return name && name !== 'Etc/Unknown' ? name : `UTC${offsetAt(ms || Date.now())}`;
+  };
 
   // Everything in the data came from files that other people may have made. Each field is given the type the
   // page expects here, and text is still escaped where it goes on the page.
@@ -324,6 +407,12 @@ td.files a{white-space:nowrap}
   const num = (v) => ((typeof v === 'number' || typeof v === 'string') && Number(v) > 0 && Number(v) < 1e15 ? Number(v) : 0);
   const secs = (v) => { const n = parseFloat(str(v)); return n > 0 && n * 1000 < END ? n : 0; };
   const stamp = (v) => (secs(v) ? str(v) : '');
+  // A period a capture proves it saved in full, as [from, to] in milliseconds, from 0 for the start of the conversation
+  const period = (v) => {
+    const [a, b] = Array.isArray(v) ? v : [obj(v).from, obj(v).to];
+    const from = str(a) === '0' ? '0' : stamp(a), to = stamp(b);
+    return from && to && secs(from) <= secs(to) ? [secs(from) * 1000, secs(to) * 1000] : null;
+  };
   const msOf = (v) => { const ms = Date.parse(str(v)); return ms > 0 && ms < END ? ms : null; };
   const date = (v) => (msOf(v) ? str(v) : '');
   // A saved file may only be a path inside the archive: no scheme, no leading slash, no "..".
@@ -333,19 +422,36 @@ td.files a{white-space:nowrap}
 
   const convs = arr(DATA.conversations).map(obj).map((c) => ({ id: str(c.id), label: str(c.label), type: ['channel', 'private', 'im', 'mpim'].includes(c.type) ? c.type : '' }));
   const names = Object.create(null);
-  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(v);
+  // A name is cut short: one message can say it thousands of times over, more than a page can hold
+  for (const [k, v] of Object.entries(obj(DATA.names))) if (str(v)) names[k] = str(str(v).slice(0, 200));
   const nameOf = (u) => (u && u[0] === '~') ? u.slice(1) : (names[u] || u || 'unknown');
 
+  // What an app message, a link preview or a forwarded message says, as merge.py's shown_parts() lists it
+  const texts = (v) => arr(v).map(str).filter(Boolean);
+  const part = (p) => ({ k: ['forward', 'preview'].includes(p.k) ? p.k : 'app', by: str(p.by), at: stamp(p.at), t: str(p.t), l: /^(https?|mailto):[^\s<>|]+$/i.test(str(p.l)) ? str(p.l) : '',
+    x: str(p.x), f: arr(p.f).filter(Array.isArray).map(([name, value]) => [str(name), str(value)]), files: texts(p.files), b: texts(p.b), n: str(p.n), more: str(p.more) });
   const msgs = arr(DATA.messages).map(obj).filter((m) => Number.isInteger(m.c) && m.c >= 0 && m.c < convs.length).map((m) => ({
-    c: m.c, t: str(m.t), p: str(m.p), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e,
+    c: m.c, t: str(m.t), p: str(m.p), b: str(m.b), u: str(m.u), x: str(m.x), s: str(m.s), d: date(m.d), r: num(m.r), v: num(m.v), e: !!m.e, o: !!m.o,
     f: arr(m.f).filter(Array.isArray).map(([name, local, size, mime, link]) => [str(name), inside(local), num(size), str(mime), webLink(link)]),
     re: arr(m.re).filter(Array.isArray).map(([n, c]) => [str(n), num(c)]),
-    ms: secs(m.t) * 1000, lower: str(m.x).toLowerCase(),
+    a: arr(m.a).map(obj).map(part),
+    ms: secs(m.t) * 1000, find: null,
   }));
   msgs.sort((a, b) => a.ms - b.ms);
   const byKey = new Map(msgs.map((m) => [`${m.c}:${m.t}`, m]));
   const repliesOf = new Map();
-  for (const m of msgs) if (m.p) { const k = `${m.c}:${m.p}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
+  // A reply also sent to the channel has b instead of p: it is shown in the channel and in its thread, and is one reply.
+  const threadOf = (m) => m.p || m.b;
+  for (const m of msgs) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; if (!repliesOf.has(k)) repliesOf.set(k, []); repliesOf.get(k).push(m); }
+
+  // Messages possibly deleted in Slack are shown and marked, or hidden everywhere: whatever puts messages on the page
+  // goes through filtered(), topOf() or repsOf(). The browser remembers the choice.
+  const GONE = 'chat-export-possibly-deleted', NO_FIRST = '(first message possibly deleted in Slack, hidden)';
+  let hideGone = false;
+  try { hideGone = localStorage.getItem(GONE) === 'hide'; } catch (e) { /* some browsers keep nothing for a page opened from a file */ }
+  const isHidden = (m) => hideGone && !!m.d;
+  const topOf = (k) => { const m = byKey.get(k); return m && !isHidden(m) ? m : null; };
+  const repsOf = (k) => (repliesOf.get(k) || []).filter((m) => !isHidden(m));
 
   // Fixed colour per conversation by total size (colour follows the entity, never the filter)
   const SLOTS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7'];
@@ -364,13 +470,66 @@ td.files a{white-space:nowrap}
   const minMs = msgs.length ? msgs[0].ms : Date.now();
   const maxMs = msgs.length ? msgs[msgs.length - 1].ms : Date.now();
 
-  const filtered = () => {
+  // Slack writes & < > as entities, in the text and inside <...>. Decode each piece after it is cut out, never before.
+  const unent = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+  // What a <...> token shows, and where it leads when it is a link. The reader and the search both go by this.
+  const token = (inner) => {
+    const p = inner.split('|').map(unent), first = p[0], label = p.slice(1).join('|'); // a page's title often holds a "|" too
+    if (first[0] === '@') return { shown: `@${nameOf(first.slice(1))}`, cls: 'mention' };
+    if (first[0] === '#') return { shown: `#${p[1] || first.slice(1)}`, cls: 'mention' };
+    if (first[0] === '!') {
+      const kind = first.slice(1).split('^')[0];
+      return kind === 'date' ? { shown: label } : { shown: `@${(label || kind).replace(/^@/, '')}`, cls: 'mention loud' };
+    }
+    return { shown: label || first, url: first };
+  };
+
+  // Text with each <...> token as it reads; the addresses of its links are added to `links` when that is given
+  const readAs = (text, links) => String(text).split(/<([^<>\n]+)>/).map((s, i) => {
+    if (!(i % 2)) return unent(s);
+    const t = token(s);
+    if (links && t.url != null) links.push(t.url);
+    return t.shown;
+  }).join('');
+
+  const PART_HEADS = { forward: 'Forwarded message', preview: 'Link preview', app: 'App content' };
+  const partHead = (p) => {
+    const from = [p.by, p.k === 'forward' && p.n, p.at && fmtDT(new Date(secs(p.at) * 1000))].filter(Boolean).join(', ');
+    return from ? `${PART_HEADS[p.k]}: ${from}` : PART_HEADS[p.k];
+  };
+  const partFields = (p) => p.f.map(([name, value]) => (name && value ? `${name}: ${value}` : name || value));
+  // What a message says in a list, where its own text has nothing to say
+  const saidBy = (m) => (m.x.trim() ? m.x : m.a.map((p) => p.t || p.x || partFields(p)[0] || p.files[0] || p.by).find(Boolean) || '');
+
+  // What a search looks through, worked out once for each message, at the first search: the text as it reads, with
+  // and without its formatting marks, the addresses of its links and the names of its files.
+  const findText = (m) => {
+    if (m.find != null) return m.find;
+    const links = [];
+    const inParts = m.a.flatMap((p) => { if (p.l) links.push(p.l); return [p.by, p.t, p.x, ...p.f.flat(), ...p.files, ...p.b, p.n, p.more]; });
+    const read = readAs([m.x, ...inParts.filter(Boolean)].join('\n'), links);
+    const bare = read.replace(/```/g, '').replace(/`([^`\n]+)`/g, '$1').replace(/(^|\n)> ?/g, '$1')
+      .replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1$2').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1$2').replace(/(^|[\s(])~([^~\n]+)~/g, '$1$2')
+      .replace(/:([a-z0-9_+'-]+):/gi, (all, n) => (/^skin-tone-\d$/i.test(n) ? '' : emojiFor(n) || all)); // as emoText shows them
+    const files = m.f.flatMap(([name, local]) => (isPage(local) ? [name, local.split(/[\\/]/).pop()] : [name])); // a saved page's card shows its real name
+    return (m.find = [read, bare === read ? '' : bare, ...links, ...files].join('\n').toLowerCase());
+  };
+
+  // Text as HTML, with what was searched for marked. It cuts the text before escaping it, so no mark lands in an entity.
+  const marked = (text, q) => (q ? String(text).split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'))
+    .map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join('') : esc(text));
+
+  // The filters at the top, but for the choice of conversations: the dates, and the person and the text
+  const filters = () => {
     const q = F.q.trim().toLowerCase();
     const lo = F.from ? new Date(`${F.from}T00:00:00`).getTime() : -Infinity;
     const [y, mo, d] = (F.to || '').split('-').map(Number);
     const end = F.to ? new Date(y, mo - 1, d + 1).getTime() : Infinity; // the next day's start: the last hour of a day can come twice
-    return msgs.filter((m) => F.convs.has(m.c) && m.ms >= lo && m.ms < end && (!F.person || m.u === F.person) && (!q || m.lower.includes(q) || nameOf(m.u).toLowerCase().includes(q)));
+    return { lo, end, inDates: (m) => m.ms >= lo && m.ms < end, fits: (m) => (!F.person || m.u === F.person) && (!q || findText(m).includes(q) || nameOf(m.u).toLowerCase().includes(q)) };
   };
+  const matching = () => { const { inDates, fits } = filters(); return msgs.filter((m) => F.convs.has(m.c) && inDates(m) && fits(m)); };
+  const filtered = () => matching().filter((m) => !isHidden(m));
 
   // ------------------------------------------------------------ tooltip
   const tip = $('tip');
@@ -392,7 +551,7 @@ td.files a{white-space:nowrap}
   const convMenu = $('convMenu');
   const convOrder = ranked.map((t) => t.i);
   convMenu.innerHTML = `<div style="display:flex;gap:8px;margin-bottom:6px"><button data-all="1">All</button><button data-all="0">None</button></div>` +
-    convOrder.map((i) => `<label><input type="checkbox" data-conv="${i}" checked><span class="swatch" style="background:${colourOf[i]}"></span>${esc(convs[i].label)}<span class="muted" style="margin-left:auto">${fmtNum(totals[i].n)}</span></label>`).join('');
+    convOrder.map((i) => `<label><input type="checkbox" data-conv="${i}" checked><span class="swatch" style="background:${colourOf[i]}"></span>${esc(convs[i].label)}<span class="muted" style="margin-left:auto" data-n="${i}"></span></label>`).join('');
   $('convBtn').addEventListener('click', (e) => { e.stopPropagation(); $('convDD').classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!$('convDD').contains(e.target)) $('convDD').classList.remove('open'); });
   convMenu.addEventListener('change', (e) => {
@@ -402,9 +561,22 @@ td.files a{white-space:nowrap}
   convMenu.querySelectorAll('[data-all]').forEach((b) => b.addEventListener('click', () => {
     F.convs = b.dataset.all === '1' ? new Set(convs.map((_, i) => i)) : new Set(); update();
   }));
-  const people = new Map();
-  for (const m of msgs) people.set(m.u, (people.get(m.u) || 0) + 1);
-  $('person').innerHTML += [...people.entries()].sort((a, b) => nameOf(a[0]).localeCompare(nameOf(b[0]))).map(([u, n]) => `<option value="${esc(u)}">${esc(nameOf(u))} (${fmtNum(n)})</option>`).join('');
+  const people = [...new Set(msgs.map((m) => m.u))].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+  $('person').innerHTML += people.map((u) => `<option value="${esc(u)}"></option>`).join('');
+  // How many messages each conversation and each person has, without the hidden ones
+  const fillCounts = () => {
+    const perConv = new Map(), perPerson = new Map(), add = (map, k) => map.set(k, (map.get(k) || 0) + 1);
+    for (const m of msgs) if (!isHidden(m)) { add(perConv, m.c); add(perPerson, m.u); }
+    convMenu.querySelectorAll('[data-n]').forEach((s) => { s.textContent = fmtNum(perConv.get(Number(s.dataset.n))); });
+    people.forEach((u, i) => { $('person').options[i + 1].textContent = `${nameOf(u)} (${fmtNum(perPerson.get(u))})`; });
+  };
+  fillCounts();
+  const setGone = (hide) => {
+    hideGone = hide;
+    try { localStorage.setItem(GONE, hide ? 'hide' : 'show'); } catch (e) { /* then the choice is for this visit only */ }
+    fillCounts(); update();
+  };
+  $('gone').addEventListener('change', (e) => setGone(e.target.value === 'hide'));
   $('person').addEventListener('change', (e) => { F.person = e.target.value; update(); });
   $('from').addEventListener('change', (e) => { F.from = e.target.value || null; update(); });
   $('to').addEventListener('change', (e) => { F.to = e.target.value || null; update(); });
@@ -428,15 +600,15 @@ td.files a{white-space:nowrap}
       target: { kind: str(t.kind), channel: str(t.channel) },
       range: g && { mode: str(g.mode), oldest: stamp(g.oldest), latest: stamp(g.latest), since: stamp(g.since) },
       counts: Object.fromEntries(['messages', 'reread_messages', 'replies', 'files_downloaded', 'api_calls'].map((n) => [n, num(k[n])])),
-      msg_min_ts: secs(r.msg_min_ts), msg_max_ts: secs(r.msg_max_ts),
+      msg_min_ts: secs(r.msg_min_ts), msg_max_ts: secs(r.msg_max_ts), saved: period(r.saved),
       raw_path: inside(r.raw_path), attachments_dir: inside(r.attachments_dir), markdown: inside(r.markdown), messages_json: inside(r.messages_json),
     };
   });
-  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}`;
+  $('sub').innerHTML = `<span class="lbl">In this archive</span>${fmtNum(msgs.length)} messages<br>${fmtNum(convs.length)} conversations<br>${fmtNum(runs.length)} captures<span class="lbl">Built</span>${esc(fmtDT(new Date(date(DATA.generated_at))))}<br>merge.py ${esc(str(DATA.tool_version))}<span class="lbl">Times shown in</span>${esc(zoneAt(msOf(DATA.generated_at)))}`;
 
   const tiles = (list) => {
-    const tops = list.filter((m) => !m.p);
-    const threads = new Set(list.filter((m) => m.p).map((m) => `${m.c}:${m.p}`));
+    const tops = list.filter((m) => !threadOf(m));
+    const threads = new Set(list.filter(threadOf).map((m) => `${m.c}:${threadOf(m)}`));
     const ppl = new Set(list.map((m) => m.u));
     const filesSaved = list.reduce((a, m) => a + (m.f ? m.f.filter((f) => f[1]).length : 0), 0);
     const span = list.length ? `${fmtDate(new Date(list[0].ms))} to ${fmtDate(new Date(list[list.length - 1].ms))}` : '-';
@@ -521,6 +693,7 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ heatmap
   const heat = (list) => {
+    $('heatSub').textContent = `Messages by weekday and hour, in ${zoneAt(list.length && list[list.length - 1].ms)} (this computer's time zone). Darker means more.`;
     const grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
     for (const m of list) { const d = new Date(m.ms); grid[(d.getDay() + 6) % 7][d.getHours()]++; }
     const max = Math.max(...grid.flat(), 1);
@@ -566,26 +739,26 @@ td.files a{white-space:nowrap}
   };
 
   // ------------------------------------------------------------ threads + conversations tables
-  const snippet = (m, n = 90) => { const t = plain(m.x); return t.length > n ? t.slice(0, n - 1) + '...' : t || '(no text)'; };
+  const snippet = (m, n = 90) => { const t = plain(saidBy(m)); return t.length > n ? t.slice(0, n - 1) + '...' : t || '(no text)'; };
   // What sits between < and > never holds a "<" itself. Saying so in each pattern keeps a long run of them quick.
   const plain = (text) => (text || '').replace(/<@([UW][A-Z0-9]+)(?:\|[^<>]*)?>/g, (_, u) => '@' + nameOf(u)).replace(/<#[A-Z0-9]+\|([^<>]*)>/g, '#$1').replace(/<([^|<>]+)\|([^<>]+)>/g, '$2').replace(/<([^<>]+)>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
   const threadsTable = (list) => {
     const keys = new Map();
-    for (const m of list) if (m.p) { const k = `${m.c}:${m.p}`; keys.set(k, (keys.get(k) || 0) + 1); }
+    for (const m of list) if (threadOf(m)) { const k = `${m.c}:${threadOf(m)}`; keys.set(k, (keys.get(k) || 0) + 1); }
     const top = [...keys.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
     if (!top.length) { $('threads').innerHTML = '<div class="empty">No thread replies in the current filters.</div>'; return; }
     $('threads').innerHTML = `<table><tr><th>Thread</th><th>Conversation</th><th class="num">Replies</th></tr>${top.map(([k, n]) => {
-      const p = byKey.get(k);
+      const p = topOf(k);
       const [c] = k.split(':');
-      return `<tr class="click" data-open="${esc(k)}"><td>${p ? `<b>${esc(nameOf(p.u))}</b> <span class="muted">${esc(fmtDate(new Date(p.ms)))}</span><br>${esc(snippet(p))}` : '<span class="muted">(parent not saved)</span>'}</td><td>${esc(convs[Number(c)].label)}</td><td class="num">${fmtNum(n)}</td></tr>`;
+      return `<tr class="click" data-open="${esc(k)}"><td>${p ? `<b>${esc(nameOf(p.u))}</b> <span class="muted">${esc(fmtDate(new Date(p.ms)))}</span><br>${esc(snippet(p))}` : `<span class="muted">${byKey.has(k) ? NO_FIRST : '(parent not saved)'}</span>`}</td><td>${esc(convs[Number(c)].label)}</td><td class="num">${fmtNum(n)}</td></tr>`;
     }).join('')}</table>`;
     $('threads').querySelectorAll('[data-open]').forEach((r) => r.addEventListener('click', () => openThread(r.dataset.open)));
   };
 
   const convTable = (list) => {
     const per = new Map();
-    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; m.p ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
+    for (const m of list) { const x = per.get(m.c) || { n: 0, r: 0, last: 0 }; threadOf(m) ? x.r++ : x.n++; x.last = Math.max(x.last, m.ms); per.set(m.c, x); }
     const rows = [...per.entries()].sort((a, b) => (b[1].n + b[1].r) - (a[1].n + a[1].r));
     $('convTable').innerHTML = rows.length ? `<table><tr><th>Conversation</th><th class="num">Messages</th><th class="num">Replies</th><th>Latest</th></tr>${rows.map(([c, x]) =>
       `<tr class="click" data-c="${c}"><td><span class="swatch" style="background:${colourOf[c]}"></span> ${esc(convs[c].label)}</td><td class="num">${fmtNum(x.n)}</td><td class="num">${fmtNum(x.r)}</td><td>${esc(fmtDate(new Date(x.last)))}</td></tr>`).join('')}</table>` : '<div class="empty">No messages match the filters.</div>';
@@ -601,13 +774,10 @@ td.files a{white-space:nowrap}
     const spans = runs.map((r) => {
       const c = convIds.get(r.target && r.target.channel);
       const fin = msOf(r.finished_at);
-      let a = r.range && r.range.oldest ? parseFloat(r.range.oldest) * 1000 : (r.msg_min_ts ? r.msg_min_ts * 1000 : null);
-      let b = r.range && r.range.latest ? parseFloat(r.range.latest) * 1000 : msOf(r.started_at);
-      if (r.target && r.target.kind === 'thread') { a = r.msg_min_ts ? r.msg_min_ts * 1000 : null; b = r.msg_max_ts ? r.msg_max_ts * 1000 : null; }
-      if (r.status !== 'complete' && r.msg_min_ts && r.range && r.range.mode !== 'since_last') a = Math.max(a || 0, r.msg_min_ts * 1000);
-      if (a != null) lo = Math.min(lo, a); if (b != null) hi = Math.max(hi, b);
-      if (fin != null) { lo = Math.min(lo, fin); hi = Math.max(hi, fin); }
-      return { r, c, a, b, fin };
+      const g = r.range || {};
+      // The time axis reaches as far as anything a run names, so that what it asked for and did not save shows as a gap
+      for (const ms of [secs(g.oldest) * 1000, secs(g.since) * 1000, secs(g.latest) * 1000, r.msg_min_ts * 1000, r.msg_max_ts * 1000, fin, ...(r.saved || [])]) if (ms) { lo = Math.min(lo, ms); hi = Math.max(hi, ms); }
+      return { r, c, fin };
     }).filter((s) => s.c != null && F.convs.has(s.c));
     if (!isFinite(lo)) { lo = minMs; hi = maxMs; }
     const W = 1100, L = 200, R = 10, rh = 30, T = 6, H = T + rowsIdx.length * rh + 24;
@@ -625,10 +795,10 @@ td.files a{white-space:nowrap}
       const y0 = T + row * rh;
       svg += `<text x="${L - 8}" y="${y0 + rh / 2 + 4}" text-anchor="end" style="fill:#191919">${esc(convs[ci].label.length > 28 ? convs[ci].label.slice(0, 27) + '...' : convs[ci].label)}</text>`;
       svg += `<rect x="${L}" y="${y0 + 9}" width="${W - L - R}" height="${rh - 18}" rx="3" fill="#f3f3f3"/>`;
-      spans.filter((s) => s.c === ci && s.a != null && s.b != null).forEach((s) => {
-        const xa = x(s.a), xb = Math.max(x(s.b), xa + 2);
-        svg += `<rect x="${xa.toFixed(1)}" y="${y0 + 9}" width="${(xb - xa).toFixed(1)}" height="${rh - 18}" rx="3" fill="${colourOf[ci]}" opacity="${s.r.status === 'complete' ? 0.85 : 0.45}"
-          data-tip="${esc(`<b>${esc(s.r.label || convs[ci].label)}</b><br>Captured ${esc(fmtDate(new Date(s.a)))} to ${esc(fmtDate(new Date(s.b)))}<br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}`)}"/>`;
+      spans.filter((s) => s.c === ci && s.r.saved).forEach((s) => {
+        const [from, to] = s.r.saved, xa = x(from || lo), xb = Math.max(x(to), xa + 2);
+        svg += `<rect x="${xa.toFixed(1)}" y="${y0 + 9}" width="${(xb - xa).toFixed(1)}" height="${rh - 18}" rx="3" fill="${colourOf[ci]}" opacity="0.85"
+          data-tip="${esc(`<b>${esc(s.r.label || convs[ci].label)}</b><br>Saved from ${from ? esc(fmtDate(new Date(from))) : 'the start'} to ${esc(fmtDate(new Date(to)))}<br>${esc(s.r.status)}${s.r.partial_reason ? ': ' + esc(s.r.partial_reason) : ''}`)}"/>`;
       });
       spans.filter((s) => s.c === ci && s.fin != null).forEach((s) => {
         const cx = x(s.fin), cy = y0 + rh / 2;
@@ -678,7 +848,7 @@ td.files a{white-space:nowrap}
     const re = /<([^<>\n]+)>/g;
     let mt;
     const fmt = (s) => {
-      let h = esc(s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+      let h = esc(unent(s));
       h = h.replace(/```([\s\S]*?)```/g, '<pre>$1</pre>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
         .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;\u2014\u2013'"\u2019\u201d]|$)/g, '$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
         .replace(/(^|[\s(])~([^~\n]+)~(?=[\s).,!?:;]|$)/g, '$1<s>$2</s>');
@@ -686,15 +856,11 @@ td.files a{white-space:nowrap}
     };
     while ((mt = re.exec(raw))) {
       parts.push(fmt(raw.slice(last, mt.index)));
-      const inner = mt[1];
-      if (inner[0] === '@') parts.push(`<span class="mention">@${esc(nameOf(inner.slice(1).split('|')[0]))}</span>`);
-      else if (inner[0] === '#') { const p = inner.slice(1).split('|'); parts.push(`<span class="mention">#${esc(p[1] || p[0])}</span>`); }
-      else if (inner[0] === '!') {
-        const p = inner.slice(1).split('|'), kind = p[0].split('^')[0];
-        if (kind === 'date') parts.push(esc(p[1] || ''));
-        else parts.push(`<span class="mention loud">@${esc((p[1] || kind).replace(/^@/, ''))}</span>`);
-      }
-      else { const [url, label] = inner.split('|'); parts.push(/^(https?:|mailto:)/i.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label || url)}</a>` : esc(label || url)); }
+      const t = token(mt[1]);
+      // The passes below look for * and ``` in the whole page, so an address must not hold them as they are
+      const href = t.url != null && esc(t.url).replace(/[*`]/g, (c) => `&#${c.charCodeAt(0)};`);
+      if (t.url != null && /^(https?:|mailto:)/i.test(t.url)) parts.push(`<a href="${href}" target="_blank" rel="noopener">${esc(t.shown)}</a>`);
+      else parts.push(t.cls ? `<span class="${t.cls}">${esc(t.shown)}</span>` : esc(t.shown));
       last = re.lastIndex;
     }
     parts.push(fmt(raw.slice(last)));
@@ -705,9 +871,9 @@ td.files a{white-space:nowrap}
     const balanced = (s) => ['a', 'span', 'b', 'i', 's', 'code'].every((t) => (s.match(new RegExp(`<${t}[\\s>]`, 'g')) || []).length === (s.match(new RegExp(`</${t}>`, 'g')) || []).length);
     // Bold that wraps a mention or channel name spans two pieces above; join it here (never across a link)
     html = html.replace(/(^|[\s(>])\*([^*\n]+?)\*(?=[\s).,!?:;<`\u2014\u2013'"\u2019\u201d]|$)/g, (all, a, b) => balanced(b) ? `${a}<b>${b}</b>` : all);
-    if (hl) {
-      const q = hl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + b.replace(new RegExp(`(${esc(q)})`, 'gi'), '<mark>$1</mark>'));
+    if (hl) { // only the text between tags, and as it reads: the entities are undone first and written again by marked()
+      const was = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
+      html = html.replace(/(>|^)([^<]+)/g, (_, a, b) => a + marked(b.replace(/&(?:amp|lt|gt|quot|#39);/g, (e) => was[e]), hl));
     }
     return html;
   };
@@ -734,6 +900,9 @@ td.files a{white-space:nowrap}
     return '📎';
   };
 
+  // A saved file that may be shown as a picture: never a saved page, and of the pages only an SVG, which runs nothing as a picture
+  const isPicture = (mime, local) => !!local && isImage(mime, local) && (!isPage(local) || isSvg(local));
+
   // People: initials on a colour that stays the same for each person everywhere
   const AV = [['#dceafd', '#1b4f8f'], ['#fde4d6', '#93400f'], ['#d4f1e8', '#0b6650'], ['#fbecc9', '#765000'], ['#fbe1ec', '#93294f'], ['#dcefdc', '#155e22'], ['#e6e0fb', '#46309e'], ['#e8eaed', '#3f4650']];
   const hashStr = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.codePointAt(0)) >>> 0; return h; };
@@ -758,8 +927,8 @@ td.files a{white-space:nowrap}
     'channel_archive', 'channel_unarchive', 'group_archive', 'group_unarchive', 'tabbed_canvas_updated', 'pinned_item', 'unpinned_item', 'bot_add', 'bot_remove', 'tombstone',
     'channel_convert_to_private', 'channel_convert_to_public']);
   const JOINS = new Set(['channel_join', 'group_join']);
-  const hasReplies = (m) => (repliesOf.get(`${m.c}:${m.t}`) || []).length > 0;
-  const isSys = (m) => SYS.has(m.s) && !hasReplies(m);
+  const hasReplies = (m) => repsOf(`${m.c}:${m.t}`).length > 0;
+  const isSys = (m) => SYS.has(m.s) && !repliesOf.has(`${m.c}:${m.t}`);
   const SYS_ICON = { channel_leave: '←', group_leave: '←', channel_name: '✎', group_name: '✎', channel_purpose: '✎', group_purpose: '✎', channel_topic: '✎', group_topic: '✎', tabbed_canvas_updated: '🗒️', pinned_item: '📌', unpinned_item: '📌', tombstone: '🗑️' };
   const sysHtml = (m, hl) => {
     const d = new Date(m.ms);
@@ -767,7 +936,8 @@ td.files a{white-space:nowrap}
     if (m.s === 'tombstone') text = 'A message here was deleted in Slack before it was saved.';
     else if (m.s === 'channel_leave' || m.s === 'group_leave') text = `<b>${esc(nameOf(m.u))}</b> left`;
     else text = m.x ? linkify(m.x, hl) : `${esc(nameOf(m.u))}: ${esc(m.s.replace(/_/g, ' '))}`;
-    return `<div class="sys" id="${msgId(m)}"><span class="sys-ic">${SYS_ICON[m.s] || '•'}</span><span class="sys-text">${text}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>`;
+    const parts = m.a.map((p) => partHtml(p, hl)).join('');
+    return `<div class="sys" id="${msgId(m)}"><span class="sys-ic">${SYS_ICON[m.s] || '•'}</span><span class="sys-text">${text}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>${parts && `<div class="sys-parts">${parts}</div>`}`;
   };
   const joinsHtml = (arr) => {
     const who = [...new Set(arr.map((m) => nameOf(m.u)))];
@@ -777,30 +947,41 @@ td.files a{white-space:nowrap}
     return `<div class="sys" id="${msgId(arr[0])}"><span class="sys-ic">→</span><span class="sys-text">${list} joined</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time></div>`;
   };
 
+  const shownText = (m) => m.x.replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
+  const partHtml = (p, hl) => {
+    const name = p.l ? emoText(marked(readAs(p.t) || p.l, hl)) : linkify(p.t, hl);
+    const title = p.l ? `<a href="${esc(p.l)}" target="_blank" rel="noopener">${name}</a>` : name;
+    return `<div class="att"><div class="att-by">${marked(readAs(partHead(p)), hl)}</div>${p.t || p.l ? `<div class="att-title">${title}</div>` : ''}${p.x ? `<div class="body">${linkify(p.x.trim(), hl)}</div>` : ''}
+      ${p.f.map(([n, v]) => `<div class="att-field">${n ? `<b>${linkify(n, hl)}</b>` : ''}${v ? `<div class="body">${linkify(v, hl)}</div>` : ''}</div>`).join('')}${p.files.map((n) => `<div>📎 ${marked(readAs(n), hl)}</div>`).join('')}
+      ${p.n && p.k !== 'forward' ? `<div class="att-foot">${linkify(p.n, hl)}</div>` : ''}${p.b.length ? `<div class="att-btns">${p.b.map((n) => `<span>${marked(readAs(n), hl)}</span>`).join('')}<small>buttons, not usable here</small></div>` : ''}${p.more ? `<div class="att-foot">${esc(p.more)}</div>` : ''}</div>`;
+  };
   const msgHtml = (m, hl, o = {}) => {
     const d = new Date(m.ms);
     const meta = [];
+    if (m.o && !o.cont) meta.push('<span class="tag">From another company</span>');
     if (m.e) meta.push(`<span class="edited" title="${m.v ? `Edited; ${plural(m.v, 'earlier version')} kept in the archive` : 'Edited in Slack'}">(edited)</span>`);
+    else if (m.v) meta.push(`<span class="edited" title="Changed without being marked as edited, as apps do; the archive keeps what it said before">(${plural(m.v, 'earlier version')} kept)</span>`);
     if (m.s === 'bot_message') meta.push('<span class="tag app-tag">App</span>');
-    else if (m.s === 'thread_broadcast') meta.push('<span class="tag">Also sent to the channel</span>');
+    else if (m.s === 'thread_broadcast' || m.b) meta.push('<span class="tag">Also sent to the channel</span>');
     else if (m.s === 'huddle_thread') meta.push('<span class="tag">Huddle</span>');
     else if (m.s && !SYS.has(m.s)) meta.push(`<span class="tag">${esc(m.s.replace(/_/g, ' '))}</span>`);
     if (m.d) meta.push(`<span class="tag warn" title="Not seen when this conversation was saved on ${esc(fmtDate(new Date(m.d)))}; it may have been deleted in Slack">Possibly deleted</span>`);
     const imgs = [], cards = [];
+    const id = msgId(m) + (o.reply && m.b ? '-t' : ''); // the copy in the thread needs its own
     for (const [name, local, size, mime, link] of (m.f || [])) {
-      if (local && isImage(mime, local) && (!isPage(local) || isSvg(local))) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
-      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${esc(local.split(/[\\/]/).pop())}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
-      else if (link === null) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
-      else cards.push(`<a class="fcard remote" href="${esc(link || '#')}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${esc(name)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
+      if (isPicture(mime, local)) imgs.push(`<button type="button" class="thumb" data-img="${esc(fileUrl(local))}"${isPage(local) ? ' data-page="1"' : ''} data-of="${msgId(m)}" data-name="${esc(name)}" data-who="${esc(nameOf(m.u))}" data-when="${esc(fmtDT(d))}" title="${esc(name)}"><img loading="lazy" src="${esc(fileUrl(local))}" alt="${esc(name)}"></button>`);
+      else if (local && isPage(local)) cards.push(`<span class="fcard" title="Not linked, because a page like this can run a script when it is opened"><span class="fic">${fileIcon('', '')}</span><span class="fmeta"><b>${marked(local.split(/[\\/]/).pop(), hl)}</b><small>${esc([fmtSize(size), 'saved, open it from the attachments folder'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else if (local) cards.push(`<a class="fcard" href="${esc(fileUrl(local))}" target="_blank"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'saved'].filter(Boolean).join(' · '))}</small></span></a>`);
+      else if (!link) cards.push(`<span class="fcard remote" title="Not downloaded"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved'].filter(Boolean).join(' · '))}</small></span></span>`);
+      else cards.push(`<a class="fcard remote" href="${esc(link)}" target="_blank" rel="noopener" title="Not downloaded; opens in Slack"><span class="fic">${fileIcon(name, mime)}</span><span class="fmeta"><b>${marked(name, hl)}</b><small>${esc([fmtSize(size), 'not saved, opens in Slack'].filter(Boolean).join(' · '))}</small></span></a>`);
     }
     const files = (imgs.length ? `<div class="thumbs">${imgs.join('')}</div>` : '') + (cards.length ? `<div class="fcards">${cards.join('')}</div>` : '');
     const reacts = m.re.length ? `<div class="reacts">${m.re.map(([n, c]) => { const e = emojiFor(n); return `<span class="react" title=":${esc(n)}: ${c}">${e ? `<span class="emo">${e}</span>` : `<span class="rname">:${esc(n.split('::')[0])}:</span>`}<b>${c}</b></span>`; }).join('')}</div>` : '';
-    const text = String(m.x || '').replace(/^\s*\n/, '').trimEnd().replace(/\n{3,}/g, '\n\n');
+    const text = shownText(m);
     const body = text ? `<div class="body">${linkify(text, hl)}</div>` : '';
-    const extra = o.after || '';
-    if (o.cont) return `<div class="msg cont" id="${msgId(m)}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${reacts}${extra}</div></div>`;
-    return `<div class="msg" id="${msgId(m)}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${reacts}${extra}</div></div>`;
+    const extra = o.after || '', parts = m.a.map((p) => partHtml(p, hl)).join('');
+    if (o.cont) return `<div class="msg cont" id="${id}"><span class="gutter-time" title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</span><div class="main">${meta.length ? `<div class="head">${meta.join('')}</div>` : ''}${body}${files}${parts}${reacts}${extra}</div></div>`;
+    return `<div class="msg" id="${id}">${avatar(m.u, o.reply ? 'sm' : '')}<div class="main"><div class="head"><span class="who">${esc(nameOf(m.u))}</span><time title="${esc(fmtFull(d))}">${esc(fmtTime(d))}</time>${meta.join('')}</div>${body}${files}${parts}${reacts}${extra}</div></div>`;
   };
 
   // A run of messages: same person within 5 minutes shares one name and picture
@@ -815,13 +996,15 @@ td.files a{white-space:nowrap}
     return out;
   };
 
+  // Beside each thread's bar, and under a thread whose first message is not there
+  const shareButton = (key) => `<button type="button" class="tshare" data-share="${esc(key)}">Share thread</button>`;
   const threadHtml = (p, reps, hl, open) => {
     const key = `${p.c}:${p.t}`;
     const who = [...new Set(reps.map((r) => r.u))];
     const last = reps[reps.length - 1];
-    const ofSlack = p.r && p.r > reps.length ? ` of ${fmtNum(p.r)}` : '';
+    const ofSlack = p.r > repliesOf.get(key).length ? ` of ${fmtNum(p.r)}` : ''; // some were never saved
     const bar = `<button type="button" class="tbar" data-thread="${esc(key)}" aria-expanded="${open}"><span class="tav">${who.slice(0, 4).map((u) => avatar(u, 'xs')).join('')}</span><b>${fmtNum(reps.length)}${ofSlack} repl${reps.length === 1 && !ofSlack ? 'y' : 'ies'}</b><span class="tmeta">${plural(who.length, 'person', 'people')} · last reply ${esc(fmtShortDay(new Date(last.ms)))}</span><span class="caret">${open ? 'Hide' : 'Show'}</span></button>`;
-    return { bar, box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
+    return { bar: bar + shareButton(key), box: `<div class="thread" data-for="${esc(key)}"${open ? '' : ' hidden'}>${runHtml(reps, hl, true)}</div>` };
   };
   const setThread = (btn, open) => {
     const box = $('transcript').querySelector(`[data-for="${CSS.escape(btn.dataset.thread)}"]`);
@@ -864,8 +1047,9 @@ td.files a{white-space:nowrap}
       const top = ppl[0][1];
       h += `<div class="rsec"><h4>People</h4>${ppl.slice(0, 8).map(([u, n]) => `<button type="button" class="rrow${F.person === u ? ' on' : ''}" data-person="${esc(u)}" title="${F.person === u ? 'Show everyone again' : 'Show only this person\'s messages'}">${avatar(u, 'sm')}<span class="rt"><b>${esc(nameOf(u))}</b><small>${plural(n, 'message')}</small><span class="pbar"><i style="width:${Math.round(n / top * 100)}%"></i></span></span></button>`).join('')}${ppl.length > 8 ? `<div class="rmore">and ${ppl.length - 8} more</div>` : ''}</div>`;
     }
-    const big = tops.filter((p) => !p.orphan && hasReplies(p)).map((p) => [p, repliesOf.get(`${p.c}:${p.t}`)]).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
-    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(`${p.c}:${p.t}`)}">${avatar(p.u, 'sm')}<span class="rt"><b>${esc(plainText(p.x).slice(0, 90) || 'Message with no text')}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
+    const big = tops.map((p) => [p, repsOf(p.orphan || `${p.c}:${p.t}`)]).filter(([, r]) => r.length).sort((a, b) => b[1].length - a[1].length).slice(0, 5);
+    const began = (p) => (p.orphan ? (byKey.has(p.orphan) ? NO_FIRST : '(first message not saved)') : plainText(saidBy(p)).slice(0, 90) || 'Message with no text');
+    if (big.length) h += `<div class="rsec"><h4>Biggest threads</h4>${big.map(([p, r]) => `<button type="button" class="rrow" data-open="${esc(p.orphan || `${p.c}:${p.t}`)}">${avatar(p.orphan ? r[0].u : p.u, 'sm')}<span class="rt"><b>${esc(began(p))}</b><small>${plural(r.length, 'reply', 'replies')} · ${esc(fmtShortDay(new Date(p.ms)))}</small></span></button>`).join('')}</div>`;
     const fl = [];
     for (let i = inConv.length - 1; i >= 0 && fl.length < 6; i--) for (const f of (inConv[i].f || [])) if (fl.length < 6) fl.push([inConv[i], f]);
     if (fl.length) h += `<div class="rsec"><h4>Latest files</h4>${fl.map(([m, f]) => `<button type="button" class="rrow" data-open="${esc(`${m.c}:${m.p || m.t}`)}" data-target="${msgId(m)}"><span class="fic">${fileIcon(f[0], f[3])}</span><span class="rt"><b>${esc(f[0])}</b><small>${esc(nameOf(m.u))} · ${esc(fmtShortDay(new Date(m.ms)))}</small></span></button>`).join('')}${nFiles > fl.length ? `<div class="rmore">${fmtNum(nFiles - fl.length)} more in this conversation</div>` : ''}</div>`;
@@ -905,11 +1089,14 @@ td.files a{white-space:nowrap}
     // Top-level messages that match, or whose thread has a match
     const inConv = list.filter((m) => m.c === F.open);
     const topKeys = new Set();
-    for (const m of inConv) topKeys.add(m.p ? `${m.c}:${m.p}` : `${m.c}:${m.t}`);
+    for (const m of inConv) {
+      if (threadOf(m)) topKeys.add(`${m.c}:${threadOf(m)}`);
+      if (!m.p) topKeys.add(`${m.c}:${m.t}`);
+    }
     const matched = new Set(inConv.map((m) => `${m.c}:${m.t}`));
-    const tops = [...topKeys].map((k) => byKey.get(k) || { orphan: k, ms: (repliesOf.get(k) || [{ ms: 0 }])[0].ms }).sort((a, b) => a.ms - b.ms);
+    const tops = [...topKeys].map((k) => topOf(k) || { orphan: k, ms: (repsOf(k)[0] || { ms: 0 }).ms }).sort((a, b) => a.ms - b.ms);
     if (focusKey) {
-      const idx = tops.findIndex((p) => `${p.c}:${p.t}` === focusKey);
+      const idx = tops.findIndex((p) => (p.orphan || `${p.c}:${p.t}`) === focusKey);
       if (idx >= 0 && tops.length - idx > shown) shown = tops.length - idx + 10;
     }
     if (pendingMonth) {
@@ -920,7 +1107,7 @@ td.files a{white-space:nowrap}
 
     // Conversation header: what this is, how big, and ways to move around it
     const c = convs[F.open], s = per.get(F.open);
-    const threads = tops.filter((p) => !p.orphan && hasReplies(p)).length;
+    const threads = tops.filter((p) => p.orphan || hasReplies(p)).length, folds = tops.some((p) => !p.orphan && hasReplies(p)); // without its first message a thread is always open
     const people = new Set(inConv.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size;
     const nFiles = inConv.reduce((a, m) => a + (m.f ? m.f.length : 0), 0);
     const months = [];
@@ -928,9 +1115,9 @@ td.files a{white-space:nowrap}
     const filteredNow = !!(F.q.trim() || F.person || F.from || F.to);
     const monthN = new Map(months.map(([k, , n]) => [k, n]));
     head.innerHTML = `<div class="cid"><div class="ctitle"><span class="cic" style="color:${colourOf[F.open]};font-weight:700;font-size:18px">${ICONS[c.type] ? `<span style="display:inline-block;width:16px;height:16px">${ICONS[c.type]}</span>` : '#'}</span><h3>${esc(cleanLabel(c))}</h3><span class="ctype">${esc(TYPE_LABEL[c.type] || 'Conversation')}</span>${filteredNow ? '<span class="filtered" title="Only messages that match the filters at the top, with the threads they are in">Filtered</span>' : ''}</div>
-      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''}</div></div>
+      <div class="csub">${esc(spanDays(s.lo, s.hi))} · ${fmtNum(s.n)} messages${F.person ? ` · from ${esc(nameOf(F.person))}` : ''} · times in ${esc(zoneAt(s.hi))}</div></div>
       <div class="tools"><select id="jumpMonth" aria-label="Jump to a month"><option value="">Jump to a month…</option>${months.map(([k, d, n]) => `<option value="${k}">${esc(fmtMonth(d))} (${fmtNum(n)})</option>`).join('')}</select>
-      <button type="button" id="toNewest">Newest ↓</button>${threads ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
+      <button type="button" id="toNewest">Newest ↓</button>${folds ? '<button type="button" id="openAll">Open all threads</button><button type="button" id="closeAll">Close all threads</button>' : ''}<button type="button" id="shareBtn">Share</button><button type="button" id="railBtn" class="${railOn ? 'on' : ''}" aria-pressed="${railOn}">Details</button></div>`;
     renderRail(c, s, inConv, tops, months, threads, people, nFiles);
 
     // Transcript
@@ -943,8 +1130,8 @@ td.files a{white-space:nowrap}
     for (const p of visible) {
       if (p.orphan) {
         flushJoins();
-        const reps = repliesOf.get(p.orphan) || [];
-        html += `<div class="thread orphan"><div class="note">Replies to a message that was not saved</div>${runHtml(reps, hl, true)}</div>`;
+        const at = p.orphan.indexOf(':'), t = p.orphan.slice(at + 1);
+        html += `<div class="thread orphan" id="${msgId({ c: F.open, t })}"><div class="note">${byKey.has(p.orphan) ? NO_FIRST : 'Replies to a message that was not saved'}</div>${runHtml(repsOf(p.orphan), hl, true)}${shareButton(p.orphan)}</div>`;
         prev = null;
         continue;
       }
@@ -958,11 +1145,11 @@ td.files a{white-space:nowrap}
         month = mk;
       }
       if (isSys(p)) {
-        if (JOINS.has(p.s)) { joins.push(p); continue; }
+        if (JOINS.has(p.s) && !p.a.length) { joins.push(p); continue; }
         flushJoins(); html += sysHtml(p, hl); prev = null; continue;
       }
       flushJoins();
-      const reps = repliesOf.get(`${p.c}:${p.t}`) || [];
+      const reps = repsOf(`${p.c}:${p.t}`);
       const cont = prev && prev.u === p.u && p.ms - prev.ms < GROUP_MS && !p.s && !prev.s && !hasReplies(prev);
       let after = '';
       if (reps.length) {
@@ -978,10 +1165,12 @@ td.files a{white-space:nowrap}
     tr.innerHTML = html;
 
     tr.querySelectorAll('[data-thread]').forEach((b) => b.addEventListener('click', () => setThread(b, b.getAttribute('aria-expanded') !== 'true')));
+    tr.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => openShare(b.dataset.share)));
     const more = $('more'); if (more) more.addEventListener('click', () => { shown += PAGE; renderReader(filtered()); });
     tr.querySelectorAll('.thumb').forEach((b) => b.addEventListener('click', () => openLightbox(b)));
     $('jumpMonth').addEventListener('change', (e) => { if (e.target.value) { pendingMonth = e.target.value; renderReader(filtered()); } });
     $('toNewest').addEventListener('click', () => tr.scrollTo({ top: tr.scrollHeight, behavior: 'smooth' }));
+    $('shareBtn').addEventListener('click', () => openShare());
     $('railBtn').addEventListener('click', () => { railOn = !railOn; $('rail').hidden = !railOn; $('railBtn').classList.toggle('on', railOn); $('railBtn').setAttribute('aria-pressed', String(railOn)); });
     if ($('openAll')) $('openAll').addEventListener('click', () => tr.querySelectorAll('[data-thread]').forEach((b) => setThread(b, true)));
     if ($('closeAll')) $('closeAll').addEventListener('click', () => tr.querySelectorAll('[data-thread]').forEach((b) => setThread(b, false)));
@@ -1007,7 +1196,8 @@ td.files a{white-space:nowrap}
     $('lb-next').style.visibility = lbAt < lbList.length - 1 ? '' : 'hidden';
   };
   const openLightbox = (b) => {
-    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x.offsetParent !== null || x === b);
+    const key = (x) => `${x.dataset.of} ${x.dataset.img}`, had = new Set([key(b)]); // a message shown twice has its pictures once
+    lbList = [...$('transcript').querySelectorAll('.thumb')].filter((x) => x === b || (x.offsetParent !== null && !had.has(key(x)) && had.add(key(x))));
     lbAt = Math.max(0, lbList.indexOf(b));
     $('lightbox').classList.add('on'); lbShow(); $('lb-close').focus();
   };
@@ -1036,6 +1226,385 @@ td.files a{white-space:nowrap}
     if (el) { setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2000); }, 50); }
   };
 
+  // ------------------------------------------------------------ what a share holds
+  // The window, its count and every format read what buildSelection() returns and nothing else, so they cannot disagree.
+  const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+  const dayWords = (ms) => DATE.format(new Date(ms));
+  const clock = (ms) => `${pad(new Date(ms).getHours())}:${pad(new Date(ms).getMinutes())}`;
+  const daySpan = (lo, hi) => (dayWords(lo) === dayWords(hi) ? dayWords(lo) : `${dayWords(lo)} to ${dayWords(hi)}`);
+
+  const fileCount = (m) => m.a.reduce((n, p) => n + p.files.length, m.f.length);
+  // The address of a file in Slack, which an app can give for a picture it shows. The page and the transcripts have it, and a share does not.
+  const isSlackFile = (link) => {
+    if (!/slack/i.test(link)) return false;
+    try {
+      const { hostname, pathname } = new URL(link);
+      return /^(files[\w-]*\.slack|slack-files)\.com$/.test(hostname) || (hostname.endsWith('.slack.com') && pathname.startsWith('/files'));
+    } catch (e) { return false; }
+  };
+  // One conversation, or one thread of it ("<conversation>:<time>"), through the filters at the top.
+  // o: only = just the messages that match, not their threads; whole = threads also outside the dates; files, reacts,
+  // notices and gone = whether file names, reactions, Slack's own notices and possibly deleted messages go out.
+  const buildSelection = (c, o, thread = '') => {
+    const { inDates, fits, lo, end } = filters(), narrowed = !!(F.person || F.q.trim()), dated = !!(F.from || F.to);
+    const rootOf = (m) => `${c}:${threadOf(m) || m.t}`, hit = (m) => inDates(m) && fits(m);
+    const unwanted = (m) => (isSys(m) && !o.notices ? 'notices' : m.d && !o.gone ? 'gone' : '');
+    const mine = msgs.filter((m) => m.c === c && (!thread || rootOf(m) === thread));
+    const roots = new Set(mine.filter((m) => hit(m) && !unwanted(m)).map(rootOf)); // the threads with a match in them
+    if (thread) roots.add(thread); // asked for by name, so it stays also when its only match does not go out
+    const leftOut = { dates: 0, others: 0, notices: 0, gone: 0, files: 0, links: 0, reacts: 0, unsaved: 0 }, why = new Map(), out = [];
+    for (const m of mine) {
+      if (!hit(m) && !roots.has(rootOf(m))) continue; // the filters leave it out, and they are named
+      const no = !inDates(m) && !o.whole ? 'dates' : !hit(m) && o.only ? 'others' : unwanted(m);
+      if (no) { leftOut[no]++; why.set(m, no); } else out.push(m);
+    }
+    const items = [], itemOf = new Map();
+    for (const m of out) {
+      const k = rootOf(m), first = !threadOf(m);
+      let it = itemOf.get(k);
+      if (!it || (first && it.message)) { items.push(it = { message: null, replies: [], missing: '', started: 0 }); if (!itemOf.has(k)) itemOf.set(k, it); }
+      if (first) it.message = m; else it.replies.push(m);
+      if (!o.files) leftOut.files += fileCount(m);
+      leftOut.links += m.a.filter((p) => isSlackFile(p.l)).length;
+      if (!o.reacts && m.re.length) leftOut.reacts++;
+    }
+    for (const [k, it] of itemOf) {
+      const m = byKey.get(k); // the thread's first message, whether or not it goes out
+      const at = m ? m.ms : secs(k.slice(k.indexOf(':') + 1)) * 1000;
+      if (!it.message) { it.missing = why.get(m) || 'unsaved'; it.started = at; } else if (repliesOf.has(k) || it.message.r) it.started = at; // 0 for a message outside a thread
+      if (m) leftOut.unsaved += Math.max(0, m.r - (repliesOf.get(k) || []).length); // these may match the filters too: nobody can tell
+    }
+    const named = []; // the filters, in words
+    if (dated) named.push(`Dates: ${!F.from ? `up to ${dayWords(end - 1)}` : !F.to ? `from ${dayWords(lo)}` : daySpan(lo, end - 1)}${!o.whole ? '' : thread ? ', and the whole thread, also outside these dates' : ', and whole threads, also outside these dates'}`);
+    const which = `messages${F.person ? ` from ${nameOf(F.person)}` : ''}${F.q.trim() ? ` that match "${F.q.trim()}"` : ''}`;
+    if (narrowed) named.push(o.only ? `Only ${which}` : thread ? `The whole thread${dated && !o.whole ? ' inside these dates' : ''}, not only ${which}`
+      : `Only ${which}, with their ${dated && !o.whole ? 'threads inside these dates' : 'whole threads'}`);
+    // One thread: who started it, when that message goes out and is not Slack's own notice of a deleted one, and when it was started
+    const root = thread && items[0]?.message, started = thread ? byKey.get(thread)?.ms || secs(thread.slice(thread.indexOf(':') + 1)) * 1000 : 0;
+    const from = out.length ? out[0].ms : 0, to = out.length ? out[out.length - 1].ms : 0;
+    return {
+      about: { thread: thread ? { who: root && root.s !== 'tombstone' ? oneLine(nameOf(root.u)) : '', started } : null, id: convs[c].id, name: oneLine(convs[c].label), type: convs[c].type, from, to, count: out.length, people: new Set(out.filter((m) => !SYS.has(m.s)).map((m) => m.u)).size,
+        gone: out.filter((m) => m.d).length, files: o.files ? out.reduce((n, m) => n + fileCount(m), 0) : 0, pictures: o.files ? out.reduce((n, m) => n + m.f.filter(([, local, , mime]) => isPicture(mime, local)).length, 0) : 0, filters: named, zone: zoneAt(to) },
+      items, leftOut, show: { files: o.files, reacts: o.reacts },
+    };
+  };
+
+  // The same facts in words, for the window and for the top of every copy
+  const oneThread = ({ who, started }) => `one thread${who ? ` started by ${who}` : ' started'}${started ? ` on ${dayWords(started)} at ${clock(started)}` : ''}`;
+  const shareSize = (a) => [...(a.thread ? [oneThread(a.thread)] : []), plural(a.count, 'message'), ...(a.count ? [daySpan(a.from, a.to)] : []), ...(a.people ? [plural(a.people, 'person', 'people')] : [])].join(', ');
+  const BY_NAME = 'Files are given by name only.';
+  const shareWords = ({ about: a, leftOut: l }, byName = BY_NAME) => {
+    const these = a.thread ? 'this thread' : 'these threads';
+    const were = (n, one, rest = '') => (n ? [`${plural(n, one)}${rest} ${n === 1 ? 'was' : 'were'} left out.`] : []);
+    return [...a.filters.map((f) => `${f}.`),
+      ...(l.dates ? [`${plural(l.dates, 'message')} of ${these} ${l.dates === 1 ? 'is outside the dates and was' : 'are outside the dates and were'} left out.`] : []),
+      ...(l.others ? [`${plural(l.others, 'other message')} of ${these} ${l.others === 1 ? 'does not match and was' : 'do not match and were'} left out.`] : []),
+      ...were(l.notices, 'notice', ' from Slack, such as joins and renames,'), ...were(l.gone, 'message', ' possibly deleted in Slack'), ...were(l.files, 'file name'),
+      ...(l.links ? [`${plural(l.links, 'link to a file', 'links to files')} in Slack ${l.links === 1 ? 'was' : 'were'} left out.`] : []),
+      ...(l.reacts ? [`The reactions on ${plural(l.reacts, 'message')} were left out.`] : []),
+      ...(l.unsaved ? [`Slack counts ${plural(l.unsaved, 'more reply', 'more replies')} to ${a.thread ? 'this thread' : 'these messages'} than the archive has.`] : []),
+      ...(a.files ? [byName] : []), `Times are in ${a.zone}.`].join(' ');
+  };
+  const shareTop = (sel, byName) => [`${sel.about.type ? `${TYPE_LABEL[sel.about.type]}, ` : ''}${shareSize(sel.about)}`, shareWords(sel, byName)];
+
+  // What each format writes one after the other: a day, a line where the first message of a thread is missing, or a message
+  function* steps(sel) {
+    let day = '';
+    for (const { message, replies, missing, started } of sel.items) {
+      const ms = (message || replies[0]).ms;
+      if (dayWords(ms) !== day) { day = dayWords(ms); yield { day: `${WEEKDAY.format(new Date(ms))} ${day}` }; }
+      if (!message) yield { gap: { gone: NO_FIRST, dates: `(the thread started on ${dayWords(started)}, outside these dates)`, others: '(the first message of this thread does not match the filters)' }[missing] || '(the message that started this thread is not in the archive)' };
+      for (const m of message ? [message, ...replies] : replies) {
+        const on = dayWords(m.ms);
+        const reactions = sel.show.reacts ? m.re.map(([n, count]) => [oneLine(n.split('::')[0]), count]) : [];
+        yield { m, reply: m !== message, started, reactions, who: oneLine(nameOf(m.u)), when: `${on === day ? '' : `${on} `}${clock(m.ms)}`,
+          marks: [m.o && '(from another company)', m.s === 'bot_message' && '(app)', (m.s === 'thread_broadcast' || m.b) && '(also sent to the channel)', m.e ? '(edited)' : m.v && '(changed)', m.d && '(possibly deleted in Slack)'].filter(Boolean),
+          note: m.x.trim() || m.a.length || (m.f.length && sel.show.files) ? '' : m.s === 'tombstone' ? '(deleted in Slack before it was saved)' : SYS.has(m.s) ? `(notice from Slack: ${m.s.replace(/_/g, ' ')})`
+            : m.f.length ? `(${plural(m.f.length, 'file')}, not named here)` : '(app message: its content is not shown by this tool)',
+          files: sel.show.files ? m.f.map(([name]) => oneLine(name)) : [], parts: m.a.map((p) => ({ ...p, l: isSlackFile(p.l) ? '' : p.l, files: sel.show.files ? p.files : [] })),
+          reacts: reactions.map(([n, count]) => `${emojiFor(n) || `:${n}:`} ${fmtNum(count)}`).join(', ') };
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ a share as Markdown
+  // The text of a message comes out as merge.py writes it in a transcript: these are its one_line(), web_links_only(),
+  // no_tags(), md_safe(), mrkdwn_to_md(), code_blocks() with TILDES, and md_body(). The tests compare the two, so change them together.
+  const SPACE = '\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000'; // what Python takes for a space
+  const RUNS = new RegExp(`[${SPACE}\\x00-\\x1f\\x7f-\\x9f]+`, 'g'), NOT_WEB = new RegExp(`\\]\\((?![${SPACE}]*(?:https?|mailto):)`, 'giu');
+  const oneLine = (s) => String(s || '').replace(RUNS, ' ').replace(/^ | $/g, '');
+  const noTags = (s) => s.replace(/<(?=[A-Za-z/!?])/g, '&lt;');
+  const mdSafe = (s) => noTags(s.replace(NOT_WEB, ']\\(').replaceAll('![', '!\\[').replaceAll(']:', ']\\:'));
+  const mrkdwnToMd = (text) => unent(text.replace(/<([^<>]+)>/g, (_, inner) => {
+    const bar = inner.indexOf('|'), first = bar < 0 ? inner : inner.slice(0, bar), rest = bar < 0 ? null : inner.slice(bar + 1);
+    if (inner[0] === '@') return `@${oneLine(names[first.slice(1)] || first.slice(1))}`;
+    if (inner[0] === '#') return `#${oneLine(rest == null ? first.slice(1) : rest.split('|')[0])}`;
+    if (inner[0] === '!') return rest == null ? `@${first.slice(1).split('^')[0]}` : oneLine(rest);
+    if (rest == null) return inner;
+    return /^(https?|mailto):/iu.test(first) ? `[${oneLine(rest)}](${first})` : oneLine(rest) || first;
+  }));
+  const codeBlocks = (text) => text.replace(/```(.*?)```|```|(?:(?<![^\r\n])|(?<=```))((?: {0,3}(?:>|(?:[-+*]|[0-9]{1,9}[.)])[ \t]))* {0,3})(~{3,})/gs, (marks, code, before, tildes, at) => {
+    if (tildes) return before + '\\~'.repeat(tildes.length);
+    const alone = (near) => (!near || '\r\n'.includes(near) ? '' : '\n');
+    if (!code) return '\\`'.repeat(marks.length);
+    return code.includes('\n') ? `${alone(text[at - 1])}\`\`\`${alone(code[0])}${code}${alone(code[code.length - 1])}\`\`\`${alone(text[at + marks.length])}` : marks;
+  });
+  const mdBody = (text) => codeBlocks(mdSafe(mrkdwnToMd(text)));
+  // A part as merge.py's part_pieces() writes it: change them together
+  const partPieces = (p) => {
+    const link = p.l.replace(/&/g, '&amp;');
+    const title = !link ? [p.t] : p.t && !/[<>]/.test(p.t) ? [`<${link}|${p.t}>`] : [p.t, `<${link}>`];
+    return [partHead(p), ...title, p.x, ...partFields(p), ...p.files.map((n) => `📎 ${n}`), p.k !== 'forward' && p.n, p.b.length && `Buttons (not usable here): ${p.b.join(', ')}`, p.more].filter(Boolean);
+  };
+  const partsMd = (parts) => parts.map((p) => partPieces(p).map(mdBody).join('  \n').split('\n').map((l) => `> ${l}`).join('\n')).join('\n\n');
+  const shareMd = (sel) => {
+    const out = [`# ${mdSafe(sel.about.name)}`, ...shareTop(sel).map((s) => mdSafe(oneLine(s)))];
+    for (const { day, gap, m, reply, who, when, marks, note, files, parts, reacts } of steps(sel)) {
+      if (!m) { out.push(day ? `## ${day}` : `_${gap}_`); continue; }
+      const quotes = partsMd(parts); // after them an empty line, or what follows would be read as part of the quote
+      const lines = [`**${mdSafe(who)}** ${when}${marks.map((s) => ` _${s}_`).join('')}`, note || mdBody(m.x), files.map((f) => `📎 ${noTags(f.replace(/[[\]\\]/g, '\\$&'))}`).join(' '), quotes && `${quotes}${reacts ? '\n' : ''}`, reacts && `Reactions: ${mdSafe(reacts)}`];
+      const text = lines.filter(Boolean).join('  \n');
+      out.push(reply ? text.split('\n').map((l) => `> ${l}`).join('\n') : text);
+    }
+    return `${out.join('\n\n')}\n`;
+  };
+
+  // ------------------------------------------------------------ a share as formatted text
+  // A message as the page draws it, rebuilt from the few plain tags that a document or a mail keeps when it is pasted
+  const PLAIN = new Set(['a', 'b', 'i', 's', 'code', 'pre']);
+  const plainHtml = (raw) => {
+    const t = document.createElement('template');
+    t.innerHTML = linkify(raw);
+    const walk = (node, inPre) => [...node.childNodes].map((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return inPre ? esc(n.data) : esc(n.data).replace(/\n/g, '<br>');
+      const tag = n.className === 'quote' ? 'blockquote' : PLAIN.has(n.localName) ? n.localName : '', inner = walk(n, inPre || tag === 'pre');
+      return tag ? `<${tag}${tag === 'a' ? ` href="${esc(n.getAttribute('href'))}"` : ''}>${inner}</${tag}>` : inner;
+    }).join('');
+    return walk(t.content, false).replace(/<\/blockquote><br><blockquote>/g, '<br>'); // lines quoted one after the other
+  };
+  const unbroken = (lines) => lines.filter(Boolean).join('<br>').replace(/<br>(?=<(?:pre|blockquote)>)|(<\/(?:pre|blockquote)>)<br>/g, '$1');
+  const partCopy = (p) => {
+    const name = p.l ? esc(readAs(p.t) || p.l) : p.t && plainHtml(p.t);
+    return `<blockquote>${unbroken([`<i>${esc(readAs(partHead(p)))}</i>`, p.l ? `<a href="${esc(p.l)}"><b>${name}</b></a>` : name && `<b>${name}</b>`, p.x && plainHtml(p.x.trim()),
+      ...p.f.map(([n, v]) => [n && `<b>${plainHtml(n)}:</b>`, v && plainHtml(v)].filter(Boolean).join(' ')), ...p.files.map((n) => `📎 ${esc(readAs(n))}`), p.k !== 'forward' && p.n && plainHtml(p.n),
+      p.b.length && esc(`Buttons (not usable here): ${p.b.map((n) => readAs(n)).join(', ')}`), p.more && esc(p.more)])}</blockquote>`;
+  };
+  const fileNames = (m, files) => files.map((f) => `📎 ${esc(f)}`).join(' ');
+  function* shareHtml(sel, fileLine = fileNames) {
+    for (const { day, gap, m, reply, who, when, marks, note, files, parts, reacts } of steps(sel)) {
+      if (!m) { yield day ? `<h3>${esc(day)}</h3>` : `<p><i>${esc(gap)}</i></p>`; continue; }
+      const lines = [`<b>${esc(who)}</b> ${when}${marks.map((s) => ` <i>${s}</i>`).join('')}`, note ? `<i>${esc(note)}</i>` : plainHtml(shownText(m)), fileLine(m, files), parts.map(partCopy).join(''), reacts && `Reactions: ${esc(reacts)}`];
+      const text = unbroken(lines);
+      const box = /<(?:pre|blockquote)>/.test(text) ? 'div' : 'p'; // a paragraph cannot hold those two
+      yield reply ? `<blockquote><${box}>${text}</${box}></blockquote>` : `<${box}>${text}</${box}>`;
+    }
+  }
+  const shareDoc = (sel, byName, fileLine) => [`<h2>${esc(sel.about.name)}</h2>`, ...shareTop(sel, byName).map((s) => `<p>${esc(s)}</p>`), ...shareHtml(sel, fileLine)].join('');
+
+  // ------------------------------------------------------------ a share on paper
+  // As the formatted text, with the saved pictures shown. No link leads to a saved file: a PDF would keep its path.
+  const printFiles = (m, files) => files.map((f, i) => {
+    const [, local, , mime] = m.f[i];
+    return isPicture(mime, local) ? `<span class="pic"><img src="${esc(fileUrl(local))}" alt="">📎 ${esc(f)}</span>` : `📎 ${esc(f)}`;
+  }).join(' ');
+  const printDoc = (sel) => `<style>@page{margin:0}</style>${shareDoc(sel, sel.about.pictures ? 'Saved pictures are shown; other files are given by name only.' : BY_NAME, printFiles)}`;
+
+  // ------------------------------------------------------------ a share for other programs
+  // A text as it reads, with names filled in, each link's address after its label, and its line breaks
+  const asRead = (s) => String(s).replace(/\r\n?/g, '\n').split(/<([^<>\n]+)>/).map((x, i) => {
+    if (!(i % 2)) return unent(x);
+    const { shown, url } = token(x);
+    return url != null && url !== shown && url !== `mailto:${shown}` && /^(https?|mailto):/i.test(url) ? `${shown} (${url})` : shown;
+  }).join('');
+  // A message's own text with its empty lines, which the page draws closer together; nothing where it is only spaces
+  const ownText = (m) => (m.x.trim() ? asRead(m.x) : '');
+  // What one message says, with its link previews, app content and forwards
+  const saidText = (m, note, parts) => [note || ownText(m), ...parts.map((p) => partPieces(p).map(asRead).join('\n'))].filter(Boolean).join('\n\n');
+  // The marks that have no column or field of their own
+  const otherMarks = (marks) => marks.filter((s) => s !== '(edited)' && s !== '(possibly deleted in Slack)').map((s) => s.slice(1, -1));
+
+  const CSV_COLUMNS = ['sent_at', 'utc_offset', 'conversation', 'author', 'text', 'is_reply', 'thread_started', 'files', 'reactions', 'edited', 'possibly_deleted', 'message_id', 'marks'];
+  // A spreadsheet runs a cell that starts with one of these as a formula. Where it splits lines at semicolons, as Excel does in
+  // many countries, a cell also starts after a semicolon and on each line of a message, whatever quotes stand around them.
+  const csvCell = (v) => {
+    const s = String(v).replace(/(^|[\r\n;])(?="*[=+\-@\t\r])/g, "$1'");
+    return /[",;\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  const shareCsv = (sel) => {
+    const { id, name } = sel.about, rows = [CSV_COLUMNS.map(csvCell)];
+    for (const { m, reply, started, who, marks, note, files, parts, reactions } of steps(sel)) {
+      if (!m) continue; // a row is a message, so the lines between them are not written
+      rows.push([csvCell(fmtDT(new Date(m.ms))), offsetAt(m.ms), ...[name, who, saidText(m, note, parts), reply ? 'yes' : 'no', started ? fmtDT(new Date(started)) : '',
+        files.join('; '), reactions.map((r) => r.join(' ')).join('; '), m.e ? 'yes' : '', m.d ? 'yes' : '', `${id}-${m.t}`, otherMarks(marks).join('; ')].map(csvCell)]); // the offset is this page's own, and stays as it is
+    }
+    return `\ufeff${rows.map((r) => r.join(',')).join('\r\n')}\r\n`; // the mark at the start tells Excel that accents and emoji are UTF-8
+  };
+
+  // JSON for other programs. A time is given as text with the offset of its own date, and message stamps stay as Slack wrote them.
+  const isoAt = (ms) => { const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${offsetAt(ms)}`; };
+  // Where a forward came from is a channel's name, or the line that Slack wrote about it, such as "Posted in #team"
+  const jsonPart = (p) => {
+    const foot = asRead(p.n), channel = p.k === 'forward' && /^#\S+$/.test(foot) ? foot : '';
+    return { kind: p.k, from: asRead(p.by), channel, sent_at: p.at ? isoAt(secs(p.at) * 1000) : '', title: asRead(p.t), link: p.l, text: asRead(p.x),
+      fields: p.f.map(([name, value]) => ({ name: asRead(name), value: asRead(value) })), files: p.files.map((n) => asRead(n)), buttons: p.b.map((n) => asRead(n)), footer: channel ? '' : foot, left_out: p.more };
+  };
+  // merge.py knows the file by how it starts and refuses it, so that a filtered copy never enters an archive as a save
+  const shareJson = (sel) => {
+    const { about: a, leftOut: l } = sel, messages = [];
+    let gap = '';
+    for (const s of steps(sel)) {
+      const { m, reply, started, who, marks, note, files, parts, reactions } = s;
+      if (!m) { gap = s.gap || gap; continue; }
+      if (!reply) gap = '';
+      messages.push({ message_id: `${a.id}-${m.t}`, ts: m.t, sent_at: isoAt(m.ms), author: who, text: ownText(m), note, is_reply: reply, thread_started: started ? isoAt(started) : '', thread_note: gap,
+        edited: m.e, possibly_deleted: !!m.d, marks: otherMarks(marks), files, reactions: reactions.map(([name, count]) => ({ name, count })), parts: parts.map(jsonPart) });
+    }
+    return `${JSON.stringify({ format: 'chat-export-selection', format_version: 1, conversation: { id: a.id, name: a.name, type: a.type },
+      thread: a.thread ? { started_by: a.thread.who, started_at: isoAt(a.thread.started) } : null, message_count: a.count, people: a.people, from: a.count ? isoAt(a.from) : '', to: a.count ? isoAt(a.to) : '', time_zone: a.zone,
+      filters: a.filters, left_out: { outside_dates: l.dates, not_matching: l.others, notices: l.notices, possibly_deleted: l.gone, file_names: l.files, links_to_files: l.links, reactions_on_messages: l.reacts, replies_not_in_archive: l.unsaved },
+      notes: shareTop(sel), messages }, null, 2)}\n`;
+  };
+
+  // ------------------------------------------------------------ a share as a web page
+  // One file that needs nothing else: the formatted text, the layout of the printed page, and no script. Its policy lets
+  // nothing load, and pictures are names, since this page cannot read the files to put them in.
+  const shareWeb = (sel) => `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(sel.about.name)}</title>
+<style>@page{margin:0}body{margin:0 auto;max-width:900px;background:#fff}
+${$('paper').textContent}</style>
+</head>
+<body class="paper">
+${shareDoc(sel)}
+</body>
+</html>
+`;
+
+  // ------------------------------------------------------------ the Share window
+  const PREVIEW = 8; // days and messages shown of what will go out
+  let sharing = null; // what the window is open for: { c, thread, sel }
+  const drawShare = () => {
+    const on = (id) => $(id).checked;
+    const sel = sharing.sel = buildSelection(sharing.c, { only: !$('sh-scope').hidden && on('sh-only'), whole: !$('sh-dates').hidden && !on('sh-only') && on('sh-whole'),
+      files: on('sh-files'), reacts: on('sh-reacts'), notices: on('sh-notices'), gone: on('sh-gone') }, sharing.thread);
+    const { about } = sel, first = [];
+    $('sh-whole').disabled = !$('sh-scope').hidden && on('sh-only');
+    const byName = about.pictures ? `${BY_NAME} Print or save as PDF also shows ${plural(about.pictures, 'saved picture')}.` : BY_NAME;
+    $('sh-about').innerHTML = `<b>${esc(about.name)}, ${esc(shareSize(about))}</b><br>${esc(shareWords(sel, byName))}${about.gone ? `<br>Includes ${plural(about.gone, 'message')} possibly deleted in Slack. Someone may have removed ${about.gone === 1 ? 'it' : 'them'} on purpose.` : ''}`;
+    for (const h of shareHtml(sel)) { if (first.length === PREVIEW) { first.push('<p>…</p>'); break; } first.push(h); }
+    showCopy(first.join('') || '<p>Nothing to share with these choices.</p>');
+    for (const id of ['sh-copy', 'sh-save', 'sh-print', 'sh-csv', 'sh-web', 'sh-json']) $(id).disabled = !about.count;
+    $('sh-said').textContent = '';
+  };
+  const showCopy = (html) => {
+    $('sh-preview').innerHTML = html; $('sh-preview').scrollTop = 0;
+    for (const a of $('sh-preview').querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener'; }
+  };
+  const openShare = (thread = '') => {
+    const c = F.open;
+    if ($('q').value !== F.q) { clearTimeout(qTimer); F.q = $('q').value; update(); } // typed a moment ago, and not searched for yet
+    if (F.open !== c) return; // nothing here matches that, so another conversation is on the screen now
+    sharing = { c, thread, sel: null };
+    $('sh-title').textContent = `Share this ${thread ? 'thread' : 'conversation'}`;
+    $('sh-threads-say').textContent = thread ? 'The whole thread' : 'Matching messages with their whole threads';
+    $('sh-whole-say').textContent = thread ? 'Include the whole thread, also outside these dates' : 'Include whole threads, also outside these dates';
+    $('sh-scope').hidden = !(F.person || F.q.trim()); $('sh-dates').hidden = !(F.from || F.to);
+    for (const id of ['sh-threads', 'sh-files']) $(id).checked = true;
+    for (const id of ['sh-whole', 'sh-reacts', 'sh-notices']) $(id).checked = false;
+    $('sh-gone').checked = !hideGone;
+    const type = convs[c].type;
+    $('sh-caution').hidden = type === 'channel';
+    $('sh-caution').textContent = type === 'channel' ? '' : `This ${type ? 'is' : 'may be'} a private conversation. Check that the people in it are happy for you to share it.`;
+    drawShare();
+    $('share').showModal();
+  };
+  // A name without what a file name cannot hold, and not too long: safe_name() in merge.py
+  const safeName = (s) => (s || 'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').slice(0, 120).replace(/[\ud800-\udbff]$/, '');
+  // What a saved copy is called, without its ending
+  const fileStem = ({ name, thread, from, to }) => `${safeName(name.replace(/^#/, '')).replace(/^(?=(CON|PRN|AUX|NUL|COM\d|LPT\d)\.)/i, '_')}${thread ? '_thread' : ''}_${fmtDate(new Date(from))}_${fmtDate(new Date(to))}`;
+  const copyShare = async () => {
+    const { sel } = sharing, html = shareDoc(sel), blob = (type, text) => new Blob([text], { type });
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob('text/html', html), 'text/plain': blob('text/plain', shareMd(sel)) })]);
+      if (sharing && sharing.sel === sel) $('sh-said').textContent = `Copied ${plural(sel.about.count, 'message')}. You can paste ${sel.about.count === 1 ? 'it' : 'them'} into a document, a mail or a chat.`;
+    } catch (e) { // the browser refuses, or does not know how
+      if (!sharing || sharing.sel !== sel) return;
+      showCopy(html); $('sh-preview').focus();
+      getSelection().selectAllChildren($('sh-preview'));
+      $('sh-said').textContent = 'The browser did not allow copying. All of the text is selected above: press Ctrl+C, or Cmd+C on a Mac.';
+    }
+  };
+  const saveAs = (sel, ending, type, text) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = `${fileStem(sel.about)}.${ending}`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000); // once the browser has surely begun
+    $('sh-said').textContent = `The browser saves ${plural(sel.about.count, 'message')} as ${a.download}.`;
+  };
+  // Printing. Beyond PRINT_ASK messages a second press is wanted: that is well over a hundred pages.
+  const PRINT_ASK = 2000, PICTURE_WAIT = 20000;
+  let usualTitle = null; // the page's title, while a share is laid out for printing
+  const printDone = () => {
+    if (usualTitle == null) return;
+    document.title = usualTitle; usualTitle = null; $('print').innerHTML = ''; document.documentElement.classList.remove('printing');
+  };
+  const printShare = async () => {
+    const { sel } = sharing, { count } = sel.about;
+    if (count > PRINT_ASK && sharing.asked !== sel) {
+      sharing.asked = sel;
+      $('sh-said').textContent = `That is ${plural(count, 'message')}: a very long printout, which the browser may be slow to prepare. Press Print or save as PDF again to go on.`;
+      return;
+    }
+    $('sh-print').disabled = true; $('sh-said').textContent = 'Preparing to print…';
+    const doc = document.createElement('div');
+    doc.innerHTML = printDoc(sel);
+    // every picture has loaded or failed, or the wait is over
+    const pictures = [...doc.querySelectorAll('img')], came = new Set();
+    let timer;
+    // decode() answers also for a picture the browser already has, where no load event may come
+    await Promise.race([Promise.all(pictures.map((img) => img.decode().then(() => came.add(img), () => { if (img.complete && img.naturalWidth) came.add(img); }))),
+      new Promise((done) => { timer = setTimeout(done, PICTURE_WAIT); })]);
+    clearTimeout(timer);
+    if (!sharing || sharing.sel !== sel) return; // the window was closed, or a tick changed
+    const lost = pictures.filter((img) => !came.has(img));
+    for (const img of lost) img.replaceWith('(picture not shown) ');
+    $('print').replaceChildren(...doc.childNodes);
+    if (usualTitle == null) usualTitle = document.title;
+    document.title = fileStem(sel.about); // the name a browser proposes for the PDF
+    document.documentElement.classList.add('printing');
+    $('sh-print').disabled = false;
+    $('sh-said').textContent = lost.length ? `${plural(lost.length, 'picture')} could not be shown, and ${lost.length === 1 ? 'is' : 'are'} named instead.` : '';
+    window.print();
+  };
+  const saveShare = () => saveAs(sharing.sel, 'md', 'text/markdown', shareMd(sharing.sel));
+  const saveCsv = () => saveAs(sharing.sel, 'csv', 'text/csv;charset=utf-8', shareCsv(sharing.sel));
+  const saveWeb = () => saveAs(sharing.sel, 'html', 'text/html;charset=utf-8', shareWeb(sharing.sel));
+  const saveJson = () => saveAs(sharing.sel, 'json', 'application/json', shareJson(sharing.sel));
+  addEventListener('afterprint', printDone);
+  $('sh-print').addEventListener('click', printShare);
+  $('share').addEventListener('change', drawShare);
+  $('sh-copy').addEventListener('click', copyShare);
+  $('sh-save').addEventListener('click', saveShare);
+  $('sh-csv').addEventListener('click', saveCsv);
+  $('sh-web').addEventListener('click', saveWeb);
+  $('sh-json').addEventListener('click', saveJson);
+  $('sh-close').addEventListener('click', () => $('share').close());
+  $('share').addEventListener('close', () => { // back to the button that opened it, which may have been drawn again since
+    if ($('share').open) return; // the word of an earlier closing, which came after the window was opened again
+    const from = sharing?.thread && $('transcript').querySelector(`[data-share="${CSS.escape(sharing.thread)}"]`);
+    sharing = null; $('sh-preview').innerHTML = ''; printDone(); (from || $('shareBtn'))?.focus();
+  });
+  $('share').addEventListener('keydown', (e) => { // Tab goes round inside the window
+    if (e.key !== 'Tab') return;
+    const all = [...$('share').querySelectorAll('button, input, a[href], [tabindex]')].filter((n) => !n.disabled && n.getClientRects().length), last = all[all.length - 1];
+    if (document.activeElement === (e.shiftKey ? all[0] : last)) { e.preventDefault(); (e.shiftKey ? last : all[0]).focus(); }
+  });
+
   // ------------------------------------------------------------ pages
   const showPage = (pg) => {
     if (pg !== 'messages') pg = 'insights';
@@ -1051,12 +1620,15 @@ td.files a{white-space:nowrap}
 
   // ------------------------------------------------------------ update
   const update = () => {
-    const list = filtered();
+    const all = matching(), list = all.filter((m) => !isHidden(m)), hidden = all.length - list.length, total = msgs.filter((m) => !isHidden(m)).length;
     $('from').value = F.from || ''; $('to').value = F.to || ''; $('person').value = F.person;
     convMenu.querySelectorAll('[data-conv]').forEach((cb) => { cb.checked = F.convs.has(Number(cb.dataset.conv)); });
     $('convBtn').textContent = F.convs.size === convs.length ? `All conversations (${convs.length})` : `${F.convs.size} of ${convs.length} conversations`;
     $('convBtn').classList.toggle('on', F.convs.size !== convs.length);
-    $('count').textContent = list.length === msgs.length ? '' : `${fmtNum(list.length)} of ${fmtNum(msgs.length)} messages match`;
+    $('count').textContent = list.length === total ? '' : `${fmtNum(list.length)} of ${fmtNum(total)} messages match`;
+    $('gone').value = hideGone ? 'hide' : 'show';
+    $('goneNote').innerHTML = hidden ? `${plural(hidden, 'possibly deleted message')} ${hidden === 1 ? 'is' : 'are'} hidden. <button type="button" class="link">Show ${hidden === 1 ? 'it' : 'them'}</button>` : '';
+    if (hidden) $('goneNote').querySelector('button').addEventListener('click', () => { setGone(false); $('gone').focus(); });
     tiles(list); activity(list); heat(list); peopleChart(list); threadsTable(list); convTable(list); coverage();
     $('navMsgs').textContent = fmtNum(list.length);
     shown = PAGE; renderReader(list);

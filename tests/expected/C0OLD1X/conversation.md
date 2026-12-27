@@ -1,6 +1,6 @@
 # #driftwood-1x
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Friday 11 September 2026
 
@@ -26,7 +26,10 @@ Plan for this channel: 1.9.5 is the last 1.x release. After that 1.x is maintena
 ## Thursday 24 September 2026
 
 **Dee P** 21:36  
-1.9.5 is in the stores. Release notes: [Driftwood 1.9.5](https://help.example.com/release-notes/1-9-5)
+1.9.5 is in the stores. Release notes: [Driftwood 1.9.5](https://help.example.com/release-notes/1-9-5)  
+> Link preview: help.example.com  
+> [Driftwood 1.9.5 release notes](https://help.example.com/release-notes/1-9-5)  
+> Faster trip loading and photo exports.
 
 ## Monday 28 September 2026
 

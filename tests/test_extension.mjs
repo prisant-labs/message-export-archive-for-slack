@@ -46,7 +46,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { AGREE, PYTHON, ROOT, attachWorker, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, openTab, pressButton, runParts, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT, closeBrowser, copyExtension, evaluate, extensionWorlds, inPanel, mockReady, openTab, pressButton, readyWorker, runParts, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || '8765'; // another port lets several runs go at once
@@ -97,7 +97,7 @@ try {
   await sleep(1500);
   ({ id: extId } = await send('Extensions.loadUnpacked', { path: EXT }));
   const { sid: page } = await openTab(send, `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1`);
-  const swSid = await attachWorker(browser, extId, page, () => send('Extensions.loadUnpacked', { path: EXT }));
+  const swSid = await readyWorker(browser, extId, page, () => send('Extensions.loadUnpacked', { path: EXT }));
   await send('Page.enable', {}, page);
   await sleep(2000);
   // Records belong to a person in a workspace; the checks below are all about the one signed in here
@@ -122,6 +122,8 @@ try {
   const inDir = () => (existsSync(saveDir) ? readdirSync(saveDir) : []);
   const loose = () => readdirSync(downloads).filter((f) => f !== 'chat-export');
   const point = (st, c) => (st[`kv:conv:${c}`] || {}).lastLatestTs;
+  // Everything stored but the answer to the first question: a panel that is open would ask it again
+  const CLEAR = `chrome.storage.local.get(null).then((s) => chrome.storage.local.remove(Object.keys(s).filter((k) => k !== 'kv:agreed'))).then(() => true)`;
   const setSetting = (over) => evalIn(swSid, `chrome.storage.local.get('kv:settings').then((r) => chrome.storage.local.set({ 'kv:settings': { ...r['kv:settings'], ...${JSON.stringify(over)} } })).then(() => true)`);
   // From now on, downloads whose name starts like this fail as they would on a full disk. '' lets all through again.
   const refuse = (start) => evalIn(swSid, `(() => { self.realDownload = self.realDownload || chrome.downloads.download.bind(chrome.downloads);
@@ -271,7 +273,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       await pressButton(send, otherId, both); await sleep(1000);
     }
     const present = await evalIn(both, theirPanel);
-    const otherSid = await attachWorker(browser, otherId, both);
+    const otherSid = await readyWorker(browser, otherId, both);
     await click(both);
     await until(both, ready, 'the panel to connect beside another copy');
     await atPanel(both, `(() => { ${ROOT} root().querySelector('[data-act=watch-add], [data-act=add-watch]').click(); return true; })()`);
@@ -317,7 +319,8 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       const inp = root().querySelector('[data-act=w-import]'); const dt = new DataTransfer();
       dt.items.add(new File([${JSON.stringify(JSON.stringify(restore))}], 'restore-watchlist.json', { type: 'application/json' }));
       inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 1200)); return (root().textContent.match(/Imported[^.]*\\./) || [''])[0]; })()`);
+      let m = null; for (const end = Date.now() + 15000; !m && Date.now() < end; await new Promise((r) => setTimeout(r, 200))) m = root().textContent.match(/Imported[^.]*\\./);
+      return (m || [''])[0]; })()`);
     s = await store();
     const watch = (s['kv:watch'] || []).map((w) => w.channel).sort().join(',');
     check('5a. Import brings back the watch list', watch === 'C0MOCK1,C0MOCK2', `${watch}; "${msg}"`);
@@ -551,17 +554,18 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         await silence(true); await press('w-export'); await sleep(2500);
         const e1 = await atPanel(page, `(() => { ${ROOT} const b = root().querySelector('.body:not(.hidden) .banner'); return b ? b.textContent : ''; })()`);
         const x1 = ((await store())['kv:exports'] || []).length;
-        await silence(false); await press('w-export'); await sleep(1500);
-        const x2 = ((await store())['kv:exports'] || []).length;
-        check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, e1.slice(0, 80));
+        await silence(false); await press('w-export');
+        let x2 = 0; for (const end = Date.now() + 15000; !x2 && Date.now() < end; await sleep(200)) x2 = ((await store())['kv:exports'] || []).length; // it is listed when the download is done
+        check('19f. an export that is not confirmed is not listed as saved', /did not confirm/.test(e1) && x1 === 0 && x2 === 1 && !loose().length, `${e1.slice(0, 80)}; listed ${x1}, then ${x2}; loose: ${loose().join(', ')}`);
         await evalIn(swSid, `chrome.storage.local.set({ 'kv:settings': ${JSON.stringify(settingsWas)} }).then(() => true)`);
 
         // Attachments saved one by one instead of in a zip: one is refused, then the capture file fails and the tab is reloaded.
+        // Resume asks for the refused one again, and there is still no room for it.
         await setSetting({ zipAttachments: false });
         await openOn('G0MOCKMP'); had = inDir();
-        await evalIn(swSid, `(() => { let n = 0; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') || (o.filename.includes('chatexport-file_') && !n++) ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o)); return true; })()`);
-        await startSave(); await ended(); await openOn('G0MOCKMP'); await refuse('');
-        await press('resume'); const r11 = await ended(); const c11 = claims(had);
+        await evalIn(swSid, `(() => { let id; self.noRoom = true; chrome.downloads.download = (o) => (o.filename.startsWith('chat-export/chatexport_') ? self.noRoom : o.filename.includes('chatexport-file_') && o.filename.split('_')[2] === (id = id || o.filename.split('_')[2])) ? Promise.reject(new Error('download interrupted: FILE_NO_SPACE')) : self.realDownload(o); return true; })()`);
+        await startSave(); await ended(); await openOn('G0MOCKMP'); await evalIn(swSid, 'self.noRoom = false');
+        await press('resume'); const r11 = await ended(); const c11 = claims(had); await refuse('');
         check('20i. without a zip: only the attachments that reached the disk are claimed', c11.length === 1 && !c11[0].wrong.length && c11[0].got === 1 && c11[0].missing === 1 && /not saved \(interrupted/.test(c11[0].why.join())
           && /1 attachment was not downloaded/.test(r11.said), tell(c11, r11));
         await setSetting({ zipAttachments: true });
@@ -583,7 +587,7 @@ print(json.dumps({d['capture']['target']['channel']: d for d in (json.loads(z.re
         const sw = (await send('Target.getTargets')).targetInfos.find((x) => x.type === 'service_worker' && x.url.includes(extId));
         await send('Target.closeTarget', { targetId: sw.targetId });
         const r8 = await ended();
-        const newSid = await attachWorker(browser, extId, page); s = await store(newSid);
+        const newSid = await readyWorker(browser, extId, page); s = await store(newSid);
         const fresh = await evalIn(newSid, '!self.realDownload');
         check('19h. a background worker that was stopped during a download is asked again, and the save counts', written && fresh && /Saved \d+ messages/.test(r8.said) && !!point(s, 'D0SELFDM')
           && inDir().filter((f) => !had.includes(f)).length === 1 && !loose().length, r8.said.slice(0, 120));
@@ -757,7 +761,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       await atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 700)); return true; })()`);
       const slow = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const l = root().querySelector('[data-in=link]'), b = root().querySelector('[data-act=find]');
         b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, composed: true })); l.value = 'x'; l.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); const there = b.isConnected;
-        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); return [there, b.isConnected].join(); })()`);
+        b.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true })); await wait(500); const got = [there, b.isConnected].join();
+        const l2 = root().querySelector('[data-in=link]'); l2.value = ''; l2.dispatchEvent(new Event('change', { bubbles: true })); await wait(400); return got; })()`);
       check('25d. a button is not replaced between pressing the mouse and letting it go', slow === 'true,false', slow);
       const late = await atPanel(page, `(async () => { ${ROOT} const wait = (ms) => new Promise((r) => setTimeout(r, ms)), shown = () => root().querySelector('[data-pane=save] .target').textContent, was = shown(), at = location.href;
         const l = root().querySelector('[data-in=link]'); l.focus(); l.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true })); l.value = 'http'; history.pushState(null, '', location.pathname.replace('C0MOCK1', 'C0RANDOM') + location.search);
@@ -776,8 +781,8 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
       // 20h. What the panel is told about a download that ended while the extension's worker was stopped
       await evalIn(swSid, `(() => { self.realSearch = chrome.downloads.search.bind(chrome.downloads);
-        chrome.downloads.search = async () => [{ id: 1, url: 'blob:gone', state: 'complete', exists: false }, { id: 2, url: 'blob:there', state: 'complete', exists: true }, { id: 3, url: 'blob:broken', state: 'interrupted', error: 'FILE_NO_SPACE' }]; return true; })()`);
-      const ends = await atPanel(page, `Promise.all(['gone', 'there', 'broken', 'unknown'].map((x) => chrome.runtime.sendMessage({ op: 'downloaded', url: 'blob:' + x }))).then((l) => l.map((r) => r.error || r.state))`);
+        chrome.downloads.search = async () => [{ id: 1, url: 'blob:${ORIGIN}/gone', state: 'complete', exists: false }, { id: 2, url: 'blob:${ORIGIN}/there', state: 'complete', exists: true }, { id: 3, url: 'blob:${ORIGIN}/broken', state: 'interrupted', error: 'FILE_NO_SPACE' }]; return true; })()`);
+      const ends = await atPanel(page, `Promise.all(['gone', 'there', 'broken', 'unknown'].map((x) => chrome.runtime.sendMessage({ op: 'downloaded', url: 'blob:${ORIGIN}/' + x }))).then((l) => l.map((r) => r.error || r.state))`);
       await evalIn(swSid, '(() => { chrome.downloads.search = self.realSearch; return true; })()');
       check('20h. a finished download counts only while its file is there', ends[1] === 'complete' && /gone/.test(ends[0]) && /NO_SPACE/.test(ends[2]) && /no record/.test(ends[3]), ends.join(' | '));
 
@@ -800,7 +805,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       }
       check('23b. it warns when a folder name can be changed by the Windows command line', warns.join() === (win ? 'false,true,true' : 'false,false,false'), warns.join());
 
-      await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+      await evalIn(swSid, CLEAR);
       await send('Page.navigate', { url: `${ORIGIN}/client/T0MOCK/C0MOCK2?noload=1` }, page); await sleep(1500); await open();
     }
     await evalIn(swSid, `chrome.storage.local.set({ 'kv:o:T0MOCK/U01SELF:watch': [{ channel: 'C0MOCK1', label: '#product-launch', attachments: 'images' }, { channel: 'C0MOCK2', label: '#design-crit', attachments: 'none' }] }).then(() => true)`);
@@ -813,14 +818,14 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
     check('7. a Slack tab opened before the extension still gets extension storage', !!oldWatch);
 
     // 8. Empty watch list: no restore offer without the file; with it, one click brings the list back.
-    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    await evalIn(swSid, CLEAR);
     const watchText = () => atPanel(page, `(async () => { ${ROOT} root().querySelector('[data-tab=save]').click(); await new Promise((r) => setTimeout(r, 300));
       root().querySelector('[data-tab=watch]').click(); await new Promise((r) => setTimeout(r, 1200)); return root().textContent; })()`);
     const before = await watchText();
     writeFileSync(path.join(EXT, 'restore-watchlist.json'), JSON.stringify({ format: 'chat-export-watchlist', format_version: 1, exported_at: '2026-12-09T20:57:26+00:00', items: [
       { channel: 'C0MOCK1', label: '#first', attachments: 'images', lastLatestTs: '1700000000.000100', lastSavedAt: '2026-12-07T19:00:00Z', threads: { '1699990000.000100': '1700000000.000200' } },
       { channel: 'C0MOCK2', label: '#second', attachments: 'none', lastLatestTs: '1700000500.000100' }] }));
-    const offered = await watchText();
+    let offered = ''; for (const end = Date.now() + 30000; !/Restore \d+ conversation/.test(offered) && Date.now() < end;) offered = await watchText(); // read again after five seconds at most
     const restoredMsg = await atPanel(page, `(async () => { ${ROOT} const b = root().querySelector('[data-act=w-restore]'); if (!b) return '';
       b.click(); await new Promise((r) => setTimeout(r, 1500)); return (root().textContent.match(/Restored[^.]*\./) || [''])[0]; })()`);
     s = await store();
@@ -876,7 +881,7 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
       && dock.fixedright <= dock.panelLeft + 1 && dock.afterFloat === dock.full, JSON.stringify(dock));
 
     // 9. The list draws at once even if the extension never answers about a restore file.
-    await evalIn(swSid, 'chrome.storage.local.clear().then(() => true)');
+    await evalIn(swSid, CLEAR);
     await atPanel(page, `(() => { const send = chrome.runtime.sendMessage;
       chrome.runtime.sendMessage = (m) => (m.op === 'restore' ? new Promise(() => {}) : send(m)); return true; })()`);
     const hung = await watchText();
@@ -899,18 +904,25 @@ print(json.dumps(next(d for d in (json.loads(z.read(n)) for n in z.namelist() if
 
     // 14e. "Allow access to file URLs" off (some browsers start that way). Switching it reloads the extension.
     writeFileSync(snip, readFileSync(snip, 'utf8').replace("const TOOL_VERSION = '9.9.9';", `const TOOL_VERSION = '${loaded}';`));
-    const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
-    const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
-    await sleep(1500);
-    // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
-    await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
-    await evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: false }).then(() => true)`);
-    await sleep(1500);
-    await send('Target.closeTarget', { targetId: ep });
-    await send('Page.reload', {}, page);
-    await sleep(2000);
-    await click();
-    await until(page, ready, 'the panel to connect again');
+    // Now and then the browser then says that the extension is on and never starts its background worker, so that the button
+    // does nothing. It does that to any extension, and loading it again helps, so the switch is turned once more.
+    for (let k = 1; ; k++) {
+      const ep = (await send('Target.createTarget', { url: 'chrome://extensions' })).targetId;
+      const epSid = (await send('Target.attachToTarget', { targetId: ep, flatten: true })).sessionId;
+      const fileAccess = (on) => evalIn(epSid, `chrome.developerPrivate.updateExtensionConfiguration({ extensionId: '${extId}', fileAccess: ${on} }).then(() => true)`);
+      await sleep(1500);
+      // As in a real browser that loaded an unpacked extension; without it the browser disables the extension here.
+      await evalIn(epSid, 'chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }).then(() => true)');
+      if (k > 1) { await fileAccess(true); await sleep(1500); }
+      await fileAccess(false);
+      await sleep(1500);
+      await send('Target.closeTarget', { targetId: ep });
+      await send('Page.reload', {}, page);
+      await sleep(2000);
+      await click();
+      if (await until(page, ready, 'the panel to connect again', k < 4 ? 30000 : 120000).catch((e) => { if (k === 4) throw e; })) break;
+      console.log(`note: the button does nothing after the extension was loaded again, turning the switch once more (${k})`);
+    }
     const files1 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;
     const denied = await pressViewer();
     const files2 = (await tabs()).filter((t) => t.url.startsWith('file:')).length;

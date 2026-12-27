@@ -10,6 +10,8 @@ Say which version (the panel title), browser, and whether the workspace uses sin
 
 Test every change against the mock before real Slack, and run the merge test before any change to `merge.py` or the viewer.
 
+GitHub runs the tests on Linux, Windows and macOS for every pull request, and on Linux only when something reaches `main`. So bring changes in through a pull request: a direct push to `main` is never tested on Windows or macOS.
+
 ### The test workspace
 
 The mock serves **Fernwood Labs**, a fictional company that spends about 90 days shipping a trip-planning feature. Everything in it is invented. Emails use `example.com`, and links use `example.com` or `example.org`. It has 18 people, including a guest, a deactivated account and two people from a partner company, plus Slackbot, 5 apps and bots, and 17 conversations:
@@ -41,9 +43,11 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 | `POST /mock/ratelimit` | The next API call answers 429 once |
 | `?as=bea` | The same workspace, signed in as someone else |
 | `/client/T0TIDE/C0TIDEHQ`, `?teams=both` | A second workspace, Tidewater Maps, alone or beside the first. The channel the two companies share has the same ID in both, as on Slack |
-| `POST /mock/fault` | Chosen API calls fail, or say there is more without saying how to get it. The body is described in `fault_for()` in the mock |
-| `POST /mock/post` | Adds a message, a file or a reply at any time in the past |
-| `GET /mock/calls`, `GET /mock/truth?channel=` | Which API calls were made, and what a conversation really holds, so a test can compare |
+| `POST /mock/fault` | Chosen API calls and file requests fail, or say there is more without saying how to get it. The body is described in `fault_for()` in the mock |
+| `POST /mock/post` | Adds a message, a file or a reply at any time in the past. It can also share a file again that is there already, and answers with the ID of the file |
+| `POST /mock/change` | Changes one message or reply that is there: edits or deletes it, adds a reaction, or gives the same thing in another order. The body is described in `change()` in the mock |
+| `POST /mock/rename` | Gives a channel another name: `{"channel": "C0MOCK2", "name": "new-name"}` |
+| `GET /mock/calls`, `GET /mock/truth?channel=` | Which API calls were made and which files were asked for, and what a conversation really holds, so a test can compare |
 
 The page also has a pane pinned to the right edge, like Slack's thread pane, for docking tests.
 
@@ -67,11 +71,11 @@ It merges frozen captures of the test workspace (`tests/fixtures/captures/`) in 
 2. #product-launch since the last save, after the mock's advance.
 3. #product-launch saved in full again.
 
-Separate tests cover batch files, folder names (old archives, renamed channels, a rename cut short), the two files for AI assistants (every message exactly once, the line numbers in the index, the 30-day file, long messages), captures with the file names used before v1.5.0, and that every version number agrees. 48 tests in all.
+Separate tests cover batch files, folder names (old archives, renamed channels, a rename cut short), the two files for AI assistants (every message exactly once, the line numbers in the index, the file of recent days, long messages, what a person chose to leave out), captures with the file names used before v1.5.0, and that every version number agrees. 72 tests in all.
 
 It then checks what `merge.py` promises: threads, edits kept as versions, the flagged deletion, the thread re-check, files and names. It also compares every conversation's `messages.json` and transcript, the files for AI assistants, the merge output and the viewer's data with `tests/expected/`. It needs only Python, not a browser.
 
-The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (77 tests, about a minute and a half, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
+The merge safety test checks what happens when things go wrong. It stops a merge at each file operation in turn, then merges again and checks that nothing was lost. It also kills merges outright, changes single values anywhere in a capture, and covers captures that name files they did not save, impossible dates, text that tries to forge a line or a link in a transcript, a full disk, zips that cannot be trusted, damaged settings, records of the archive that are damaged and built again from `archive/raw/`, and two merges at once. It makes archives with the merge of 1.5.2 and 1.5.3, kept in `tests/older/`, and checks that this version takes them over, also when either is stopped at any point (139 tests, about two minutes, in four processes side by side). `DAMAGE=1/12` to `12/12` runs another twelfth of the damaged captures:
 
 ```bash
 python3 tests/test_merge_safety.py
@@ -91,13 +95,21 @@ The frozen captures were made by the real panel driving the mock in a headless C
 node tests/make_captures.mjs
 ```
 
+The random merge test looks for the order of events nobody thought of. Each run makes up a small workspace from a number, saves it many times while it changes, and merges those saves in a random order. Some are merged twice, and some merges are stopped half way. The archive must then hold what the saves held, and match one merge that nothing stopped. A second test also damages the records of such an archive, and expects the next merges to put everything right. Together they take about a minute: 200 and 80 fixed runs, and a few new ones each time (`SEED=31` repeats one run, `RUNS=1000` tries more, and `TOOL_DIR=<folder>` checks another copy of the merge scripts):
+
+```bash
+python3 tests/test_merge_random.py
+```
+
+When it fails, it names the run and lists its merges in order.
+
 ### The viewer test
 
 ```bash
 node tests/test_viewer.mjs
 ```
 
-It merges the test workspace, uses every part of the viewer, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page, days on which the clock changes at midnight, very long messages, and saved web pages (111 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
+It merges the test workspace, uses every part of the viewer, compares what **Share** hands out with the archive in every format, then puts hostile values into one field at a time and checks that none can run code, leave its place or reach a network. It also checks the merge page, days on which the clock changes at midnight, very long messages, and saved web pages (222 checks, about a minute, in three parts side by side). Run it after any change to `viewer-template.html`, `write_viewer()` or the merge page. Needs Node 18 or later, Python and Google Chrome.
 
 ### The extension test
 
@@ -122,11 +134,11 @@ It opens the merge page with the file people double-click, from a folder with an
 node tests/test_completeness.mjs
 ```
 
-It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It then compares what was saved with everything the test workspace holds (87 checks, about six minutes, in eight parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `archive`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
+It saves in awkward ways: two ranges with a gap between them, a save cut off by the message limit, threads Slack refuses, two workspaces that share a channel. It interrupts saves at bad moments, lets someone else sign in during an import, and imports files that are wrong. It opens a second Slack tab beside a save, and lets attachments fail. It stops saves inside a long thread, and gives downloads a name that is taken. It then compares what was saved with everything the test workspace holds (178 checks, about seven minutes, in 11 parts). `PART=limits` runs one part. The parts are `accounts`, `periods`, `limits`, `edges`, `threads`, `resume`, `archive`, `names`, `addresses`, `people` and `faults`. `EXT_DIR=<folder>` checks another copy of the extension. Run it after any change to how the panel decides what to fetch, or to what it stores.
 
 At most four browsers run at once in every browser suite. `BROWSERS=2` sets another number, for a busy computer.
 
-The merge side has its own test, which needs only Python (41 tests):
+The merge side has its own test, which needs only Python (57 tests):
 
 ```bash
 python3 tests/test_merge_periods.py
@@ -152,6 +164,14 @@ It saves one message with six files while a second small server plays another si
 
 If a browser test says the fake Slack does not answer, another program may be using its port. Set `PORT` to a free one.
 
+### The folder checks
+
+```bash
+node tests/test_folder_checks.mjs
+```
+
+One plan is to let the extension save straight into a folder the person picks ([docs/plans/simpler-install.md](docs/plans/simpler-install.md)). Seven things about how browsers treat such a folder must be known first, and most of them need a person. `tests/folder-checks/` is a small extension, apart from the real one, that takes a person through them, and [its checklist](tests/folder-checks/CHECKLIST.md) is one page. This test presses the same cards in a browser with no window (35 checks, about 20 seconds). It shows that the cards work, not that the plan does.
+
 ## Finding your way around the code
 
 There is no build step: the files in `extension/` are what runs.
@@ -160,8 +180,8 @@ There is no build step: the files in `extension/` are what runs.
 |---|---|
 | What happens when the toolbar button is pressed, saving files, opening the viewer, a panel left over from version 1.5.4 | `extension/background.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
-| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()` |
-| The viewer | `viewer-template.html`, filled in by `merge.py` |
+| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()`, and every line printed with text from a capture goes through `say()`, so that no capture can imitate a result. `damaged_records()` finds the damaged records of the archive, and the merge builds them again from `raw/`. What app messages and link previews say comes from `shown_parts()` |
+| The viewer | `viewer-template.html`, filled in by `merge.py`. **Share** works out one selection, and every format is written from it. The code that writes Markdown exists twice, in `md_body()` in `merge.py` and in `mdBody()` in the viewer: change both. The viewer test compares them |
 
 `extension/panel.js` is one file, split by comment headings. Search for the heading. In order:
 
@@ -169,7 +189,7 @@ There is no build step: the files in `extension/` are what runs.
 |---|---|
 | Storage | `Ext`, every call to the extension: its storage and its service worker. Page storage on the mock |
 | Slack session (memory only) | Finding the session, and `isSlackAddress`, which decides where the token and file requests may go |
-| Call budget, API caller | Daily limits, pacing and retries. Calls to Slack's API go through `api()`, apart from the sign-in check when the panel connects |
+| Requests to Slack today, API caller | Daily limits, pacing and retries. Calls to Slack's API go through `api()`, apart from the sign-in check when the panel connects |
 | Names cache | People and conversation names |
 | Capture engine | `runCapture()` collects; `buildCapture()` writes the file format in [SPEC.md](docs/SPEC.md) |
 | Zip of attachments, Cross-tab lock | One zip for each save; one running save across tabs |
@@ -182,11 +202,11 @@ A change to the screens should stay below the UI heading. The sections above it 
 
 ## Releasing a version
 
-1. Bump the version in `extension/panel.js` (second line and `TOOL_VERSION`), `extension/manifest.json`, `merge.py` (second line and `TOOL_VERSION`) and the Status line in [README.md](README.md) together. The merge test fails if they differ.
+1. Bump the version in `extension/panel.js` (second line and `TOOL_VERSION`), `extension/manifest.json`, `merge.py` (second line and `TOOL_VERSION`), the Status line in [README.md](README.md) and the first sentence of [docs/SPEC.md](docs/SPEC.md) together. The merge test fails if they differ.
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `python3 tests/test_merge_periods.py`, `python3 tests/test_merge_random.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_folder_checks.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 
 ## Where the name lives
 

@@ -170,6 +170,18 @@ export const attachWorker = async (browser, extId, page, again = null) => {
   throw new Error(`the extension background worker (${extId}) never started. The browser has: ${seen}`);
 };
 
+// The same, and waits until the worker can be used. One that has only just started has no chrome.* yet. One that does not
+// answer at all is asked again from the start: until then, a press of the button can do nothing either.
+export const readyWorker = async (browser, extId, page, again = null) => {
+  for (let k = 0, silent = 0, w = await attachWorker(browser, extId, page, again); ; k++) {
+    const r = await browser.send('Runtime.evaluate', { expression: `typeof chrome !== 'undefined' && !!chrome.storage`, returnByValue: true }, w, 5000).catch((e) => ({ why: e.message }));
+    if (r.result && r.result.value) return w;
+    if (k === 100 || silent === 5) throw new Error(`the extension background worker started but never became ready${r.why ? `: ${r.why}` : ''}`);
+    if (r.why) { console.log(`note: the extension background worker did not answer, attaching again (${++silent})`); w = await attachWorker(browser, extId, page, again); }
+    await sleep(100);
+  }
+};
+
 // Opens a tab. Now and then the browser opens one that never answers, and a test that keeps asking it seems to hang
 // for hours. So each new tab has to show its page soon, or another one takes its place. The blank page that a tab
 // starts with counts as loaded too, and the button pressed there does nothing.

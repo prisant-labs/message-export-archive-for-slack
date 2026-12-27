@@ -1,6 +1,6 @@
 # #random
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Friday 11 September 2026
 
@@ -63,7 +63,10 @@ Olá pessoal! Quick question from São Paulo: does anyone have a favourite podca
 ## Wednesday 04 November 2026
 
 **Dee P** 00:48  
-Me after the incident week, a documentary: [this video](https://video.example.org/watch/sleepy-cat)
+Me after the incident week, a documentary: [this video](https://video.example.org/watch/sleepy-cat)  
+> Link preview: video.example.org  
+> [A very sleepy cat](https://video.example.org/watch/sleepy-cat)  
+> 12 seconds of a cat falling asleep mid-yawn.
 
 ## Saturday 07 November 2026
 

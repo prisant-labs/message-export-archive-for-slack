@@ -11,14 +11,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGREE, PYTHON, ROOT as OPEN, attachWorker, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, panelWorlds, pressButton, startBrowser } from './browser_tools.mjs';
+import { AGREE, PYTHON, ROOT as OPEN, closeBrowser, copyExtension, evaluate, inPanel, mockReady, openTab, panelWorlds, pressButton, readyWorker, startBrowser } from './browser_tools.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ROOT = `${OPEN} const $ = (q) => root().querySelector(q), $$ = (q) => [...root().querySelectorAll(q)];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const said = () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); return x ? x.closest('.banner').textContent.replace(/\\s+/g, ' ') : ''; };
-  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); await wait(150); } }; // Waits for a run to begin, so that waiting for its end does not see the quiet before it
+  // Closes the last message, and waits until it has gone, so that it is not taken for the answer to what comes next
+  const hush = async () => { const x = $('.body:not(.hidden) [data-act=flash-x]'); if (x) { x.click(); for (let k = 0; k < 300 && said(); k++) await wait(10); await wait(150); } };
+  // Waits for a run to begin, so that waiting for its end does not see the quiet before it
   const begun = async () => { for (let k = 0; k < 300 && !window.__chatExport.isRunning(); k++) await wait(10); return true; };
   const text = () => (root().querySelector('.body:not(.hidden)') || root()).textContent.replace(/\\s+/g, ' ');`;
 
@@ -45,16 +47,7 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
   const { id: extId } = await send('Extensions.loadUnpacked', { path: ext });
   let worker = null; // looked for only before the first panel, and right after a reload has cut the old one off
   const again = () => send('Extensions.loadUnpacked', { path: ext });
-  const findWorker = async (sid) => {
-    // A worker that has only just started has no chrome.* yet. One that does not answer at all is asked again from the start
-    for (let k = 0, silent = 0, w = await attachWorker(browser, extId, sid, again); ; k++) {
-      const r = await send('Runtime.evaluate', { expression: `typeof chrome !== 'undefined' && !!chrome.storage`, returnByValue: true }, w, 5000).catch((e) => ({ why: e.message }));
-      if (r.result && r.result.value) { worker = w; return; }
-      if (k === 100 || silent === 5) throw new Error(`the extension background worker started but never became ready${r.why ? `: ${r.why}` : ''}`);
-      if (r.why) { console.log(`note: the extension background worker did not answer, attaching again (${++silent})`); w = await attachWorker(browser, extId, sid, again); }
-      await sleep(100);
-    }
-  };
+  const findWorker = async (sid) => { worker = await readyWorker(browser, extId, sid, again); };
 
   const rig = {
     origin, profile, ext, downloads, dialogs, answers,
@@ -83,8 +76,8 @@ for p in Path(sys.argv[1]).glob("chatexport*"):
 print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, existsSync(rig.folder) ? rig.folder : downloads], { encoding: 'utf8', maxBuffer: 1 << 28 });
       return JSON.parse(out);
     },
-    merge(archive = path.join(profile, 'archive')) {
-      const said = execFileSync(PYTHON, [path.join(HERE, '..', 'merge.py'), '--inbox', rig.folder, '--archive', archive, '--no-viewer'], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+    merge(archive = path.join(profile, 'archive'), ...more) {
+      const said = execFileSync(PYTHON, [path.join(HERE, '..', 'merge.py'), '--inbox', rig.folder, '--archive', archive, '--no-viewer', ...more], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
       return { said, restore: JSON.parse(readFileSync(path.join(archive, 'restore-watchlist.json'), 'utf8')) };
     },
     // A Slack tab, with the panel opened in it as the toolbar button does
@@ -123,7 +116,12 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           await tab.until(`(() => { ${AGREE} return /Signed in/.test(root().textContent) && !!$('.body:not(.hidden)').textContent.trim(); })()`, 'the panel to connect');
         },
         who: () => tab.run(`return $('[data-id=who]').textContent;`),
-        async show(name) { await tab.run(`$('[data-tab=${name}]').click(); await wait(250); return true;`); return tab.run('return text();'); },
+        // Opens a tab and waits until it is drawn: the mark goes when what the tab showed before is replaced
+        async show(name) {
+          await tab.run(`const mark = document.createComment(''); $('[data-pane=${name}]').append(mark); $('[data-tab=${name}]').click();
+            await wait(250); for (let k = 0; k < 300 && mark.isConnected; k++) await wait(10); return true;`);
+          return tab.run('return text();');
+        },
         // Fills in the Save tab and saves. Answers every question with yes unless told otherwise.
         async save({ range = 'all', from = '', to = '', threads = true, attachments = 'none', answer = 'continue', finish = true } = {}) {
           await tab.show('save');

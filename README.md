@@ -43,8 +43,8 @@ Slack tab in Chrome           Your computer
 
 1. **Capture.** A panel on app.slack.com saves a channel, DM, group DM or single thread: a date range, since the last save, or everything, with thread replies and, if you want, attachments as one zip. A watch list brings a set of conversations up to date in one click.
 2. **Merge.** `merge.py` folds every capture into one archive. A local merge page (`merge_ui.py`) does it without a terminal, and on macOS a background job (`auto_merge.py`) can do it by itself whenever a capture lands.
-3. **Read.** `archive/viewer.html` is one offline page: a chat-style reader with threads, emoji, file cards and picture previews, plus charts of activity over time, when people post, the most active people, the biggest threads, and which date ranges you have captured. **Open viewer** in the panel opens it. Each conversation also has its own folder, named after it, with a markdown transcript.
-4. **Ask.** With `--markdown`, every merge also writes two files made for AI assistants: `archive/all-conversations.md` (every message, one per line) and `archive/recent-conversations.md` (the last 30 days). See [Pointing an AI assistant at the archive](docs/USAGE.md#pointing-an-ai-assistant-at-the-archive).
+3. **Read.** `archive/viewer.html` is one offline page: a chat-style reader with threads, emoji, file cards and picture previews, plus charts of activity over time, when people post, the most active people, the biggest threads, and which date ranges you have captured. **Open viewer** in the panel opens it. **Share** hands one conversation or thread to someone else: as a copy to paste, Markdown, PDF, a web page, CSV or JSON. Each conversation also has its own folder, named after it, with a markdown transcript when you merge with `--markdown`.
+4. **Ask.** With `--markdown`, every merge also writes two files made for AI assistants: `archive/all-conversations.md` (every message, one per line) and `archive/recent-conversations.md` (the last 30 days, or the number you choose). You can leave out direct messages or single conversations. See [Pointing an AI assistant at the archive](docs/USAGE.md#pointing-an-ai-assistant-at-the-archive).
 
 ## Try it in two minutes, on fake data
 
@@ -54,11 +54,13 @@ You need Google Chrome (or another Chromium browser) and Python 3. No Slack acco
 python3 tests/mock_slack_server.py
 ```
 
-Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Agree to the panel's question and save a conversation. Then, in a second terminal, merge and open the viewer:
+The terminal says **Mock Slack (Fernwood Labs, ...)** with the address, and keeps running. Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Agree to the panel's question and save a conversation. Then, in a second terminal, merge and open the viewer:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
 ```
+
+It lists each capture it takes, ends with **Archive ...: 1 conversations, 1 captures imported.**, and opens the viewer in your browser. Stop the fake Slack with Ctrl+C.
 
 ## Use it on your own Slack
 
@@ -66,13 +68,15 @@ python3 merge.py --inbox tests/out --archive tests/archive --open
 2. Open `https://app.slack.com` in Chrome and sign in, then click the **Message Archive** toolbar button. Captures arrive in `chat-export` in your Downloads folder. The watch list and since-last-save points live in the extension's own storage, so a browser that clears site data on close does not lose them.
 3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (`py` on Windows).
 
+**Coming from an earlier version?** [Updating to a newer version](docs/USAGE.md#updating-to-a-newer-version) says where the new files go.
+
 The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). A good first run: a small DM, the **7 days** range, attachments **details only**.
 
 ## Status
 
 **This is a pre-release. It has only been tested on a fake Slack, not yet on a real workspace.** The ticks below are for earlier versions.
 
-Version 1.7.0. What has been used where:
+Version 1.8.0. What has been used where:
 
 | | Real workspace | Mock only |
 |---|---|---|
@@ -87,12 +91,11 @@ Version 1.7.0. What has been used where:
 | A save counting only once its file is confirmed; the safer merge and viewer | | 🧪 1.5.3 |
 | Naming the periods and threads that were not saved; data kept apart for each workspace and person | | 🧪 1.5.4 |
 | The question before the first use, no standing access to Slack, and the panel out of reach of the page's code | | 🧪 1.7.0 |
+| Sharing from the viewer, app messages and link previews shown, a damaged archive that repairs itself | | 🧪 1.8.0 |
 | **Open viewer** from the panel | | 🧪 1.4.0 |
 | Opening a conversation in the same tab, pacing on a very large channel | | 🧪 |
 
 Enterprise Grid workspaces have not been tried. [docs/USAGE.md](docs/USAGE.md#what-has-been-confirmed-and-what-has-not-) has the detail.
-
-Known gaps: link previews and bot alert details (titles, fields) are captured but not yet shown in the viewer or the transcripts.
 
 **Reports from other workspaces are the most useful contribution right now**, including "it worked".
 
@@ -101,7 +104,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 - The panel reads the Slack session from where Slack's page keeps it in the browser, and holds its own copy in memory only. It never writes it to browser storage, a file, a zip or an error message.
 - The panel sends the session token, and all its requests, to Slack addresses only. A file Slack only links to, such as a Google Drive document, is listed with its link and never requested. `merge.py`, the merge page and the viewer make no network calls; the merge page listens on 127.0.0.1 only.
 - The archive is plain JSON, markdown and attachments in a folder you choose. It is not encrypted; protect it as you would the conversations themselves.
-- The files for AI assistants hold everything you saved, direct messages included. Giving one to an assistant shares it with whoever runs that assistant.
+- The files for AI assistants hold everything you saved, direct messages included, unless you leave something out on the merge page. Giving one to an assistant shares it with whoever runs that assistant.
 
 [docs/RISKS.md](docs/RISKS.md) explains all of this in detail. [SECURITY.md](SECURITY.md) says how to report a problem privately.
 
@@ -156,6 +159,7 @@ Known gaps: link previews and bot alert details (titles, fields) are captured bu
 | `viewer-template.html` | The viewer page `merge.py` fills in |
 | `tests/mock_slack_server.py` | A mock Slack page and API serving the fictional test workspace (`tests/workspace/`) |
 | `tests/test_merge.py` | Merge test against frozen captures (`tests/fixtures/`) and expected results (`tests/expected/`) |
+| `tests/test_viewer.mjs` | Checks the viewer, sharing and the merge page in a headless Chrome, also with hostile data (Node, Python and Chrome) |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock (Node and Chrome) |
 | `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or its storage, and that reloading the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |

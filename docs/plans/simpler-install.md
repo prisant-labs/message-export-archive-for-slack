@@ -28,7 +28,7 @@ They solve different steps and can start separately. **Track A comes first**: it
 
 | Slice | What it delivers | Go on only if |
 |---|---|---|
-| A1. Folder checks | T1 to T7 in [the file saving guide](../file-saving-guide.html), done with a small separate extension | A picked folder keeps working after a browser restart in Chrome and Edge, and a large zip arrives whole. If not, keep Downloads and stop here |
+| A1. Folder checks | T1 to T7 in [the file saving guide](../file-saving-guide.html), done by a person with the test extension and [checklist](../../tests/folder-checks/CHECKLIST.md). Its automated test uses a private folder, so it is half a proof at most | A picked folder keeps working after a browser restart in Chrome and Edge, and a large zip arrives whole. If not, keep Downloads and stop here |
 | A2. Merge in JavaScript | The rules in `merge.py` as one plain JavaScript file, with no screen of its own | It produces the same archive as Python for every test capture |
 | A3. Setup page | Pick a folder once, see that it works, get back in when access lapses | A first-time user finishes without help |
 | A4. Save and merge | Each save merges and rebuilds the viewer | A save that fails halfway leaves the old archive intact |
@@ -41,7 +41,7 @@ They solve different steps and can start separately. **Track A comes first**: it
 - Chrome and Edge only. Elsewhere the tool keeps saving to Downloads.
 - The restore file moves into the picked folder, because an extension can't write into its own installed folder.
 
-**The main cost** is A2: about 960 lines of Python with 48 checks, plus keeping two versions in step.
+**The main cost** is A2: about 2,750 lines of Python with more than 200 tests, plus keeping two versions in step.
 
 ### Track B: no developer mode (P2.7)
 
@@ -53,8 +53,8 @@ Prepare in this order, because the first row can stop the rest.
 | A cleared name (P0.1) | Hard to change after release. The license is chosen: MIT |
 | Less access. Done: the extension gets a Slack tab only when its button is pressed there | Sensitive permissions slow a review, and the rules ask for the least access that works |
 | An answer on encrypting saved files | Chrome's FAQ asks for encryption at rest and does not say whether files you save yourself count. May need P3.3 first |
-| A privacy policy page | Required even when data stays on the computer |
-| Consent inside the extension before the first capture (P0.9) | Chrome's FAQ says a store description is not enough |
+| A privacy policy page. Done: [PRIVACY.md](../PRIVACY.md) | Required even when data stays on the computer |
+| Consent inside the extension before the first capture. Done in 1.7.0 | Chrome's FAQ says a store description is not enough |
 | Declarations for authentication information and personal communications | The tool handles both |
 
 **The aim is a public listing.** The three ways to hand it out:

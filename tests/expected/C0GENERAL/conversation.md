@@ -1,6 +1,6 @@
 # #general
 
-Rendered from the archive by merge.py VERSION. Times are local to this computer.
+Rendered from the archive by merge.py VERSION. Times are in UTC, the time zone of the computer that merged them.
 
 ## Thursday 10 September 2026
 
@@ -77,7 +77,10 @@ Office closed next Monday for the public holiday. On call as usual: @oncall.
 @channel Tomorrow is launch day for shared trips. Thank you to everyone who built it, tested it, wrote about it and answered questions about it. If you see something odd tomorrow, post it in #product-launch.
 
 **Fay** 20:25  
-Shared trips is live! Blog post: [Introducing shared trips](https://blog.example.org/introducing-shared-trips). Please share it with friends who plan trips together.
+Shared trips is live! Blog post: [Introducing shared trips](https://blog.example.org/introducing-shared-trips). Please share it with friends who plan trips together.  
+> Link preview: blog.example.org  
+> [Introducing shared trips in Driftwood](https://blog.example.org/introducing-shared-trips)  
+> Plan a trip together, keep one itinerary, and split costs without a spreadsheet.
 
 ## Thursday 03 December 2026
 
