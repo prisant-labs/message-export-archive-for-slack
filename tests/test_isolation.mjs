@@ -121,7 +121,7 @@ const PARTS = {
       const tab = await rig.open('/client/T0MOCK/C0RANDOM');
       const call = (path, options = `credentials: 'include', redirect: 'error'`) => `(async () => { const body = new FormData(); body.append('token', JSON.parse(localStorage.getItem('localConfig_v2')).teams.T0MOCK.token);
         return fetch('http://127.0.0.1:${apiPort}${path}', { method: 'POST', body, ${options} }).then((r) => r.json()).then((j) => j.user_id || j.error, (e) => e.message); })()`;
-      const ask = async (run, ...a) => { await rig.mock('/mock/calls'); const said = await run(call(...a)); return { said, by: (await rig.mock('/mock/calls')).map((c) => c.asked_by) }; };
+      const ask = async (run, ...a) => { await rig.mock('/mock/calls'); const said = await run(call(...a)); return { said, by: (await rig.mock('/mock/calls')).map((c) => c.asked_by).filter((x) => x.port === apiPort) }; }; // the panel's own sign-in, to the page's address, can come in between
       const page = (code) => tab.pageSays(code), panel = (code) => tab.run(`return ${code};`);
       const theirs = await ask(page, '/api/auth.test'), ours = await ask(panel, '/api/auth.test');
       const want = JSON.stringify([{ origin: rig.origin, cookie: true, site: 'same-site', port: apiPort }]);
