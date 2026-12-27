@@ -1273,7 +1273,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         await fresh();
         await downloads('chatexport');
         await tab.run(`const rt = chrome.runtime, real = rt.sendMessage.bind(rt); window.__lost = 0;
-          rt.sendMessage = (m) => { if (m.op !== 'download') return real(m); window.__lost++; real(m); return Promise.resolve(undefined); }; return true;`);
+          rt.sendMessage = async (m) => { if (m.op !== 'download') return real(m); window.__lost++; real(m); // stopped while the download runs, so it has begun
+            for (const end = Date.now() + 60000; Date.now() < end && !(await real({ op: 'downloaded', url: m.url }) || {}).state; await wait(50)); }; return true;`);
         await tab.save({ attachments: 'all' });
         const lost = await tab.run('return window.__lost;');
         dropElses(/\.json$/);

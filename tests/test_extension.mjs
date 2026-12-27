@@ -319,7 +319,8 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
       const inp = root().querySelector('[data-act=w-import]'); const dt = new DataTransfer();
       dt.items.add(new File([${JSON.stringify(JSON.stringify(restore))}], 'restore-watchlist.json', { type: 'application/json' }));
       inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 1200)); return (root().textContent.match(/Imported[^.]*\\./) || [''])[0]; })()`);
+      let m = null; for (const end = Date.now() + 15000; !m && Date.now() < end; await new Promise((r) => setTimeout(r, 200))) m = root().textContent.match(/Imported[^.]*\\./);
+      return (m || [''])[0]; })()`);
     s = await store();
     const watch = (s['kv:watch'] || []).map((w) => w.channel).sort().join(',');
     check('5a. Import brings back the watch list', watch === 'C0MOCK1,C0MOCK2', `${watch}; "${msg}"`);
