@@ -92,7 +92,7 @@ aside.ok{background:var(--ok-soft)}
 <header class="top">
   <div>
     <h1>Message Export &amp; Archive for Slack - user guide</h1>
-    <p class="lede">Save chosen Slack conversations from Chrome (or another Chromium browser), through a small unpacked extension, as JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. Every command and message on this page has a Copy button; every section can be copied as markdown.</p>
+    <p class="lede">Save chosen Slack conversations from Chrome (or another Chromium browser), through a small unpacked extension, as JSON files, merge them into one archive on your computer, and browse it in a viewer with charts. It is for one person who wants to keep chosen conversations, not a whole workspace. Get the tool from <a href="https://github.com/prisant-labs/message-export-archive-for-slack">its GitHub page</a>: <b>Code</b>, then <b>Download ZIP</b>. Every command and message on this page has a Copy button; every section can be copied as markdown.</p>
     <p style="margin-top:8px"><span class="pill ok-pill">✅ Capture, threads, attachments and Find confirmed on a real workspace</span> <span class="pill ok-pill">✅ Extension and one file per update confirmed</span> <span class="pill">🧪 Open viewer and re-reading earlier days tested on the mock only</span></p>
   </div>
   <div class="toolbar">
@@ -185,8 +185,15 @@ aside.ok{background:var(--ok-soft)}
   <div class="code" data-cmd="openExt" data-rel="1" data-label="macOS: show the extension folder in Finder, to pick it in Load unpacked" data-label-win="Windows: show the extension folder, to pick it in Load unpacked"></div>
   <p>Elsewhere, browse to the <code>extension</code> folder inside the tool folder in the file picker.</p>
   <aside class="warn">If <b>Load unpacked</b> is missing, developer mode may be blocked by policy: open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code>, <code>ExtensionInstallBlocklist</code> or <code>DeveloperToolsAvailability</code>.</aside>
-  <aside class="note">The panel keeps its watch list, history, since-last-save points and settings in the extension's own storage, which survives the browser clearing site data on close. A new extension starts with an empty watch list; data kept on the Slack page by versions before 1.1.0 is not carried over.</aside>
-  <aside class="note">After the tool's files change (an update), press <b>Reload</b> on the extension in <code>chrome://extensions</code>, then reload the Slack tab.</aside>
+  <aside class="note">The panel keeps its watch list, history, since-last-save points and settings in the extension's own storage, which survives the browser clearing site data on close. A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty.</aside>
+  <h3>Updating to a newer version</h3>
+  <ol>
+    <li>Let running saves finish, or save or discard them.</li>
+    <li>Download the new version from its <a href="https://github.com/prisant-labs/message-export-archive-for-slack/releases">release page</a> (<b>Source code (zip)</b>) and extract it.</li>
+    <li>Copy everything from inside the new folder into your old tool folder, and replace the files there. Keep the old folder where it is: the browser takes an extension from another folder for a new one, with an empty watch list. Your <code>archive/</code> and <code>_local/</code> are not in the download, so they stay. On a Mac, <b>Replace</b> swaps whole folders, which is fine here.</li>
+    <li>Open <code>chrome://extensions</code> and press the reload arrow on <b>Message Export &amp; Archive for Slack</b>. Then reload the Slack tab. The title of the panel shows the new version.</li>
+    <li>Merge once yourself, with readable transcripts on if you use them, also when nothing is waiting. The button on the merge page then reads <b>Merge (rebuild the viewer)</b>. Automatic merging needs no change. It uses the new scripts, but it does nothing until a new file arrives. The changelog says what else a version needs. From 1.7.0 to 1.8.0 it is only this merge.</li>
+  </ol>
 </section>
 
 <!-- ============ RUN ============ -->
@@ -481,7 +488,7 @@ aside.ok{background:var(--ok-soft)}
     <tbody>
       <tr><td>Capture files and the attachments zip (or attachment files)</td><td><code>chat-export</code> inside your browser's downloads folder until merged (and removed with <code>--move</code> once the archive has every file)</td></tr>
       <tr><td>The archive</td><td><code>archive/</code> next to <code>merge.py</code>, or the <code>--archive</code> folder; original captures kept unchanged in <code>archive/raw/</code></td></tr>
-      <tr><td>Panel settings, history, watch list, names cache, unfinished run</td><td>The extension's own storage, which survives the browser clearing site data on close (Settings &gt; <b>Forget all local data</b> clears it)</td></tr>
+      <tr><td>Panel settings, history, watch list, since-last-save points, names cache, unfinished run</td><td>The extension's own storage, which survives the browser clearing site data on close (Settings &gt; <b>Forget all local data</b> clears it)</td></tr>
       <tr><td>Watch list backup with where each conversation left off</td><td><code>archive/restore-watchlist.json</code>, written by every merge; restore it with <b>Import JSON</b> on the Watch list tab</td></tr>
       <tr><td>The Slack session token</td><td>Only in the Slack tab's memory, until you unload the panel, reload the tab or press <b>Forget all local data</b>. Never saved anywhere.</td></tr>
     </tbody>
@@ -493,6 +500,15 @@ aside.ok{background:var(--ok-soft)}
     <li>It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet.</li>
     <li>It cannot see an unsaved update in another tab. Save or discard it there first, or it can write some of this back.</li>
   </ul>
+  <h3>Removing the tool and everything it made</h3>
+  <ol>
+    <li>On macOS, turn automatic merging off with the same <code>.command</code> file that turned it on. Remove a schedule that you made yourself.</li>
+    <li>Press <b>Forget all local data</b>. Then remove the extension on <code>chrome://extensions</code>.</li>
+    <li>Delete the archive and the <code>chat-export</code> folder in your downloads folder.</li>
+    <li>Delete the tool folder. Its <code>_local/</code> holds the folders that the merge page remembers and the log of automatic merging. Its <code>extension/</code> holds a copy of your watch list.</li>
+    <li>Delete what you shared from the viewer or saved with <b>Export everything</b>, <b>Export JSON</b> or <b>Export history JSON</b>, wherever you put it. Copies in a backup or a cloud folder stay until you delete them there. Copies that you gave to others stay with them.</li>
+  </ol>
+  <p>The viewer remembers in the browser only whether it hides possibly deleted messages. This page remembers its ticks and paths there. Neither holds messages.</p>
 </section>
 
 <!-- ============ SETTINGS ============ -->
@@ -556,7 +572,7 @@ aside.ok{background:var(--ok-soft)}
       <tr><td>The merge says <b>skip ...</b> and a reason</td><td>That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with <b>From / to</b> dates.</td></tr>
       <tr><td>The merge says <b>kept ...</b> and a reason</td><td>The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished.</td></tr>
       <tr><td>The merge says that a record or a copy in the archive <b>was damaged</b></td><td>Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in <code>archive/raw/</code>. The damaged file is kept beside it, with <code>.damaged-1</code> after its name. If the line names captures it could not use, what only they held is missing: save that period again with <b>From / to</b> dates, or put those files back into <code>archive/raw/</code> from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too.</td></tr>
-      <tr><td>The merge says that <b>the extension is newer than the merge scripts</b></td><td>The browser extension was updated and <code>merge.py</code> was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension.</td></tr>
+      <tr><td>The merge says that <b>the extension is newer than the merge scripts</b></td><td>The browser extension was updated and <code>merge.py</code> was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension (<b>Updating to a newer version</b>).</td></tr>
       <tr><td>The merge says that <b>the files for AI assistants were not made</b></td><td>The saved choice of what goes into them is damaged. Everything else was merged. Choose again on the merge page and press <b>Save choice</b> (see <a href="#ai">Folders, and files for AI assistants</a>).</td></tr>
       <tr><td>Automatic merging says <b>Nothing was merged</b> and mentions settings</td><td>Its settings file could not be read. Open the merge page, check both folders, and merge once.</td></tr>
       <tr><td><b>The extension stopped answering</b></td><td>The run stopped, and what it collected is still in this tab. Do not close the tab. Press the extension's toolbar button, then <b>Resume</b>.</td></tr>

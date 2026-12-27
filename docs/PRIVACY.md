@@ -36,7 +36,7 @@ A conversation holds other people's words. They are not told that you saved it. 
 ## Your choices
 
 - The first time, the panel waits for your agreement, and contacts nobody before that. From then on, opening it asks Slack who is signed in, and the name of the conversation on the screen. It reads and saves messages only after you choose a conversation and press the button.
-- **Settings > Forget all local data** clears the extension's storage, for every workspace. It also clears the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in the panel held in the tab, and asks the first question again. Today's count of requests to Slack stays, and so do the files you saved.
+- **Settings > Forget all local data** clears the extension's storage, for every workspace. It also clears the old copy that a version from before the extension may have left in Slack's own page storage. It forgets the Slack sign-in the panel held in the tab, and asks the first question again. Today's count of requests to Slack stays, and so do the files you saved. [USAGE.md](USAGE.md#forgetting-everything) lists what else to delete.
 - It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet. It cannot see such an update in another tab, so save or discard it there first.
 - **Removing the extension** clears its storage too, but not that old copy. A panel installed again takes the old copy over. Clearing the site data of `app.slack.com` removes it.
 - Delete the saved files like any other file.

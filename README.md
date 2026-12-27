@@ -54,17 +54,21 @@ You need Google Chrome (or another Chromium browser) and Python 3. No Slack acco
 python3 tests/mock_slack_server.py
 ```
 
-Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Agree to the panel's question and save a conversation. Then, in a second terminal, merge and open the viewer:
+The terminal says **Mock Slack (Fernwood Labs, ...)** with the address, and keeps running. Open `http://localhost:8765/client/T0MOCK/C0MOCK1`. It is **Fernwood Labs**, a fictional company with 18 people (two of them from a partner company) and 17 conversations (about 1,000 messages, with threads, files, apps, bots and edits). Agree to the panel's question and save a conversation. Then, in a second terminal, merge and open the viewer:
 
 ```bash
 python3 merge.py --inbox tests/out --archive tests/archive --open
 ```
+
+It lists each capture it takes, ends with **Archive ...: 1 conversations, 1 captures imported.**, and opens the viewer in your browser. Stop the fake Slack with Ctrl+C.
 
 ## Use it on your own Slack
 
 1. Load the extension once: `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, pick the `extension` folder, and pin it.
 2. Open `https://app.slack.com` in Chrome and sign in, then click the **Message Archive** toolbar button. Captures arrive in `chat-export` in your Downloads folder. The watch list and since-last-save points live in the extension's own storage, so a browser that clears site data on close does not lose them.
 3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (`py` on Windows).
+
+**Coming from an earlier version?** [Updating to a newer version](docs/USAGE.md#updating-to-a-newer-version) says where the new files go.
 
 The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). A good first run: a small DM, the **7 days** range, attachments **details only**.
 

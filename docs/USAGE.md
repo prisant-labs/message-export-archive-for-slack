@@ -44,9 +44,15 @@ Requirements: Google Chrome, Microsoft Edge or another Chromium browser that can
 4. **Downloads without a dialog (recommended).** The extension saves every file into a `chat-export` folder inside the browser's downloads folder (by default `~/Downloads/chat-export`). If the browser is set to ask where to save each file, it still asks for every file, and the dialog may open in the last folder you used: check it shows the `chat-export` folder before saving. Turning that setting off (in the browser's download settings) saves without asking. If a Save dialog is cancelled, the panel says the file was not saved and records nothing, so saving again is safe.
 5. **Bring back a watch list (if you had one).** When the watch list is empty, the **Watch list** tab shows **Restore from your last merge**: one click brings back every archived conversation and where each one left off, from the copy of the restore file `merge.py` keeps in `extension/`. If it is not there (no merge since version 1.2.0), **Import JSON** and pick `archive/restore-watchlist.json`, which holds the same. `merge.py` rewrites both after every merge. Remove any you do not want watched.
 
-A new extension starts with an empty watch list. Data kept on the Slack page by versions before 1.1.0 is not carried over: use step 5.
+A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty. Otherwise use step 5.
 
-After an update to the tool's files, open `chrome://extensions` and press the reload arrow on **Message Export & Archive for Slack**, then reload the Slack tab.
+## Updating to a newer version
+
+1. Let running saves finish, or save or discard them.
+2. Download the new version from its [release page](https://github.com/prisant-labs/message-export-archive-for-slack/releases) (**Source code (zip)**) and extract it.
+3. Copy everything from inside the new folder into your old tool folder, and replace the files there. Keep the old folder where it is: the browser takes an extension from another folder for a new one, with an empty watch list. Your `archive/` and `_local/` are not in the download, so they stay. On a Mac, **Replace** swaps whole folders, which is fine here.
+4. Open `chrome://extensions` and press the reload arrow on **Message Export & Archive for Slack**. Then reload the Slack tab. The title of the panel shows the new version.
+5. Merge once yourself, with readable transcripts on if you use them, also when nothing is waiting. The button on the merge page then reads **Merge (rebuild the viewer)**. Automatic merging needs no change. It uses the new scripts, but it does nothing until a new file arrives. The [changelog](../CHANGELOG.md) says what else a version needs. From 1.7.0 to 1.8.0 it is only this merge.
 
 ## Running it
 
@@ -379,6 +385,16 @@ python3 merge.py --inbox ~/Downloads/chat-export --markdown --open
 - It does not start while a save or an update runs, in any Slack tab, or while this tab holds an update that is not saved yet.
 - It cannot see an unsaved update in another tab. Save or discard it there first, or it can write some of this back.
 
+To remove the tool and everything it made:
+
+1. On macOS, turn automatic merging off with the same `.command` file that turned it on. Remove a schedule that you made yourself.
+2. Press **Forget all local data**. Then remove the extension on `chrome://extensions`.
+3. Delete the archive and the `chat-export` folder in your downloads folder.
+4. Delete the tool folder. Its `_local/` holds the folders that the merge page remembers and the log of automatic merging. Its `extension/` holds a copy of your watch list.
+5. Delete what you shared from the viewer or saved with **Export everything**, **Export JSON** or **Export history JSON**, wherever you put it. Copies in a backup or a cloud folder stay until you delete them there. Copies that you gave to others stay with them.
+
+The viewer remembers in the browser only whether it hides possibly deleted messages. The guide page remembers its ticks and paths there. Neither holds messages.
+
 ## Settings
 
 | Setting | Default | Notes |
@@ -407,7 +423,7 @@ python3 merge.py --inbox ~/Downloads/chat-export --markdown --open
 | The merge says **skip ...** and a reason | That capture file is damaged or not in the expected form. The others were merged. The file is left where it is. Save that period again with **From / to** dates. |
 | The merge says **kept ...** and a reason | The file stayed in the save folder because the archive does not hold all of it yet. If its zip is still downloading, merge again when it has finished. |
 | The merge says that a record or a copy in the archive **was damaged** | Nothing to do in most cases: it was rebuilt from the captures that the archive keeps in `archive/raw/`. The damaged file is kept beside it, with `.damaged-1` after its name. If the line names captures it could not use, what only they held is missing: save that period again with **From / to** dates, or put those files back into `archive/raw/` from a backup and merge again. Damage like this often comes from a full or failing disk, so check that too. |
-| The merge says that **the extension is newer than the merge scripts** | The browser extension was updated and `merge.py` was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension. |
+| The merge says that **the extension is newer than the merge scripts** | The browser extension was updated and `merge.py` was not. The merge went on. Download the tool again, and use the scripts from the same version as the extension (**Updating to a newer version**). |
 | The merge says that **the files for AI assistants were not made** | The saved choice of what goes into them is damaged. Everything else was merged. Choose again on the merge page and press **Save choice** (see [Choosing what goes into these two files](#choosing-what-goes-into-these-two-files)). |
 | Automatic merging says **Nothing was merged** and mentions settings | Its settings file could not be read. Open the merge page, check both folders, and merge once. |
 | Slack looks wrong with the panel docked | Settings > Panel > Position: **Docked on the right, on top of Slack**, or float it with **⇱**. Reloading the Slack tab undoes the docking completely. |
