@@ -12,6 +12,7 @@ Python 3 standard library only.
 """
 import json
 import re
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -59,3 +60,22 @@ def load(folder, anchor=None):
     # The places of the shapes, for a test that needs "the message with a hidden file" and not a fixed timestamp
     ws.places = read("places.json")
     return ws
+
+
+def moments(folder, anchor=None):
+    """What stands in every conversation at each moment, and the changes since the moment before it, with the times that the
+    fake Slack uses. test_moments.mjs compares an archive with it."""
+    folder = whole(folder)
+    anchor = anchor or (date.today() - timedelta(days=1))
+    end = json.loads((folder / "workspace.json").read_text(encoding="utf-8"))["dates"]["last_message"]
+    listed = moved(folder, (anchor - date.fromisoformat(end)).days * 86400)("moments.json")["moments"]
+    out = []
+    for m in listed:
+        ws = load(folder / m["folder"], anchor)
+        out.append({"id": m["id"], "changes": m["changes"], "conversations": {
+            cid: {"name": ws.conversations[cid].get("name"), "messages": list(ws.history[cid].values()), "replies": ws.replies[cid]} for cid in ws.order}})
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(moments(sys.argv[1])))  # plain ASCII, so that every console can print it

@@ -45,6 +45,9 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 | `/client/T0TIDE/C0TIDEHQ`, `?teams=both` | A second workspace, Tidewater Maps, alone or beside the first. The channel the two companies share has the same ID in both, as on Slack |
 | `POST /mock/fault` | Chosen API calls and file requests fail, or say there is more without saying how to get it. The body is described in `fault_for()` in the mock |
 | `POST /mock/post` | Adds a message, a file or a reply at any time in the past. It can also share a file again that is there already, and answers with the ID of the file |
+| `CHAT_DATA=<folder>` (set before the start) | Serves an export of the Synthetic Company Library in place of `tests/workspace/`. `tests/library_data.py` reads it |
+| `POST /mock/moment` | With `CHAT_DATA`: the workspace as it was at one moment of the export: `{"id": "second"}`. `{}` is the end |
+| `GET /mock/places` | With `CHAT_DATA`: where each kind of message stands |
 | `POST /mock/rename` | Gives a channel another name: `{"channel": "C0MOCK2", "name": "new-name"}` |
 | `GET /mock/calls`, `GET /mock/truth?channel=` | Which API calls were made and which files were asked for, and what a conversation really holds, so a test can compare |
 
@@ -142,6 +145,14 @@ The merge side has its own test, which needs only Python (57 tests):
 ```bash
 python3 tests/test_merge_periods.py
 ```
+
+### The moments test
+
+```bash
+CHAT_DATA=<folder> node tests/test_moments.mjs
+```
+
+It saves a whole workspace, lets the chat change, updates and merges, several times over. After each step the archive must hold every message as Slack shows it then, mark exactly the deleted ones, and keep what a changed message said before (20 checks, a little over a minute). `CHAT_DATA` is an export of the Synthetic Company Library that holds several moments. That data is not in this repository, so GitHub does not run this test, and without the data it says that nothing was tested. Run it after any change to what an update reads again, or to how a merge marks a deletion.
 
 ### The isolation test
 

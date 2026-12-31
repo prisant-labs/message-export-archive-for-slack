@@ -173,6 +173,7 @@ Enterprise Grid workspaces have not been tried. [docs/USAGE.md](docs/USAGE.md#wh
 | `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or its storage, and that reloading the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |
 | `tests/test_completeness.mjs` | Saves in awkward ways and compares the result with everything the test workspace holds (Node, Python and Chrome) |
+| `tests/test_moments.mjs`, `tests/library_data.py` | Saves a chat that changes between saves and compares the archive with it. Needs data that does not come with this tool (Node, Python and Chrome) |
 | `tests/test_attachments.mjs` | Checks that attachments are requested from Slack addresses only (Node, Python and Chrome) |
 | `tests/test_folder_checks.mjs`, `tests/folder-checks/` | Checks for a planned way to save straight into a folder (Node and Chrome) |
 
