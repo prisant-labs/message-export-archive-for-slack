@@ -50,7 +50,7 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
   const findWorker = async (sid) => { worker = await readyWorker(browser, extId, sid, again); };
 
   const rig = {
-    origin, profile, ext, downloads, dialogs, answers,
+    origin, profile, ext, downloads, dialogs, answers, send,
     async mock(where, body) {
       const r = await fetch(origin + where, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
       return r.json();
@@ -86,6 +86,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
       if (!worker) await findWorker(sid);
       if (!rig.ready) { rig.ready = true; await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings }, ...stored }); }
       const tab = {
+        sid,
         // In the panel's world: run in the newest panel, inOld in one left behind by an extension that was loaded again
         run: (code) => inPanel(browser, extId, sid, `(async () => { ${ROOT} ${code} })()`),
         async inOld(code) {

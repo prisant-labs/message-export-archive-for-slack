@@ -163,6 +163,16 @@ It saves one message with six files while a second small server plays another si
 
 If a browser test says the fake Slack does not answer, another program may be using its port. Set `PORT` to a free one.
 
+### The store test
+
+```bash
+node tests/test_store.mjs
+```
+
+It builds the zip for the browser stores, checks what is in it, and loads it as a store would install it (9 checks, about 20 seconds). Run it after any change to `extension/manifest.json`, `tools/package_extension.py`, or what the panel does with the files that `merge.py` writes.
+
+`python3 tools/package_extension.py` builds the zip into `dist/`. `node tests/make_store_pictures.mjs` makes the pictures in `store/` again. Never zip the `extension` folder by hand: after a merge it holds a copy of your own watch list.
+
 ### The folder checks
 
 ```bash
@@ -215,7 +225,7 @@ A change to the screens should stay below the UI heading. The sections above it 
 2. Add a [CHANGELOG.md](CHANGELOG.md) entry saying what changed and what was tested on the mock only.
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
-5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `python3 tests/test_merge_periods.py`, `python3 tests/test_merge_random.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_folder_checks.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `python3 tests/test_merge_periods.py`, `python3 tests/test_merge_random.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_store.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_folder_checks.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
 6. Look through every new commit for anything private: names, an employer, real workspace IDs, folder paths of your own computer, tokens. Read the commit messages and the files in `tests/fixtures/` and `tests/expected/` too. The repository is public, and a push cannot be taken back.
 7. Open a pull request into `main`, and merge it once the tests pass on Linux, Windows and macOS. GitHub does not refuse a merge while they fail, so look.
 8. Tag the merge commit on `main` and push only that tag, with the new version in place of `v1.9.0`:

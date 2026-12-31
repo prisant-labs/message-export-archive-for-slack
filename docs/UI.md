@@ -15,7 +15,7 @@ What each screen of the capture panel and the archive viewer shows and does. Beh
 
 ### Frame
 
-- **Title bar**: tool name, version pill, **Open viewer ↗** (opens the archive in a new tab; only in the extension), **⇥ / ⇱** (dock on the right / float), **-** (minimise), **x** (hide). Dragging the title bar moves the floating panel.
+- **Title bar**: tool name, version pill, **Open viewer ↗** (opens the archive in a new tab; only in the extension, and in one from a store **Read my files ↗**, a link to the guide), **⇥ / ⇱** (dock on the right / float), **-** (minimise), **x** (hide). Dragging the title bar moves the floating panel.
 - **Docked**: full height on the right edge. A 6px grip on its left edge sets the width (320px up to the window width less 360px). Depending on Settings, Slack is made narrower beside it or the panel sits on top of Slack.
 - **The first question**: the only thing on the panel until it is answered. **I understand, and I am allowed to save these conversations** opens the panel, **Not now** removes it. The line under them says "Nothing has been read yet." After **Forget all local data** the question is back, and the line says that the data was forgotten, here or in another tab, and that saved files stay. It also says when the old copy in the page's storage could not be cleared.
 - **Status line**: who is signed in to which workspace, or **Not connected**, with **Test connection**, and a bar of the requests to Slack today against the daily limit.
