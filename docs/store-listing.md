@@ -58,7 +58,7 @@ Chrome says a store description [does not count](https://developer.chrome.com/do
 
 - Shown before the first request to Slack, and again after **Forget all local data** or if what the tool collects changes.
 - **Not now** removes the panel. Nothing has been read.
-- The two links lead to this repository, so they work for others only once it is public.
+- The two links lead to this repository, which is public.
 
 ## Privacy answers
 
