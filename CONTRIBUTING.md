@@ -45,7 +45,6 @@ Open `http://localhost:8765/client/T0MOCK/C0MOCK1` (#product-launch). The page l
 | `/client/T0TIDE/C0TIDEHQ`, `?teams=both` | A second workspace, Tidewater Maps, alone or beside the first. The channel the two companies share has the same ID in both, as on Slack |
 | `POST /mock/fault` | Chosen API calls and file requests fail, or say there is more without saying how to get it. The body is described in `fault_for()` in the mock |
 | `POST /mock/post` | Adds a message, a file or a reply at any time in the past. It can also share a file again that is there already, and answers with the ID of the file |
-| `POST /mock/change` | Changes one message or reply that is there: edits or deletes it, adds a reaction, or gives the same thing in another order. The body is described in `change()` in the mock |
 | `POST /mock/rename` | Gives a channel another name: `{"channel": "C0MOCK2", "name": "new-name"}` |
 | `GET /mock/calls`, `GET /mock/truth?channel=` | Which API calls were made and which files were asked for, and what a conversation really holds, so a test can compare |
 
@@ -174,29 +173,39 @@ One plan is to let the extension save straight into a folder the person picks ([
 
 ## Finding your way around the code
 
-There is no build step: the files in `extension/` are what runs.
+There is no build step: the files in `extension/` are what runs. The one exception is `extension/bridge.js`, which this version does not load. Version 1.5.4 does, and after an update the browser goes on running the old version until the extension is reloaded. So leave the file there.
 
 | To change | Look in |
 |---|---|
 | What happens when the toolbar button is pressed, saving files, opening the viewer, a panel left over from version 1.5.4 | `extension/background.js` |
 | Everything else in the panel | `extension/panel.js`, in the sections below |
-| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting is `tidy()` and nowhere else. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()`, and every line printed with text from a capture goes through `say()`, so that no capture can imitate a result. `damaged_records()` finds the damaged records of the archive, and the merge builds them again from `raw/`. What app messages and link previews say comes from `shown_parts()` |
+| Merge rules, folder names, transcripts, files for AI assistants | `merge.py`. Copying is `put_file()`, unpacking is `copy_entry()`, checking a capture is `capture_problem()`, and deleting merged captures is `clear_inbox()` and nowhere else: `tidy()` for single files, `why_batch_stays()` first for a batch file. Every name and text that goes into a transcript passes `one_line()`, `md_safe()` or `web_links_only()`, and every line printed with text from a capture goes through `say()`, so that no capture can imitate a result. `damaged_records()` finds the damaged records of the archive, and the merge builds them again from `raw/`. What app messages and link previews say comes from `shown_parts()` |
 | The viewer | `viewer-template.html`, filled in by `merge.py`. **Share** works out one selection, and every format is written from it. The code that writes Markdown exists twice, in `md_body()` in `merge.py` and in `mdBody()` in the viewer: change both. The viewer test compares them |
 
 `extension/panel.js` is one file, split by comment headings. Search for the heading. In order:
 
 | Heading | What it holds |
 |---|---|
+| Small helpers | Dates, names and escaping |
 | Storage | `Ext`, every call to the extension: its storage and its service worker. Page storage on the mock |
 | Slack session (memory only) | Finding the session, and `isSlackAddress`, which decides where the token and file requests may go |
 | Requests to Slack today, API caller | Daily limits, pacing and retries. Calls to Slack's API go through `api()`, apart from the sign-in check when the panel connects |
 | Names cache | People and conversation names |
-| Capture engine | `runCapture()` collects; `buildCapture()` writes the file format in [SPEC.md](docs/SPEC.md) |
+| Capture engine | Helpers for one save: which people appear in it and which files it lists |
+| Which periods of a conversation were saved | The lists of saved, asked and left out periods. The rest of the engine follows under the same heading: `runCapture()` collects, and `buildCapture()` writes the file format in [SPEC.md](docs/SPEC.md) |
 | Zip of attachments, Cross-tab lock | One zip for each save; one running save across tabs |
 | UI | Styles, the frame, docking and `connect()` |
-| Save tab, Watch list, Watch list tab, Conversations tab, History, Settings | One `render...()` function for each tab. `execute()` runs one save, `runWatch()` runs an update |
+| Data from before v1.5.4 | **Whose are these?**, for data that does not say which workspace it belongs to |
+| Save tab, Watch list tab, Conversations tab, History, Settings | One `render...()` function for each tab. `execute()`, under Save tab, runs one save |
+| Watch list | Adding a conversation to the list |
+| Does the archive agree? | Compares what the panel saved with what the last merge received |
+| Watch-list updates | `runWatch()` runs an update and puts it into one file |
+| Open a conversation in Slack | Changing the conversation in the same tab, or opening a new one |
+| Forget all local data | What is cleared, and what stays |
 | Losing the extension | What an open panel does when the extension is reloaded or updated |
-| Render loop, Start | Redrawing, and what happens when the panel opens |
+| Render loop | Redrawing a tab without losing the place of the keyboard |
+| The first question | What is asked before the panel reads or stores anything |
+| Start | What happens when the panel opens |
 
 A change to the screens should stay below the UI heading. The sections above it do the collecting and hold the safety rules.
 
@@ -207,6 +216,22 @@ A change to the screens should stay below the UI heading. The sections above it 
 3. Update [docs/RISKS.md](docs/RISKS.md) if anything it says has changed, then [docs/USAGE.md](docs/USAGE.md), [docs/user-guide.html](docs/user-guide.html) and the Status table in [README.md](README.md).
 4. Update [docs/SPEC.md](docs/SPEC.md) if behaviour or a file format changed. `format_version` changes only when a field changes meaning or is removed.
 5. Run `python3 tests/test_merge.py`, `python3 tests/test_merge_safety.py`, `python3 tests/test_merge_periods.py`, `python3 tests/test_merge_random.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs`, `node tests/test_attachments.mjs`, `node tests/test_isolation.mjs`, `node tests/test_completeness.mjs`, `node tests/test_folder_checks.mjs`, `node tests/test_extension.mjs` and `PROMPT=1 node tests/test_extension.mjs`.
+6. Look through every new commit for anything private: names, an employer, real workspace IDs, folder paths of your own computer, tokens. Read the commit messages and the files in `tests/fixtures/` and `tests/expected/` too. The repository is public, and a push cannot be taken back.
+7. Open a pull request into `main`, and merge it once the tests pass on Linux, Windows and macOS. GitHub does not refuse a merge while they fail, so look.
+8. Tag the merge commit on `main` and push only that tag, with the new version in place of `v1.9.0`:
+
+   ```bash
+   git tag -a v1.9.0 -m "v1.9.0"
+   git push origin v1.9.0
+   ```
+
+9. Make the GitHub release from that tag. Its notes start with what has and has not been tried on a real workspace. Then they say what is new, how to update, and link to the risks. Attach nothing: people download **Source code (zip)**. Leave out `--prerelease` only when the version has been used on a real workspace:
+
+   ```bash
+   gh release create v1.9.0 --verify-tag --prerelease --title "v1.9.0 - what it is about" --notes-file notes.md
+   ```
+
+Keep `notes.md` out of the repository.
 
 ## Where the name lives
 

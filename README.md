@@ -48,7 +48,7 @@ Slack tab in Chrome           Your computer
 
 ## Try it in two minutes, on fake data
 
-You need Google Chrome (or another Chromium browser) and Python 3. No Slack account is involved. Get the tool with **Code**, then **Download ZIP**, on its GitHub page, extract it, and run the commands from that folder. On Windows, write `py` where they say `python3`.
+You need Google Chrome (or another Chromium browser) and Python 3. No Slack account is involved. Get the tool with **Code**, then **Download ZIP**, on its GitHub page, extract it, and open a terminal in that folder. On Windows 11, right-click inside the folder and choose **Open in Terminal**. On a Mac, open Terminal, type `cd` and a space, drag the folder onto the window and press Return. On Windows, write `py` where the commands say `python3`. No Python yet? Get it from [python.org](https://www.python.org/downloads/).
 
 ```bash
 python3 tests/mock_slack_server.py
@@ -64,13 +64,19 @@ It lists each capture it takes, ends with **Archive ...: 1 conversations, 1 capt
 
 ## Use it on your own Slack
 
-1. Load the extension once: `chrome://extensions`, turn on **Developer mode**, **Load unpacked**, pick the `extension` folder, and pin it.
-2. Open `https://app.slack.com` in Chrome and sign in, then click the **Message Archive** toolbar button. Captures arrive in `chat-export` in your Downloads folder. The watch list and since-last-save points live in the extension's own storage, so a browser that clears site data on close does not lose them.
-3. Merge: double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) to open the merge page. On Linux, run `python3 merge_ui.py`. Or merge in a terminal: `python3 merge.py --move --markdown --open` (`py` on Windows).
+1. **Get the tool.** On its GitHub page, press **Code**, then **Download ZIP**, and extract the whole zip. Put the folder somewhere it can stay, because the browser loads the extension from it.
+2. **Get Python 3.8 or later**, which does the merging. If you don't have it, download it from [python.org](https://www.python.org/downloads/). [How to check](docs/USAGE.md#get-the-tool-and-python).
+3. **Load the extension, once.** Open `chrome://extensions` (`edge://extensions` in Edge) and turn on **Developer mode**. Press **Load unpacked** and pick the `extension` folder inside the tool folder. To keep its button in sight, open the puzzle-piece menu in the toolbar and press the pin next to **Message Export & Archive for Slack**.
+4. **Open the panel.** Go to `https://app.slack.com` in the browser, not the Slack desktop app, and sign in. Click the **Message Archive** toolbar button. The panel says what it does and asks whether to go on.
+5. **Save something small first.** Open a small DM. On the **Save** tab choose **7 days**, leave attachments on **Details only**, press **Scan and estimate**, then **Continue**. The file arrives in `chat-export` in your Downloads folder.
+6. **Merge it.** Double-click `Merge chat exports.cmd` (Windows) or `Merge chat exports.command` (macOS) in the tool folder. A page opens in your browser: press **Merge**. On Linux, run `python3 merge_ui.py` in the tool folder. Windows may ask first, because the file came from the internet: press **More info**, then **Run anyway**, if you trust where you got it.
+7. **Read it.** Press **Open the viewer** on the same page. The conversation is under **Messages**.
+
+If something does not work, see [Troubleshooting](docs/USAGE.md#troubleshooting). To merge in a terminal instead, run `python3 merge.py --move --markdown --open` (`py` on Windows).
 
 **Coming from an earlier version?** [Updating to a newer version](docs/USAGE.md#updating-to-a-newer-version) says where the new files go.
 
-The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). A good first run: a small DM, the **7 days** range, attachments **details only**.
+The full guide is [docs/USAGE.md](docs/USAGE.md), also as an interactive page with copy buttons and ticks: [docs/user-guide.html](docs/user-guide.html). GitHub shows that page as code, so open it from the folder you downloaded.
 
 ## Status
 
@@ -146,6 +152,7 @@ Enterprise Grid workspaces have not been tried. [docs/USAGE.md](docs/USAGE.md#wh
 | [BACKLOG.md](BACKLOG.md) | What is planned, in priority order |
 | [SECURITY.md](SECURITY.md) | What the tool does with your session and data, and how to report a problem |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Testing changes, the merge test, the release checklist |
+| [AGENTS.md](AGENTS.md) | Short rules for coding agents that work on this repository |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 
 ## Files
@@ -159,10 +166,15 @@ Enterprise Grid workspaces have not been tried. [docs/USAGE.md](docs/USAGE.md#wh
 | `viewer-template.html` | The viewer page `merge.py` fills in |
 | `tests/mock_slack_server.py` | A mock Slack page and API serving the fictional test workspace (`tests/workspace/`) |
 | `tests/test_merge.py` | Merge test against frozen captures (`tests/fixtures/`) and expected results (`tests/expected/`) |
+| `tests/test_merge_safety.py`, `tests/test_merge_periods.py`, `tests/test_merge_random.py` | More merge tests: interrupted merges and damaged files, saved periods, and random orders of events (Python only) |
+| `tests/test_launcher.py` | Opens the merge page with the file people double-click (Python only) |
 | `tests/test_viewer.mjs` | Checks the viewer, sharing and the merge page in a headless Chrome, also with hostile data (Node, Python and Chrome) |
 | `tests/make_captures.mjs` | Makes the frozen captures again by driving the real panel against the mock (Node and Chrome) |
 | `tests/test_isolation.mjs` | Checks that the page's code cannot reach the panel or its storage, and that reloading the extension loses nothing (Node, Python and Chrome) |
 | `tests/test_extension.mjs` | Loads the extension into a headless Chrome against the mock and checks storage, saving, restore and early tabs (Node and Chrome) |
+| `tests/test_completeness.mjs` | Saves in awkward ways and compares the result with everything the test workspace holds (Node, Python and Chrome) |
+| `tests/test_attachments.mjs` | Checks that attachments are requested from Slack addresses only (Node, Python and Chrome) |
+| `tests/test_folder_checks.mjs`, `tests/folder-checks/` | Checks for a planned way to save straight into a folder (Node and Chrome) |
 
 ## Alternatives
 
