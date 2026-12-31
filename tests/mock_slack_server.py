@@ -24,15 +24,20 @@ Extra endpoints:
   POST /mock/fault     makes chosen API calls and file requests go wrong; see fault_for()
   POST /mock/post      adds a message or reply at a chosen time, with a new file or one that is there already; see post()
   POST /mock/rename    gives a channel another name: {"channel": "C0MOCK2", "name": "new-name"}
+  POST /mock/moment    with CHAT_DATA: the workspace as it was at a moment of the export: {"id": "second"}. {} is the end
   GET  /mock/calls     every API call since the last time this was asked, without the token, with who the browser said was asking.
                        A file that was asked for is in it too, with the method "files" and its id
+  GET  /mock/places    with CHAT_DATA: where each shape stands, {"hidden-file": {conversation, ts, ...}}, with the times that this server uses
   GET  /mock/truth     what a conversation really holds: {messages: [ts], replies: {parent: [ts]}}
+
+Data: with CHAT_DATA=<folder>, the workspace comes from an export of the Synthetic Company Library. See tests/library_data.py.
 
 Accounts: the page opens as Sam in Fernwood Labs. ?as=bea opens it as Bea. /client/T0TIDE/C0TIDEHQ opens Tidewater
 Maps, the partner company, as Tomas. ?teams=both signs the page in to both workspaces, as Slack does.
 """
 import argparse
 import json
+import os
 import random
 import socketserver
 import sys
@@ -46,6 +51,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import library_data  # noqa: E402
 import workspace  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,9 +90,12 @@ NEW_MESSAGES = [
 ]
 
 
-def load(anchor=None):
+def load(anchor=None, moment=None):
     global WS, PARTNER
-    WS = workspace.build(anchor)
+    data = os.environ.get("CHAT_DATA")
+    if data and moment is not None:
+        data = library_data.whole(data) / "moments" / moment if moment else library_data.whole(data)
+    WS = library_data.load(data, anchor) if data else workspace.build(anchor)
     PARTNER = workspace.build_partner(WS)
     return WS
 
@@ -402,6 +411,9 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 done, STATE["log"] = STATE["log"], []
             return self.send(200, done)
+        if path == "/mock/places":
+            with LOCK:
+                return self.send(200, getattr(WS, "places", {}))
         if path == "/mock/truth":
             cid = parse_qs(urlparse(self.path).query)["channel"][0]
             w = WS if cid in WS.history else PARTNER
@@ -457,6 +469,10 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 want = json.loads(body)
                 WS.conversations[want["channel"]]["name"] = want["name"]
+                return self.send(200, {"ok": True})
+        if path == "/mock/moment":
+            with LOCK:
+                load(WS.anchor, json.loads(body or b"{}").get("id", ""))
                 return self.send(200, {"ok": True})
         if path == "/mock/ratelimit":
             STATE["ratelimit"] = True
