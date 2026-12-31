@@ -42,7 +42,7 @@ Requirements: Google Chrome, Microsoft Edge or another Chromium browser that can
 2. **Load unpacked** and pick the `extension` folder in the tool folder.
 3. Pin it: the puzzle-piece menu in the toolbar, then the pin next to **Message Export & Archive for Slack**.
 4. **Downloads without a dialog (recommended).** The extension saves every file into a `chat-export` folder inside the browser's downloads folder (by default `~/Downloads/chat-export`). If the browser is set to ask where to save each file, it still asks for every file, and the dialog may open in the last folder you used: check it shows the `chat-export` folder before saving. Turning that setting off (in the browser's download settings) saves without asking. If a Save dialog is cancelled, the panel says the file was not saved and records nothing, so saving again is safe.
-5. **Bring back a watch list (if you had one).** When the watch list is empty, the **Watch list** tab shows **Restore from your last merge**: one click brings back every archived conversation and where each one left off, from the copy of the restore file `merge.py` keeps in `extension/`. If it is not there (no merge since version 1.2.0), **Import JSON** and pick `archive/restore-watchlist.json`, which holds the same. `merge.py` rewrites both after every merge. Remove any you do not want watched.
+5. **Bring back a watch list (if you had one).** When the watch list is empty, the **Watch list** tab shows a card called **Restore from your last merge**. Its button, **Restore ... conversations**, brings back every archived conversation and where each one left off, from the copy of the restore file `merge.py` keeps in `extension/`. If it is not there (no merge since version 1.2.0), **Import JSON** and pick `archive/restore-watchlist.json`, which holds the same. `merge.py` rewrites both after every merge. Remove any you do not want watched.
 
 A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty. Otherwise use step 5.
 
@@ -85,6 +85,16 @@ Settings > Panel > **Position** has three choices:
 
 The panel connects by itself. The top line shows **Signed in as ...**. If it says **Not connected**, see Troubleshooting.
 
+## Your first real run
+
+Start small, so that problems show up cheaply.
+
+1. Check that the panel says **Signed in as** and your name.
+2. Open a **small DM**. On the **Save** tab choose the **7 days** quick range and leave attachments on **Details only**. Press **Scan and estimate**, then **Continue**.
+3. Check that a `chatexport_*.json` file is in `chat-export` inside your downloads folder.
+4. Merge it (see [Merging without a terminal](#merging-without-a-terminal-the-merge-page)) and open the viewer. The DM is there.
+5. Then try **Download images** on a conversation with a few images, and check that they open from the viewer.
+
 ## Saving a conversation
 
 1. Open the channel, DM or group DM in Slack. If the panel does not show its name (Slack's **DMs** list, for example, does not put the conversation in the address), press **Find a conversation**, type two or more letters of a channel name or a person in the DM or group DM, and pick it. Find does not list archived channels, and it finds a DM by a name only when the panel has seen that name before. Open those in Slack instead. Opening another conversation in Slack replaces a Find choice.
@@ -125,7 +135,7 @@ Then press **Save thread**. No estimate step; threads are small.
   - conversations never saved in this browser ask first, then save their whole history;
   - the least number of Slack calls it will make and roughly how long that takes at the current pace, next to the calls left today; busy conversations need more;
   - it stops at the first conversation that ends partial, cancelled or failed, and **Stop after this one** ends the round cleanly; what was already collected is saved either way;
-  - keep the Slack tab open; each conversation's progress shows at the top of the Watch list tab;
+  - keep the Slack tab open; each conversation's progress shows at the top of the Watch list tab and on the Save tab;
   - afterwards, merge (see Updating since last save); automatic merging does it by itself;
   - the starting points live in this browser profile; another browser or computer starts from the beginning.
 
@@ -338,7 +348,7 @@ The files hold other people's messages, **including direct messages** unless you
 - **Biggest threads**: click to read the thread on the Messages page.
 - **Conversations**: click to read it on the Messages page.
 - **Coverage and captures**: for each conversation, which periods are saved in full (the bars) and each capture run (the dots); the full run list is in the table below it. Where there is no bar, the archive cannot say that every message of that time was saved, also when a run covered it but stopped early, was cancelled or saved one thread only. A save that ran up to its own time has its bar end at the newest message it found, so the bar stops before the dot. A bar is about the messages in the conversation itself, so a save without thread replies has its bar too.
-- **Messages page** (the reader): a left nav switches between **Insights** (the charts above) and **Messages**, which fills the window. Messages has three columns. Left: conversations, grouped into Channels and Direct messages, each with its date span and message count. Middle: a header with the conversation's name, type, date span and message count, and **Jump to a month**, **Newest ↓**, **Open all threads** / **Close all threads**, **Share** and **Details**; then the transcript, which opens at the newest messages. It is laid out month, then day, then person: a heading for each month with its message count, a date pill for each day (both stay in view while you scroll), and messages from the same person within 5 minutes under one name and picture of initials (one colour per person). Mentions and channels show as blue tags, emoji as emoji (custom ones as `:name:`), quoted lines with a rule, files as cards with size, reactions as chips. Replies sit under a bar showing who replied, how many and when last; short threads start open. Joins, renames and other Slack notices are one quiet line, with what is attached to them below. Edits show as (edited), and a message that an app changed without marking it says how many earlier versions are kept; possibly deleted messages carry an amber tag. **Load older** keeps your place. Right, **Details** (open by default on wide windows): About (messages, threads, people, files, first and latest message, captures), Messages by month (click a bar to jump there), People (click one to show only their messages, again to undo), Biggest threads and Latest files (click to go to the message). Saved pictures show as previews in the transcript: click one to enlarge it, use the arrow keys or the side buttons to step through the pictures shown, Esc or a click outside closes it, and **Open full size** opens the file.
+- **Messages page** (the reader): a left nav switches between **Insights** (the charts above) and **Messages**, which fills the window. Messages has three columns. Left: conversations, grouped into Channels and Direct messages, each with its date span and message count. Middle: a header with the conversation's name, type, date span and message count, and **Jump to a month**, **Newest ↓**, **Open all threads** / **Close all threads**, **Share** and **Details**; then the transcript, which opens at the newest messages. It is laid out month, then day, then person: a heading for each month with its message count, a date pill for each day (both stay in view while you scroll), and messages from the same person within 5 minutes under one name and picture of initials (one colour per person). Mentions and channels show as blue tags, emoji as emoji (custom ones as `:name:`), quoted lines with a rule, files as cards with size, reactions as chips. Replies sit under a bar showing who replied, how many and when last; short threads start open. Joins, renames and other Slack notices are one quiet line, with what is attached to them below. Edits show as (edited), and a message that an app changed without marking it says how many earlier versions are kept; possibly deleted messages carry an amber tag. **Load ... older** (with the number) keeps your place. Right, **Details** (open by default on wide windows): About (messages, threads, people, files, first and latest message, captures), Messages by month (click a bar to jump there), People (click one to show only their messages, again to undo), Biggest threads and Latest files (click to go to the message). Saved pictures show as previews in the transcript: click one to enlarge it, use the arrow keys or the side buttons to step through the pictures shown, Esc or a click outside closes it, and **Open full size** opens the file.
 
 ### Sharing a conversation
 
@@ -412,6 +422,7 @@ The viewer remembers in the browser only whether it hides possibly deleted messa
 | API address override | blank | Only if Test connection fails (see below) |
 | Browser downloads folder | `~/Downloads` | Only used to build the paths the History tab copies; the extension saves into its `chat-export` subfolder |
 | Tool folder | blank | Where `merge.py` is; only used for the copied merge command |
+| Send Slack cookies with API calls | on | Leave it on. Off: the requests go out without the cookies of your Slack sign-in, and Slack will usually refuse them |
 | Attachments as one zip per capture | on | Off: one download per attachment (a one-zip update always zips them) |
 | Save watch-list updates as one zip | on | Off: separate files for each conversation, as before v1.3.0 |
 | Panel position | Floating | Floating, docked with Slack made narrower, or docked on top of Slack. Width is set by dragging the docked panel's left edge. **Restore defaults** keeps the position and the two folders |
@@ -457,7 +468,7 @@ The viewer remembers in the browser only whether it hides possibly deleted messa
 | **... without a starting point, because the file does not say who saved them** | Several people saved into that archive, and some captures do not name anyone. Their starting points could be someone else's, so they are not used. The first update asks, then saves everything. |
 | **Left out the starting point of ...: it has a date that cannot be right** | The file has a date in the future. With it, updates would skip messages, so it is not used. |
 | **The replies of ... threads could not be fetched** | Slack refused them this time. The next two updates try again. After that, press **Get them** on the watch-list card. |
-| The watch list is empty after loading the extension | A new extension, or one loaded from a different folder, starts empty. Press **Restore from your last merge** on the Watch list tab, or import `archive/restore-watchlist.json` (One-time setup, step 5). |
+| The watch list is empty after loading the extension | A new extension, or one loaded from a different folder, starts empty. Press **Restore ... conversations** under **Restore from your last merge** on the Watch list tab, or import `archive/restore-watchlist.json` (One-time setup, step 5). |
 | The panel never appears, or appears unstyled | Slack's page security rules may be blocking it. Check the Slack tab's DevTools Console for a **TrustedHTML** or **Content Security Policy** message and include it in an issue. |
 
 ## Trying it without real Slack
@@ -501,5 +512,3 @@ It makes 86 checks: the toolbar button opens a connected panel, page storage mov
 **Not yet tried on a real workspace:** versions 1.7.0 and 1.8.0 themselves, and most of what is new since 1.4.1. That covers the question before the first use, the panel out of reach of the page's code, the named gaps, sharing from the viewer, attachments that are tried again, and an archive that repairs itself. How a shared conversation looks after pasting it into another program has not been looked at either. **Open viewer** (1.4.0) and reading the days before the last save again (1.4.1) have not been tried either. All of it passes its tests on the mock. The table in the [README](../README.md#status) has the detail.
 
 Reports from real use are welcome (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
-
-A good first run: a small DM, the **7 days** quick range, attachments **details only**. Then try **Download images** on a conversation with a few images.
