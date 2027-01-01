@@ -257,7 +257,7 @@ print(json.dumps(out))`, saveDir, ...inDir().filter((f) => !had.includes(f) && /
     const OTHER = path.join(profile, 'other-extension');
     cpSync(process.env.OTHER_EXT || EXT, OTHER, { recursive: true });
     rmSync(path.join(OTHER, 'restore-watchlist.json'), { force: true });
-    for (const f of readdirSync(OTHER)) {
+    for (const f of readdirSync(OTHER).filter((x) => x.includes('.'))) {
       let t = readFileSync(path.join(OTHER, f), 'utf8').replaceAll(':8765', `:${PORT}`);
       if (!process.env.OTHER_EXT) t = t.replaceAll('chatExport', 'otherTool').replaceAll('chat-export', 'other-tool').replaceAll('chatexport', 'othertool');
       writeFileSync(path.join(OTHER, f), t);

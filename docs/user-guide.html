@@ -195,6 +195,15 @@ aside.ok{background:var(--ok-soft)}
   <p>Elsewhere, browse to the <code>extension</code> folder inside the tool folder in the file picker.</p>
   <aside class="warn">If <b>Load unpacked</b> is missing, developer mode may be blocked by policy: open <code>chrome://policy</code> and look for <code>ExtensionDeveloperModeSettings</code>, <code>ExtensionInstallBlocklist</code> or <code>DeveloperToolsAvailability</code>.</aside>
   <aside class="note">The panel keeps its watch list, history, since-last-save points and settings in the extension's own storage, which survives the browser clearing site data on close. A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty.</aside>
+  <h3>If the extension came from a store</h3>
+  <p>There is no store page yet. This is for the day there is one.</p>
+  <p>An extension from a store saves conversations in the same way, and the store updates it. It does not merge or show them: for that you still need the tool folder and Python (see Get the tool and Python). You do not load its <code>extension</code> folder then. Merge with the merge page, and press <b>Open the viewer</b> there. <code>merge.py</code> cannot write into an extension from a store, so the panel differs in three places:</p>
+  <ul>
+    <li><b>Read my files ↗</b> stands in the title bar in place of <b>Open viewer ↗</b>.</li>
+    <li><b>Restore from your last merge</b> is not offered. Press <b>Import JSON</b> and pick <code>archive/restore-watchlist.json</code>, which does the same.</li>
+    <li>The panel cannot say that your archive lacks something it saved (<b>Not in your archive</b>).</li>
+  </ul>
+  <p><b>Moving from a folder you loaded yourself:</b> the browser takes the two for different extensions, and the new one starts empty. Press <b>Export everything</b> in the Settings of the old one. Turn the old one off, and press <b>Import everything</b> in the new one.</p>
   <h3>Updating to a newer version</h3>
   <ol>
     <li>Let running saves finish, or save or discard them.</li>

@@ -1019,7 +1019,8 @@ const threadShares = async () => {
       const button = [...document.querySelectorAll('[data-share]')].find((b) => b.dataset.share.endsWith(':${root}')), key = button.dataset.share;
       const folded = document.querySelector('[data-for="' + key + '"]').hidden, out = await window.__share(${JSON.stringify(ALL)}, true, key);
       const title = document.getElementById('sh-title').textContent;
-      document.getElementById('sh-close').click(); await new Promise((r) => setTimeout(r, 50));
+      document.getElementById('sh-close').click();
+      for (let k = 0; k < 100 && document.activeElement.dataset.share !== key; k++) await new Promise((r) => setTimeout(r, 50)); // a slow computer takes its time
       return { ...out, folded, title, label: button.textContent, back: document.activeElement.dataset.share === key, hidden: document.querySelector('[data-for="' + key + '"]').hidden };
     })()`, 30000);
     quiet('49. a folded thread of over 230 replies goes out whole, with as many messages as messages.json has', mine > 230 && long.folded && long.hidden && long.count === mine && cutUp(long.md).length === mine && inHtml(long.html) === mine

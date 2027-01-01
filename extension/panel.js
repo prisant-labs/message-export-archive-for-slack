@@ -103,6 +103,10 @@
   // any more, and must not take itself for one outside the extension: that one counts an ordinary download as saved.
   const EXT = typeof chrome === 'object' && !!chrome && !!chrome.runtime && !!chrome.runtime.id && !!chrome.storage;
   const RUNNING = EXT ? chrome.runtime.getManifest().version : ''; // the version the browser has loaded
+  // A store adds an update address to the manifest, and a folder that a person loads has none. merge.py cannot write into
+  // an extension from a store, so there is no restore file and no viewer address in it, and the panel offers neither.
+  const STORE = EXT && !!chrome.runtime.getManifest().update_url;
+  const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
   // Version 1.5.4 and before, still loaded after its files were replaced, starts this file among the page's own scripts.
   // It leaves its version on the page first. Going on would use page storage, where nothing that was saved is known.
   const before = document.documentElement.dataset.chatExportExtension;
@@ -1589,7 +1593,7 @@
   .head b { font-size: 14px; }
   .head .sp { flex: 1; }
   .iconbtn { border: 0; background: transparent; font-size: 16px; cursor: pointer; color: #555; padding: 0 4px; }
-  .viewerbtn { border: 0; background: transparent; font: inherit; font-size: 12px; cursor: pointer; color: #1b64be; padding: 2px 4px; white-space: nowrap; }
+  .viewerbtn { text-decoration: none; border: 0; background: transparent; font: inherit; font-size: 12px; cursor: pointer; color: #1b64be; padding: 2px 4px; white-space: nowrap; }
   .viewerbtn:hover { text-decoration: underline; }
   .stale { background: #fff4d6; border: 1px solid #e8c766; border-radius: 6px; padding: 6px 8px; color: #4a3800; line-height: 1.4; }
   .meta { padding: 6px 10px; border-bottom: 1px solid #eee; font-size: 12px; color: #555; display: grid; gap: 4px; }
@@ -1715,7 +1719,8 @@
     <div class="grip" data-grip title="Drag to change the panel's width"></div>
     <div class="head" data-drag>
       <b>Message Archive</b><span class="pill">v${TOOL_VERSION}</span><span class="sp"></span>
-      ${EXT ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
+      ${STORE ? `<a class="viewerbtn" data-id="read" href="${DOCS}USAGE.md#if-the-extension-came-from-a-store" target="_blank" rel="noopener noreferrer" title="The saved files are merged and read with a free program from the project's page">Read my files &#8599;</a>`
+    : EXT ? '<button class="viewerbtn" data-act="viewer" title="Open your merged archive in a new tab">Open viewer &#8599;</button>' : ''}
       <button class="iconbtn" data-act="dock" title="Dock on the right" aria-label="Dock on the right">&#8677;</button>
       <button class="iconbtn" data-act="min" title="Minimise" aria-label="Minimise">&#8211;</button>
       <button class="iconbtn" data-act="close" title="Close (keeps any run going)" aria-label="Close, keeping any run going">&#215;</button>
@@ -2230,7 +2235,7 @@
       html += `<div class="muted">Open a channel, DM or thread in Slack, use <b>Find a conversation</b>, or paste a message link below.${p && !p.channel ? ' Slack\'s DMs list does not show which conversation is open: use Find.' : ''}</div>`;
     }
     html += `<div class="row" style="flex-wrap:nowrap"><input type="text" data-in="link" aria-label="Slack message or thread link" style="flex:1;min-width:0" placeholder="Or paste a Slack message or thread link" value="${esc(saveForm.link)}">
-      <button class="btn" data-act="paste-link" title="Paste the link from the clipboard (Chrome may ask to allow clipboard access)">Paste</button>
+      <button class="btn" data-act="paste-link" title="Paste the link from the clipboard (the browser may ask to allow clipboard access)">Paste</button>
       ${saveForm.link ? '<button class="btn" data-act="clear-link">Clear</button>' : ''}</div>`;
     html += `<div class="row"><button class="btn" data-act="find">${finder.open ? 'Close Find' : 'Find a conversation'}</button></div>`;
     if (finder.open) {
@@ -3118,7 +3123,7 @@
 
   const restoreOffer = { value: null, why: '', at: 0, busy: false };
   const checkRestore = () => {
-    if (!EXT || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
+    if (!EXT || STORE || restoreOffer.busy || Date.now() - restoreOffer.at < 5000) return;
     restoreOffer.busy = true;
     Promise.race([Ext.restore(), new Promise((r) => setTimeout(() => r({ value: null, why: 'the extension did not answer within 10 seconds' }), 10000))])
       .catch((e) => ({ value: null, why: `the extension could not be asked (${e.message})` }))
@@ -3228,7 +3233,8 @@
       ${unwatchedN ? `<div class="muted">${unwatchedN} saved conversation${unwatchedN === 1 ? ' is' : 's are'} not on this list. <button class="linkbtn" data-act="to-unwatched">Show in Conversations</button></div>` : ''}</div>
       <div class="card"><h4>Back up the list</h4><div class="row"><button class="btn" data-act="w-export">Export JSON</button>
       <label class="btn">Import JSON<input type="file" accept="application/json" data-act="w-import" style="display:none"></label></div>
-      ${!n && EXT && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
+      ${!n && STORE ? '<div class="muted" data-restore-why>To bring back a list, press <b>Import JSON</b> and pick <code>restore-watchlist.json</code> from your archive folder. Every merge writes it.</div>'
+    : !n && EXT && !rn ? `<div class="muted" data-restore-why>Restore from your last merge: ${restoreOffer.busy || !restoreOffer.at ? 'checking...' : `not offered, ${esc(restoreOffer.why || 'nothing to restore')}`}. Import JSON with <code>archive/restore-watchlist.json</code> does the same.</div>` : ''}</div>`;
     bindBanners(pane);
     bindLegacy(db, pane);
     bindArchive(db, pane, lost);
@@ -3484,7 +3490,7 @@
         ${hist.length ? `<div class="runs">${shown.map(card).join('')}</div>` : '<div class="muted">No runs yet.</div>'}
         ${hist.length > shown.length ? `<div class="muted">Showing the newest ${shown.length}. Export history JSON has all ${nf(hist.length)}.</div>` : ''}
         <div class="row"><button class="btn" data-act="h-export" ${hist.length ? '' : 'disabled'}>Export history JSON</button></div>
-        <div class="muted">Paths assume Chrome saves downloads to <b>${esc(dlDir())}</b> (change in Settings). The names are the ones the files have: one can end in a number such as (1), when the name was taken. A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
+        <div class="muted">Paths assume the browser saves downloads to <b>${esc(dlDir())}</b> (change in Settings). The names are the ones the files have: one can end in a number such as (1), when the name was taken. A web page cannot open files on your computer, so these are Copy buttons; after merge.py, the archive viewer links each run's files.</div>
         <div class="muted">This list lives in this browser. The permanent record is inside each capture file; merge.py builds the full history.</div></div>
       ${exportsHtml}`;
     bindTips(pane);
@@ -3882,7 +3888,6 @@
   // Asked before the panel reads Slack's sign-in, calls Slack or stores anything. Raise the number when what the
   // tool collects, or where it goes, changes (docs/PRIVACY.md): then everybody is asked again.
   const AGREEMENT = 1;
-  const DOCS = 'https://github.com/prisant-labs/message-export-archive-for-slack/blob/main/docs/';
   const askFirst = (note = 'Nothing has been read yet.') => new Promise((resolve) => {
     const save = $('[data-pane=save]'), pane = document.createElement('div');
     pane.className = 'body';

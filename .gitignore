@@ -14,6 +14,7 @@ extension/restore-watchlist.json
 !tests/fixtures/captures/**
 
 # Built or local files
+dist/
 tests/out/
 tests/archive/
 node_modules/

@@ -42,7 +42,7 @@ On Windows, write `py` where a command says `python3`. The browser tests need No
 | `merge_ui.py` | `python3 tests/test_merge_safety.py`, `python3 tests/test_launcher.py`, `node tests/test_viewer.mjs` |
 | `auto_merge.py` | `python3 tests/test_merge_safety.py` |
 | `viewer-template.html` | `node tests/test_viewer.mjs`, `python3 tests/test_merge.py` |
-| `extension/` | `node tests/test_extension.mjs`, also with `PROMPT=1`, and `test_isolation.mjs`, `test_attachments.mjs`, `test_completeness.mjs` |
+| `extension/` | `node tests/test_extension.mjs`, also with `PROMPT=1`, and `test_isolation.mjs`, `test_attachments.mjs`, `test_store.mjs`, `test_completeness.mjs` |
 | Documents or version numbers | `python3 tests/test_merge.py`, which checks that every version number agrees |
 
 - Run one browser suite at a time. Each one starts up to four browsers, and more than that can leave some that never answer.

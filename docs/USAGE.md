@@ -46,6 +46,20 @@ Requirements: Google Chrome, Microsoft Edge or another Chromium browser that can
 
 A new extension starts with an empty watch list. If you used a version before 1.1.0 in this browser, the panel takes over the settings, history, watch list, names and starting points that it left on the Slack page, as long as its own storage is still empty. Otherwise use step 5.
 
+## If the extension came from a store
+
+There is no store page yet. This is for the day there is one.
+
+An extension from a store saves conversations in the same way, and the store updates it. It does not merge or show them: for that you still need the tool folder and Python (see [Get the tool and Python](#get-the-tool-and-python)). You do not load its `extension` folder then. Merge with the [merge page](#merging-without-a-terminal-the-merge-page), and press **Open the viewer** there.
+
+`merge.py` cannot write into an extension from a store, so the panel differs in three places:
+
+- **Read my files ↗** stands in the title bar in place of **Open viewer ↗**, and opens this section.
+- **Restore from your last merge** is not offered. Press **Import JSON** and pick `archive/restore-watchlist.json`, which does the same.
+- The panel cannot say that your archive lacks something it saved (**Not in your archive**).
+
+**Moving from a folder you loaded yourself:** the browser takes the two for different extensions, and the new one starts empty. Press **Export everything** in the Settings of the old one. Turn the old one off, and press **Import everything** in the new one.
+
 ## Updating to a newer version
 
 1. Let running saves finish, or save or discard them.

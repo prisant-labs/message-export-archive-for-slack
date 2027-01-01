@@ -49,8 +49,12 @@ export const startRig = async (port, { settings = {}, stored = {}, from = proces
   const again = () => send('Extensions.loadUnpacked', { path: ext });
   const findWorker = async (sid) => { worker = await readyWorker(browser, extId, sid, again); };
 
+  // The browser lets go of a closed tab's lock a moment after the tab has gone, and on a busy computer that moment is
+  // long. A panel opened meanwhile says, rightly, that another tab is saving. So the next tab waits for that first.
+  const closed = new Set(), locks = (sid) => evalIn(sid, `navigator.locks.query().then((q) => q.held.filter((l) => l.name.startsWith('chatexport:')).map((l) => l.clientId))`);
+
   const rig = {
-    origin, profile, ext, downloads, dialogs, answers,
+    origin, profile, ext, downloads, dialogs, answers, send,
     async mock(where, body) {
       const r = await fetch(origin + where, body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) });
       return r.json();
@@ -83,9 +87,11 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
     // A Slack tab, with the panel opened in it as the toolbar button does
     async open(where, { panel = true } = {}) {
       const { targetId, sid } = await openTab(send, `${origin}${where}${where.includes('?') ? '&' : '?'}noload=1`);
+      for (const end = Date.now() + 20000; closed.size && (await locks(sid)).some((id) => closed.has(id)) && Date.now() < end;) await sleep(100);
       if (!worker) await findWorker(sid);
       if (!rig.ready) { rig.ready = true; await rig.put({ settings: { delayMs: 5, jitter: 0, ...settings }, ...stored }); }
       const tab = {
+        sid,
         // In the panel's world: run in the newest panel, inOld in one left behind by an extension that was loaded again
         run: (code) => inPanel(browser, extId, sid, `(async () => { ${ROOT} ${code} })()`),
         async inOld(code) {
@@ -173,7 +179,7 @@ print(json.dumps(sorted(found, key=lambda d: d["capture"]["finished_at"])))`, ex
           await tab.signIn(who); await tab.run(`$('[data-act=connect]').click(); return true;`);
           await tab.until(`/as ${who} /.test($('[data-id=who]').textContent)`, `the panel to connect as ${who}`);
         },
-        close: () => send('Target.closeTarget', { targetId }),
+        async close() { for (const id of await locks(sid).catch(() => [])) closed.add(id); return send('Target.closeTarget', { targetId }); },
       };
       if (panel) await tab.panel();
       return tab;

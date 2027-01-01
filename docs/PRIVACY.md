@@ -25,6 +25,10 @@ From a person's Slack profile the tool keeps the names only, not the email addre
 - **Your own backups and synced folders** do include the saved files, if the folder you choose is part of them.
 - **An AI assistant** receives a saved file only if you give it one yourself.
 
+## Limited use
+
+The use of information received from Slack's page and from the browser follows the Chrome Web Store User Data Policy, including the Limited Use requirements. It is used only to save the conversations you choose. It is not sold, not used for advertising or credit decisions, and no person behind this tool reads it.
+
 ## Protection
 
 The saved files and the extension's storage are **not encrypted**. Anyone who can open your computer's files can read them. Use disk encryption, and protect the folder as you would the conversations themselves.
